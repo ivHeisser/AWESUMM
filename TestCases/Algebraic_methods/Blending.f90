@@ -1,5 +1,4 @@
 MODULE user_case
-  ! CASE 2/3 D channel periodic in x-direction and if dim=3 in z-derection
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
@@ -42,7 +41,7 @@ MODULE user_case
     IF (dim .GE. 2) CALL register_var( 'yCoord ', integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='yCoord' )
     IF (dim .GE. 3) CALL register_var( 'zCoord ', integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='zCoord' )
     
-    CALL register_var( 'pressure ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., IC_MAP_NAME='pressure_old' )
+    CALL register_var( 'pressure ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='pressure_old' )
     
     CALL setup_mapping()
     CALL print_variable_registery( FULL=.TRUE.)
@@ -84,11 +83,7 @@ MODULE user_case
     REAL (pr), INTENT (IN) ::  t_local
     REAL (pr), DIMENSION (nlocal,n_var_exact), INTENT (INOUT) :: u
     LOGICAL , INTENT (IN) :: l_n_var_exact_soln(n_var)
-    REAL (pr) :: t_zero
-    INTEGER :: i
-    DOUBLE PRECISION :: DERF
-    EXTERNAL :: DERF
-   
+
 
   END SUBROUTINE  user_exact_soln
 
@@ -101,7 +96,12 @@ MODULE user_case
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), EXTERNAL, POINTER :: top_p => two_and_three_top
     REAL (pr), EXTERNAL, POINTER :: bottom_p => two_and_three_bottom
-    CALL transfinite_interpolation (u(1:nwlt, 1), 2, 2, 'Lagr', bottom_p, top_p, nwlt)
+    REAL (pr), EXTERNAL, POINTER :: top_pp => theta_top
+    REAL (pr), EXTERNAL, POINTER :: bottom_pp => theta_bottom
+
+    CALL transfinite_interpolation (u(1:nwlt, 1:dim), 2, 2, 'Lagr', bottom_p, top_p, nwlt)
+    CALL transfinite_interpolation (u(1:nwlt, 3), 1, 2, 'Lagr', bottom_pp, top_pp, nwlt)
+    
   END SUBROUTINE user_initial_conditions
 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
@@ -110,12 +110,31 @@ MODULE user_case
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
-    INTEGER :: i, ie, ii, shift
+    INTEGER :: i, ie, ii, jj, shift
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-
+    
+    DO ie = 1, dim
+       shift = nlocal*(ie-1)
+       i_p_face(0) = 1
+       DO i=1, dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN
+		DO jj = 1, dim
+		    IF( ABS(face(jj)) == 1) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))
+		END DO
+             END IF
+          END IF
+       END DO
+    END DO
+    
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
@@ -123,12 +142,31 @@ MODULE user_case
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
 
-    INTEGER :: i, ie, ii, shift
+    INTEGER :: i, ie, ii, jj, shift
     ! REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+    
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       i_p_face(0) = 1
+       DO i=1, dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN
+		DO jj = 1, dim
+		    IF( ABS(face(jj)) == 1  ) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr
+                END DO
+             END IF
+          END IF
+        END DO
+    END DO
     
   END SUBROUTINE user_algebraic_BC_diag
 
@@ -138,12 +176,32 @@ MODULE user_case
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
 
-    INTEGER :: i, ie, ii, shift
+    INTEGER :: i, ie, ii, jj, shift
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-
+    DO ie = 1, dim
+       shift = nlocal*(ie-1)
+       i_p_face(0) = 1
+       DO i=1, dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN
+                DO jj = 1, dim
+                    DO ii = 1, nloc
+                        IF (face(jj) == -1) rhs(shift+iloc(ii)) = two_and_three_bottom (x(iloc(ii), 1), x(iloc(ii), 2), ie, jj)
+                        IF (face(jj) == +1) rhs(shift+iloc(ii)) = two_and_three_top (x(iloc(ii), 1), x(iloc(ii), 2), ie, jj)
+                    END DO
+                END DO
+             END IF
+          END IF
+       END DO
+    END DO
   END SUBROUTINE user_algebraic_BC_rhs
 
   SUBROUTINE user_project (u, p, nlocal, meth)
@@ -164,18 +222,64 @@ MODULE user_case
 
   END SUBROUTINE user_project
 
-  FUNCTION user_rhs (u_integrated,p)	 
+  FUNCTION user_rhs (u_integrated, p)	 
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
     REAL (pr), DIMENSION (n) :: user_rhs
     REAL (pr), DIMENSION (ng,ne) :: f
-    INTEGER :: ie, shift
+    INTEGER :: ie, je, ke, shift
     INTEGER, PARAMETER :: meth=1
-    REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
-    REAL (pr), DIMENSION (ng,dim)     :: dp
+    REAL (pr), DIMENSION (ne, ng, dim) :: du, d2u, d2u_dummy, d_cross
+    
+    REAL (pr), DIMENSION (ng, dim) :: dtheta, d2theta
+    
+    REAL (pr), DIMENSION (ng) :: theta, g11, g12, g22, P1, P2
+    REAL (pr), DIMENSION (dim, ng) :: weighted_der
+    REAL (pr), EXTERNAL, POINTER :: top_pp => theta_top
+    REAL (pr), EXTERNAL, POINTER :: bottom_pp => theta_bottom
+    
     user_rhs = 0.0_pr
+    
+    CALL transfinite_interpolation (theta, 1, 2, 'Lagr', bottom_pp, top_pp, nwlt)
 
+    CALL c_diff_fast( theta(1:ng), dtheta(1:ng, 1:dim), d2theta(1:ng, 1:dim), j_lev, ng, meth, 10, 1, 1, 1 )
+    
+    CALL c_diff_fast( u_integrated(1:ng, 1:dim), du(1:dim, 1:ng, 1:dim), d2u(1:dim, 1:ng, 1:dim), j_lev, ng, meth, 11, dim, 1, dim )
+
+    ! Evaluation of cross derivative d_1 d_2 x
+    CALL c_diff_fast( du(1:dim, 1:ng, 1), d_cross(1:dim, 1:ng, 1:dim), d2u_dummy(1:dim, 1:ng, 1:dim), j_lev, ng, meth, 10, dim, 1, dim )
+    
+    ! Elements of (inverse metric tensor)*det(g)
+    g11(1:ng) = du(2, 1:ng, 2)*du(2, 1:ng, 2) + du(1, 1:ng, 2)*du(1, 1:ng, 2)
+    
+    g22(1:ng) = du(2, 1:ng, 1)*du(2, 1:ng, 1) + du(1, 1:ng, 1)*du(1, 1:ng, 1)
+    
+    g12(1:ng) = -(du(2, 1:ng, 1)*du(2, 1:ng, 2) + du(1, 1:ng, 1)*du(1, 1:ng, 2))
+    
+    ! Control functions
+    P1(1:ng) = g12(1:ng)*dtheta(1:ng, 1) + g22(1:ng)*dtheta(1:ng, 2)
+    
+    P2(1:ng) = -g11(1:ng)*dtheta(1:ng, 1) - g22(1:ng)*dtheta(1:ng, 2)
+    
+     DO ie = 1, dim
+        shift = ng*(ie-1)
+        DO je = 1, dim
+            user_rhs( (shift+1):(ng+shift) ) = user_rhs( (shift+1):(ng+shift) ) + du(ie, 1:ng, je)*(g11(1:ng)*d2u(je, 1:ng, 1) + g22(1:ng)*d2u(je, 1:ng, 2) - 2.0_pr*g12(1:ng)*d_cross(je, 1:ng, 2)) !+ P1(1:ng)*du(ie, 1:ng, 1) + P2(1:ng)*du(ie, 1:ng, 2)
+        END DO
+        !user_rhs( (shift+1):(ng+shift) ) = g11(1:ng)*d2u(ie, 1:ng, 1) + g22(1:ng)*d2u(ie, 1:ng, 2) - 2.0_pr*g12(1:ng)*d_cross(ie, 1:ng, 2)
+        user_rhs( (shift+1):(ng+shift) ) = -user_rhs( (shift+1):(ng+shift) )/SQRT(g11(1:ng)**2 + g22(1:ng)**2 + 2.0_pr*g12(1:ng)**2) !+ P1(1:ng)**2 + P2(1:ng)**2)
+     END DO
+
+    !user_rhs(1:ng) = -(du(2, 1:ng, 1)*(g11(1:ng)*d2u(1, 1:ng, 1) + g22(1:ng)*d2u(1, 1:ng, 2) + 2.0_pr*g12(1:ng)*d_cross(1, 1:ng, 2)) - du(1, 1:ng, 2)*(g11(1:ng)*d2u(2, 1:ng, 1) + g22(1:ng)*d2u(2, 1:ng, 2) + 2.0_pr*g12(1:ng)*d_cross(2, 1:ng, 2)))/SQRT(g11(1:ng)**2 + g22(1:ng)**2 + 2.0_pr*g12(1:ng)**2)
+    
+    !user_rhs((ng+1):(2*ng)) = -(du(1, 1:ng, 1)*(g11(1:ng)*d2u(2, 1:ng, 1) + g22(1:ng)*d2u(2, 1:ng, 2) + 2.0_pr*g12(1:ng)*d_cross(2, 1:ng, 2)) - du(2, 1:ng, 1)*(g11(1:ng)*d2u(1, 1:ng, 1) + g22(1:ng)*d2u(1, 1:ng, 2) + 2.0_pr*g12(1:ng)*d_cross(1, 1:ng, 2)))/SQRT(g11(1:ng)**2 + g22(1:ng)**2 + 2.0_pr*g12(1:ng)**2)
+    
+    IF (MAXVAL(u_integrated(1:ng,1)) .GE. 7) THEN
+        PRINT *, 'Noooooooooooooooooooooooooooooooooooooooooooo'
+        STOP
+    END IF
+    
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u, u_prev_timestep_loc, meth)
@@ -649,7 +753,7 @@ FUNCTION line_herm_bottom_der (x, coord, dir)
     
 END FUNCTION line_herm_bottom_der
 
-FUNCTION two_and_three_top (x, y, coord, dir)
+FUNCTION two_and_three_top (x, y, coord, dir) ! x, y in (0, 1)
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: x, y
     INTEGER, INTENT(IN) :: coord, dir
@@ -661,9 +765,9 @@ FUNCTION two_and_three_top (x, y, coord, dir)
     IF (coord == 2 .AND. dir == 1) two_and_three_top = 8.0_pr*y**3.0_pr - 2.0_pr
     IF (coord == 2 .AND. dir == 2) two_and_three_top = 4.0_pr + 2.0_pr*x
     
-END FUNCTION two_and_three_top (x, y, coord, dir)
+END FUNCTION two_and_three_top
 
-FUNCTION two_and_three_bottom
+FUNCTION two_and_three_bottom (x, y, coord, dir) ! x, y in (0, 1)
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: x, y
     INTEGER, INTENT(IN) :: coord, dir
@@ -676,5 +780,25 @@ FUNCTION two_and_three_bottom
     IF (coord == 2 .AND. dir == 2) two_and_three_bottom = -3.0_pr*x + 1.0_pr
     
 END FUNCTION two_and_three_bottom
+
+FUNCTION theta_top (x, y, coord, dir)
+    REAL (pr), INTENT(IN) :: x, y
+    INTEGER, INTENT(IN) :: coord, dir
+    REAL (pr) :: theta_top    
+    
+    IF (coord == 1 .AND. dir == 1) theta_top = ATAN(1.0_pr/(12.0_pr*y**2))
+    IF (coord == 1 .AND. dir == 2) theta_top = ATAN(0.5_pr)
+    
+END FUNCTION theta_top
+
+FUNCTION theta_bottom (x, y, coord, dir)
+    REAL (pr), INTENT(IN) :: x, y
+    INTEGER, INTENT(IN) :: coord, dir
+    REAL (pr) :: theta_bottom    
+    
+    IF (coord == 1 .AND. dir == 1) theta_bottom = ATAN(0.5_pr/(1.0_pr + y))
+    IF (coord == 1 .AND. dir == 2) theta_bottom = ATAN(-1.0_pr)
+    
+END FUNCTION theta_bottom
 
 END MODULE user_case

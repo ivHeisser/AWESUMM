@@ -148,9 +148,9 @@ CONTAINS
 		    IF( ABS(face(jj)) == 1) THEN
 				Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) ! Dirichlet boundary condition on each face
 
-				IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
-					Lu(shift+iloc(1:nloc)) = du(ie,  iloc(1:nloc), jj) 
-				END IF
+				!IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
+				!	Lu(shift+iloc(1:nloc)) = du(ie,  iloc(1:nloc), jj) 
+				!END IF
 
 		    END IF
 		END DO
@@ -166,9 +166,9 @@ CONTAINS
                 !END IF
 		    
                 ! Neumann boundary conditions for Obtuse&Acute angles
-                IF (face(1) == -1 .AND. ie == 2) THEN
-                    Lu(iloc(1:nloc)) = u(iloc(1:nloc)) - 0.5_pr*( 1.0_pr - u(shift+iloc(1:nloc)) )
-                END IF
+                !IF (face(1) == -1 .AND. ie == 2) THEN
+                !    Lu(iloc(1:nloc)) = u(iloc(1:nloc)) - 0.5_pr*( 1.0_pr - u(shift+iloc(1:nloc)) )
+                !END IF
                 
                 ! Lines will be parallel to the wedge. Do not work!
                 !IF (ABS(face(1)) == 1 .AND. ie == 1) THEN
@@ -210,9 +210,9 @@ CONTAINS
 		    IF( ABS(face(jj)) == 1  ) THEN
 	            Lu_diag(shift+iloc(1:nloc)) = 1.0_pr ! Dirichlet boundary condition on each face
 
-				IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
-                                    Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc), jj) 
-				END IF
+				!IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
+                                !    Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc), jj) 
+				!END IF
 				
 		    END IF
 		END DO
@@ -258,9 +258,9 @@ CONTAINS
 		    IF( ABS(face(jj)) == 1  ) THEN
 	            rhs(shift+iloc(1:nloc)) = x(iloc(1:nloc), ie) ! Dirichlet boundary condition on each face
 	            
-				IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
-					rhs(shift+iloc(1:nloc)) = 0 
-				END IF
+				!IF (jj .NE. ie .AND. face(ie) == 0) THEN ! Neumann condition excluding corners
+				!	rhs(shift+iloc(1:nloc)) = 0 
+				!END IF
 
 		    END IF
 		END DO
@@ -276,24 +276,24 @@ CONTAINS
                 
                 ! Neumann type boundary condition for Obtuse&Acute angles
                 ! It is necessary to fix one point
-                IF (face(2) == -1 .AND. face(1) == -1 .AND. ie == 1) THEN
-                    rhs(shift+iloc(1:nloc)) = 0.0_pr
-                END IF
+                !IF (face(2) == -1 .AND. face(1) == -1 .AND. ie == 1) THEN
+                !    rhs(shift+iloc(1:nloc)) = 0.0_pr
+                !END IF
                 ! Condition for x on the left border
-                IF (face(1) == -1 .AND. ie == 1) THEN
-                    rhs(shift+iloc(1:nloc)) = 0.0_pr
-                END IF
+                !IF (face(1) == -1 .AND. ie == 1) THEN
+                !    rhs(shift+iloc(1:nloc)) = 0.0_pr
+                !END IF
 		
                 ! Dirichlet type boundary condition for Obtuse&Acute angles
                 ! Condition for x on the left border
-                !IF (face(1) == -1 .AND. ie == 1) THEN
-                !    rhs(shift+iloc(1:nloc)) = 0.5_pr*(1.0_pr - x(iloc(1:nloc), 2) )
-                !END IF
+                IF (face(1) == -1 .AND. ie == 1) THEN
+                    rhs(shift+iloc(1:nloc)) = 0.5_pr*(1.0_pr - x(iloc(1:nloc), 2) )
+                END IF
                 
                 ! Condition for x on the bottom border
-                !IF (face(2) == -1 .AND. ie == 1) THEN
-                !    rhs(shift+iloc(1:nloc)) = 0.5_pr+ 0.5_pr*x(iloc(1:nloc), 1)
-                !END IF
+                IF (face(2) == -1 .AND. ie == 1) THEN
+                    rhs(shift+iloc(1:nloc)) = 0.5_pr+ 0.5_pr*x(iloc(1:nloc), 1)
+                END IF
                 
              END IF
           END IF
@@ -385,7 +385,6 @@ CONTAINS
             END DO
         END DO
         
-    ! There is no IMEX here
     DO ie = 1, dim
         shift = ng*(ie-1)
 	DO je = 1, dim
@@ -879,5 +878,5 @@ FUNCTION form_curv_jacobian(x_phys, j_j, n_w) ! (j_j = j_wlt -- level), (n_w = n
     END IF
    
   END FUNCTION form_curv_jacobian
-
+  
 END MODULE user_case
