@@ -29,6 +29,7 @@ MODULE user_case
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
   REAL (pr) :: T_0    ! Temperature of the top wall + initial temperature
   REAL (pr) :: T_1    ! Temperature of the lower wall
+  REAL (pr) :: q_1    ! Heat flow of the lower wall
   INTEGER, PARAMETER :: Tdim = 1
 CONTAINS
 
@@ -134,10 +135,15 @@ CONTAINS
     IF(t_local == 0) t_zero = 1.0e-12_pr
 
     IF ( IC_restart_mode .EQ. 0 ) THEN
-       DO i =1, nlocal
-          u(i,n_var_temp) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
-               /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
-       END DO
+	u(:,1) = COS(pi/2_pr*x(:,1))*COS(2_pr*pi*x(:,2))
+       !DO i =1, nlocal
+!          u(i,n_var_temp) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
+!               /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
+	!IF (x(i,2).GE.1.0_pr.AND.(x(i,1).GE.0.3_pr.AND.x(i,1).LE.1.0_pr))   
+	!IF (x(i,2).GE.1.0_pr)   u(i,n_var_temp)=T_1
+	!IF (x(i,1).LE.0.0_pr)   u(i,n_var_temp)=T_1
+	!IF (x(i,1).GE.1.0_pr)   u(i,n_var_temp)=T_0
+	!END DO
     END IF
 
   END SUBROUTINE user_initial_conditions
@@ -163,7 +169,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
     INTEGER :: i, ie, ii, shift
-    !REAL (pr), DIMENSION (ne_nlocal,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -172,7 +178,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -192,6 +198,16 @@ CONTAINS
                 ELSE IF( face(Tdim) == 1  ) THEN                      ! Ymax face (entire face) 
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
 !!$                Lu(iloc(1:nloc),ie) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+		ELSE IF( face(2) == 1  ) THEN                      ! Ymax face (entire face) 
+		   !WHERE (x(iloc(1:nloc))>=0.3 & x(iloc(1:nloc))<=0.9)
+                   !IF (x(i,1).GE.0.3_pr.AND.x(i,1).LE.1.0_pr) 
+				   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+		   !ELSEWHERE		
+!!$                Lu(iloc(1:nloc),ie) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+		   !ENDWHERE
+		   
+		ELSE IF( face(2) == -1  ) THEN                      ! Ymax face (entire face) 
+		Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)      ! Neuman conditions
                 END IF
              END IF
           END IF
@@ -207,7 +223,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
 
     INTEGER :: i, ie, ii, shift
-    ! REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -216,7 +232,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -231,12 +247,21 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(Tdim) == -1 ) THEN                        ! Ymin face (entire face) 
+		   
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                !Dirichlet conditions
 !!$                Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
                 ELSE IF( face(Tdim) == 1  ) THEN                    ! Ymax face (entire face) 
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                !Dirichlet conditions
 !!$                Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
-                END IF
+		ELSE IF( face(2) == 1  ) THEN                    ! Ymax face (entire face) 
+		DO i=1,nloc		   
+           !        IF (x(i,2).GE.1.0_pr.AND.x(i,1).GE.0.3_pr.AND.x(i,1).LE.1.0_pr) 
+				   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                !Dirichlet conditions
+!!$                Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  ! Neuman conditions
+		END DO 
+		ELSE IF( face(2) == -1  ) THEN
+               	   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  ! Neuman conditions
+		END IF
              END IF
           END IF
        END DO
@@ -270,10 +295,17 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(Tdim) == -1  ) THEN                    ! Ymin face (entire face) 
-                   rhs(shift+iloc(1:nloc)) = T_1                 
-                ELSE IF( face(Tdim) == 1 ) THEN                ! Ymax face (entire face) 
-                   rhs(shift+iloc(1:nloc)) = T_0
+                IF( face(1) == -1  ) THEN                    ! Ymin face (entire face) 
+                   rhs(shift+iloc(1:nloc)) = COS(2_pr*pi*x(iloc(1:nloc),2))                 
+                ELSE IF( face(1) == 1 ) THEN                ! Ymax face (entire face) 
+                   rhs(shift+iloc(1:nloc)) = 0_pr
+				ELSE IF( face(2) == 1) THEN                ! Ymax face (entire face) 
+					DO i=1,nloc		
+					!IF (x(i,2).GE.1.0_pr.AND.x(i,1).GE.0.3_pr.AND.x(i,1).LE.1.0_pr) 
+					rhs(shift+iloc(1:nloc)) = COS(pi/2_pr*x(iloc(1:nloc), 1))
+					END DO  
+				ELSE IF( face(2) == -1) THEN                ! Ymax face (entire face) 
+				rhs(shift+iloc(1:nloc)) = -10.0_pr
                 END IF
              END IF
           END IF
@@ -479,7 +511,8 @@ CONTAINS
 
   call input_real ('T_1',T_1,'stop', &
        ' T_1: temperature at Xmin')
-
+   call input_real ('q_1',T_1,'stop', &
+       ' q_1: heat flow at Ymin')
   END SUBROUTINE user_read_input
 
 
