@@ -1,5 +1,5 @@
 ######################################################################################
-#
+# 
 ### LINUX intel compilers
 #
 ######################################################################################
@@ -38,7 +38,7 @@ FC	=	mpif90
 FC77	=	$(FC)
 CC      =	mpicc -mmacosx-version-min=10.6
 LINK    =	$(FC)
-LINKLIB	=	-lstdc++   #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
+LINKLIB	=	/usr/lib/libstdc++.6.0.9.dylib #or /usr/lib/libstdc++.so.6
 
 LOCAL_COMPILE_MODE=0
 

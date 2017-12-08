@@ -39,9 +39,9 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized without debugging -ipo0
-  FFLAGS   =	-O0 -ipo0 -fpp -DPTR_INTEGER8 -xW
-  F77FLAGS =	-O0 -ipo0 -fpp -xW
-  CCFLAG   =	-O0 -ipo0 -unroll3 -xW -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =	-O0 -fpp -DPTR_INTEGER8 
+  F77FLAGS =	-O0 -fpp 
+  CCFLAG   =	-O0  -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
   #optimize, debug, profile

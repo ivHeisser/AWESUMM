@@ -37,8 +37,8 @@ coord_max = 1.0, 1.0   		#  XMAX, YMAX, ZMAX, etc
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
 
-eps_init = 1.0000000e-6  	#  EPS used to adapt initial grid  
-eps_run = 1.0000000e-6  	#  EPS used in run  
+eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
+eps_run = 1.0000000e-3  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
@@ -52,7 +52,7 @@ j_mn_init = 3           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
 M_vector = 8,4  	#  Mx, etc
-periodic = 0,1		#  prd(:) (0/1) 0: non-periodic; 1: periodic
+periodic = 0,0		#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456      	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
@@ -67,7 +67,7 @@ IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
 BNDzone = F	  	#  BNDzone
-BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
+BCtype = 2             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 
 time_integration_method = 2 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
@@ -78,11 +78,11 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
 t_begin = 1.0000e-03    	#  tbeg  0.2500000e+00
-t_end = 1.0000e-01	#  tend  1.50000e+00
-dt = 5.0000000e-04	    #  dt
+t_end = 1.0000e-00	#  tend  1.50000e+00
+dt = 1.0000000e-04	    #  dt
 dtmax = 1.0000000e-00 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-08	#  dtwrite 1.0000000e-02 
 t_adapt = 1.e+10        # when t > t_adapt use an adaptive time step if possible
 	  		# NO time adaptation for RK and IMEX methods
 
@@ -139,7 +139,7 @@ wlog = T              	#  wlog
 
 #------------- case specific parameters
 
-nu  = 1.0          #  heat conduction coefficient
+nu  = 10.0          #  heat conduction coefficient
 T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
