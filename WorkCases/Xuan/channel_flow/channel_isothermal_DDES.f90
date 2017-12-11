@@ -910,7 +910,8 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xlocal
+    REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping 
 
     user_mapping(:,1:dim) = xlocal(:,1:dim)
 

@@ -91,7 +91,7 @@ CONTAINS
      
     END IF
 
-    IF ( ANY( prd(1:dim) .EQ. 1 ) ) THEN
+    IF (  ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
           DO i = 1, dim
              WRITE(Jij_str(i,j),'("J",I1,I1)') i,j
@@ -219,7 +219,6 @@ CONTAINS
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO imap = 1, dim
           DO i =1, nwlt
-             !transform_vector_to_comp(i,imap) = SUM(curvilinear_jacobian(1:dim,imap,i) * vector(i,1:dim) )
              transform_vector_to_comp(i,imap) = SUM(curvilinear_jacobian(imap,1:dim,i) * vector(i,1:dim) )
           END DO
        END DO
@@ -256,7 +255,8 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
    
@@ -381,7 +381,8 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
 
@@ -423,7 +424,8 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
 
@@ -463,7 +465,8 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim) :: xlocal, mapping_function
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
 

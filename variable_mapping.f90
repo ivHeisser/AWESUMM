@@ -321,11 +321,12 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
 
   ! Setup the mappings and allocate all AWCM adaptation/save arrays
   ! Checks are also performed
-  SUBROUTINE setup_mapping()
+  SUBROUTINE setup_mapping
     USE error_handling
     IMPLICIT NONE
     INTEGER :: i
- 
+    
+    
     IF ( indices_ready ) THEN
        CALL error('WARNING: AWCM variable mappings have already been setup, cannot do a second time') 
     ELSE
@@ -373,10 +374,11 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
 
        ! Run some checks
        CALL check_setup_pde
-    END IF 
+       
+    END IF
     ! Lock in the variables
     indices_ready = .TRUE.
-
+    
   END SUBROUTINE setup_mapping
 
   ! Helper function to check the size of the variable register array and re-allocate as necessary
@@ -450,7 +452,7 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     USE unused
     IMPLICIT NONE
 
-    n_var_time_levels = n_integrated !no longer in use, set up to the correct value for backward compatibility        
+!!$    n_var_time_levels = n_integrated !no longer in use, set up to the correct value for backward compatibility        
 
     ! Spatial Adaptive Epsilon
     IF (verb_level.GT.1) THEN
@@ -491,9 +493,11 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     USE pde
     USE user_case_db         ! n_var_db
     USE parallel             ! par_rank
+    USE debug_vars           ! ignore_warnings
     IMPLICIT NONE
     INTEGER chk_n_var_db, i, ii
-
+    
+    
     n_var_save = (n_var_req_restart .OR. n_var_save)
     DO i = 1, n_var
        n_var_interpolate(i,0)=n_var_interpolate(i,0) .OR. n_var_save(i)
@@ -515,13 +519,15 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
      DO i = 1,n_var_adapt_max
         IF( .NOT.(n_var_adapt(i,ii) .OR. n_var_interpolate(i,ii)) ) THEN
            n_var_interpolate(i,ii) = .TRUE.
-           PRINT *, '********************************************************************************'
-           IF(ii == 0) PRINT *, ' WARNING: non-optimal placement of the variable for initial condition.          '
-           IF(ii == 1) PRINT *, ' WARNING: non-optimal placement of the variable for time integration.           '
-           PRINT *, ' variable ', i, ' is not used for adaptation                       '
-           PRINT *, ' For optimal placemnt non-adaptive additional variables should be indexed       '
-           PRINT *, ' after ALL additional variables used for grid adaptation.                       '
-           PRINT *, '********************************************************************************'
+           IF ( (par_rank.EQ.0) .AND. .NOT. ignore_warnings ) THEN
+              PRINT *, '********************************************************************************'
+              IF(ii == 0) PRINT *, ' WARNING: non-optimal placement of the variable for initial condition.          '
+              IF(ii == 1) PRINT *, ' WARNING: non-optimal placement of the variable for time integration.           '
+              PRINT *, ' variable ', i, ' is not used for adaptation                       '
+              PRINT *, ' For optimal placemnt non-adaptive additional variables should be indexed       '
+              PRINT *, ' after ALL additional variables used for grid adaptation.                       '
+              PRINT *, '********************************************************************************'
+           END IF
         END IF
      END DO
     END DO
@@ -538,16 +544,18 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     END DO
 
     IF( chk_n_var_db > n_var_db ) THEN
-       PRINT *, ''
-       PRINT *, '*******************************************************************************'
-       PRINT *, ' ERROR: n_var_db  < COUNT( Union( n_var_adapt, n_var_interpolate))'
-       PRINT *, ' This is set  as a parameter in [user_case].PARAMS.f90 so that'
-       PRINT *, ' the u array in the db node can be statically allocated to the right length.'
-       PRINT *, ' Edit [user_case].PARAMS.f90 and make n_var_db >= ', chk_n_var_db
-       PRINT *, ' according to the values set for n_var_adapt, n_var_interpolate in the current'
-       PRINT *, ' case in user_setup_pde (). Exiting now...'
-       PRINT *, '*******************************************************************************'
-       PRINT *, ''
+       IF (par_rank.EQ.0) THEN
+          PRINT *, ''
+          PRINT *, '*******************************************************************************'
+          PRINT *, ' ERROR: n_var_db  < COUNT( Union( n_var_adapt, n_var_interpolate))'
+          PRINT *, ' This is set  as a parameter in [user_case].PARAMS.f90 so that'
+          PRINT *, ' the u array in the db node can be statically allocated to the right length.'
+          PRINT *, ' Edit [user_case].PARAMS.f90 and make n_var_db >= ', chk_n_var_db
+          PRINT *, ' according to the values set for n_var_adapt, n_var_interpolate in the current'
+          PRINT *, ' case in user_setup_pde (). Exiting now...'
+          PRINT *, '*******************************************************************************'
+          PRINT *, ''
+       END IF
        CALL parallel_finalize; STOP
     END IF
 
@@ -580,7 +588,7 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     ! total number of variables. But if this is not the case then memory is just being wasted'
     !
     IF( n_var < n_var_db ) THEN
-       IF ( par_rank.EQ.0 ) THEN
+       IF ( (par_rank.EQ.0) .AND. .NOT. ignore_warnings ) THEN
           PRINT *, ''
           PRINT *, '*******************************************************************************'
           PRINT *, 'WARNING: Possible ineficient use of memory, n_var < n_var_db'
@@ -634,8 +642,8 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     n_var_Epsilon  = 0      ! will get reset in alloc_variable_mappings 
     n_var_EpsilonEvol  = 0  ! will get reset in alloc_variable_mappings ERIC: ? 
 
-    ! unsure
-    n_var_time_levels = 0 
+!!$    ! unsure
+!!$    n_var_time_levels = 0 
 
     IF( ALLOCATED (n_var_adapt)       ) DEALLOCATE (n_var_adapt)
     IF( ALLOCATED (n_var_interpolate) ) DEALLOCATE (n_var_interpolate)

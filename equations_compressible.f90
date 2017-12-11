@@ -1940,6 +1940,7 @@ CONTAINS
         u(:,n_stress_avg(4)) =  ( 1.0_pr - relax_avg ) * u(:,n_stress_avg(4)) + ( relax_avg ) * u(:,n_mom(1))*u(:,n_mom(3))/u(:,n_den) 
         u(:,n_stress_avg(5)) =  ( 1.0_pr - relax_avg ) * u(:,n_stress_avg(5)) + ( relax_avg ) * u(:,n_mom(2))*u(:,n_mom(3))/u(:,n_den) 
         u(:,n_stress_avg(6)) =  ( 1.0_pr - relax_avg ) * u(:,n_stress_avg(6)) + ( relax_avg ) * u(:,n_mom(3))*u(:,n_mom(3))/u(:,n_den) 
+      END IF
 
       IF (saveReyAvgFlt ) THEN
         ! Density Reynolds Fluctuation mean square
@@ -1947,8 +1948,6 @@ CONTAINS
 
         ! Density Reynolds Fluctuation mean square
         u(:,n_eng_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_eng_flt_rms)**2 + ( relax_avg ) * (u(:,n_eng) - u(:,n_eng_avg))**2 )
-      END IF
-
       END IF
 
     END IF
