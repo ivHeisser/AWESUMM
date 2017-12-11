@@ -1507,8 +1507,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: a_total, rho_wav, rho_m, volume_total, vel_bulk
     REAL (pr), DIMENSION(2) :: tau_wall
     INTEGER,   DIMENSION(2) :: pts_total
-    REAL (pr), DIMENSION(nwlt,dim) :: v
-    REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
     INTEGER :: j_wall    !minimum j_level at the wall
 
     REAL (pr) ::  mom_inav, rho_inav
@@ -1517,9 +1515,6 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
-
-    REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
-    REAL (pr), DIMENSION(nwlt)               :: smod
 
     LOGICAL, SAVE :: header_flag = .TRUE.
 
@@ -1531,11 +1526,11 @@ END SUBROUTINE user_initial_conditions
     INTEGER, ALLOCATABLE, DIMENSION(:) :: n_var_extract
     CHARACTER (LEN=15), ALLOCATABLE, DIMENSION(:) :: var_string
 
-    IF (saveUtil) THEN
-      CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
-      u(:,n_util) = s_ij(:,1) 
-    END IF
-    IF (imask_obstacle) u(:,nmsk) = penal
+    !IF (saveUtil) THEN
+    !  CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
+    !  u(:,n_util) = s_ij(:,1) 
+    !END IF
+    !IF (imask_obstacle) u(:,nmsk) = penal
 
     IF(flag .EQ. 1) THEN
     !Wall averaging:
@@ -1550,20 +1545,8 @@ END SUBROUTINE user_initial_conditions
       IF(additional_lines_active) j_wall = j_additional_lines
     END IF
 
-    DO i = 1,dim
-       v(:,i) = u(:,n_mom(i))/u(:,n_den)
-    END DO
-    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
-    s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
-
     !IF(MOD(it,21)==0   ) THEN
     IF(.TRUE.   ) THEN
-       ! variable viscosity
-       IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-          temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
-          ! mu_in*(1.0_pr+sutherland_const)/(temp(:)+sutherland_const)*(temp(:))**(1.5_pr)
-          local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
-       END IF
        mom_inav        = 0.0_pr
        CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
        IF( par_rank == 0 ) PRINT *, 'delta_min = ', delta_min
@@ -1571,8 +1554,6 @@ END SUBROUTINE user_initial_conditions
        !Bulk averaged values
        rho_m        = SUM(u(:,n_den)*dA)
        volume_total = SUM(dA)
-       !vel_bulk     = SUM(SQRT(SUM( u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den)**2.0_pr)*dA)
-       !vel_bulk     =  SUM(u(:,n_mom(1))/u(:,n_den)*dA) 
        vel_bulk     =  SUM(u(:,n_mom(1))*dA) !bulk momemtum i.e. bulk mass flux
    
        !PRINT *, 'summing on proc', par_rank
@@ -1602,10 +1583,6 @@ END SUBROUTINE user_initial_conditions
        vel_bulk = vel_bulk/volume_total
 
  
-        !Temporal averaging
-       !wall
-       !Re_tau_hist(MOD(it,200)+1)     = Re_tau
-
        !inlet
        Re_inav_hist(MOD(it,200)+1)    = Re_inav
        !bulk
@@ -1627,20 +1604,10 @@ END SUBROUTINE user_initial_conditions
               CLOSE (430)
            END IF
        END IF
-       !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
-       !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
-       !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
-       !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
-       
-       !grav_coeff = grav_coeff + 0.01_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
 
        IF ( dynamic_gravity ) THEN
-          !grav_coeff = grav_coeff*(1.0_pr + (1.0 - mom_inav)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
-          !0.72 * Re_inav = Re_bulk for this case's geometry
           grav_coeff = grav_coeff*(1.0_pr + (0.72_pr - vel_bulk)*0.06_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
           grav_coeff = MIN(0.10_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
-          !grav_coeff = grav_coeff + (1.0 - vel_bulk)*0.001_pr  !Xuan - allow negative grav_coeff to reduce vel_bulk. Ideally resulting in vel_bulk = 1.0
-          !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,-0.02_pr)) !Xuan - limiting btw -.02 and .02
 
           grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
        END IF
@@ -1693,7 +1660,6 @@ END SUBROUTINE user_initial_conditions
          END IF
     END IF !.TRUE.
        Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
-       !Re_tau     = SUM(Re_tau_hist    )/200.0_pr
 
        IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
           CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
