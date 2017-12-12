@@ -30,7 +30,6 @@ MODULE compressible_mean_vars
   LOGICAL, PROTECTED :: saveReyAvgPrs = .FALSE.   ! Save Reynolds averaged pressure
   LOGICAL, PROTECTED :: saveReyAvgTmp = .FALSE.   ! Save Reynolds averaged temperature
   LOGICAL, PROTECTED :: saveReyStrRsv = .FALSE.   ! Save resolved Reynolds stresses
-
   LOGICAL, PROTECTED :: saveReyStrMdl = .FALSE.   ! Save modeled Reynolds stresses (used in SGS and URANS modules)
   LOGICAL, PROTECTED :: saveReyAvgRANS = .FALSE.  ! Save Reynolds averaged URANS variables (used in URANS modules)
 
@@ -52,11 +51,11 @@ CONTAINS
 
     call input_logical ('saveReyAvgInt',saveReyAvgInt,'stop',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
     call input_logical ('saveReyAvgFlt',saveReyAvgFlt,'stop',         'saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars')
-    call input_logical ('saveReyAvgFlt',saveReyAvgPrs,'stop',         'saveReyAvgPrs: if T adds and saves Reynolds averaged pressure                  ')
-    call input_logical ('saveReyAvgFlt',saveReyAvgTmp,'stop',         'saveReyAvgTmp: if T adds and saves Reynolds averaged temperature               ')
-    call input_logical ('saveReyAvgFlt',saveReyStrRsv,'stop',         'saveReyStrRsv: if T adds and saves resolved Reynolds stresses                  ')
-    call input_logical ('saveReyAvgFlt',saveReyStrMdl,'stop',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses                   ')
-    call input_logical ('saveReyAvgFlt',saveReyAvgRANS,'stop',       'saveReyAvgRANS: if T adds and saves Reynolds averaged URANS variables           ')
+    call input_logical ('saveReyAvgPrs',saveReyAvgPrs,'stop',         'saveReyAvgPrs: if T adds and saves Reynolds averaged pressure                  ')
+    call input_logical ('saveReyAvgTmp',saveReyAvgTmp,'stop',         'saveReyAvgTmp: if T adds and saves Reynolds averaged temperature               ')
+    call input_logical ('saveReyStrRsv',saveReyStrRsv,'stop',         'saveReyStrRsv: if T adds and saves resolved Reynolds stresses                  ')
+    call input_logical ('saveReyStrMdl',saveReyStrMdl,'stop',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses                   ')
+    call input_logical ('saveReyAvgRANS',saveReyAvgRANS,'stop',      'saveReyAvgRANS: if T adds and saves Reynolds averaged URANS variables           ')
 
     call input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging') 
     call input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging') 
