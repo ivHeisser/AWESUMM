@@ -48,6 +48,7 @@ MODULE user_case
   USE parallel
   USE hyperbolic_solver
   USE equations_compressible
+  USE compressible_mean_vars
   USE freundBC 
   USE URANS_compressible 
   USE VT                      ! Spatial Adaptive Epsilon
@@ -139,6 +140,8 @@ CONTAINS
 
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
+    ! Set up compressible mean variables
+    CALL compressible_setup_mean
 
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
@@ -157,6 +160,8 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+    ! Finalize setup of compressible mean variables
+    CALL compressible_finalize_setup_mean
     !CALL set_exact( get_index('Pressure'), (/.TRUE.,.TRUE./) )  ! Set pressure as an exact solution
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
@@ -1256,6 +1261,9 @@ END SUBROUTINE user_initial_conditions
         DO idim = 1,dim
           v_avg(:,idim) = u(:,n_mom_avg(idim))/u(:,n_den_avg)
         END DO
+      END IF
+
+      IF ( saveReyAvgRANS .AND. saveCfyPlus ) THEN
         v_avg(:,dim+1) = u(:,n_var_cf_avg)
       END IF
 
@@ -1343,6 +1351,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: dh_additional_lines
 
     CALL compressible_read_input()
+    CALL compressible_mean_read_input()
     CALL freund_read_input()  
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
@@ -1668,6 +1677,7 @@ END SUBROUTINE user_initial_conditions
     END IF !flag .EQ. 1
 
     CALL compressible_additional_vars( t_local, flag )
+    CALL compressible_cal_mean( t_local, flag )
     ! Reynolds-averaged variables
     IF ( sgsmodel > sgsmodel_max ) THEN 
        CALL URANS_compressible_additional_vars( t_local, flag )
@@ -1962,6 +1972,7 @@ END SUBROUTINE user_initial_conditions
 
     IF( .NOT. use_default ) THEN
        CALL compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
+       CALL compressible_mean_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        CALL curv_mesh_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        startup_init = .FALSE.
     END IF
