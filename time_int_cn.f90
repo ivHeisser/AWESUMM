@@ -11,16 +11,16 @@ MODULE time_int_cn_mod
 
 !!$  ! DEBUG
 !!$#define DEBUG_CN
-  
+
 CONTAINS
   !
-  ! Time advancement routines for crank-Nicholson time advancement method 
+  ! Time advancement routines for crank-Nicholson time advancement method
   !
 
-  !--************************************************************************ 
+  !--************************************************************************
   !--Begin Crank-Nicolson time step subroutines
   !--************************************************************************
-  SUBROUTINE time_adv_cn (u, p, nwlt_in, t_local)
+  SUBROUTINE time_adv_cn (u_, p, nwlt_in, t_local)
     USE share_kry
     USE precision
     USE util_vars
@@ -34,8 +34,8 @@ CONTAINS
 
     INTEGER,                         INTENT (IN)    :: nwlt_in
     REAL (pr),                       INTENT (INOUT) :: t_local
-    REAL (pr), DIMENSION (nwlt_in),     INTENT (INOUT) :: p   
-    REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (nwlt_in),     INTENT (INOUT) :: p
+    REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT (INOUT) :: u_
 
     INTEGER                         :: k
     REAL (pr)                       :: err
@@ -51,10 +51,10 @@ CONTAINS
     REAL (pr) :: err2(1:n_integrated),err3(1:n_integrated),err4(1:n_integrated)  !TEST
     INTEGER :: ierr !TEST
 
-    
+
 #ifdef DEBUG_CN
     PRINT *, 'time_adv_cn (), nwlt_in,t_local = ', nwlt_in, t_local
-    PRINT *,'MIN/MAX(u)=',MINVAL(u),MAXVAL(u)
+    PRINT *,'MIN/MAX(u_)=',MINVAL(u_),MAXVAL(u_)
     PRINT *,'MIN/MAX(p)=',MINVAL(p),MAXVAL(p)
 #endif
     !PAUSE
@@ -63,23 +63,23 @@ CONTAINS
     n = nwlt_in * n_integrated
     ne = n_integrated
     ng = nwlt_in
-    
+
     !--Allocate array for velocity at previous time step
-    IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep) 
+    IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
     ALLOCATE (u_prev_timestep(1:n))
     u_prev_timestep = 0.0_pr
-    
+
     err = 1e10_pr
     k = 1
     ! May need to do this for restart?? DG   IF (t-t_begin>=t_adapt .AND. .NOT. first_loop_after_restart ) THEN !--Adaptive time step
-    
+
     ! (though all global, synchronize in case of inexact comparison)
     tmpl = (t-t_begin>=t_adapt  )
     !CALL parallel_global_sum( LOGICALOR=tmpl )
     !it was scl_global related bug; no synchronization is required
 
     IF ( tmpl ) THEN !--Adaptive time step
-       
+
        IF (verb_level.GT.0.AND.par_rank.EQ.0) &
             PRINT *,'------------------------------Adaptive time step ----------------------------'
        DO WHILE (err>tol3)
@@ -90,33 +90,33 @@ CONTAINS
              IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
              IF(.NOT. stationary_obstacle) &
                 penal(:) = user_chi(nwlt_in,t_local + dt) !reset for different position due time step change
-             CALL time_step_cn (u, u_big, du, p_b, u_force, nwlt_in) 
+             CALL time_step_cn (u_, u_big, du, p_b, u_force, nwlt_in)
              dt = dt/2.0_pr ! set dt to 1/2 time step
           ELSE
              dt = dt/2.0_pr !decreases time step by two
              IF(.NOT. stationary_obstacle) THEN
                 penal(:) = user_chi(nwlt_in,t_local + dt) !reset for different position due time step change
-                CALL time_step_cn (u, u_big, du, p_b, u_force, nwlt_in)
+                CALL time_step_cn (u_, u_big, du, p_b, u_force, nwlt_in)
              ELSE
                 u_big = u_small_1
              END IF
              dt = dt/2.0_pr ! set dt to 1/2 time step
           END IF
-          
+
           !--Calculate solution with time step dt
           !p = p_b
           p = 0.5_pr*(p+p_b)
-          
+
           IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
-          CALL time_step_cn (u, u_small_1, du, p, u_force, nwlt_in)
+          CALL time_step_cn (u_, u_small_1, du, p, u_force, nwlt_in)
           p_b = p
 
           !--Calculate another time step dt
           IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'-- Calculate another time step dt -- '
           CALL time_step_cn (u_small_1, u_small_2, du, p, u_force, nwlt_in)
-          
+
           dt = 2.0_pr * dt ! set dt to full time step
-          
+
           !--Calculate error
           IF (imask_obstacle) THEN
              !           err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA*(1.0_pr-penal)))/2.0_pr !--L2 error
@@ -129,20 +129,20 @@ CONTAINS
           ELSE
              !original  err = SQRT(SUM(SUM((u_big-u_small_2)**2,2)*dA))/(SUM(dA)*6.0_pr) !--L2 error
              !err = SQRT(SUM(SUM((u_big-u_small_2/MAX(ABS(u_big),tol3))**2,2)*dA))/(SUM(dA)*6.0_pr) !--L2 error
-             
+
              DO ierr =1,n_integrated
                 err4(ierr) = MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2.0_pr*dA))
 !!$                err3(ierr) = &
-!!$                     SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA)/MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2*dA))) !--L2 error 
+!!$                     SQRT(SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA)/MAX(SUM(dA)*scl_global(ierr)**2,SUM(u_small_2(:,ierr)**2*dA))) !--L2 error
                 tmp1 = SUM( (u_big(:,ierr)-u_small_2(:,ierr))**2*dA )
                 tmp2 = SUM(u_small_2(:,ierr)**2*dA)
                 tmp3 = SUM(dA)
                 CALL parallel_global_sum( REAL=tmp1 )
                 CALL parallel_global_sum( REAL=tmp2 )
                 CALL parallel_global_sum( REAL=tmp3 )
-                
-                err3(ierr) = SQRT( tmp1 / MAX(tmp3*scl_global(ierr)**2,tmp2) ) !--L2 error 
-                
+
+                err3(ierr) = SQRT( tmp1 / MAX(tmp3*scl_global(ierr)**2,tmp2) ) !--L2 error
+
                 IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'Relative error ', ierr ,  err3(ierr),  err4(ierr)
              END DO
              err = MAXVAL( err3 )
@@ -154,9 +154,9 @@ CONTAINS
           k = k+1
        END DO
        IF (imask_obstacle) THEN
-          u = (2.0_pr**2*u_small_2-u_big)/(2.0_pr**2-1.0_pr) !--Richardson extrapolation (assume local second-order)
+          u_ = (2.0_pr**2*u_small_2-u_big)/(2.0_pr**2-1.0_pr) !--Richardson extrapolation (assume local second-order)
        ELSE
-          u = (2.0_pr**3*u_small_2-u_big)/(2.0_pr**3-1.0_pr) !--Richardson extrapolation (assume local third-order)
+          u_ = (2.0_pr**3*u_small_2-u_big)/(2.0_pr**3-1.0_pr) !--Richardson extrapolation (assume local third-order)
        END IF
        t_local = t_local + dt
        IF(err<tol3/2.0_pr) THEN
@@ -169,15 +169,15 @@ CONTAINS
        IF (verb_level.GT.0.AND.par_rank.EQ.0) &
             PRINT *,'---------------------------Non-adaptive time step ----------------------------'
        du = 0.0_pr
-       CALL time_step_cn (u, u, du, p, u_force, nwlt_in)
+       CALL time_step_cn (u_, u_, du, p, u_force, nwlt_in)
        t_local = t_local + dt
     END IF
-    
+
 #ifdef DEBUG_CN
     PRINT *, 'dt=',dt
 #endif
-    DO k=1,n_var        
-       n_var_index(k) = k        
+    DO k=1,n_var
+       n_var_index(k) = k
     END DO
 
   END SUBROUTINE time_adv_cn
@@ -205,7 +205,7 @@ CONTAINS
     INTEGER, PARAMETER              :: meth=1
     REAL(pr) :: tmp1
     LOGICAL :: set_boundaries
-    
+
     clip = 0
     !--Save old velocity in shared variable
     DO ie = 1, ne
@@ -226,14 +226,14 @@ CONTAINS
     IF( set_boundaries ) THEN
        IF(diagnostics_elliptic) WRITE(*,'("Before user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)")')
        CALL user_algebraic_BC_rhs (rhs_local, ne, ng, j_lev)
-       
+
        IF(diagnostics_elliptic) &
             WRITE(*,'("Before user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) ")')
        rhs_BC_local = 0.0_pr
-       CALL user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth) 
-       
-       rhs_local = rhs_local - rhs_BC_local 
-!!$     WHERE ( rhs_BC_local /= 0.0_pr ) rhs_local = rhs_local - rhs_BC_local 
+       CALL user_algebraic_BC (rhs_BC_local, u_in, nwlt_in, n_integrated, j_lev, meth)
+
+       rhs_local = rhs_local - rhs_BC_local
+!!$     WHERE ( rhs_BC_local /= 0.0_pr ) rhs_local = rhs_local - rhs_BC_local
     END IF
 
     IF(diagnostics_elliptic) THEN
@@ -243,10 +243,10 @@ CONTAINS
           PRINT *, 'time_step_cn ie  MINMAX u_out ', ie, MINVAL( u_in(:,ie) + du(:,ie) ), MAXVAL( u_in(:,ie) + du(:,ie) )
        END DO
     END IF
-    
+
     CALL BiCGSTAB (j_lev, nwlt_in, n_integrated, 1000, meth, clip, tol1, du, &
 	 rhs_local, Lcn, Lcn_diag, SCL=scl_global(1:n_integrated) )
-    
+
     IF(diagnostics_elliptic) THEN
        PRINT *, 'AFTER BiCGSTAB'
        DO ie = 1, ne
