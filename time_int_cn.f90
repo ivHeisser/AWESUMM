@@ -20,7 +20,7 @@ CONTAINS
   !--************************************************************************
   !--Begin Crank-Nicolson time step subroutines
   !--************************************************************************
-  SUBROUTINE time_adv_cn (u_, p, nwlt_in, t_local)
+  SUBROUTINE time_adv_cn (u_local, p, nwlt_in, t_local)
     USE share_kry
     USE precision
     USE util_vars
@@ -35,7 +35,7 @@ CONTAINS
     INTEGER,                         INTENT (IN)    :: nwlt_in
     REAL (pr),                       INTENT (INOUT) :: t_local
     REAL (pr), DIMENSION (nwlt_in),     INTENT (INOUT) :: p
-    REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT (INOUT) :: u_
+    REAL (pr), DIMENSION (nwlt_in,n_integrated), INTENT (INOUT) :: u_local
 
     INTEGER                         :: k
     REAL (pr)                       :: err
@@ -54,7 +54,7 @@ CONTAINS
 
 #ifdef DEBUG_CN
     PRINT *, 'time_adv_cn (), nwlt_in,t_local = ', nwlt_in, t_local
-    PRINT *,'MIN/MAX(u_)=',MINVAL(u_),MAXVAL(u_)
+    PRINT *,'MIN/MAX(u_local)=',MINVAL(u_local),MAXVAL(u_local)
     PRINT *,'MIN/MAX(p)=',MINVAL(p),MAXVAL(p)
 #endif
     !PAUSE
@@ -90,13 +90,13 @@ CONTAINS
              IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
              IF(.NOT. stationary_obstacle) &
                 penal(:) = user_chi(nwlt_in,t_local + dt) !reset for different position due time step change
-             CALL time_step_cn (u_, u_big, du, p_b, u_force, nwlt_in)
+             CALL time_step_cn (u_local, u_big, du, p_b, u_force, nwlt_in)
              dt = dt/2.0_pr ! set dt to 1/2 time step
           ELSE
              dt = dt/2.0_pr !decreases time step by two
              IF(.NOT. stationary_obstacle) THEN
                 penal(:) = user_chi(nwlt_in,t_local + dt) !reset for different position due time step change
-                CALL time_step_cn (u_, u_big, du, p_b, u_force, nwlt_in)
+                CALL time_step_cn (u_local, u_big, du, p_b, u_force, nwlt_in)
              ELSE
                 u_big = u_small_1
              END IF
@@ -108,7 +108,7 @@ CONTAINS
           p = 0.5_pr*(p+p_b)
 
           IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'-- Calculate solution with time step dt -- '
-          CALL time_step_cn (u_, u_small_1, du, p, u_force, nwlt_in)
+          CALL time_step_cn (u_local, u_small_1, du, p, u_force, nwlt_in)
           p_b = p
 
           !--Calculate another time step dt
@@ -154,9 +154,9 @@ CONTAINS
           k = k+1
        END DO
        IF (imask_obstacle) THEN
-          u_ = (2.0_pr**2*u_small_2-u_big)/(2.0_pr**2-1.0_pr) !--Richardson extrapolation (assume local second-order)
+          u_local = (2.0_pr**2*u_small_2-u_big)/(2.0_pr**2-1.0_pr) !--Richardson extrapolation (assume local second-order)
        ELSE
-          u_ = (2.0_pr**3*u_small_2-u_big)/(2.0_pr**3-1.0_pr) !--Richardson extrapolation (assume local third-order)
+          u_local = (2.0_pr**3*u_small_2-u_big)/(2.0_pr**3-1.0_pr) !--Richardson extrapolation (assume local third-order)
        END IF
        t_local = t_local + dt
        IF(err<tol3/2.0_pr) THEN
@@ -169,7 +169,7 @@ CONTAINS
        IF (verb_level.GT.0.AND.par_rank.EQ.0) &
             PRINT *,'---------------------------Non-adaptive time step ----------------------------'
        du = 0.0_pr
-       CALL time_step_cn (u_, u_, du, p, u_force, nwlt_in)
+       CALL time_step_cn (u_local, u_local, du, p, u_force, nwlt_in)
        t_local = t_local + dt
     END IF
 
