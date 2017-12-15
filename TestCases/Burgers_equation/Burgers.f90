@@ -260,11 +260,11 @@ CONTAINS
   END FUNCTION user_rhs
 
   ! find Jacobian of Right Hand Side of the problem
-  FUNCTION user_Drhs (u, u_prev_timestep_loc, meth)
+  FUNCTION user_Drhs (up, u_prev_timestep_loc, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
-    REAL (pr), DIMENSION (ng,ne) :: u, u_prev_timestep_loc
+    REAL (pr), DIMENSION (ng,ne) :: up, u_prev_timestep_loc
     REAL (pr), DIMENSION (n) :: user_Drhs
     REAL (pr), DIMENSION (ng,ne) :: f
  
@@ -275,7 +275,7 @@ CONTAINS
     !Find batter way to do this!! du_dummy with no storage..
     user_Drhs=0.0_pr
     IF (IMEXswitch .LE. 0) THEN
-    f(:,1)=u(:,1)*u_prev_timestep_loc(:,1)
+    f(:,1)=up(:,1)*u_prev_timestep_loc(:,1)
     CALL c_diff_fast(f(:,1), du(1,:,:), d2u(1,:,:), j_lev, ng, 1, 10, 1, 1, 1)
        DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
@@ -285,7 +285,7 @@ CONTAINS
     END IF
     IF (IMEXswitch .GE. 0) THEN
 
-       CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne , 1, ne )
+       CALL c_diff_fast(up, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne , 1, ne )
 
        DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
