@@ -2511,7 +2511,7 @@ END SUBROUTINE user_initial_conditions
       END IF
     END IF
 
-    !Prescribing freund_damping_target fields
+    !Prescribing freund_damping_target_varying fields
     IF (use_freund_damping) THEN
       IF (header_flag) THEN
         IF (prd(1) .EQ. 0) THEN
@@ -2583,32 +2583,32 @@ END SUBROUTINE user_initial_conditions
         CALL error('Dimension is invalid. It should be either 2D or 3D')
       END IF
 
-      IF( ALLOCATED(freund_damping_target) ) DEALLOCATE( freund_damping_target )
-      ALLOCATE( freund_damping_target(nwlt,1:2,1:dim,1:n_integrated) )
-      freund_damping_target = 0.0_pr 
+      IF( ALLOCATED(freund_damping_target_varying) ) DEALLOCATE( freund_damping_target_varying )
+      ALLOCATE( freund_damping_target_varying(nwlt,1:2,1:dim,1:n_integrated) )
+      freund_damping_target_varying = 0.0_pr 
 
       !inflow target fields
-      freund_damping_target(1:nwlt,1,1,n_den)    = 1.0_pr 
-      freund_damping_target(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
-      freund_damping_target(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target(1:nwlt,1,1,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target(1:nwlt,1,1,n_den) &
+      freund_damping_target_varying(1:nwlt,1,1,n_den)    = 1.0_pr 
+      freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
+      freund_damping_target_varying(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
                                                   + cv_in(Nspec) * F_compress * Pin / R_in(Nspec)
       !outflow target fields
-      !freund_damping_target(1:nwlt,2,1,n_den)    = 1.0_pr 
-      !freund_damping_target(1:nwlt,2,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
-      freund_damping_target(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+      !freund_damping_target_varying(1:nwlt,2,1,n_den)    = 1.0_pr 
+      !freund_damping_target_varying(1:nwlt,2,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
+      freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                   + cv_in(Nspec) * F_compress * Pout / R_in(Nspec)
       !top wall target fields
-      freund_damping_target(1:nwlt,2,2,n_den)    = 1.0_pr 
+      freund_damping_target_varying(1:nwlt,2,2,n_den)    = 1.0_pr 
 
       ! URANS variables
       !IF ( sgsmodel > sgsmodel_max ) THEN
       !IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
-      !  freund_damping_target(1:2,1:dim,n_var_K) = Ksgs_init
-      !  freund_damping_target(1:2,1:dim,n_var_W) = Kdiss_init
+      !  freund_damping_target_varying(1:2,1:dim,n_var_K) = Ksgs_init
+      !  freund_damping_target_varying(1:2,1:dim,n_var_W) = Kdiss_init
       !ELSEIF ( sgsmodel == compressible_SA ) THEN
       IF ( sgsmodel == compressible_SA ) THEN
-        freund_damping_target(1:nwlt,1,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
-        !freund_damping_target(1:nwlt,2,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
+        freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
+        !freund_damping_target_varying(1:nwlt,2,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
       END IF
 
     END IF
