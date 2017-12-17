@@ -1450,7 +1450,7 @@ END SUBROUTINE user_initial_conditions
 
     IF (dim .EQ. 3 .AND. additional_lines_active ) THEN
       curv_id = 0
-      call input_integer ('curv_id',curv_id,'default',' curve id for data extraction during post-process. 1 - over the wall; 2 - in the wake along the central line; 3 - lateral wake profile x/D=3; 4 - lateral wake profile x/D=6')
+      call input_integer ('curv_id',curv_id,'default',' curve id for data extraction during post-process. 1 - over the wall; no other options so far')
  
       IF (curv_id .EQ. 1)THEN
         n_additional_lines = mxyz(1)*2**(j_additional_lines-1)

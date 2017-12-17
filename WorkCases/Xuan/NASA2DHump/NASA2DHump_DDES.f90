@@ -1678,15 +1678,94 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: j_mn_
     INTEGER, INTENT (IN) :: startup_flag
 
-    REAL (pr), DIMENSION (1:nwlt, dim)           :: v
-    REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: s_ij
-    REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p, rad
-    REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
-    REAL (pr), DIMENSION(1:dim) :: force 
+    !REAL (pr), DIMENSION (1:nwlt, dim)           :: v
+    !REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: s_ij
+    !REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p, rad
+    !REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
+    !REAL (pr), DIMENSION(1:dim) :: force 
     
-    INTEGER :: i,idim
+    INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, ny_plane
+    INTEGER :: j_line_loc, proc, inwlt(1)
 
-    REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm 
+    REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys
+
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: profiles
+    CHARACTER (LEN=4) :: it_string
+    CHARACTER (LEN=2) :: i_line_string
+
+    LOGICAL :: test_forcewrite
+
+    ! 2D case with no need of span-wise average
+    IF( dim .EQ. 2 .AND. additional_lines_active ) THEN
+
+      j_line_loc = MIN(j_additional_lines,j_lev)
+      step = MAX(1,2**(j_lev-j_line_loc))
+
+      ny_plane = nxyz(2)/step+1-prd(2)
+      IF (ALLOCATED(profiles)) DEALLOCATE(profiles)
+      ALLOCATE(profiles(ny_plane,n_var))
+
+      !
+      !check control file <run name>.forcewrite in working directory,
+      !
+      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+
+        DO i_line = 1, n_additional_lines
+
+          profiles = 0.0_pr
+          !---------- go through all points on the line for  j <= j_line ------------------
+          DO idim = 1, dim
+            ixyz_line(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_lines(idim,i_line)), DIM = 1  ) - 1 )*step
+          END DO
+
+          jj = 0
+          ixyz(1:dim) = ixyz_line(1:dim)
+          DO j=0,nxyz(2)-prd(2),STEP
+            jj = jj + 1
+            ixyz(2) = j
+
+            CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+            IF (proc.EQ.par_rank) THEN
+              CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+              DO ie = 1, n_var
+                profiles(jj,ie) = u(inwlt(1),ie)
+              END DO
+
+            END IF
+            CALL parallel_vector_sum( REAL=profiles(jj,1:n_var), LENGTH=n_var)
+          END DO
+
+          !
+          ! save profiles for i_line
+          !
+          IF (par_rank .EQ. 0) THEN
+            WRITE(it_string,'(I4.4)') iwrite
+            WRITE(i_line_string,'(I2.2)') i_line
+
+            OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_'//i_line_string//'.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
+            DO i = 1,n_var-1
+               WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='NO') u_variable_names(i) 
+            END DO
+            WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='YES') u_variable_names(n_var)
+
+            DO i = 1,ny_plane
+              DO j = 1,n_var-1
+                 WRITE( UNIT=431, ADVANCE='NO', FMT='(2X, E20.12)') profiles(i,j) 
+              END DO
+              WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') profiles(i,n_var)
+            END DO
+
+            CLOSE(UNIT=431, STATUS= 'KEEP')
+          END IF !par_rank .EQ. 0
+
+        END DO !i_line
+
+      END IF ! t >= twrite
+
+    END IF !dim .EQ. 2 .AND. additional_lines_active
 
 
   END SUBROUTINE user_stats
@@ -1887,7 +1966,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER,   DIMENSION(2) :: pts_total
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
-    INTEGER :: j_wall    !minimum j_level at the wall
 
     REAL (pr) ::  mom_inav, rho_inav
     REAL (pr), DIMENSION(dim)   :: mom_inav_vec
@@ -1935,13 +2013,6 @@ END SUBROUTINE user_initial_conditions
     CALL cpu_time(tmp1)
     IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
-    j_wall = j_mn
-    IF( dim .EQ. 3) THEN
-      IF(additional_planes_active) j_wall = j_additional_planes
-    ELSEIF( dim .EQ. 2) THEN
-      IF(additional_lines_active) j_wall = j_additional_lines
-    END IF
-
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
     END DO
@@ -1974,20 +2045,20 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_global_sum(REAL    = vel_bulk                   )   
 
 
-       !Inlet bulk mass flow rate
-       IF( dim .EQ. 2 .AND. additional_lines_active) THEN
-         CALL integrate_additional_line( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
-         mom_inav       = mom_inav_vec(1)/(height - 0.0_pr)
-         CALL integrate_additional_line( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
-         rho_inav       = rho_inav_vec(1)/(height - 0.0_pr)
-       ELSE IF (dim .EQ. 3 .AND. additional_planes_active) THEN
-         CALL integrate_additional_plane( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
-         mom_inav       = mom_inav_vec(1)/(height - 0.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
-         CALL integrate_additional_plane( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
-         rho_inav       = rho_inav_vec(1)/(height - 0.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
-       END IF
+       !!$!Inlet bulk mass flow rate
+       !IF( dim .EQ. 2 .AND. additional_lines_active) THEN
+       !  CALL integrate_additional_line( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
+       !  mom_inav       = mom_inav_vec(1)/(height - 0.0_pr)
+       !  CALL integrate_additional_line( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
+       !  rho_inav       = rho_inav_vec(1)/(height - 0.0_pr)
+       !ELSE IF (dim .EQ. 3 .AND. additional_planes_active) THEN
+       !  CALL integrate_additional_plane( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
+       !  mom_inav       = mom_inav_vec(1)/(height - 0.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
+       !  CALL integrate_additional_plane( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
+       !  rho_inav       = rho_inav_vec(1)/(height - 0.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
+       !END IF
 
-       Re_inav        = Re * mom_inav
+       !Re_inav        = Re * mom_inav
 
        !Bulk Averaging
        rho_m    = rho_m/volume_total
@@ -1999,24 +2070,30 @@ END SUBROUTINE user_initial_conditions
        !Re_tau_hist(MOD(it,200)+1)     = Re_tau
 
        !inlet
-       Re_inav_hist(MOD(it,200)+1)    = Re_inav
+       !Re_inav_hist(MOD(it,200)+1)    = Re_inav
        !bulk
        Re_bulk_hist(MOD(it,200)+1)    = vel_bulk*Re 
        Re_bulk                        = vel_bulk*Re 
-       !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
-       !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
-       !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
-       !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
-       
-       !grav_coeff = grav_coeff + 0.01_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
+
+       !
+       !check control file <run name>.forcewrite in working directory,
+       !
+       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+       IF (t  >= twrite .OR. test_forcewrite ) THEN
+           !
+           ! save Time-Varying grav_coeff
+           !
+           IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
+              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
+              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
+              CLOSE (430)
+           END IF
+       END IF
 
        IF ( dynamic_gravity ) THEN
-          !grav_coeff = grav_coeff*(1.0_pr + (1.0 - mom_inav)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
-          !0.72 * Re_inav = Re_bulk for this case's geometry
           grav_coeff = grav_coeff*(1.0_pr + (0.72_pr - vel_bulk)*0.06_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
           grav_coeff = MIN(0.10_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
-          !grav_coeff = grav_coeff + (1.0 - vel_bulk)*0.001_pr  !Xuan - allow negative grav_coeff to reduce vel_bulk. Ideally resulting in vel_bulk = 1.0
-          !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,-0.02_pr)) !Xuan - limiting btw -.02 and .02
 
           grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
        END IF
@@ -2054,37 +2131,19 @@ END SUBROUTINE user_initial_conditions
              PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
              PRINT *, 'Bulk mass flux', vel_bulk,                   'RHO_M          ', rho_m
              PRINT *, 'Re_m          ', Re_bulk,                    'Re_m (t avg)   ', SUM(Re_bulk_hist)/200.0_pr 
-             IF (additional_lines_active .OR. additional_planes_active) THEN
-               PRINT *, 'Re_inav       ', Re_inav,                    'Re_inav (t avg)', SUM(Re_inav_hist)/200.0_pr
-               !PRINT *, 'Bulk mass flux', mom_inav,                  'Bulk inlet rho', rho_inav
-             END IF
+             !IF (additional_lines_active .OR. additional_planes_active) THEN
+             !  PRINT *, 'Re_inav       ', Re_inav,                    'Re_inav (t avg)', SUM(Re_inav_hist)/200.0_pr
+             !  !PRINT *, 'Bulk mass flux', mom_inav,                  'Bulk inlet rho', rho_inav
+             !END IF
              IF (GRAV .AND. dynamic_gravity) THEN
                PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
              ELSE IF (GRAV .AND. .NOT. dynamic_gravity) THEN
                PRINT '(A, E15.7)',           ' Grav_coeff    ', grav_coeff
              END IF
              PRINT *,'**********************************************************'
-            
-             IF (additional_lines_active .OR. additional_planes_active) THEN
-               IF(header_flag) THEN
-                  OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_inlet.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
-                  WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
-                  !  '%t      Re_bulk             Re_tau           vel_bulk'
-                     'VARIABLES = "t", "Re_inav", "mom_inav", "grav_coeff"'
-                  WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
-                     'ZONE T = "'//TRIM(file_gen)//'"'
-                  WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
-                     'DT = (DOUBLE DOUBLE DOUBLE DOUBLE)'
-                  header_flag = .FALSE.
-               END IF 
-
-               OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_inlet.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
-               WRITE(431,'(4(E20.12))') t, Re_inav, mom_inav, grav_coeff
-             END IF
          END IF
     END IF
        Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
-       !Re_tau     = SUM(Re_tau_hist    )/200.0_pr
 
        IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
           CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
@@ -2127,15 +2186,6 @@ END SUBROUTINE user_initial_conditions
 
     IF(flag .EQ. 1) THEN
        IF (t  >= twrite .OR. test_forcewrite ) THEN
-           !
-           ! save Time-Varying grav_coeff
-           !
-           IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
-              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
-              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
-              CLOSE (430)
-           END IF
-                
            !
            ! save friction coefficient Cf
            !
