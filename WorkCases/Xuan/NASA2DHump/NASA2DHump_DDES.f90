@@ -1576,7 +1576,6 @@ END SUBROUTINE user_initial_conditions
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
     END IF
 
-    !correct the velocity components as no-penetration velocity
     IF (dim .GE. 2) THEN
      !Imposing adiabatic boundary condition at the bottom wall
      IF (adiabaticBtm) THEN
@@ -1615,6 +1614,7 @@ END SUBROUTINE user_initial_conditions
 
      END IF !adiabaticBtm
 
+     !correct the velocity components as no-penetration velocity
      IF(inviscidTop) THEN
 
        IF (header_flag_top) THEN
