@@ -56,6 +56,7 @@ MODULE user_case
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
   USE error_handling 
+  USE geometry_helper
 
 
   !
@@ -120,7 +121,7 @@ MODULE user_case
 
   LOGICAL :: init_rans
 
-  INTEGER :: curv_id ! curve id for data extraction during post-process. 1 - over the wall; 2 - in the wake along the central line; 3 - lateral wake profile x/D=3; 4 - lateral wake profile x/D=6.
+  INTEGER :: curv_id ! curve id for data extraction during post-process. 1 - over the wall; no other options so far.
 
 CONTAINS
 
@@ -602,11 +603,10 @@ END SUBROUTINE user_initial_conditions
   ! xO
   ! y0
   !--******************************** 
-  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth, tlocal)
+  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
-    REAL (pr), OPTIONAL, INTENT(IN) :: tlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
@@ -1099,17 +1099,11 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth = HIGH_ORDER
     INTEGER :: meth0
 
-    IF (bias_upwind_conv_derivs) THEN
-       meth0 = meth - 1 
-       CALL compressible_rhs ( user_rhs, u_integrated, meth0) 
-       !
-       ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
-       !
-       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth0 )
-    ELSE
-       CALL compressible_rhs ( user_rhs, u_integrated, meth) 
-       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
-    END IF
+    !
+    ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
+    !
+    CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
 
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
@@ -1132,17 +1126,11 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     INTEGER :: meth0
 
-    IF (bias_upwind_conv_derivs) THEN 
-       meth0 = meth - 1 
-       CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth0 ) 
-       !
-       ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
-       !
-       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth0 )
-    ELSE
-       CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
-       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
-    END IF
+    !
+    ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
+    !
+    CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -1169,17 +1157,11 @@ END SUBROUTINE user_initial_conditions
        u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
     END DO
 
-    IF (bias_upwind_conv_derivs) THEN
-       meth0 = meth - 1 
-       CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth0 )
-       !
-       ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
-       !
-       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth0 )
-    ELSE
-       CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
-       IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
-    END IF
+    !
+    ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
+    !
+    CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
+    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
 
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
@@ -1449,7 +1431,7 @@ END SUBROUTINE user_initial_conditions
      !IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
      IF (.NOT. ALLOCATED(Lxyz)) ALLOCATE(Lxyz(1:dim))
 
-     pi=4.0_pr*ATAN(1.0_pr)
+     !pi=4.0_pr*ATAN(1.0_pr) !already defined in share_consts
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
      IF (transform_dir(1) .EQ. 1) THEN
@@ -1459,7 +1441,7 @@ END SUBROUTINE user_initial_conditions
 
     IF (dim .EQ. 3 .AND. additional_lines_active ) THEN
       curv_id = 0
-      call input_integer ('curv_id',curv_id,'default',' curve id for data extraction during post-process. 1 - over the wall; 2 - in the wake along the central line; 3 - lateral wake profile x/D=3; 4 - lateral wake profile x/D=6')
+      call input_integer ('curv_id',curv_id,'default',' curve id for data extraction during post-process. 1 - over the wall; no other options so far')
  
       IF (curv_id .EQ. 1)THEN
         n_additional_lines = mxyz(1)*2**(j_additional_lines-1)
