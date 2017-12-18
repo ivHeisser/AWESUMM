@@ -119,7 +119,7 @@ MODULE user_case
 
   LOGICAL :: init_rans
 
-  INTEGER :: curv_id ! curve id for data extraction during post-process. 1 - over the wall; 2 - in the wake along the central line; 3 - lateral wake profile x/D=3; 4 - lateral wake profile x/D=6.
+  INTEGER :: curv_id ! curve id for data extraction during post-process. 1 - over the wall; no other options so far.
 
 CONTAINS
 
@@ -597,11 +597,10 @@ END SUBROUTINE user_initial_conditions
   ! xO
   ! y0
   !--******************************** 
-  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth, tlocal)
+  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
-    REAL (pr), OPTIONAL, INTENT(IN) :: tlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
