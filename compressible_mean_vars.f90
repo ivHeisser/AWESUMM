@@ -153,7 +153,7 @@ CONTAINS
 
         ! Density FLT root mean square
         tmp_adapt = (adaptden_flt .GT. 0) 
-        CALL register_var( 'Density_rho_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+        CALL register_var( 'Density_rho_FLT_RMS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
         ! Momentum FLT
@@ -167,7 +167,7 @@ CONTAINS
 
         ! Energy FLT root mean square
         tmp_adapt = (adapteng_flt .GT. 0) .AND. .NOT. adaptengonly
-        CALL register_var( 'E_Total_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+        CALL register_var( 'E_Total_FLT_RMS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
         ! Species FLT root mean square
@@ -175,7 +175,7 @@ CONTAINS
         IF (Nspec>1) THEN
           DO l=1,Nspecm      
               WRITE (specnum,'(I8)') l          
-              WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_FLT_MS  '
+              WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_FLT_RMS  '
               CALL register_var( specname,  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
                   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
           END DO
@@ -195,7 +195,7 @@ CONTAINS
       IF (saveReyAvgFlt ) THEN
         ! Pressure FLT mean square
         tmp_adapt = (adaptprs_flt .GT. 0) 
-        CALL register_var( 'Pressure_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+        CALL register_var( 'Pressure_FLT_RMS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF ! saveReyAvgFlt
       
@@ -212,7 +212,7 @@ CONTAINS
       IF (saveReyAvgFlt ) THEN
         ! Temperature FLT mean square
         tmp_adapt = (adapttmp_flt .GT. 0) 
-        CALL register_var( 'Temperature_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+        CALL register_var( 'Temperature_FLT_RMS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF ! saveReyAvgFlt
       
@@ -259,7 +259,7 @@ CONTAINS
 
     ! Integrated Variables - Reynolds averaging 
     n_den_avg                     = get_index('Density_rho_AVG') 
-    n_den_flt_rms                 = get_index('Density_rho_FLT_MS') 
+    n_den_flt_rms                 = get_index('Density_rho_FLT_RMS') 
     n_mom_avg(1)                  = get_index('X_Momentum_AVG') 
     IF( dim .GE. 2 )n_mom_avg(2)  = get_index('Y_Momentum_AVG') 
     IF( dim .GE. 3 )n_mom_avg(3)  = get_index('Z_Momentum_AVG') 
@@ -267,13 +267,13 @@ CONTAINS
     IF( dim .GE. 2 )n_mom_flt(2)  = get_index('Y_Momentum_FLT') 
     IF( dim .GE. 3 )n_mom_flt(3)  = get_index('Z_Momentum_FLT') 
     n_eng_avg = get_index('E_Total_AVG') 
-    n_eng_flt_rms = get_index('E_Total_FLT_MS') 
+    n_eng_flt_rms = get_index('E_Total_FLT_RMS') 
     IF (Nspec>1) THEN
       DO i=1,Nspecm
         WRITE (specnum,'(I8)') l          
         WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG '
         n_spc_avg(i) = get_index(specname) 
-        WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_FLT_MS '
+        WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_FLT_RMS '
         n_spc_flt_rms(i) = get_index(specname) 
       END DO
     END IF
@@ -292,13 +292,13 @@ CONTAINS
 
     ! Pressure
     n_prs_avg                  = get_index('Pressure_AVG') 
-    n_prs_flt_rms               = get_index('Pressure_FLT_MS') 
+    n_prs_flt_rms               = get_index('Pressure_FLT_RMS') 
     IF (adaptprs_avg .GT. 0) scaleCoeff(n_prs_avg)    = prsScale_avg
     IF (adaptprs_flt .GT. 0) scaleCoeff(n_prs_flt_rms)    = prsScale_flt
 
     ! Temperature
     n_temp_avg                  = get_index('Temperature_AVG') 
-    n_temp_flt_rms               = get_index('Temperature_FLT_MS') 
+    n_temp_flt_rms               = get_index('Temperature_FLT_RMS') 
     IF (adapttmp_avg .GT. 0) scaleCoeff(n_temp_avg)    = tempScale_avg
     IF (adapttmp_flt .GT. 0) scaleCoeff(n_temp_flt_rms)    = tempScale_flt
 

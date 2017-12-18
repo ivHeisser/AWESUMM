@@ -401,6 +401,15 @@ CONTAINS
     INTEGER, DIMENSION(nwlt) :: iloc
     INTEGER :: wlt_type, j_df, imin, i_bnd
 
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
+
     ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multiple species, requires modification'
@@ -479,6 +488,7 @@ CONTAINS
 !    mu_t(:) = u_integrated(:,n_var_K)/MAX(v(:,dimp3),C7_RANS*Smod)
     mu_t(:) = MAX(0.0_pr,u_integrated(:,n_var_K))/MAX(v(:,dimp3),C7_RANS*Smod) 
 
+!------------------- Begin special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
        IF (inviscidTop) THEN
           !Imposing inviscid condition at the top wall
           i_p_face(0) = 1
@@ -497,6 +507,49 @@ CONTAINS
              END IF
           END DO
        END IF
+
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
+
+          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          DO idim = 1, dim
+            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+              dux(1:dim,:,idim) = 0.0_pr
+              dux(idim,:,1:dim) = 0.0_pr
+              dux(idim,:,idim)  = 1.0_pr
+            END IF
+          END DO
+
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                              normal_dir = 0.0_pr
+                              tang_dir = 0.0_pr
+                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              normal_dir(1) = - tang_dir(2)
+                              normal_dir(2) =   tang_dir(1)
+                              du(dimp1,i_bnd,2) = -du(dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
+
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+!------------------- End special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
 
     ! Reynolds stresses (rho*tau_ij)
     DO idim = 1, nS
@@ -611,6 +664,15 @@ CONTAINS
     INTEGER, DIMENSION(nwlt) :: iloc
     INTEGER :: wlt_type, j_df, imin, i_bnd
 
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
+
      ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multple species, requires modification'
@@ -693,6 +755,7 @@ CONTAINS
     mu_t(:,2) =  MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))*mu_t(:,2)/mu_t(:,1)   !mu_t'
     mu_t(:,1) =  MAX(0.0_pr,u_prev(:,n_var_K))/mu_t(:,1)                          !mu_t
 
+!------------------- Begin special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
        IF (inviscidTop) THEN
           !Imposing inviscid condition at the top wall
           i_p_face(0) = 1
@@ -712,6 +775,50 @@ CONTAINS
              END IF
           END DO
        END IF
+
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
+
+          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          DO idim = 1, dim
+            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+              dux(1:dim,:,idim) = 0.0_pr
+              dux(idim,:,1:dim) = 0.0_pr
+              dux(idim,:,idim)  = 1.0_pr
+            END IF
+          END DO
+
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                              normal_dir = 0.0_pr
+                              tang_dir = 0.0_pr
+                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              normal_dir(1) = - tang_dir(2)
+                              normal_dir(2) =   tang_dir(1)
+                              du(dimp1,i_bnd,2) = -du(dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
+                              du(vshift+dimp1,i_bnd,2) = -du(vshift+dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
+
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+!------------------- End special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
 
     ! turbulent stresses
     DO idim = 1, nS
@@ -907,6 +1014,7 @@ CONTAINS
     mu_t(:,1) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))*u_prev(:,n_var_K)/MAX(v_prev(:,dimp3),C7_RANS*Smod(:))   ! mu_t
     mu_t(:,2) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))/MAX(v_prev(:,dimp3),C7_RANS*Smod(:))   ! d(mu_t)/d(rho k)
 
+!------------------- Begin special treatments for inviscid top, not a generalized implementation. Needs improvement!------------------
        IF (inviscidTop) THEN
           !Imposing inviscid condition at the top wall
           i_p_face(0) = 1
@@ -926,6 +1034,7 @@ CONTAINS
              END IF
           END DO
        END IF
+!------------------- End special treatments for inviscid top, not a generalized implementation. Needs improvement!------------------
 
     ! momentum
     DO i = 1, dim

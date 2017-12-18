@@ -1545,6 +1545,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal) :: temp
     REAL (pr), DIMENSION (1, nlocal, dim) :: du
     REAL (pr), DIMENSION (1, nlocal, dim) :: d2u
+    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux
+    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy
     REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
 
     INTEGER :: i, j
@@ -1552,7 +1554,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    INTEGER :: wlt_type, k, j_df, imin, i_bnd
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
 
     LOGICAL, SAVE :: header_flag_btm = .TRUE.
     LOGICAL, SAVE :: header_flag_top = .TRUE.
@@ -1574,17 +1576,26 @@ END SUBROUTINE user_initial_conditions
 
        CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
+
+       !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+       CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+       DO idim = 1, dim
+         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+           dux(1:dim,:,idim) = 0.0_pr
+           dux(idim,:,1:dim) = 0.0_pr
+           dux(idim,:,idim)  = 1.0_pr
+         END IF
+       END DO
     END IF
 
-    !correct the velocity components as no-penetration velocity
     IF (dim .GE. 2) THEN
      !Imposing adiabatic boundary condition at the bottom wall
      IF (adiabaticBtm) THEN
 
-        IF (header_flag_btm) THEN
-          CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
-          header_flag_btm = .FALSE.
-        END IF
+        !IF (header_flag_btm) THEN
+        !  CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+        !  header_flag_btm = .FALSE.
+        !END IF
 
         DO j = 1, j_lev
            i_p_face(0) = 1
@@ -1600,8 +1611,13 @@ END SUBROUTINE user_initial_conditions
                           i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                             normal_dir = 0.0_pr
-                            imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
-                            normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
+                            tang_dir = 0.0_pr
+                            !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+                            !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
+                            tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
+                            tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                            normal_dir(1) = - tang_dir(2)
+                            normal_dir(2) =   tang_dir(1)
                             !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
                             temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
                             ulocal(i_bnd,n_eng) = temp(i_bnd) * cv_in(Nspec) * F_compress * ulocal(i_bnd,n_den) !Calculate total energy with no-slip BC
@@ -1615,12 +1631,13 @@ END SUBROUTINE user_initial_conditions
 
      END IF !adiabaticBtm
 
+     !correct the velocity components as no-penetration velocity
      IF(inviscidTop) THEN
 
-       IF (header_flag_top) THEN
-         CALL bnd_coords_input(R1, R2, n_coords_top, bnd_coords_top, 'bnd_coords_top')
-         header_flag_top = .FALSE.
-       END IF
+       !IF (header_flag_top) THEN
+       !  CALL bnd_coords_input(R1, R2, n_coords_top, bnd_coords_top, 'bnd_coords_top')
+       !  header_flag_top = .FALSE.
+       !END IF
 
        DO j = 1, j_lev
           i_p_face(0) = 1
@@ -1638,10 +1655,14 @@ END SUBROUTINE user_initial_conditions
 
                            normal_dir = 0.0_pr
                            tang_dir = 0.0_pr
-                           imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_top(1:n_coords_top,1)), DIM = 1)
-                           normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
-                           tang_dir(1) = - normal_dir(2)
-                           tang_dir(2) = normal_dir(1)
+                           !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_top(1:n_coords_top,1)), DIM = 1)
+                           !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
+                           !tang_dir(1) = - normal_dir(2)
+                           !tang_dir(2) = normal_dir(1)
+                           tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
+                           tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                           normal_dir(1) =   tang_dir(2)
+                           normal_dir(2) = - tang_dir(1)
 
                            !Correct wall velocity algebraically by imposing no-penetration boundary condition.
                            ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
@@ -1991,7 +2012,7 @@ END SUBROUTINE user_initial_conditions
     CHARACTER (LEN=15), ALLOCATABLE, DIMENSION(:) :: var_string
     REAL (pr), DIMENSION(nwlt, 1:dim) :: x_phys
 
-    x_phys(:,:) = user_mapping(x, nwlt, t )
+    !x_phys(:,:) = user_mapping(x, nwlt, t )
 
     !REAL (pr) :: floor
 
@@ -2344,7 +2365,7 @@ END SUBROUTINE user_initial_conditions
                           (imin == n_coords_top .AND. dist_pw_top(imin) .LE. SQRT( SUM(( bnd_coords_top(imin-1,1:2) - bnd_coords_top(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
                           (imin /= 1 .AND. imin /= n_coords_top .AND. dist_pw_top(imin) .LE. SQRT( SUM(( bnd_coords_top(imin-1,1:2) - bnd_coords_top(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr) &
                         ) THEN !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
-                         normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 0)
+                         normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
                          distance(i_field) = MIN( distance(i_field), ABS(SUM ( normal_dir(1:2)*( x_phys(i_field, 1:2) - bnd_coords_top(imin,1:2) ) )) )
                          !nnw = nnw + 1
                      ELSE
@@ -3037,7 +3058,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT(IN) :: nlocal
     INTEGER :: face_type, wlt_type, j, k, j_df, i, imin, ii
     INTEGER, DIMENSION(dim,dim) :: ij2k
-    INTEGER :: i_bnd
+    INTEGER :: i_bnd, idim
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
     REAL (pr), DIMENSION(nlocal,dim) :: v
@@ -3053,19 +3074,29 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
     INTEGER, SAVE :: n_coords_btm = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
-    REAL (pr), DIMENSION(nlocal, 1:dim) :: x_phys
+
+    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux
+    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy
 
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
     LOGICAL, SAVE :: forcewrite_flag = .TRUE.
 
-    x_phys(:,:) = user_mapping(x, nlocal, t )
+    !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+    CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+    DO idim = 1, dim
+      IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+        dux(1:dim,:,idim) = 0.0_pr
+        dux(idim,:,1:dim) = 0.0_pr
+        dux(idim,:,idim)  = 1.0_pr
+      END IF
+    END DO
 
-    IF (header_flag) THEN
-      CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
-      header_flag = .FALSE.
-    END IF
+    !IF (header_flag) THEN
+    !  CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+    !  header_flag = .FALSE.
+    !END IF
 
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
@@ -3106,10 +3137,14 @@ END SUBROUTINE user_initial_conditions
 
                          normal_dir = 0.0_pr
                          tang_dir = 0.0_pr
-                         imin = MINLOC(ABS(x_phys(i_bnd,1) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
-                         normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0)
-                         tang_dir(1) = normal_dir(2)
-                         tang_dir(2) = - normal_dir(1)
+                         !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+                         !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0)
+                         !tang_dir(1) = normal_dir(2)
+                         !tang_dir(2) = - normal_dir(1)
+                         tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
+                         tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                         normal_dir(1) = - tang_dir(2)
+                         normal_dir(2) =   tang_dir(1)
 
                          tmp1 = u(i_bnd, n_den) * Re
                          tmp2 = 0.0_pr

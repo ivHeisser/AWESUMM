@@ -2,7 +2,10 @@ MODULE geometry_helper
   USE precision
   IMPLICIT NONE
 
-  PUBLIC :: bnd_coords_input, normal_dir_bnd_coords, interpolate_bnd_coords
+  PUBLIC :: &
+  bnd_coords_input, &      ! Input numerical (discretized) function, which should be single valued. Otherwise Lagrange interpolation cannot be used.
+  normal_dir_bnd_coords, & ! Calculate local unit normal vector of the input numerical (discretized) function, which should be well refined (i.e. small grid spacing) since low order piecewise polynomials are used.
+  interpolate_bnd_coords   ! Lagrange interpolation with degree 2 polynomial. Input numerical (discretized) function should be well refined (i.e. small grid spacing) since low order interpolation is used.
 
 CONTAINS
 
@@ -54,9 +57,9 @@ CONTAINS
   FUNCTION normal_dir_bnd_coords (i, n, array, btype)
     USE wlt_vars
     IMPLICIT NONE
-    INTEGER :: i, n
+    INTEGER, INTENT(IN) :: i, n
     REAL (pr), DIMENSION (n,2), INTENT(IN) :: array
-    INTEGER :: btype
+    INTEGER, INTENT(IN) :: btype
     REAL (pr), DIMENSION (0:(n+1),2) :: array_
     REAL (pr), DIMENSION (2) :: normal_dir_bnd_coords
     REAL (pr) :: deriv
@@ -115,10 +118,11 @@ CONTAINS
   FUNCTION interpolate_bnd_coords (i, n, array, x_coord)
     USE wlt_vars
     IMPLICIT NONE
-    INTEGER :: i, n
+    INTEGER, INTENT(IN) :: i, n
     REAL (pr), DIMENSION (n,2), INTENT(IN) :: array
+    REAL (pr), INTENT(IN) :: x_coord
     REAL (pr), DIMENSION (0:(n+1),2) :: array_
-    REAL (pr) :: x_coord, interpolate_bnd_coords
+    REAL (pr) :: interpolate_bnd_coords
     REAL (pr) :: x1, x2, x3, y1, y2, y3
 
     IF(prd(1) == 1) THEN !periodicity in x-dir

@@ -30,6 +30,8 @@ MODULE equations_compressible
   USE parallel
   USE equations_compressible_vars
   USE error_handling
+  USE geometry_helper
+  USE field !u
 
   ! Variable indices
   INTEGER,              PROTECTED :: &
@@ -765,6 +767,8 @@ CONTAINS
 
   SUBROUTINE navier_stokes_rhs (int_rhs,u_integrated, meth )
     USE variable_mapping
+    USE curvilinear 
+    USE curvilinear_mesh 
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
@@ -782,7 +786,20 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    INTEGER :: wlt_type, k, j_df, imin, i_bnd
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
+
+    REAL (pr) :: floor
+        
+    floor = 1.0e-12_pr
 
     int_rhs = 0.0_pr
     DO l = 1,Nspecm
@@ -858,6 +875,7 @@ CONTAINS
           props(:,2) = props(:,2)*p(:)
        END IF
 
+!------------------- Begin special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
        IF (inviscidTop) THEN
           !Imposing inviscid condition at the top wall
           i_p_face(0) = 1
@@ -877,6 +895,49 @@ CONTAINS
              END IF
           END DO
        END IF
+
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
+
+          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          DO idim = 1, dim
+            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+              dux(1:dim,:,idim) = 0.0_pr
+              dux(idim,:,1:dim) = 0.0_pr
+              dux(idim,:,idim)  = 1.0_pr
+            END IF
+          END DO
+
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                              normal_dir = 0.0_pr
+                              tang_dir = 0.0_pr
+                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              normal_dir(1) = - tang_dir(2)
+                              normal_dir(2) =   tang_dir(1)
+                              du(dim+1,i_bnd,2) = -du(dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
+
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+!------------------- End special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
 
        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
          !CALL print_extrema(v(:,dim+1),nwlt,'temperature check in RHS')
@@ -991,6 +1052,8 @@ CONTAINS
   END SUBROUTINE navier_stokes_rhs
 
   SUBROUTINE navier_stokes_Drhs (int_Drhs, u_p, u_prev, meth )
+    USE curvilinear 
+    USE curvilinear_mesh 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
@@ -1007,7 +1070,20 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    INTEGER :: wlt_type, k, j_df, imin, i_bnd
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
+
+    REAL (pr) :: floor
+        
+    floor = 1.0e-12_pr
 
     int_Drhs = 0.0_pr
     vshift = dim+Nspec
@@ -1119,6 +1195,7 @@ CONTAINS
           props(:,2) = props(:,2)*p_prev(:) + props_prev(:,2)*p(:)
        END IF
 
+!------------------- Begin special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
        IF (inviscidTop) THEN
           !Imposing inviscid condition at the top wall
           i_p_face(0) = 1
@@ -1138,6 +1215,50 @@ CONTAINS
              END IF
           END DO
        END IF
+
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
+
+          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          DO idim = 1, dim
+            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+              dux(1:dim,:,idim) = 0.0_pr
+              dux(idim,:,1:dim) = 0.0_pr
+              dux(idim,:,idim)  = 1.0_pr
+            END IF
+          END DO
+
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                              normal_dir = 0.0_pr
+                              tang_dir = 0.0_pr
+                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              normal_dir(1) = - tang_dir(2)
+                              normal_dir(2) =   tang_dir(1)
+                              du(dim+1,i_bnd,2) = -du(dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
+                              du(vshift+dim+1,i_bnd,2) = -du(vshift+dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
+
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+!------------------- End special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
 
        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
          !OLEG: Possible bug, it sould be: p'*S(T)+ p*(dS(T)/dT)T'
@@ -1407,6 +1528,7 @@ CONTAINS
     !
     IF(NS .AND. NSdiag .AND. IMEXswitch .GE. 0) THEN
 
+!------------------- Begin special treatments for inviscid top, not a generalized implementation. Needs improvement!------------------
        IF (inviscidTop) THEN
           !Imposing inviscid condition at the top wall
           i_p_face(0) = 1
@@ -1426,6 +1548,7 @@ CONTAINS
              END IF
           END DO
        END IF
+!------------------- End special treatments for inviscid top, not a generalized implementation. Needs improvement!------------------
 
        CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
        IF (dervFlux==1) THEN
