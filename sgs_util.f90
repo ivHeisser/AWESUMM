@@ -23,6 +23,7 @@ MODULE SGS_util
   !The others have been moved to SA model and made public
   INTEGER, PUBLIC :: n_var_cf    = 0                 ! location of Cf field in u array (acutally surface field - only non-zero at walls)
   INTEGER, PUBLIC :: n_var_yPlus = 0                 ! location of y_plus field in u array (acutally surface field - only non-zero at walls)
+  INTEGER, PUBLIC :: n_var_cf_avg, n_var_yPlus_avg 
 
   LOGICAL, PUBLIC :: saveCfyPlus   ! Save Cf and yPlus fields
 

@@ -128,7 +128,7 @@ CONTAINS
   SUBROUTINE newton_iteration(x, y, f, df)
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: y
-    REAL (pr) :: x, xn, tol, floor, pi_local, g, yn
+    REAL (pr) :: x, xn, tol, floor, pi, g, yn
     INTEGER :: maxit, i
     INTERFACE 
       FUNCTION f(x)
@@ -149,8 +149,8 @@ CONTAINS
     maxit = 1000
 
     !coles's law
-    pi_local = (kappa/2.0_pr)*(u_plus_mx - 1.0_pr/kappa*(log(Re_tau_target)+a))
-    g = (1.0_pr+6.0_pr*pi_local)*(y/Re_tau_target)**2 - (1.0_pr+4.0_pr*pi_local)*(y/Re_tau_target)**3
+    pi = (kappa/2.0_pr)*(u_plus_mx - 1.0_pr/kappa*(log(Re_tau_target)+a))
+    g = (1.0_pr+6.0_pr*pi)*(y/Re_tau_target)**2 - (1.0_pr+4.0_pr*pi)*(y/Re_tau_target)**3
     yn = y * exp(g) ! y^+ * exp(g) = f(u^+)
 
     DO i = 1, maxit
@@ -195,6 +195,7 @@ CONTAINS
 
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
+    CALL compressible_setup_mean
 
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
@@ -213,6 +214,7 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+    CALL compressible_finalize_setup_mean
     !CALL set_exact( get_index('Pressure'), (/.TRUE.,.TRUE./) )  ! Set pressure as an exact solution
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
@@ -595,10 +597,10 @@ CONTAINS
      END IF
 
      ! Initialize fd for DDES model
-     IF ( sgsmodel .EQ. compressible_SA .AND. user_DDES) u(:, n_var_fd) = 0.0_pr
+     IF ( sgsmodel > sgsmodel_max .AND. user_DDES) u(:, n_var_fd) = 0.0_pr
 
      ! Initialize fd for IDDES model
-     IF ( sgsmodel .EQ. compressible_SA .AND. user_IDDES) THEN 
+     IF ( sgsmodel > sgsmodel_max .AND. user_IDDES) THEN 
         u(:, n_var_fdt) = 0.0_pr
         u(:, n_var_fB) = 0.0_pr
         u(:, n_var_fe) = 0.0_pr
@@ -910,8 +912,8 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
-    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+    REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping 
 
     user_mapping(:,1:dim) = xlocal(:,1:dim)
 
@@ -1128,6 +1130,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: dh_additional_planes
 
     CALL compressible_read_input()
+    CALL compressible_mean_read_input()
     CALL freund_read_input()  
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
@@ -1223,6 +1226,7 @@ END SUBROUTINE user_initial_conditions
      !IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
      IF (.NOT. ALLOCATED(Lxyz)) ALLOCATE(Lxyz(1:dim))
 
+     !pi=4.0_pr*ATAN(1.0_pr) !already defined in share_consts
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
      xyzlimits(1,1) = -2.0_pr*pi
@@ -1526,6 +1530,7 @@ END SUBROUTINE user_initial_conditions
     END IF
 
     CALL compressible_additional_vars( t_local, flag )
+    CALL compressible_cal_mean( t_local, flag )
     ! Reynolds-averaged variables
     IF ( sgsmodel > sgsmodel_max ) THEN 
        CALL URANS_compressible_additional_vars( t_local, flag )
@@ -1648,6 +1653,7 @@ END SUBROUTINE user_initial_conditions
 
     IF( .NOT. use_default ) THEN
        CALL compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
+       CALL compressible_mean_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        CALL curv_mesh_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        startup_init = .FALSE.
     END IF
@@ -1728,8 +1734,7 @@ END SUBROUTINE user_initial_conditions
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
-    !IF ( sgsmodel > sgsmodel_max ) THEN 
-    IF ( sgsmodel .EQ. compressible_SA ) THEN 
+    IF ( sgsmodel > sgsmodel_max ) THEN 
       IF (user_DDES) THEN
         CALL nearest_wall_dist(nwlt, distance_t)
         CALL get_local_h_phys (nwlt, h_phys)
@@ -1765,7 +1770,7 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_post_process() 
 
     !variable thresholding
-    IF ( (do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol) .AND. sgsmodel .EQ. compressible_SA ) THEN 
+    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 
       IF (user_DDES)  CALL user_post_process__VT(n_var_fd)             ! Cf: OPTIONAL
       IF (user_IDDES) CALL user_post_process__VT(n_var_fd_tilde)             ! Cf: OPTIONAL
     END IF
