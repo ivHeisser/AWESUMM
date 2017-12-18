@@ -211,6 +211,7 @@ CONTAINS
 
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
+    CALL compressible_setup_mean
 
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
@@ -232,6 +233,7 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+    CALL compressible_finalize_setup_mean
     !CALL set_exact( get_index('Pressure'), (/.TRUE.,.TRUE./) )  ! Set pressure as an exact solution
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
@@ -1799,6 +1801,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
     CALL compressible_read_input()
+    CALL compressible_mean_read_input()
     CALL freund_read_input()  
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
@@ -1919,7 +1922,7 @@ END SUBROUTINE user_initial_conditions
      !IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
      IF (.NOT. ALLOCATED(Lxyz)) ALLOCATE(Lxyz(1:dim))
 
-     pi=4.0_pr*ATAN(1.0_pr)
+     !pi=4.0_pr*ATAN(1.0_pr) !already defined in share_consts
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
      IF (transform_dir(1) .EQ. 1) THEN
@@ -2179,6 +2182,7 @@ END SUBROUTINE user_initial_conditions
     END IF
 
     CALL compressible_additional_vars( t_local, flag )
+    CALL compressible_cal_mean( t_local, flag )
     ! Reynolds-averaged variables
     IF ( sgsmodel > sgsmodel_max ) THEN 
        CALL URANS_compressible_additional_vars( t_local, flag )
@@ -2436,6 +2440,7 @@ END SUBROUTINE user_initial_conditions
 
     IF( .NOT. use_default ) THEN
        CALL compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
+       CALL compressible_mean_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        CALL curv_mesh_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        startup_init = .FALSE.
     END IF
@@ -2556,7 +2561,7 @@ END SUBROUTINE user_initial_conditions
       END IF
     END IF
 
-    !Prescribing freund_damping_target fields
+    !Prescribing freund_damping_target_varying fields
     IF (use_freund_damping) THEN
       IF (header_flag) THEN
         IF (prd(1) .EQ. 0) THEN
@@ -2628,32 +2633,32 @@ END SUBROUTINE user_initial_conditions
         CALL error('Dimension is invalid. It should be either 2D or 3D')
       END IF
 
-      IF( ALLOCATED(freund_damping_target) ) DEALLOCATE( freund_damping_target )
-      ALLOCATE( freund_damping_target(nwlt,1:2,1:dim,1:n_integrated) )
-      freund_damping_target = 0.0_pr 
+      IF( ALLOCATED(freund_damping_target_varying) ) DEALLOCATE( freund_damping_target_varying )
+      ALLOCATE( freund_damping_target_varying(nwlt,1:2,1:dim,1:n_integrated) )
+      freund_damping_target_varying = 0.0_pr 
 
       !inflow target fields
-      freund_damping_target(1:nwlt,1,1,n_den)    = 1.0_pr 
-      freund_damping_target(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
-      freund_damping_target(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target(1:nwlt,1,1,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target(1:nwlt,1,1,n_den) &
+      freund_damping_target_varying(1:nwlt,1,1,n_den)    = 1.0_pr 
+      freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
+      freund_damping_target_varying(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
                                                   + cv_in(Nspec) * F_compress * Pin / R_in(Nspec)
       !outflow target fields
-      !freund_damping_target(1:nwlt,2,1,n_den)    = 1.0_pr 
-      !freund_damping_target(1:nwlt,2,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
-      freund_damping_target(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+      !freund_damping_target_varying(1:nwlt,2,1,n_den)    = 1.0_pr 
+      !freund_damping_target_varying(1:nwlt,2,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
+      freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                   + cv_in(Nspec) * F_compress * Pout / R_in(Nspec)
       !top wall target fields
-      freund_damping_target(1:nwlt,2,2,n_den)    = 1.0_pr 
+      freund_damping_target_varying(1:nwlt,2,2,n_den)    = 1.0_pr 
 
       ! URANS variables
       !IF ( sgsmodel > sgsmodel_max ) THEN
       !IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
-      !  freund_damping_target(1:2,1:dim,n_var_K) = Ksgs_init
-      !  freund_damping_target(1:2,1:dim,n_var_W) = Kdiss_init
+      !  freund_damping_target_varying(1:2,1:dim,n_var_K) = Ksgs_init
+      !  freund_damping_target_varying(1:2,1:dim,n_var_W) = Kdiss_init
       !ELSEIF ( sgsmodel == compressible_SA ) THEN
       IF ( sgsmodel == compressible_SA ) THEN
-        freund_damping_target(1:nwlt,1,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
-        !freund_damping_target(1:nwlt,2,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
+        freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
+        !freund_damping_target_varying(1:nwlt,2,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
       END IF
 
     END IF

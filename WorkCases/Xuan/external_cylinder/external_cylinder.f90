@@ -139,6 +139,7 @@ CONTAINS
 
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
+    CALL compressible_setup_mean
 
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
@@ -154,6 +155,7 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
+    CALL compressible_finalize_setup_mean
     !CALL set_exact( get_index('Pressure'), (/.TRUE.,.TRUE./) )  ! Set pressure as an exact solution
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
@@ -1000,6 +1002,7 @@ CONTAINS
       DO i = 1,dim*(dim+1)/2
         s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
       END DO
+      v_avg(:,dim+5) = u(:,n_den_avg)            ! <rho> 
     END IF
 
     IF (dim .EQ. 2) THEN
@@ -1012,10 +1015,9 @@ CONTAINS
     END IF
     v_avg(:,dim+2) = ( - stress(:,1)*cyl_norm(:,2) + stress(:,2)*cyl_norm(:,1) ) * 2.0_pr       
 
-    IF ( saveReyAvgInt ) THEN
+    IF ( saveReyStrRsv ) THEN
        v_avg(:,dim+3) = u(:,n_stress_avg(1))      ! <uu> 
        v_avg(:,dim+4) = u(:,n_stress_avg(3))      ! <vv> 
-       v_avg(:,dim+5) = u(:,n_den_avg)            ! <rho> 
     END IF
 
     !Total stresses
@@ -1158,6 +1160,7 @@ CONTAINS
     REAL (pr) :: dh_additional_lines
 
     CALL compressible_read_input()
+    CALL compressible_mean_read_input()
     CALL freund_read_input()  
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
@@ -1240,7 +1243,7 @@ CONTAINS
      !IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
      IF (.NOT. ALLOCATED(Lxyz)) ALLOCATE(Lxyz(1:dim))
 
-     !pi=4.0_pr*ATAN(1.0_pr)
+     !pi=4.0_pr*ATAN(1.0_pr) !already defined in share_consts
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
     IF (additional_lines_active .AND. spanwiseAvg) THEN
@@ -1357,6 +1360,7 @@ CONTAINS
     IF (imask_obstacle) u(:,nmsk) = penal
 
     CALL compressible_additional_vars( t_local, flag )
+    CALL compressible_cal_mean( t_local, flag )
     ! Reynolds-averaged variables
     IF ( sgsmodel > sgsmodel_max ) THEN 
        CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
@@ -1466,6 +1470,7 @@ CONTAINS
 
     IF( .NOT. use_default ) THEN
        CALL compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
+       CALL compressible_mean_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        CALL curv_mesh_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        startup_init = .FALSE.
     END IF

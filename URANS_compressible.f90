@@ -17,6 +17,7 @@ MODULE URANS_compressible
   USE spectra_module
   USE SGS_util 
   USE equations_compressible 
+  USE compressible_mean_vars
   USE curvilinear
   USE curvilinear_mesh !physical coordinates
   USE field !u
@@ -35,8 +36,6 @@ MODULE URANS_compressible
   INTEGER, PROTECTED :: n_var_K_avg, n_var_W_avg
   INTEGER, PROTECTED :: n_var_MT_avg, n_var_MTB_avg
 
-
-  LOGICAL :: saveReyStrMdl = .FALSE.   ! Save modeled Reynolds stresses
   LOGICAL :: saveCfyPlus = .FALSE.   ! Save Cf and yPlus fields
   LOGICAL :: external_flow = .FALSE.   ! T in external_flow
 
@@ -102,54 +101,61 @@ CONTAINS
     !CALL nearest_wall_dist( nwlt, u(:,n_var_distw) ) 
     ! move to case file
 
-      IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+    IF( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+      DO i = 1, dim
+          v(:,i) = u(:,n_mom(i)) / u(:,n_den)       ! u_i
+      END DO
+      CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )  
+      CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+      !u(:, n_var_MTB) = u(:, n_var_K)/(u(:, n_var_W)/u(:, n_den))
+      u(:, n_var_MTB) = MAX(0.0_pr,u(:,n_var_K))/MAX(u(:,n_var_W)/u(:,n_den),C7_RANS*Smod) 
+
+      IF ( saveReyStrMdl ) THEN
+        nS = dim*(dim+1)/2               ! velocity gradient
+        ! Reynolds stresses (rho*tau_ij)
+        DO idim = 1, nS
+           u(:,n_stress_mdl(idim)) = 2.0_pr*u(:,n_var_MTB)*S0_ij(:,idim)
+        END DO
+        DO idim = 1, dim
+           u(:,n_stress_mdl(idim)) = u(:,n_stress_mdl(idim)) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u(:,n_var_K))
+        END DO
+      END IF
+    ELSE IF( sgsmodel == compressible_SA ) THEN
+      temp(:) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress
+      ! constant viscosity
+      props(:) = mu_in(Nspec)  ! Nspec=1
+      ! variable viscosity
+      IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
+         props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+      END IF
+      chi(:) = MAX(0.0_pr,u(:,n_var_MT)) / props(:)
+      fv1(:) = chi(:)**3/(chi(:)**3+C6_RANS**3)
+      u(:, n_var_MTB) = MAX(0.0_pr, u(:,n_var_MT))*fv1(:)
+
+      IF ( saveReyStrMdl ) THEN
         DO i = 1, dim
             v(:,i) = u(:,n_mom(i)) / u(:,n_den)       ! u_i
         END DO
         CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )  
         CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
-        !u(:, n_var_MTB) = u(:, n_var_K)/(u(:, n_var_W)/u(:, n_den))
-        u(:, n_var_MTB) = MAX(0.0_pr,u(:,n_var_K))/MAX(u(:,n_var_W)/u(:,n_den),C7_RANS*Smod) 
-
-        IF ( saveReyAvgInt .AND. saveReyStrMdl ) THEN
-          nS = dim*(dim+1)/2               ! velocity gradient
-          ! Reynolds stresses (rho*tau_ij)
-          DO idim = 1, nS
-             u(:,n_stress_mdl(idim)) = 2.0_pr*u(:,n_var_MTB)*S0_ij(:,idim)
-          END DO
-          DO idim = 1, dim
-             u(:,n_stress_mdl(idim)) = u(:,n_stress_mdl(idim)) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u(:,n_var_K))
-          END DO
-        END IF
-      ELSE IF( sgsmodel == compressible_SA ) THEN
-        temp(:) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress
-        ! constant viscosity
-        props(:) = mu_in(Nspec)  ! Nspec=1
-        ! variable viscosity
-        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
-           props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
-        END IF
-        chi(:) = MAX(0.0_pr,u(:,n_var_MT)) / props(:)
-        fv1(:) = chi(:)**3/(chi(:)**3+C6_RANS**3)
-        u(:, n_var_MTB) = MAX(0.0_pr, u(:,n_var_MT))*fv1(:)
-
-        IF ( saveReyAvgInt .AND. saveReyStrMdl ) THEN
-          DO i = 1, dim
-              v(:,i) = u(:,n_mom(i)) / u(:,n_den)       ! u_i
-          END DO
-          CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )  
-          CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
-          nS = dim*(dim+1)/2               ! velocity gradient
-          ! Reynolds stresses (rho*tau_ij)
-          DO idim = 1, nS
-             u(:,n_stress_mdl(idim)) = 2.0_pr*u(:,n_var_MTB)*S0_ij(:,idim)
-          END DO
-        END IF
+        nS = dim*(dim+1)/2               ! velocity gradient
+        ! Reynolds stresses (rho*tau_ij)
+        DO idim = 1, nS
+           u(:,n_stress_mdl(idim)) = 2.0_pr*u(:,n_var_MTB)*S0_ij(:,idim)
+        END DO
       END IF
+    END IF
 
     ! Reynolds averaged vars
 
-    IF (saveReyAvgInt ) THEN
+    dt_avg = ABS( t_local - avg_timestart )
+    IF (exp_avg) THEN
+      relax_avg = dt / avg_timescale
+    ELSE
+      relax_avg = dt / (dt_avg + dt)
+    END IF
+
+    IF (saveReyAvgRANS ) THEN
       IF( restart_ReyAvg .AND. first_call ) THEN
 
         IF (saveCfyPlus) THEN 
@@ -167,13 +173,6 @@ CONTAINS
         END IF 
       END IF
 
-      dt_avg = ABS( t_local - avg_timestart )
-      IF (exp_avg) THEN
-        relax_avg = dt / avg_timescale
-      ELSE
-        relax_avg = dt / (dt_avg + dt)
-      END IF
-
       IF (saveCfyPlus) THEN 
       u(:,n_var_cf_avg) =    ( 1.0_pr - relax_avg ) * u(:,n_var_cf_avg)    + ( relax_avg ) * u(:,n_var_cf) 
       u(:,n_var_yPlus_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_yPlus_avg) + ( relax_avg ) * u(:,n_var_yPlus)
@@ -188,20 +187,20 @@ CONTAINS
         u(:,n_var_MTB_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_MTB_avg) + ( relax_avg ) * u(:,n_var_MTB) 
       END IF
 
-      IF ( saveReyStrMdl ) THEN
-        IF( restart_ReyAvg .AND. first_call ) THEN
-          DO idim = 1, nS
-             u(:,n_stress_avg_mdl(idim)) = u(:,n_stress_mdl(idim)) 
-          END DO
-        END IF
+    END IF !saveReyAvgRANS
 
+    IF ( saveReyStrMdl ) THEN
+      IF( restart_ReyAvg .AND. first_call ) THEN
         DO idim = 1, nS
-           u(:,n_stress_avg_mdl(idim)) = ( 1.0_pr - relax_avg ) * u(:,n_stress_avg_mdl(idim)) + ( relax_avg )  * u(:,n_stress_mdl(idim)) 
+           u(:,n_stress_avg_mdl(idim)) = u(:,n_stress_mdl(idim)) 
         END DO
-
       END IF
 
-    END IF
+      DO idim = 1, nS
+         u(:,n_stress_avg_mdl(idim)) = ( 1.0_pr - relax_avg ) * u(:,n_stress_avg_mdl(idim)) + ( relax_avg )  * u(:,n_stress_mdl(idim)) 
+      END DO
+    END IF !saveReyStrMdl
+
 
     first_call = .FALSE.
 
@@ -223,47 +222,46 @@ CONTAINS
     END IF
 
     ! Reynolds Averaged integrated variables
-    IF (saveReyAvgInt ) THEN
+    IF (saveReyAvgRANS ) THEN
       IF (saveCfyPlus) THEN 
       CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
                            exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       CALL register_var( 'Yplus_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
                            exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF
-
-      IF (saveReyStrMdl ) THEN
-      ! Reynolds stresses modeled
-      CALL register_var( 'XX_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-          exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
-      CALL register_var( 'XX_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      IF( dim .GE. 2 ) THEN
-        CALL register_var( 'XY_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-            exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'XY_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'YY_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-            exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'YY_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      END IF
-      IF( dim .GE. 3 ) THEN
-        CALL register_var( 'XZ_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-            exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'XZ_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'YZ_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-            exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'YZ_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'ZZ_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-            exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'ZZ_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      END IF
-      END IF
-
     END IF    
+
+    IF (saveReyStrMdl ) THEN
+    ! Reynolds stresses modeled
+    CALL register_var( 'XX_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+        exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
+    CALL register_var( 'XX_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+        exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+    IF( dim .GE. 2 ) THEN
+      CALL register_var( 'XY_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
+      CALL register_var( 'XY_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      CALL register_var( 'YY_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
+      CALL register_var( 'YY_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+    END IF
+    IF( dim .GE. 3 ) THEN
+      CALL register_var( 'XZ_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
+      CALL register_var( 'XZ_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      CALL register_var( 'YZ_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
+      CALL register_var( 'YZ_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      CALL register_var( 'ZZ_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
+      CALL register_var( 'ZZ_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+    END IF
+    END IF
 
     IF( sgsmodel == compressible_KEPS ) THEN
       n_var_SGS = 2 ! two additional scalars rho*K, rho*E
@@ -277,7 +275,7 @@ CONTAINS
       CALL register_var( 'mut', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE. )
 
       ! Reynolds Averaged integrated variables
-      IF (saveReyAvgInt ) THEN
+      IF (saveReyAvgRANS ) THEN
         CALL register_var( 'Ksgs_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
                              exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
         CALL register_var( 'Komeg_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
@@ -304,7 +302,7 @@ CONTAINS
 
 
       ! Reynolds Averaged integrated variables
-      IF (saveReyAvgInt ) THEN
+      IF (saveReyAvgRANS ) THEN
         CALL register_var( 'mutil_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
                              exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
         CALL register_var( 'mut_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
@@ -328,13 +326,13 @@ CONTAINS
     IF (saveCfyPlus) THEN 
     n_var_cf = get_index('Cf           ' )
     n_var_yPlus = get_index('Yplus           ' )
-    IF ( saveReyAvgInt ) THEN
+    IF ( saveReyAvgRANS ) THEN
       n_var_cf_avg = get_index('Cf_AVG')
       n_var_yPlus_avg = get_index('Yplus_AVG')
     END IF
     END IF
 
-    IF ( saveReyAvgInt .AND. saveReyStrMdl ) THEN
+    IF ( saveReyStrMdl ) THEN
       ! Reynolds stresses modeled
       IF (ALLOCATED(n_stress_mdl)) DEALLOCATE(n_stress_mdl)
       IF (ALLOCATED(n_stress_avg_mdl)) DEALLOCATE(n_stress_avg_mdl)
@@ -371,7 +369,7 @@ CONTAINS
       n_var_K = get_index('Ksgs           ' )
       n_var_W = get_index('Komeg          ' )
       n_var_MTB = get_index('mut           ' )
-      IF ( saveReyAvgInt ) THEN
+      IF ( saveReyAvgRANS ) THEN
         n_var_K_avg = get_index('Ksgs_AVG')
         n_var_W_avg = get_index('Komeg_AVG')
         n_var_MTB_avg = get_index('mut_AVG')
@@ -389,7 +387,7 @@ CONTAINS
         n_var_fe = get_index('fe           ' )
         n_var_fd_tilde = get_index('fd_tilde           ' )
       END IF
-      IF ( saveReyAvgInt ) THEN
+      IF ( saveReyAvgRANS ) THEN
         n_var_MT_avg = get_index('mutil_AVG')
         n_var_MTB_avg = get_index('mut_AVG')
       END IF
@@ -484,8 +482,6 @@ CONTAINS
      bias_upwind_conv_derivs = .FALSE.
      call input_logical ('bias_upwind_conv_derivs',bias_upwind_conv_derivs,'default', &
                          'bias_upwind_conv_derivs, low order upwind scheme for convective terms in turbulence equations')
-
-    call input_logical ('saveReyStrMdl',saveReyStrMdl,'default',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses')
 
     call input_logical ('saveCfyPlus',saveCfyPlus,'default',         'saveCfyPlus: if T adds and saves Cf and yPlus fields')
 
