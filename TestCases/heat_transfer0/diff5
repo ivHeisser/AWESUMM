@@ -1,0 +1,672 @@
+diff -ur --exclude=results heat_transfer0/2d.inp heat_transfer5/2d.inp
+--- heat_transfer0/2d.inp	2017-11-03 15:14:35.000000000 +0300
++++ heat_transfer5/2d.inp	2017-11-09 15:44:19.000000000 +0300
+@@ -27,15 +27,15 @@
+ 
+ dimension = 2		#  dim (2,3), # of dimensions
+ 
+-coord_min = 0,0, 0.0            #  XMIN, YMIN, ZMIN, etc
++coord_min = -1.0, -1.0            #  XMIN, YMIN, ZMIN, etc
+ coord_max = 1.0, 1.0   		#  XMAX, YMAX, ZMAX, etc
+ 
+ coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
+ coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
+ 
+-eps_init = 1.0000000e-6  	#  EPS used to adapt initial grid  
+-eps_run = 1.0000000e-6  	#  EPS used in run  
+-eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
++eps_init = 1.0e-2  	#  EPS used to adapt initial grid  
++eps_run = 1.0e-2 	#  EPS used in run  
++eps_adapt_steps =  1            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+ 
+ Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
+ scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+@@ -43,11 +43,11 @@
+ j_lev_init = 5             	#  starts adapting IC by having all the points on this level of resolution
+ j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+ J_MN = 3             	#  J_MN
+-J_MX = 5             	#  J_MX
++J_MX = 7             	#  J_MX
+ j_mn_init = 3           #  J_mn_init force J_mn == J_INIT while adapting to IC
+ J_FILT = 20            	#  J_FILT
+ 
+-M_vector = 8,4  	#  Mx, etc
++M_vector = 8,8  	#  Mx, etc
+ periodic = 0,1		#  prd(:) (0/1) 0: non-periodic; 1: periodic
+ uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
+ 
+@@ -67,27 +67,24 @@
+ 
+ 
+ time_integration_method = 2 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
+-RKtype = 1                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
++RKtype = 2                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
+ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD
+                             # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
+                             # A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
+                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
+ 
+-t_begin = 1.0000e-03    	#  tbeg  0.2500000e+00
+-t_end = 1.0000e-01	#  tend  1.50000e+00
+-dt = 5.0000000e-04	    #  dt
+-dtmax = 1.0000000e-00 	#  dtmax
+-dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
+-dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
++t_begin = 0.0    	#  tbeg  0.2500000e+00
++t_end = 2.0	#  tend  1.50000e+00
++dt = 5.0e-03	    #  dt
++dtmax = 1.0e-00 	#  dtmax
++dtmin = 1.0e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
++dtwrite = 2e-02	#  dtwrite 1.0000000e-02 
+ t_adapt = 1.e+10        # when t > t_adapt use an adaptive time step if possible
+ 	  		# NO time adaptation for RK and IMEX methods
+ 
+-cflmax = 1.0000000e-00 	#  cflmax
++cflmax = 0.5000000e-00 	#  cflmax
+ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
+ 
+-nu = 1.0000000e00  	    #  nu 1.0000000e-03, viscosity
+-nu1 = 1.0000000e-02 	#  nu1 5.0000000e-02
+-u0 = 0.010000e+00 	    #  u0
+ Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+ eta = 1.0000000e-04 	#  eta, alpha
+ theta = 0.0000000e+01 		#  theta (in degrees) (angle of 2D Burger's equation, ifn=3=> theta is angular velocity)
+@@ -126,16 +123,16 @@
+ k_star = 8.7400000e+00 	#  k_star
+ m_star = 5.0000000e+00 	#  m_star
+ b_star = 0.0000000e-03 	#  b_star
+-tol1 = 1.0000000e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
+-tol2 = 1.0000000e-08 	#  tol2 used to set tolerence for solenoidal half-step
+-tol3 = 1.0000000e-8           #  tol3 used to set tolerence for time step
++tol1 = 1.0000000e-6 	#  tol1 used to set tolerence for non-solenoidal half-step
++tol2 = 1.0000000e-6 	#  tol2 used to set tolerence for solenoidal half-step
++tol3 = 1.0000000e-4           #  tol3 used to set tolerence for time step
+ tol_gmres = 1.0e-4        #  used to set tolerence for gmres iterative solver
+ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
+ wlog = T              	#  wlog
+ 
+ #------------- case specific parameters
+ 
+-nu  = 1.0          #  heat conduction coefficient
++nu  = 0.5e-2          #  heat conduction coefficient
+ T_0 = 0.0          #  initial temperature
+ T_1 = 1.0          #  temperature at Xmin
+ q_1 = 0.0          #  flux at top wall
+Only in heat_transfer5: heat_transfer.PARAMS.o
+diff -ur --exclude=results heat_transfer0/heat_transfer.f90 heat_transfer5/heat_transfer.f90
+--- heat_transfer0/heat_transfer.f90	2017-11-03 13:09:02.000000000 +0300
++++ heat_transfer5/heat_transfer.f90	2017-11-08 17:39:40.000000000 +0300
+@@ -1,5 +1,4 @@
+ MODULE user_case
+-  ! CASE 2/3 D channel periodic in x-direction and if dim=3 in z-derection
+   USE precision
+   USE wlt_vars
+   USE wavelet_filters_mod
+@@ -13,23 +12,23 @@
+   USE util_vars
+   USE share_consts
+   USE pde
+-  USE variable_mapping 
+   USE sizes
+   USE share_kry
+   USE vector_util_mod
+   USE field
+   USE input_file_reader
+-  USE debug_vars
++!  USE debug_vars
++  USE variable_mapping
+   !
+   ! case specific variables
+   !
+-  INTEGER n_var_pressure  ! start of pressure in u array
+-  INTEGER n_var_temp      ! start of temperature 
++  INTEGER n_var_v     ! start of U in u array
++  INTEGER n_var_u     ! start of V in u array
++  INTEGER n_var_pressure     ! start of pressure in u array
+ 
+   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
+   REAL (pr) :: T_0    ! Temperature of the top wall + initial temperature
+   REAL (pr) :: T_1    ! Temperature of the lower wall
+-  INTEGER, PARAMETER :: Tdim = 1
+ CONTAINS
+ 
+   !
+@@ -41,13 +40,13 @@
+   !
+   !
+   ! n_integrated     ! first n_integrated eqns will be acted on for time integration
+-  ! n_var_additional ! 
++  ! n_var_additional !
+   ! n_var
+   !
+   !
+   !
+   !
+-  SUBROUTINE  user_setup_pde ( VERB ) 
++  SUBROUTINE  user_setup_pde ( VERB )
+     USE variable_mapping
+     IMPLICIT NONE
+     LOGICAL, OPTIONAL :: VERB         ! print debug info
+@@ -61,23 +60,26 @@
+     END IF
+ 
+     !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
+-    CALL register_var( 'T ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='T_old'  )
+-    CALL register_var( 'pressure ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., IC_MAP_NAME='pressure_old' )
+-!    CALL register_var( 'T_old ',       integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE.)
+-!    CALL register_var( 'pressure_old ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE.)
++    CALL register_var( 'U',integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
++        exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='U_old'  )
++    CALL register_var( 'V', integrated=.TRUE., adapt=(/.TRUE.,.TRUE./), interpolate=(/.TRUE.,.TRUE./), &
++        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., IC_MAP_NAME='V_old' )
++    CALL register_var( 'pressure ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./), &
++        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., IC_MAP_NAME='pressure_old' )
+     CALL setup_mapping()
+     CALL print_variable_registery( FULL=.TRUE.)
+ 
+-    n_var_pressure  = get_index('pressure ')  
+-    n_var_temp      = get_index('  T    ')  
++    n_var_u  = get_index('U')
++    n_var_v  = get_index('V')
++    n_var_pressure  = get_index('pressure')
+ 
+     ALLOCATE ( Umn(1:n_var) )
+     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
+ 
+     IF (verb_level.GT.0) THEN
+-       PRINT *, 'n_integrated = ',n_integrated 
+-       PRINT *, 'n_var = ',n_var 
+-       PRINT *, 'n_var_exact = ',n_var_exact 
++       PRINT *, 'n_integrated = ',n_integrated
++       PRINT *, 'n_var = ',n_var
++       PRINT *, 'n_var_exact = ',n_var_exact
+        PRINT *, '*******************Variable Names*******************'
+        DO i = 1,n_var
+           WRITE (*, u_variable_names_fmt) u_variable_names(i)
+@@ -90,12 +92,12 @@
+   ! Set the exact solution for comparison to the simulated solution
+   !
+   ! u          - array to fill in the exact solution
+-  ! nlocal       - number of active wavelets   
++  ! nlocal       - number of active wavelets
+   ! ne_local        - total number of equations
+-  ! t          - time of current time step 
+-  ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
++  ! t          - time of current time step
++  ! l_n_var_exact_soln_index - index into the elements of u for which we need to
+   !                            find the exact solution
+-  SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
++  SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)
+     IMPLICIT NONE
+     INTEGER , INTENT (IN) :: nlocal
+     REAL (pr), INTENT (IN) ::  t_local
+@@ -105,17 +107,6 @@
+     INTEGER :: i
+     DOUBLE PRECISION :: DERF
+     EXTERNAL :: DERF
+-
+-    t_zero = 0.0_pr
+-    IF(t_local == 0) t_zero = 1.0e-12_pr
+-    DO i =1, nlocal
+-       u(i,n_var_temp) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
+-            /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
+-    END DO
+-
+-    !WRITE( *,'( "in user_exact_soln t_local, nwlt " , f30.20, 1x , i8.8 )' ) t_local , nlocal
+-   
+-
+   END SUBROUTINE  user_exact_soln
+ 
+   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+@@ -125,24 +116,18 @@
+     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
+     REAL (pr)  :: scl(1:n_var),scl_fltwt
+     REAL (pr), INTENT (IN) :: t_local
+-    REAL (pr) :: t_zero
++    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
+     INTEGER :: i
+     DOUBLE PRECISION :: DERF
+     EXTERNAL :: DERF
+ 
+-    t_zero = 0.0_pr
+-    IF(t_local == 0) t_zero = 1.0e-12_pr
+-
+     IF ( IC_restart_mode .EQ. 0 ) THEN
+-       DO i =1, nlocal
+-          u(i,n_var_temp) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
+-               /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
+-       END DO
++       u = -SIN(PI*x)
+     END IF
+ 
+   END SUBROUTINE user_initial_conditions
+ 
+-!--********************************  
++!--********************************
+   ! Arguments
+   ! u         - field on adaptive grid
+   ! nlocal      - number of active points
+@@ -154,7 +139,7 @@
+   ! x()
+   ! xO
+   ! y0
+-  !--******************************** 
++  !--********************************
+   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+     !--Defines boundary condition type
+     IMPLICIT NONE
+@@ -163,7 +148,7 @@
+     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
+ 
+     INTEGER :: i, ie, ii, shift
+-    !REAL (pr), DIMENSION (ne_nlocal,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
++    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call
+     INTEGER :: face_type, nloc
+     INTEGER, DIMENSION(0:dim) :: i_p_face
+     INTEGER, DIMENSION(dim) :: face
+@@ -171,8 +156,8 @@
+ 
+     !BC for both 2D and 3D cases
+ 
+-    !if Neuman BC are used, need to call 
+-    !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
++    !if Neuman BC are used, need to call
++    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+ 
+     DO ie = 1, ne_local
+        shift = nlocal*(ie-1)
+@@ -183,15 +168,13 @@
+        END DO
+        DO face_type = 0, 3**dim - 1
+           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
++          IF( face(1) /= 0 ) THEN ! goes only through boundary points
+              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+-             IF(nloc > 0 ) THEN 
+-                IF( face(Tdim) == -1  ) THEN                          ! Ymin face (entire face) 
+-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+-!!$                Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+-                ELSE IF( face(Tdim) == 1  ) THEN                      ! Ymax face (entire face) 
++             IF(nloc > 0 ) THEN
++                IF( ie == n_var_u ) THEN
+                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+-!!$                Lu(iloc(1:nloc),ie) = du(ie,iloc(1:nloc),2)  !Neuman conditions
++                ELSE
++                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neuman conditions
+                 END IF
+              END IF
+           END IF
+@@ -207,16 +190,16 @@
+     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
+ 
+     INTEGER :: i, ie, ii, shift
+-    ! REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
++    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
+     INTEGER :: face_type, nloc
+     INTEGER, DIMENSION(0:dim) :: i_p_face
+     INTEGER, DIMENSION(dim) :: face
+     INTEGER, DIMENSION(nwlt) :: iloc
+-    
++
+     !BC for both 2D and 3D cases
+ 
+-    !if Neuman BC are used, need to call 
+-    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
++    !if Neuman BC are used, need to call
++    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+ 
+     DO ie = 1, ne_local
+        shift = nlocal*(ie-1)
+@@ -227,21 +210,19 @@
+        END DO
+        DO face_type = 0, 3**dim - 1
+           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
++          IF( face(1) /= 0 ) THEN ! goes only through boundary points
+              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+-             IF(nloc > 0 ) THEN 
+-                IF( face(Tdim) == -1 ) THEN                        ! Ymin face (entire face) 
+-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                !Dirichlet conditions
+-!!$                Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+-                ELSE IF( face(Tdim) == 1  ) THEN                    ! Ymax face (entire face) 
+-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                !Dirichlet conditions
+-!!$                Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
++             IF(nloc > 0 ) THEN
++                IF( ie == n_var_u  ) THEN
++                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
++                ELSE
++                   Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),1)  !Neuman conditions
+                 END IF
+              END IF
+           END IF
+        END DO
+     END DO
+- 
++
+   END SUBROUTINE user_algebraic_BC_diag
+ 
+   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
+@@ -267,14 +248,10 @@
+        END DO
+        DO face_type = 0, 3**dim - 1
+           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
++          IF( face(1) /= 0 ) THEN ! goes only through boundary points
+              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+-             IF(nloc > 0 ) THEN 
+-                IF( face(Tdim) == -1  ) THEN                    ! Ymin face (entire face) 
+-                   rhs(shift+iloc(1:nloc)) = T_1                 
+-                ELSE IF( face(Tdim) == 1 ) THEN                ! Ymax face (entire face) 
+-                   rhs(shift+iloc(1:nloc)) = T_0
+-                END IF
++             IF(nloc > 0 ) THEN
++                rhs(shift+iloc(1:nloc)) = 0
+              END IF
+           END IF
+        END DO
+@@ -294,43 +271,41 @@
+     REAL (pr), DIMENSION (nlocal) :: f
+ 
+     INTEGER :: i
+-	INTEGER, PARAMETER :: ne = 1
+-    INTEGER, DIMENSION(ne) :: clip 
++    INTEGER, PARAMETER :: ne = 1
++    INTEGER, DIMENSION(ne) :: clip
+ 
+ 
+   END SUBROUTINE user_project
+ 
+-  FUNCTION user_rhs (u_integrated,p)	 
++  FUNCTION user_rhs (u_integrated,p)
+     IMPLICIT NONE
+-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
++    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC
+     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
+     REAL (pr), DIMENSION (n) :: user_rhs
+-
+-
+     INTEGER :: ie, shift
+-    INTEGER, PARAMETER :: meth=1
+-    REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
++    INTEGER, PARAMETER :: meth = 1
++    REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u, du_dummy
+     REAL (pr), DIMENSION (ng,dim)     :: dp
++    REAL (pr), DIMENSION (ng,ne) :: f
+ 
+     IF (IMEXswitch .LE. 0) THEN
+-
+-       DO ie = n_var_temp, n_var_temp
++       DO ie = n_var_u, n_var_v
+           shift = ng*(ie-1)
+-          user_rhs(shift+1:shift+ng) = 0.0_pr
++          IF( ie == n_var_u  ) THEN
++             CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth, 10, ne, 1, ne)
++             user_rhs(shift+1:shift+ng) = -u_integrated(:,ie)*du(ie,:,ie)
++          ELSE
++             CALL c_diff_fast(u_integrated**2, du, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
++             user_rhs(shift+1:shift+ng) = -0.5_pr*du(ie,:,ie)
++          END IF
+        END DO
+-
+     END IF
+     IF (IMEXswitch .GE. 0) THEN
+-
+-       CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 01, ne, 1, ne)
+-       
+-       !--Form right hand side of heat equations
+-       DO ie = n_var_temp, n_var_temp
++       CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, meth, 01, ne, 1, ne)
++       DO ie = n_var_u, n_var_v
+           shift = ng*(ie-1)
+-          !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
+-          user_rhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
++          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) + nu*SUM(d2u(ie,:,:),2)
+        END DO
+-       !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
+     END IF
+ 
+   END FUNCTION user_rhs
+@@ -339,35 +314,35 @@
+   FUNCTION user_Drhs (u, u_prev_timestep_loc, meth)
+     IMPLICIT NONE
+     INTEGER, INTENT(IN) :: meth
+-	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
++    !u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
+     REAL (pr), DIMENSION (ng,ne) :: u, u_prev_timestep_loc
+     REAL (pr), DIMENSION (n) :: user_Drhs
+-
+- 
++    REAL (pr), DIMENSION (ng,ne) :: f
+     INTEGER :: ie, shift
+-    REAL (pr), DIMENSION (2*ne,ng,dim) :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
+-    REAL (pr), DIMENSION (ne  ,ng,dim) :: d2u ! 2nd derivatives for u 
+-    REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
++    REAL (pr), DIMENSION (ne,ng,dim) :: du, du_prev  ! 1st derivatives for u
++    REAL (pr), DIMENSION (ne,ng,dim) :: d2u ! 2nd derivatives for u
++    REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+     !Find batter way to do this!! du_dummy with no storage..
+ 
+     IF (IMEXswitch .LE. 0) THEN
+-
+-       DO ie = n_var_temp, n_var_temp
++       DO ie = n_var_u, n_var_v
+           shift = ng*(ie-1)
+-          user_Drhs(shift+1:shift+ng) = 0.0_pr
++          IF( ie == n_var_u  ) THEN
++             CALL c_diff_fast(u, du, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
++             CALL c_diff_fast(u_prev_timestep_loc, du_prev, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
++             user_Drhs(shift+1:shift+ng) = - u(:,ie)*du_prev(ie,:,ie) - u_prev_timestep_loc(:,ie)*du(ie,:,ie)
++          ELSE
++             CALL c_diff_fast(u*u_prev_timestep_loc, du, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
++             user_Drhs(shift+1:shift+ng) = - du(ie,:,ie)
++          END IF
+        END DO
+-       
+     END IF
+     IF (IMEXswitch .GE. 0) THEN
+-
+-       CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne , 1, ne )
+-
+-       DO ie = n_var_temp, n_var_temp
++       CALL c_diff_fast(u, du, d2u, j_lev, ng, meth, 01, ne, 1, ne)
++       DO ie = n_var_u, n_var_v
+           shift = ng*(ie-1)
+-          !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
+-          user_Drhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
++          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) + nu*SUM(d2u(ie,:,:),2)
+        END DO
+-       
+     END IF
+ 
+   END FUNCTION user_Drhs
+@@ -384,29 +359,24 @@
+     INTEGER :: ie, shift
+     REAL (pr), DIMENSION (ng,dim) :: du, d2u
+     REAL (pr), DIMENSION (ne,ng,dim) :: du_prev_timestep
+-    REAL (pr), DIMENSION (ne  ,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
++    REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy ! passed when only calculating 1st derivative.
+ 
++    CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
+     IF (IMEXswitch .LE. 0) THEN
+-       
+-       DO ie = n_var_temp, n_var_temp
++       DO ie = n_var_u, n_var_v
+           shift = ng*(ie-1)
+-          user_Drhs_diag(shift+1:shift+ng) = 1.0_pr
++          user_Drhs_diag(shift+1:shift+ng) = - du(:,ie)*u_prev_timestep(shift+1:shift+ng)
++          IF( ie == n_var_u  ) THEN
++             CALL c_diff_fast(u_prev_timestep, du_prev_timestep, du_dummy, j_lev, ng, meth, 10, ne, 1, ne)
++             user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - du_prev_timestep(ie,:,ie)
++          END IF
+        END DO
+-
+     END IF
+     IF (IMEXswitch .GE. 0) THEN
+-
+-       !
+-       ! does not rely on u so we can call it once here
+-       !
+-       CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 01)
+-       
+-       DO ie = n_var_temp, n_var_temp
++       DO ie = n_var_u, n_var_v
+           shift = ng*(ie-1)
+-          !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
+-          user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2)
++          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) + nu*SUM(d2u,2)
+        END DO
+-
+     END IF
+ 
+   END FUNCTION user_Drhs_diag
+@@ -440,7 +410,7 @@
+   SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+     IMPLICIT NONE
+     INTEGER , INTENT (IN) :: startup_flag
+-    INTEGER , INTENT (IN) :: j_mn 
++    INTEGER , INTENT (IN) :: j_mn
+     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+   END SUBROUTINE user_stats
+ 
+@@ -467,7 +437,7 @@
+   ! Read input from "case_name"_pde.inp file
+   ! case_name is in string file_name read from command line
+   ! in read_command_line_input()
+-  ! 
++  !
+   SUBROUTINE user_read_input()
+     IMPLICIT NONE
+ 
+@@ -486,8 +456,8 @@
+ 
+   !
+   ! calculate any additional variables
+-  ! 
+-  ! arg 
++  !
++  ! arg
+   ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
+   !
+   ! These additiona variables are calculated and left in real space.
+@@ -501,28 +471,20 @@
+     DOUBLE PRECISION :: DERF
+     EXTERNAL :: DERF
+ 
+-    t_zero = 0.0_pr
+-    IF(t_local == 0) t_zero = 1.0e-12_pr
+-    DO i =1, nwlt
+-       u(i,n_var_pressure) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
+-            /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
+-    END DO
++    u(:,n_var_pressure) = 0
+ 
+   END SUBROUTINE user_additional_vars
+ 
+ 
+   !
+   ! calculate any additional scalar variables
+-  ! 
+-  ! arg 
++  !
++  ! arg
+   ! flag  - 0 calledwhile adapting to IC, 1 - called in main time integration loop
+   !
+   SUBROUTINE user_scalar_vars( flag )
+     IMPLICIT NONE
+     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
+-
+-
+-
+   END SUBROUTINE user_scalar_vars
+ 
+   !
+@@ -530,7 +492,7 @@
+   !
+   ! Note the order of the components in the scl array
+   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
+-  ! 
++  !
+   SUBROUTINE user_scales(flag, use_default, u, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+        scl, scl_fltwt) !add
+     IMPLICIT NONE
+@@ -546,7 +508,7 @@
+     !
+     ! Ignore the output of this routine and use default scales routine
+     !
+-    use_default = .TRUE. 
++    use_default = .TRUE.
+ 
+     !
+     ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
+@@ -573,15 +535,15 @@
+ 
+   floor = 1e-12_pr
+   cfl_out = floor
+-  
++
+   CALL get_all_local_h (h_arr)
+-  
+-!!$  DO i = 1, nwlt
+-!!$     cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+-!!$     cfl_out = MAX (cfl_out, MAXVAL(cfl))
+-!!$  END DO
+ 
+-  cfl_out = 1.0_pr ! no CFL condition
++  DO i = 1, nwlt
++     cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
++     cfl_out = MAX (cfl_out, MAXVAL(cfl))
++  END DO
++
++!  cfl_out = 1.0_pr ! no CFL condition
+ 
+ END SUBROUTINE user_cal_cfl
+ 
+@@ -605,7 +567,7 @@
+ ! where nlocal should be nwlt.
+ 
+ 
+-!          print *,'initializing LDM ...'       
++!          print *,'initializing LDM ...'
+ !          CALL sgs_mdl_force( u(:,1:n_integrated), nwlt, j_lev, .TRUE.)
+ 
+ 
+@@ -616,8 +578,8 @@
+ ! user_sgs_force is called int he beginning of each times step in time_adv_cn().
+ ! THE sgs forcign is stored for the time step in sgs_mdl_force(1:nlocal,1:n_integrated)
+ ! where nlocal should be nwlt.
+-! 
+-! Accesses u from field module, 
++!
++! Accesses u from field module,
+ !          j_lev from wlt_vars module,
+ !
+ SUBROUTINE  user_sgs_force (u_loc, nlocal)
+@@ -634,7 +596,7 @@
+     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
+     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
+ 
+-    user_sound_speed(:) = 0.0_pr 
++    user_sound_speed(:) = 0.0_pr
+     !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
+     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
+ 
+@@ -642,12 +604,12 @@
+ 
+   SUBROUTINE  user_pre_process
+     IMPLICIT NONE
+-     
++
+   END SUBROUTINE user_pre_process
+ 
+   SUBROUTINE  user_post_process
+     IMPLICIT NONE
+-    
++
+   END SUBROUTINE user_post_process
+ 
+ END MODULE user_case
+Only in heat_transfer5: heat_transfer.o
+Binary files heat_transfer0/res2vis_db_tree_heat_transfer.out and heat_transfer5/res2vis_db_tree_heat_transfer.out differ
+Only in heat_transfer5: results-nu1
+Only in heat_transfer5: results-nu4
+Binary files heat_transfer0/wlt_3d_db_tree_heat_transfer.out and heat_transfer5/wlt_3d_db_tree_heat_transfer.out differ

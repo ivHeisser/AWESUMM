@@ -1,0 +1,77 @@
+diff -ur --exclude=results heat_transfer0/heat_transfer.f90 heat_transfer4/heat_transfer.f90
+--- heat_transfer0/heat_transfer.f90	2017-11-03 13:09:02.000000000 +0300
++++ heat_transfer4/heat_transfer.f90	2017-11-08 12:40:38.000000000 +0300
+@@ -309,8 +309,9 @@
+ 
+     INTEGER :: ie, shift
+     INTEGER, PARAMETER :: meth=1
+-    REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
++    REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u, du_dummy
+     REAL (pr), DIMENSION (ng,dim)     :: dp
++    REAL (pr), DIMENSION (ng,ne) :: f
+ 
+     IF (IMEXswitch .LE. 0) THEN
+ 
+@@ -321,14 +322,15 @@
+ 
+     END IF
+     IF (IMEXswitch .GE. 0) THEN
+-
++       f=u_integrated**2
++       CALL c_diff_fast(f, du, du_dummy, j_lev, ng, 1, 10, ne, 1, ne)
+        CALL c_diff_fast(u_integrated, du, d2u, j_lev, ng, 1, 01, ne, 1, ne)
+        
+        !--Form right hand side of heat equations
+        DO ie = n_var_temp, n_var_temp
+           shift = ng*(ie-1)
+-          !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
+-          user_rhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
++          !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 10, 1, 1, 1)
++          user_rhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2) - 0.5_pr*du(ie,:,1)
+        END DO
+        !---------------- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
+     END IF
+@@ -342,6 +344,7 @@
+ 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
+     REAL (pr), DIMENSION (ng,ne) :: u, u_prev_timestep_loc
+     REAL (pr), DIMENSION (n) :: user_Drhs
++    REAL (pr), DIMENSION (ng,ne) :: f
+ 
+  
+     INTEGER :: ie, shift
+@@ -359,13 +362,14 @@
+        
+     END IF
+     IF (IMEXswitch .GE. 0) THEN
+-
+-       CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne , 1, ne )
++       f(:,1)=u(:,1)*u_prev_timestep_loc(:,1)
++       CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne, 1, ne)
++       CALL c_diff_fast(f, du(1:ne,:,:), du_dummy(1:ne,:,:), j_lev, ng, meth, 10, ne, 1, ne )
+ 
+        DO ie = n_var_temp, n_var_temp
+           shift = ng*(ie-1)
+           !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
+-          user_Drhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2)
++          user_Drhs(shift+1:shift+ng) = nu*SUM(d2u(ie,:,:),2) - du(ie,:,1)
+        END DO
+        
+     END IF
+@@ -399,12 +403,12 @@
+        !
+        ! does not rely on u so we can call it once here
+        !
+-       CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 01)
+-       
++       CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
++
+        DO ie = n_var_temp, n_var_temp
+           shift = ng*(ie-1)
+           !CALL c_diff_fast(u_integrated(1:ng,ie), du, d2u, j_lev, nwlt, 1, 11, 1, 1, 1)
+-          user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2)
++          user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2) - du(:,1)*u_prev_timestep(shift+1:shift+ng)
+        END DO
+ 
+     END IF
+Binary files heat_transfer0/res2vis_db_tree_heat_transfer.out and heat_transfer4/res2vis_db_tree_heat_transfer.out differ
+Binary files heat_transfer0/wlt_3d_db_tree_heat_transfer.out and heat_transfer4/wlt_3d_db_tree_heat_transfer.out differ
