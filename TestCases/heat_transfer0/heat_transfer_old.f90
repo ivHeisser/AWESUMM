@@ -247,7 +247,6 @@ CONTAINS
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 IF( face(Tdim) == -1 ) THEN                        ! Ymin face (entire face) 
-		   
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                !Dirichlet conditions
 !!$                Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
                 ELSE IF( face(Tdim) == 1  ) THEN                    ! Ymax face (entire face) 
@@ -513,6 +512,7 @@ CONTAINS
        ' T_1: temperature at Xmin')
    call input_real ('q_1',T_1,'stop', &
        ' q_1: heat flow at Ymin')
+
   END SUBROUTINE user_read_input
 
 
