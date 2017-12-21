@@ -108,6 +108,8 @@ MODULE user_case
 
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param_0, mesh_cluster_param_1, mesh_cluster_param_2, mesh_cluster_param_3
+  REAL (pr) :: LE_point, SP_point
+  INTEGER, DIMENSION(4):: I_clusterInX
 
   INTEGER :: h_phys_opt ! options flag for h_phys calculation
 
@@ -1328,12 +1330,12 @@ END SUBROUTINE user_initial_conditions
       CALL bnd_coords_input(R3, R4, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
       CALL bnd_coords_input(R3, R4, n_coords_top, bnd_coords_top, 'bnd_coords_top')
       nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
-      tmp_int = nxyz_j_mx(1)*19/32 !1/2 !19/32 !dividing point for mesh clustering in x direction, i.e. located at 19/32 (user defined) of the total points in non-adapitve index
+      tmp_int = nxyz_j_mx(1)*I_clusterInX(1)/I_clusterInX(2) !19/32 !1/2 !dividing point for mesh clustering in x direction, i.e. located at 19/32 (user defined) of the total points in non-adapitve index
       R7 = (R2 - R1)/real(nxyz_j_mx(1),pr)*real((tmp_int),pr) + R1
-      R8 = 0.7_pr !dividing point's x-coordinate in physical domain, i.e. around the separation region (x=0.7, user defined) of the hump
-      tmp_int = nxyz_j_mx(1)*3/8 !dividing point for mesh clustering in x direction, i.e. located at 3/8 (user defined) of the total points in non-adapitve index
+      R8 = SP_point !0.7_pr !dividing point's x-coordinate in physical domain, i.e. around the separation region (x=0.7, user defined) of the hump
+      tmp_int = nxyz_j_mx(1)*I_clusterInX(3)/I_clusterInX(4) !3/8 !dividing point for mesh clustering in x direction, i.e. located at 3/8 (user defined) of the total points in non-adapitve index
       R9 = (R2 - R1)/real(nxyz_j_mx(1),pr)*real((tmp_int),pr) + R1
-      R10 = 0.0_pr !dividing point's x-coordinate in physical domain, i.e. the leading edge (x=0.0, user defined) of the hump
+      R10 = LE_point !0.0_pr !dividing point's x-coordinate in physical domain, i.e. the leading edge (x=0.0, user defined) of the hump
       header_flag = .FALSE.
     END IF
 
@@ -1862,6 +1864,12 @@ END SUBROUTINE user_initial_conditions
     call input_real ('mesh_cluster_param_1', mesh_cluster_param_1, 'stop',' mesh_cluster_param_1: Mesh clustering parameter for curvilinear stretching in x-direction downstream of trailing edge')
     call input_real ('mesh_cluster_param_2', mesh_cluster_param_2, 'stop',' mesh_cluster_param_2: Mesh clustering parameter for curvilinear stretching in x-direction between leading and trailing edges')
     call input_real ('mesh_cluster_param_3', mesh_cluster_param_3, 'stop',' mesh_cluster_param_3: Mesh clustering parameter for curvilinear stretching in x-direction upstream of leading edge')
+    LE_point = 0.0
+    call input_real ('LE_point', LE_point, 'default','LE_point: leading edge point in x coordinate')
+    SP_point = 0.7
+    call input_real ('SP_point', SP_point, 'default','SP_point: separation point in x coordinate')
+    I_clusterInX = (/19,32,3,8/)
+    call input_integer_vector('I_clusterInX',I_clusterInX(1:4),4,'default','I_clusterInX: grid indecies of LE_point and SP_point are I3/I4*(# non-adaptive points in X) and I1/I2*(# non-adaptive points in X)')
     END IF
 
     h_phys_opt = 0
