@@ -2613,6 +2613,7 @@ END SUBROUTINE user_initial_conditions
         header_flag = .FALSE.
       END IF
 
+      u_aux = 0.0_pr
       ! Velocity profiles consistent with the inflow BC. 
       IF (dim .GE. 2) THEN
        IF (prd(1) .EQ. 0) THEN
