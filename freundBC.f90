@@ -411,16 +411,19 @@ CONTAINS
 
   END SUBROUTINE  freund_convect_Drhs_diag
 
-  FUNCTION freund_cal_cfl()
+  FUNCTION freund_cal_cfl(ddt)
     USE variable_mapping
     USE sizes 
     USE wlt_trns_util_mod 
+    USE curvilinear
+    USE curvilinear_mesh
     IMPLICIT NONE
+    REAL (pr), INTENT (IN), OPTIONAL :: ddt
     REAL (pr) :: freund_cal_cfl
 
     REAL (pr) :: flor 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-    INTEGER idim, ibnd
+    INTEGER idim, i
 
     flor = 1e-12_pr
     freund_cal_cfl = flor 
@@ -429,11 +432,27 @@ CONTAINS
       ! Calculate the CFL in computational space
       CALL get_all_local_h (h_arr)
       DO idim = 1,dim
-        DO ibnd = 1,2  ! Min/Max faces
+        DO i = 1,2  ! Min/Max faces
           IF (.NOT. damping_target_varying) THEN
-            freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect * calc_boundary_support( ibnd, idim ) * dt / h_arr(idim,1:nwlt) ) )
+            IF (PRESENT(ddt)) THEN
+              freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect * calc_boundary_support( i, idim ) * ddt / h_arr(idim,1:nwlt) ) )
+            ELSE
+              freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect * calc_boundary_support( i, idim ) * dt / h_arr(idim,1:nwlt) ) )
+            END IF
           ELSE
-            freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect_vec(ibnd) * calc_boundary_support( ibnd, idim ) * dt / h_arr(idim,1:nwlt) ) )
+            IF (PRESENT(ddt)) THEN
+              IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+                freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect_vec(i) * calc_boundary_support( i, idim ) * SQRT( SUM(curvilinear_jacobian(idim,1:dim,1:nwlt)**2, DIM=1 ) ) * ddt / h_arr(idim,1:nwlt) ) )
+              ELSE
+                freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect_vec(i) * calc_boundary_support( i, idim ) * ddt / h_arr(idim,1:nwlt) ) )
+              END IF
+            ELSE
+              IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+                freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect_vec(i) * calc_boundary_support( i, idim ) * SQRT( SUM(curvilinear_jacobian(idim,1:dim,1:nwlt)**2, DIM=1 ) ) * dt / h_arr(idim,1:nwlt) ) )
+              ELSE
+                freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect_vec(i) * calc_boundary_support( i, idim ) * dt / h_arr(idim,1:nwlt) ) )
+              END IF
+            END IF
           END IF
         END DO
       END DO
@@ -441,7 +460,7 @@ CONTAINS
       CALL parallel_global_SUM(REALMAXVAL=freund_cal_cfl)
     END IF
 
-
+    IF (par_rank .EQ. 0) PRINT *, 'freund CFL ', freund_cal_cfl
 
   END FUNCTION freund_cal_cfl
 

@@ -257,11 +257,23 @@ SUBROUTINE time_adv_euler (u, p,  nwlt_in, ddt, t_local)
 END SUBROUTINE time_adv_euler
 
 FUNCTION RK_rhs (Uvec,scalar)
+  USE parallel
   IMPLICIT NONE
   REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec 
   REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
   REAL (pr), DIMENSION (n) :: RK_rhs
+  REAL (pr) :: tmp1
+  INTEGER :: ie, shift
   RK_rhs = user_rhs (Uvec,scalar)
+
+  DO ie = 1, ne
+    shift = (ie-1)*ng
+    CALL print_extrema( RK_rhs(shift+1:shift+ng), ng, 'RK_rhs')
+
+    tmp1 = SUM( RK_rhs(shift+1:shift+ng) )
+    CALL parallel_global_sum( REAL = tmp1 )
+    IF(par_rank .EQ. 0) PRINT *, 'sum of RK_rhs: ', tmp1
+  END DO
 END FUNCTION RK_rhs
 
 SUBROUTINE project_BC (Uvec, meth)

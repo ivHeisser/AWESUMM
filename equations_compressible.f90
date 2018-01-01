@@ -2582,5 +2582,123 @@ IF (a .EQ. 0) int2logical = .FALSE.
 
 END FUNCTION int2logical
 
+!--*************************************************
+!-- U = {rho,mom(1:dim),E_total}^T
+!-- Q = {P,vel(1:dim),T}^T
+!--*************************************************
+!conversion from 1D flat version of conservative variables U to primitive variables Q
+SUBROUTINE U2Q(Qlocal, Ulocal,nlocal,ne_local)
+  IMPLICIT NONE
+  REAL (pr), DIMENSION (nlocal*ne_local), INTENT(INOUT) :: Qlocal
+  REAL (pr), DIMENSION (nlocal*ne_local), INTENT(IN) :: Ulocal
+  INTEGER, INTENT(IN) :: nlocal, ne_local
+  INTEGER :: denshift, velshift(dim), eshift, i
+  REAL (pr) :: gamm 
+
+  ! ============= SANITY CHECKS =======================================
+  IF(Nspec > 1) THEN
+     IF (par_rank.EQ.0) PRINT*,'ERROR: the Low Ma preconditioner is not implemented for multiple species, requires modification'
+     STOP
+  END IF 
+  !===================================================================
+
+  gamm = cp_in(Nspec) / (cp_in(Nspec) - R_in(Nspec))
+
+  denshift  = nlocal*(n_den-1)
+  velshift  = nlocal*(n_mom(1:dim)-1)
+  eshift    = nlocal*(n_eng-1)
+
+  Qlocal(eshift+1:eshift+nlocal) = Ulocal(eshift+1:eshift+nlocal) !total energy
+  DO i=1,dim
+    Qlocal(velshift(i)+1:velshift(i)+nlocal) = Ulocal(velshift(i)+1:velshift(i)+nlocal)/Ulocal(denshift+1:denshift+nlocal) ! vel(i) = momentum(i)/rho
+    Qlocal(eshift+1:eshift+nlocal) = Qlocal(eshift+1:eshift+nlocal) - 0.5_pr*Ulocal(denshift+1:denshift+nlocal)*Qlocal(velshift(i)+1:velshift(i)+nlocal)**2.0_pr ! total energy - kinetic energy
+  END DO
+  Qlocal(denshift+1:denshift+nlocal) = Qlocal(eshift+1:eshift+nlocal)*(gamm-1.0_pr)/F_compress ! P = internal energy*(gamm-1)*gamm*Ma^2
+  Qlocal(eshift+1:eshift+nlocal) = Qlocal(denshift+1:denshift+nlocal)/R_in(Nspec)/Ulocal(denshift+1:denshift+nlocal) ! T = P(R*rho)
+
+END SUBROUTINE U2Q
+
+!conversion from 1D flat version of primitive variables Q to conservative variables U
+SUBROUTINE Q2U(Ulocal, Qlocal,nlocal,ne_local)
+  IMPLICIT NONE
+  REAL (pr), DIMENSION (nlocal*ne_local), INTENT(INOUT) :: Ulocal
+  REAL (pr), DIMENSION (nlocal*ne_local), INTENT(IN) :: Qlocal
+  INTEGER, INTENT(IN) :: nlocal, ne_local
+  INTEGER :: denshift, velshift(dim), eshift, i
+  REAL (pr) :: gamm 
+
+  ! ============= SANITY CHECKS =======================================
+  IF(Nspec > 1) THEN
+     IF (par_rank.EQ.0) PRINT*,'ERROR: the Low Ma preconditioner is not implemented for multiple species, requires modification'
+     STOP
+  END IF 
+  !===================================================================
+
+  gamm = cp_in(Nspec) / (cp_in(Nspec) - R_in(Nspec))
+
+  denshift  = nlocal*(n_den-1)
+  velshift  = nlocal*(n_mom(1:dim)-1)
+  eshift    = nlocal*(n_eng-1)
+
+  Ulocal(denshift+1:denshift+nlocal) = Qlocal(denshift+1:denshift+nlocal)/R_in(Nspec)/Qlocal(eshift+1:eshift+nlocal) ! rho = P/(R*T)
+  Ulocal(eshift+1:eshift+nlocal) = Qlocal(denshift+1:denshift+nlocal)/(gamm-1.0_pr)*F_compress ! internal energy = P/((gamm-1)*gamm*Ma^2)
+  DO i=1,dim
+    Ulocal(velshift(i)+1:velshift(i)+nlocal) = Ulocal(denshift+1:denshift+nlocal)*Qlocal(velshift(i)+1:velshift(i)+nlocal) ! momentum(i) = rho*vel(i)
+    Ulocal(eshift+1:eshift+nlocal) = Ulocal(eshift+1:eshift+nlocal) + 0.5_pr*Ulocal(denshift+1:denshift+nlocal)*Qlocal(velshift(i)+1:velshift(i)+nlocal)**2.0_pr ! total energy
+  END DO
+  
+END SUBROUTINE Q2U
+
+!low Mach number preconditioner operating on 1D flat version of RHSvec (i.e. residual rhs)
+SUBROUTINE Low_Ma_P(PRHSvec,RHSvec,Qlocal,nlocal,ne_local)
+  REAL (pr), DIMENSION (nlocal*ne_local), INTENT(INOUT) :: PRHSvec
+  REAL (pr), DIMENSION (nlocal*ne_local), INTENT(IN) :: RHSvec, Qlocal
+  INTEGER, INTENT(IN) :: nlocal, ne_local
+  REAL (pr), DIMENSION (nlocal) :: vel_mag, rho_inv
+  INTEGER :: denshift, velshift(dim), eshift, i
+  REAL (pr) :: gamm, c_tmp
+
+  ! ============= SANITY CHECKS =======================================
+  IF(Nspec > 1) THEN
+     IF (par_rank.EQ.0) PRINT*,'ERROR: the Low Ma preconditioner is not implemented for multiple species, requires modification'
+     STOP
+  END IF 
+  !===================================================================
+
+  gamm = cp_in(Nspec) / (cp_in(Nspec) - R_in(Nspec))
+  c_tmp = (gamm - 1.0_pr)/F_compress
+
+  denshift  = nlocal*(n_den-1)
+  velshift  = nlocal*(n_mom(1:dim)-1)
+  eshift    = nlocal*(n_eng-1)
+
+  vel_mag = 0.0_pr
+  DO i=1,dim
+    vel_mag(1:nlocal) = vel_mag(1:nlocal) + 0.5_pr*Qlocal(velshift(i)+1:velshift(i)+nlocal)**2.0_pr !velocity magnitude
+  END DO
+  rho_inv(1:nlocal) = R_in(Nspec)*Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal) !R*T/P
+
+  PRHSvec = 0.0_pr
+  PRHSvec(denshift+1:denshift+nlocal) = c_tmp*vel_mag(1:nlocal)*RHSvec(denshift+1:denshift+nlocal)
+  DO i=1,dim
+    PRHSvec(denshift+1:denshift+nlocal) = PRHSvec(denshift+1:denshift+nlocal) + (-c_tmp*Qlocal(velshift(i)+1:velshift(i)+nlocal))*RHSvec(velshift(i)+1:velshift(i)+nlocal)
+  END DO
+  PRHSvec(denshift+1:denshift+nlocal) =  PRHSvec(denshift+1:denshift+nlocal) + (gamm - 1.0_pr)/F_compress*RHSvec(eshift+1:eshift+nlocal)
+
+  DO i=1,dim
+    PRHSvec(velshift(i)+1:velshift(i)+nlocal) = -rho_inv(1:nlocal)*Qlocal(velshift(i)+1:velshift(i)+nlocal)/F_compress*RHSvec(denshift+1:denshift+nlocal) &
+                                                 +rho_inv(1:nlocal)/F_compress*RHSvec(velshift(i)+1:velshift(i)+nlocal)
+  END DO
+
+  PRHSvec(eshift+1:eshift+nlocal) = (c_tmp*vel_mag(1:nlocal)-R_in(Nspec)*Qlocal(eshift+1:eshift+nlocal))/F_compress*Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal) &
+                                     *RHSvec(denshift+1:denshift+nlocal)
+  DO i=1,dim
+    PRHSvec(eshift+1:eshift+nlocal) = PRHSvec(eshift+1:eshift+nlocal) + (-c_tmp*Qlocal(velshift(i)+1:velshift(i)+nlocal) &
+                                       *Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal))/F_compress*RHSvec(velshift(i)+1:velshift(i)+nlocal)
+  END DO
+  PRHSvec(eshift+1:eshift+nlocal) = PRHSvec(denshift+1:denshift+nlocal) + (gamm - 1.0_pr)/(F_compress)**2*Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal) &
+                                     *RHSvec(eshift+1:eshift+nlocal)
+
+END SUBROUTINE Low_Ma_P
 
 END MODULE equations_compressible 

@@ -48,7 +48,8 @@ MODULE pde
   INTEGER  , PARAMETER ::  TIME_INT_Krylov          = 1, & !
                            TIME_INT_Crank_Nicholson = 2, & !
                            TIME_INT_RK              = 3, & !
-                           TIME_INT_IMEX            = 4    !
+                           TIME_INT_IMEX            = 4, & !
+                           TIME_INT_DualTime        = 5    !
   REAL (pr) :: dt, t, dt_original
   REAL(pr) :: timescl  ! global time scaling, set to 1.0 by default
   REAL (pr) :: t_begin ! intital time of simulation
@@ -70,6 +71,7 @@ MODULE pde
   REAL (pr) :: dtmax !maximum time step
   REAL (pr) :: dtmin !minimum time step
   REAL (pr), DIMENSION (:), POINTER :: scl_global  !vector of scales 
+  REAL (pr) ::  scl_fltwt_global !weight for temporal filter on scl
   REAL (pr), DIMENSION (:), ALLOCATABLE :: Umn !mean quantities, used in scales or equation
 
   REAL (pr), DIMENSION (:,:), POINTER :: u_old 

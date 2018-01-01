@@ -49,6 +49,7 @@ PROGRAM wavelet_transform
   USE kry_mod
   USE rk_mod
   USE imex_mod
+  USE dualtime_mod 
   USE read_init_mod
   USE util_mod
   USE elliptic_mod
@@ -1315,6 +1316,10 @@ PROGRAM wavelet_transform
      ELSE IF( time_integration_method == TIME_INT_IMEX ) THEN   
         
          CALL time_adv_imex (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
+
+     ELSE IF( time_integration_method == TIME_INT_DualTime ) THEN   
+
+         CALL time_adv_dualtime (t)
         
      ELSE
         PRINT *,' Unsupported Time Integration Method: time_integration_method = ', time_integration_method

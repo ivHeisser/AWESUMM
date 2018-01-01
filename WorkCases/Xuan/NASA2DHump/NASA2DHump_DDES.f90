@@ -55,6 +55,7 @@ MODULE user_case
 #endif
   USE error_handling 
   USE geometry_helper
+  USE dualtime_setup_mod
 
 
   !
@@ -215,6 +216,9 @@ CONTAINS
     CALL compressible_setup_pde
     CALL compressible_setup_mean
 
+    IF( time_integration_method == TIME_INT_DualTime) &
+    CALL dualtime_setup
+
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
@@ -292,6 +296,8 @@ CONTAINS
 
     END IF
 
+    IF( time_integration_method == TIME_INT_DualTime) &
+    CALL  dualtime_finalize_setup
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
@@ -693,10 +699,6 @@ END SUBROUTINE user_initial_conditions
 
     !CALL determine_deltamin(nlocal,delta_min)
 
-    !if Neuman BC are used, need to call 
-    CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
-    !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
-
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
      IF(prd(1) .EQ. 0 .AND. hardInflow .AND. inviscidTop) THEN
@@ -806,6 +808,12 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     !Adiabatic boundary conditions - using Neumann BC approximation
+    IF (.NOT. adiabaticBtm .AND. adiabatic) THEN
+
+    !if Neuman BC are used, need to call 
+    CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
+    !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -820,10 +828,8 @@ END SUBROUTINE user_initial_conditions
              IF(nloc > 0 ) THEN 
                 IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
                    IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
                         Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
                    ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
                         Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
                    END IF
                 END IF
@@ -831,6 +837,8 @@ END SUBROUTINE user_initial_conditions
           END IF
        END DO
     END DO
+
+    END IF !.NOT. adiabaticBtm .AND. adiabatic
 
   END SUBROUTINE user_algebraic_BC
 
@@ -856,10 +864,6 @@ END SUBROUTINE user_initial_conditions
 
     !BC for both 2D and 3D cases
     INTEGER :: lowvar, highvar
-
-    !if Neuman BC are used, need to call 
-    CALL c_diff_diag ( du_comp, d2u, jlev, nlocal, meth, meth, 10, FORCE_RECTILINEAR=.TRUE.)
-    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
 
     denshift = nlocal*(n_den-1)
     velshift  = nlocal*(n_mom(1:dim)-1)
@@ -971,6 +975,12 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     !Adiabatic boundary conditions - using Neumann BC approximation
+    IF (.NOT. adiabaticBtm .AND. adiabatic) THEN
+
+    !if Neuman BC are used, need to call 
+    CALL c_diff_diag ( du_comp, d2u, jlev, nlocal, meth, meth, 10, FORCE_RECTILINEAR=.TRUE.)
+    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -985,10 +995,8 @@ END SUBROUTINE user_initial_conditions
              IF(nloc > 0 ) THEN 
                 IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
                    IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
                         Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
                    ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
                         Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
                    END IF
                 END IF
@@ -996,6 +1004,8 @@ END SUBROUTINE user_initial_conditions
           END IF
        END DO
     END DO
+
+   END IF !.NOT. adiabaticBtm .AND. adiabatic
 
   END SUBROUTINE user_algebraic_BC_diag
 
@@ -1826,6 +1836,9 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_read_input()
     CALL compressible_mean_read_input()
     CALL freund_read_input()  
+
+    IF( time_integration_method == TIME_INT_DualTime) &
+    CALL dualtime_read_input()
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')

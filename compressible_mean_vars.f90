@@ -323,17 +323,20 @@ CONTAINS
     IMPLICIT NONE
 
     REAL (pr), INTENT (IN) ::  t_local
-    INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
+    INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop, or 2 called during pseudo time inner loop
     INTEGER :: i
     REAL (pr) :: relax_avg, dt_avg
     LOGICAL, SAVE :: first_call = .TRUE.
 
-    dt_avg = ABS( t_local - avg_timestart )
-    IF (exp_avg) THEN
-      relax_avg = dt / avg_timescale
-    ELSE
-      relax_avg = dt / (dt_avg + dt)
-    END IF
+
+    IF(flag .NE. 2) THEN ! Doing so during physical time integration loop
+      dt_avg = ABS( t_local - avg_timestart )
+      IF (exp_avg) THEN
+        relax_avg = dt / avg_timescale
+      ELSE
+        relax_avg = dt / (dt_avg + dt)
+      END IF
+    END IF !flag
 
     ! Reynolds Averaged integrated variables
     IF (saveReyAvgInt ) THEN
@@ -370,6 +373,8 @@ CONTAINS
 
       END IF !restart_ReyAvg
 
+      IF(flag .NE. 2) THEN ! Doing so during physical time integration loop
+
       ! Density AVG
       u(:,n_den_avg) = ( 1.0_pr - relax_avg ) * u(:,n_den_avg) + ( relax_avg ) * u(:,n_den)
 
@@ -386,15 +391,19 @@ CONTAINS
         u(:,n_spc_avg(i)) = ( 1.0_pr -  relax_avg ) * u(:,n_spc_avg(i)) + ( relax_avg ) * u(:,n_spc(i))
       END DO
 
-      IF (saveReyAvgFlt ) THEN
+      END IF !flag
 
-        ! Density FLT root mean square
-        u(:,n_den_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_den_flt_rms)**2 + ( relax_avg ) * (u(:,n_den) - u(:,n_den_avg))**2 )
+      IF (saveReyAvgFlt ) THEN
 
         ! Momentum FLT
         DO i = 1,dim
           u(:,n_mom_flt(i)) = u(:,n_mom(i)) - u(:,n_mom_avg(i))
         END DO
+
+        IF(flag .NE. 2) THEN ! Doing so during physical time integration loop
+
+        ! Density FLT root mean square
+        u(:,n_den_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_den_flt_rms)**2 + ( relax_avg ) * (u(:,n_den) - u(:,n_den_avg))**2 )
 
         ! Energy FLT root mean square
         u(:,n_eng_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_eng_flt_rms)**2 + ( relax_avg ) * (u(:,n_eng) - u(:,n_eng_avg))**2 )
@@ -403,6 +412,8 @@ CONTAINS
         DO i=1,Nspecm
           u(:,n_spc_flt_rms(i)) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_spc_flt_rms(i))**2 + ( relax_avg ) * (u(:,n_spc(i)) - u(:,n_spc_avg(i)))**2 )
         END DO
+
+        END IF !flag
 
       END IF ! saveReyAvgFlt
 
@@ -421,6 +432,8 @@ CONTAINS
         END IF ! saveReyAvgFlt
       END IF !restart_ReyAvg
 
+      IF(flag .NE. 2) THEN ! Doing so during physical time integration loop
+
       ! Pressure AVG
       u(:,n_prs_avg) = ( 1.0_pr - relax_avg ) * u(:,n_prs_avg) + ( relax_avg ) * u(:,n_prs) 
 
@@ -428,6 +441,8 @@ CONTAINS
         ! Pressure FLT mean square
         u(:,n_prs_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_prs_flt_rms)**2 + ( relax_avg ) * (u(:,n_prs) - u(:,n_prs_avg))**2 )
       END IF ! saveReyAvgFlt
+
+      END IF !flag
 
     END IF ! saveReyAvgPrs
 
@@ -445,6 +460,8 @@ CONTAINS
         END IF ! saveReyAvgFlt
       END IF !restart_ReyAvg
 
+      IF(flag .NE. 2) THEN ! Doing so during physical time integration loop
+
       ! Temperature AVG
       u(:,n_temp_avg) = ( 1.0_pr - relax_avg ) * u(:,n_temp_avg) + ( relax_avg ) * u(:,n_temp) 
 
@@ -452,6 +469,8 @@ CONTAINS
         ! Temperature FLT mean square
         u(:,n_temp_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_temp_flt_rms)**2 + ( relax_avg ) * (u(:,n_temp) - u(:,n_temp_avg))**2 )
       END IF ! saveReyAvgFlt
+
+      END IF !flag
       
     END IF ! saveReyAvgTmp
     END IF ! savetmp
@@ -473,6 +492,8 @@ CONTAINS
         END IF
       END IF !restart_ReyAvg
 
+      IF(flag .NE. 2) THEN ! Doing so during physical time integration loop
+
       ! Reynolds stresses
         u(:,n_stress_avg(1)) =  ( 1.0_pr - relax_avg ) * u(:,n_stress_avg(1)) + ( relax_avg ) * u(:,n_mom(1))*u(:,n_mom(1))/u(:,n_den) 
       IF( dim .GE. 2 ) THEN
@@ -485,6 +506,8 @@ CONTAINS
         u(:,n_stress_avg(6)) =  ( 1.0_pr - relax_avg ) * u(:,n_stress_avg(6)) + ( relax_avg ) * u(:,n_mom(3))*u(:,n_mom(3))/u(:,n_den) 
       END IF
 
+      END IF !flag
+
     END IF ! saveReyStrRsv
 
     first_call = .FALSE.
@@ -494,7 +517,7 @@ CONTAINS
        scl, scl_fltwt) !add
     USE variable_mapping
     IMPLICIT NONE
-    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement
+    INTEGER, INTENT (IN) :: flag ! 0 during initial adaptation, then 1 during time advancement, , or 2 called during pseudo time inner loop
     LOGICAL , INTENT(INOUT) :: use_default
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (1:nlocal,1:ne_local), INTENT (IN) :: u_loc
@@ -616,6 +639,7 @@ CONTAINS
 
     END IF !use_default
 
+    IF(flag .NE. 2) THEN ! Doing so during physical time integration loop
     IF (par_rank.EQ.0) THEN
        WRITE(*,'("************************ SCALES **************************")')
        DO ie=1,ne_local
@@ -623,6 +647,7 @@ CONTAINS
        END DO
        WRITE(*,'("**********************************************************")')
     END IF
+    END IF !flag
   END SUBROUTINE compressible_mean_scales
 
 END MODULE compressible_mean_vars

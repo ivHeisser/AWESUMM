@@ -262,11 +262,12 @@ OBJ     =  ${SHARED_OBJ} \
 		freundBC.o equations_compressible.o equations_compressible_utils.o compressible_mean_vars.o\
 		sgs_util.o sgs_incompressible.o sgs_compressible.o URANS_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		lagrangian.o nonlinear_solver.o\
+                time_int_dualtime_setup.o\
 		$(DATA_STRUCT_SPECIFIC_VT) \
 		$(addsuffix .o, $(USER_MODULES) ) $(CASE).o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
-		time_int_krylov_3d.o time_int_rk.o time_int_imex.o
+		time_int_krylov_3d.o time_int_rk.o time_int_imex.o time_int_dualtime.o
 WLT3D_OBJ = wlt_3d_main.o
 
 ifndef LIB_LAPACK

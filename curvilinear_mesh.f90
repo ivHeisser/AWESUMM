@@ -198,6 +198,7 @@ CONTAINS
 
     IF( .NOT. use_default .AND.ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        scl(n_map(1:dim)) =  scaleCoeff(n_map(1:dim))
+       IF(flag .NE. 2) THEN ! Doing so during physical time integration loop
        IF (par_rank.EQ.0) THEN
           WRITE(*,'("*********** CURVILINEAR MAPPING SCALES *******************")')
           DO ie=1,dim
@@ -205,6 +206,7 @@ CONTAINS
           END DO
           WRITE(*,'("**********************************************************")')
        END IF
+       END IF !flag
     END IF
 
   END SUBROUTINE curv_mesh_scales

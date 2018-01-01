@@ -4113,7 +4113,7 @@ CONTAINS
          ' BNDzone')
 
     call input_integer ('time_integration_method',time_integration_method, 'stop', &
-         '  0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX ')
+         '  0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX, 5=DualTime ')
 
     RKtype = 3
     IMEXtype = 7

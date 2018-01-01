@@ -3031,4 +3031,55 @@ CONTAINS
       
   END SUBROUTINE IDDES_length_scale
 
+  !--*************************************************
+  !-- U = {rho,mom(1:dim),E_total, mutil}^T
+  !-- Q = {P,vel(1:dim),T, nutil}^T
+  !--*************************************************
+  !conversion from 1D flat version of conservative variables U to primitive variables Q
+  SUBROUTINE U2Q_SA(Qlocal, Ulocal,nlocal,ne_local)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT(INOUT) :: Qlocal
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT(IN) :: Ulocal
+    INTEGER, INTENT(IN) :: nlocal, ne_local
+    INTEGER :: denshift, mushift
+
+    denshift  = nlocal*(n_den-1)
+    mushift = nlocal*(n_var_MT-1)
+
+    Qlocal(mushift+1:mushift+nlocal) = Ulocal(mushift+1:mushift+nlocal)/Ulocal(denshift+1:denshift+nlocal) ! nutil = mutil/rho
+
+  END SUBROUTINE U2Q_SA
+
+  !conversion from 1D flat version of primitive variables Q to conservative variables U
+  SUBROUTINE Q2U_SA(Ulocal, Qlocal,nlocal,ne_local)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT(INOUT) :: Ulocal
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT(IN) :: Qlocal
+    INTEGER, INTENT(IN) :: nlocal, ne_local
+    INTEGER :: denshift, mushift
+
+    denshift  = nlocal*(n_den-1)
+    mushift = nlocal*(n_var_MT-1)
+
+    Ulocal(mushift+1:mushift+nlocal) = Qlocal(mushift+1:mushift+nlocal)*Ulocal(denshift+1:denshift+nlocal) ! mutil = nutil*rho
+  
+  END SUBROUTINE Q2U_SA
+
+  !low Mach number preconditioner operating on 1D flat version of RHSvec (i.e. residual rhs)
+  SUBROUTINE Low_Ma_P_SA(PRHSvec,RHSvec,Qlocal,nlocal,ne_local)
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT(INOUT) :: PRHSvec
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT(IN) :: RHSvec, Qlocal
+    INTEGER, INTENT(IN) :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal) :: rho_inv
+    INTEGER :: denshift, mushift
+
+    denshift  = nlocal*(n_den-1)
+    mushift = nlocal*(n_var_MT-1)
+
+    rho_inv(1:nlocal) = R_in(Nspec)*Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal) !R*T/P
+
+    PRHSvec(mushift+1:mushift+nlocal) = -rho_inv(1:nlocal)/F_compress*Qlocal(mushift+1:mushift+nlocal)*RHSvec(denshift+1:denshift+nlocal) &
+                                              +rho_inv(1:nlocal)/F_compress*RHSvec(mushift+1:mushift+nlocal)
+  END SUBROUTINE Low_Ma_P_SA
+
 END MODULE URANS_compressible
