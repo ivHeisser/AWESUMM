@@ -68,8 +68,9 @@ MODULE equations_compressible
   LOGICAL, PRIVATE :: ComboIMEXRK
   LOGICAL, PRIVATE :: boundY, splitFBpress, stepsplit
   REAL (pr), PRIVATE :: visccfl, imexcfl
-  LOGICAL, PRIVATE :: convcfl, bonusCFL
+  LOGICAL, PRIVATE :: bonusCFL
   LOGICAL, PRIVATE :: consvcfl
+  LOGICAL, PUBLIC  :: convcfl
   
   INTEGER, PRIVATE :: kinevisc
 
@@ -2058,6 +2059,7 @@ CONTAINS
 
     REAL (pr) :: CFLconsv
     REAL (pr), DIMENSION(nwlt) :: cfl_consv
+    LOGICAL, SAVE :: first_call=.TRUE., second_call=.TRUE.
 
     use_default = .FALSE.
 
@@ -2220,15 +2222,39 @@ CONTAINS
     CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
     minnwlt=-minnwlt
     MAreport = maxMa
-    IF (consvcfl) THEN
-       cfl_out = MAX(cfl_out, CFLconsv)
+
+    IF (time_integration_method == TIME_INT_DualTime) THEN
+      IF (first_call) THEN
+        first_call = .FALSE.
+        IF (consvcfl) THEN
+           cfl_out = MAX(cfl_out, CFLconsv)
+        ELSE
+           IF (convcfl) THEN
+              cfl_out = MAX(cfl_out, CFLconv)
+           ELSE
+              cfl_out = MAX(cfl_out, CFLreport)
+           END IF
+        END IF
+      ELSE IF (second_call) THEN
+        convcfl = .TRUE.        
+        cfl_out = MAX(cfl_out, CFLconv)
+        dt = MIN(dtmax, dt*cflmax/cfl_out)
+        second_call = .FALSE.
+      ELSE
+        cfl_out = MAX(cfl_out, CFLconv)
+      END IF
     ELSE
-       IF (convcfl) THEN
-          cfl_out = MAX(cfl_out, CFLconv)
-       ELSE
-          cfl_out = MAX(cfl_out, CFLreport)
-       END IF
+      IF (consvcfl) THEN
+         cfl_out = MAX(cfl_out, CFLconsv)
+      ELSE
+         IF (convcfl) THEN
+            cfl_out = MAX(cfl_out, CFLconv)
+         ELSE
+            cfl_out = MAX(cfl_out, CFLreport)
+         END IF
+      END IF
     END IF
+
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)

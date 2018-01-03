@@ -1263,7 +1263,7 @@ PROGRAM wavelet_transform
      CALL cal_cfl (u(:,1:n_integrated), cfl)
      IF (verb_level.GT.0.AND.par_rank.EQ.0) PRINT *,'CFL = ', cfl
      IF (cfl>cflmax) THEN !--Limit time step
-        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
+        IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dtmax,dt * cflmax/cfl)
 !        dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
         dt = MIN(dtmax,dt * cflmax/cfl)
         !OLEG. I have commented this oShere 5ut because I want to dump every time step, without limiting dt by dt_write..

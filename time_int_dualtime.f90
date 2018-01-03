@@ -180,8 +180,8 @@ SUBROUTINE pseudo_time_loop(len, tol, SCL)
      IF(itau .EQ. 0) error0 = error
 
      error = error/error0
-     IF (par_rank .EQ. 0) WRITE (6,'("itau ",i3,1x," tau = ",es11.4," cfl_pseudo = ",es11.4," l2 error0 = ",es11.4," l2 error/error0 = ",es11.4)') &
-        itau, tau, cfl_pseudo, error0, error
+     IF (par_rank .EQ. 0) WRITE (6,'("itau ",i3,1x," dtau = ",es11.4," cfl_pseudo = ",es11.4," l2 error0 = ",es11.4," l2 error/error0 = ",es11.4)') &
+        itau, dtau, cfl_pseudo, error0, error
 
      ! tmpl == do continue
      tmpl = .NOT.( (error <= tol .OR. itau==len) )
@@ -235,11 +235,10 @@ SUBROUTINE pseudo_time_loop(len, tol, SCL)
            CALL user_sgs_force(u(1:nwlt,1:n_integrated), nwlt) 
            sgs_mdl_force(:,1:N_SGS_TimeIntegration) = 0.0_pr
         END IF
-     !ELSE IF(sgsmodel > sgsmodel_max) THEN
-     !   !-- SGS model step
-     !   IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- URANS compressible model step ---------------------'
-     !   CALL URANS_compressible_model_setup( nwlt )
-
+     ELSE IF(sgsmodel > sgsmodel_max) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- URANS compressible model step ---------------------'
+        CALL URANS_compressible_model_setup( nwlt )
      END IF
 
      !
@@ -397,7 +396,7 @@ SUBROUTINE pseudo_time_loop(len, tol, SCL)
         u_prev_phystime(shift+1:shift+nwlt) = u(1:nwlt,n_den_prev+(ie-1)) !previous physical time variables in u are only interpolated for new adaptive grids. They have no actual change each pseudo-time step
      END DO
 
-     !--Save old rhs at previous physical timesteps
+     !--Save old rhs at previous physical timestep
      IF (physic_time_integration_scheme == 1) &
      rhs_prev_phystime = user_rhs(u_prev_phystime,u(:,n_var_pressure)) !for C-N scheme
 
@@ -438,7 +437,7 @@ SUBROUTINE pseudotime_cal_cfl (ulocal, cfl_out, dtau)
   USE sizes
   USE pde
   USE variable_mapping
-  USE field !u
+  !USE field !u
   USE curvilinear 
   USE curvilinear_mesh 
   IMPLICIT NONE
@@ -446,11 +445,12 @@ SUBROUTINE pseudotime_cal_cfl (ulocal, cfl_out, dtau)
   REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
   REAL (pr),                                INTENT (IN)    :: dtau
   INTEGER                    :: i
-  REAL (pr), DIMENSION(nwlt,dim) :: cfl_conv, cfl_nonl
-  REAL (pr), DIMENSION(nwlt,dim) :: v, v_c
+  REAL (pr), DIMENSION(nwlt,dim) :: cfl_nonl, cfl_conv
+  REAL (pr), DIMENSION(nwlt)     :: cfl_time
+  REAL (pr), DIMENSION(nwlt,dim) :: v, v_nonl
   REAL (pr), DIMENSION(dim,nwlt) :: h_arr
   REAL (pr), DIMENSION(dim) :: delxyz
-  REAL (pr) :: CFLconv, CFLnonl, gamm
+  REAL (pr) :: CFLconv, CFLnonl, CFLtime, gamm
 
   REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
   INTEGER :: ie, shift, i_maxloc(1:2)
@@ -461,50 +461,55 @@ SUBROUTINE pseudotime_cal_cfl (ulocal, cfl_out, dtau)
 
   CALL get_all_local_h (h_arr)
 
-  ! Calculate contravarient of velocity vector to alighn with local computational coordinates. Note that ulocal are primitive variables.
-  v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
-  
-  DO i=1,dim
-  cfl_conv(:,i) = ( ABS(v(:,i))        ) * dtau/h_arr(i,:)
-  END DO
-
-  !Calculate characteristic velocity of the preconditioned system 
+  !Calculate characteristic velocity vector (eigenvalues lambda1, lambda2) of the preconditioned system 
   !ABS(0.5*(u_i*(1+gamm*M^2) +/- sqrt(u_i^2*(1-gamm*M^2)^2+4*gamm*R*T))) < 0.5*(ABS(u_i*(1+gamm*M^2)) + sqrt(u_i^2*(1-gamm*M^2)^2+4*gamm*R*T)) (|a+b| < |a| + |b|)
+  !Note that ulocal are primitive variables.
   DO i=1,dim
-    v_c(:,i) = 0.5_pr*(ABS(ulocal(:,n_mom(i))*(1.0_pr+1.0_pr/F_compress)) + &
-                 SQRT(ulocal(:,n_mom(i))**2*(1.0-1.0/F_compress)**2+4.0_pr*gamm*R_in(Nspec)*ulocal(:,n_eng)))
-  END DO
-  ! Calculate contravarient of velocity vector to alighn with local computational coordinates. Note that ulocal are primitive variables.
-  v_c(:,1:dim) = transform_vector_to_comp( v_c(:,1:dim) )
-
-  DO i=1,dim
-  cfl_nonl(:,i) = ( v_c(:,i)        ) * dtau/h_arr(i,:)
+    v_nonl(:,i) = delta(:)*(0.5_pr*(ABS(ulocal(:,n_mom(i))*(1.0_pr+1.0_pr/F_compress)) + &
+                 SQRT(ulocal(:,n_mom(i))**2*(1.0-1.0/F_compress)**2+4.0_pr*gamm*R_in(Nspec)*ulocal(:,n_eng))))
+    v(:,i)   = delta(:)*ulocal(:,n_mom(i))
   END DO
 
   !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
   !   DO i=1,dim
-  !      cfl_nonl(:,i) = ( v_c(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dtau/h_arr(i,:)
+  !      cfl_nonl(:,i) = ( v_nonl(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dtau/h_arr(i,:)
   !   END DO
   !ELSE
   !   DO i=1,dim
-  !      cfl_nonl(:,i) = v_c(:,i) * dtau/h_arr(i,:)
+  !      cfl_nonl(:,i) = v_nonl(:,i) * dtau/h_arr(i,:)
   !   END DO
   !END IF
 
-  CFLconv = MAXVAL(cfl_conv(:,:)); tmp1 = CFLconv
-  CALL parallel_global_sum(REALMAXVAL=CFLconv)
-  CFLnonl = MAXVAL(cfl_nonl(:,:)); tmp2 = CFLnonl
+  ! Calculate contravarient of velocity vector to alighn with local computational coordinates. Note that ulocal are primitive variables.
+  v_nonl(:,1:dim) = transform_vector_to_comp( v_nonl(:,1:dim) )
+  DO i=1,dim
+  cfl_nonl(:,i) = ( v_nonl(:,i)        ) * dtau/h_arr(i,:)
+  END DO
+  v(:,1:dim) = transform_vector_to_comp( v(:,1:dim) )
+  DO i=1,dim
+  cfl_conv(:,i) = ( ABS(v(:,i))        ) * dtau/h_arr(i,:)
+  END DO
+
+  ! CFL of the physical time derivative term
+  cfl_time(:) = delta(:) * dtau/dt
+
+  CFLnonl = MAXVAL(cfl_nonl(:,:))
   CALL parallel_global_sum(REALMAXVAL=CFLnonl)
+  CFLconv = MAXVAL(cfl_conv(:,:))
+  CALL parallel_global_sum(REALMAXVAL=CFLconv)
+  CFLtime = MAXVAL(cfl_time(:)); 
+  CALL parallel_global_sum(REALMAXVAL=CFLtime)
 
-  cfl_out = MAX(cfl_out, MAX(CFLconv, CFLnonl))
+  cfl_out = MAX(cfl_out, CFLnonl, CFLconv, CFLtime)
 
-  IF ( ( use_freund_damping .OR. use_freund_convect) .AND. pseudo_time_integration_method == TIME_INT_RK ) THEN
-  cfl_out = MAX( cfl_out, freund_cal_cfl(dtau) )
-  END IF 
+  !IF ( ( use_freund_damping .OR. use_freund_convect) .AND. pseudo_time_integration_method == TIME_INT_RK ) THEN
+  !cfl_out = MAX( cfl_out, freund_cal_cfl(dtau) )
+  !END IF 
 
   IF (par_rank.EQ.0) THEN
      PRINT *, '*******************************************************************************'
-     PRINT *, 'CFL_pseudo    = ', cfl_out, 'CFL_conv    = ', CFLconv, 'CFL_nonl    = ', CFLnonl
+     PRINT *, 'CFL_pseudo    = ', cfl_out, 'CFL_nonl    = ', CFLnonl
+     PRINT *, 'CFL_conv      = ', CFLconv, 'CFL_time    = ', CFLtime
      PRINT *, '*******************************************************************************'
   END IF
 
@@ -650,6 +655,15 @@ FUNCTION RK_rhs (Qvec,scalar,ddt)
   res_rhs_local = res_rhs(Uvec,scalar,ddt) !residual rhs in terms of U
   CALL Low_Ma_P(RK_rhs,res_rhs_local,Qvec,ng,ne)
   IF ( sgsmodel == compressible_SA ) CALL Low_Ma_P_SA(RK_rhs,res_rhs_local,Qvec,ng,ne)
+
+  !further preconditioning, resulting in all the eigenvalues of the system RK_rhs
+  !obtained above multiplied by a factor of local grid space delta (i.e. cubic
+  !root volume (3D) or square root area (2D), delta defined from URANS_compressible_model_setup)
+  DO ie = 1, ne
+    shift = (ie-1)*ng
+    RK_rhs(shift+1:shift+ng) = delta(1:ng)*RK_rhs(shift+1:shift+ng)
+  END DO
+  
 END FUNCTION RK_rhs
 
 FUNCTION res_rhs(Uvec,scalar,ddt)
