@@ -2679,24 +2679,24 @@ SUBROUTINE Low_Ma_P(PRHSvec,RHSvec,Qlocal,nlocal,ne_local)
   rho_inv(1:nlocal) = R_in(Nspec)*Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal) !R*T/P
 
   PRHSvec = 0.0_pr
-  PRHSvec(denshift+1:denshift+nlocal) = c_tmp*vel_mag(1:nlocal)*RHSvec(denshift+1:denshift+nlocal)
+  PRHSvec(denshift+1:denshift+nlocal) = c_tmp*vel_mag(1:nlocal)/F_compress*RHSvec(denshift+1:denshift+nlocal)
   DO i=1,dim
-    PRHSvec(denshift+1:denshift+nlocal) = PRHSvec(denshift+1:denshift+nlocal) + (-c_tmp*Qlocal(velshift(i)+1:velshift(i)+nlocal))*RHSvec(velshift(i)+1:velshift(i)+nlocal)
+    PRHSvec(denshift+1:denshift+nlocal) = PRHSvec(denshift+1:denshift+nlocal) + (-c_tmp*Qlocal(velshift(i)+1:velshift(i)+nlocal))/F_compress*RHSvec(velshift(i)+1:velshift(i)+nlocal)
   END DO
-  PRHSvec(denshift+1:denshift+nlocal) =  PRHSvec(denshift+1:denshift+nlocal) + (gamm - 1.0_pr)/F_compress*RHSvec(eshift+1:eshift+nlocal)
+  PRHSvec(denshift+1:denshift+nlocal) =  PRHSvec(denshift+1:denshift+nlocal) + c_tmp/F_compress*RHSvec(eshift+1:eshift+nlocal)
 
   DO i=1,dim
-    PRHSvec(velshift(i)+1:velshift(i)+nlocal) = -rho_inv(1:nlocal)*Qlocal(velshift(i)+1:velshift(i)+nlocal)/F_compress*RHSvec(denshift+1:denshift+nlocal) &
-                                                 +rho_inv(1:nlocal)/F_compress*RHSvec(velshift(i)+1:velshift(i)+nlocal)
+    PRHSvec(velshift(i)+1:velshift(i)+nlocal) = -rho_inv(1:nlocal)*Qlocal(velshift(i)+1:velshift(i)+nlocal)*RHSvec(denshift+1:denshift+nlocal) &
+                                                 +rho_inv(1:nlocal)*RHSvec(velshift(i)+1:velshift(i)+nlocal)
   END DO
 
-  PRHSvec(eshift+1:eshift+nlocal) = (c_tmp*vel_mag(1:nlocal)-R_in(Nspec)*Qlocal(eshift+1:eshift+nlocal))/F_compress*Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal) &
+  PRHSvec(eshift+1:eshift+nlocal) = (c_tmp*vel_mag(1:nlocal)-R_in(Nspec)*Qlocal(eshift+1:eshift+nlocal))*Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal) &
                                      *RHSvec(denshift+1:denshift+nlocal)
   DO i=1,dim
     PRHSvec(eshift+1:eshift+nlocal) = PRHSvec(eshift+1:eshift+nlocal) + (-c_tmp*Qlocal(velshift(i)+1:velshift(i)+nlocal) &
-                                       *Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal))/F_compress*RHSvec(velshift(i)+1:velshift(i)+nlocal)
+                                       *Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal))*RHSvec(velshift(i)+1:velshift(i)+nlocal)
   END DO
-  PRHSvec(eshift+1:eshift+nlocal) = PRHSvec(denshift+1:denshift+nlocal) + (gamm - 1.0_pr)/(F_compress)**2*Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal) &
+  PRHSvec(eshift+1:eshift+nlocal) = PRHSvec(denshift+1:denshift+nlocal) + c_tmp*Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal) &
                                      *RHSvec(eshift+1:eshift+nlocal)
 
 END SUBROUTINE Low_Ma_P

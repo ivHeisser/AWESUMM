@@ -25,12 +25,14 @@ MODULE dualtime_mod
   USE curvilinear_mesh 
   USE dualtime_setup_mod
   USE error_handling
+  USE time_int_cn_mod
 
   IMPLICIT NONE
 
   REAL (pr), DIMENSION(:), ALLOCATABLE, PRIVATE :: &
-        u_prev_phystime, & ! u at previous physical time
-        rhs_prev_phystime  ! RHS at previous physical time
+        u_prev_phystime, &   ! u at previous physical time
+        rhs_prev_phystime, & ! RHS at previous physical time
+        u_pprev_phystime  ! u at second previous physical time
 
 CONTAINS
 
@@ -50,6 +52,7 @@ SUBROUTINE time_adv_dualtime (t_local)
 
   REAL (pr),                       INTENT (INOUT) :: t_local
   INTEGER :: ie, shift
+  LOGICAL, SAVE :: first_call = .TRUE.
 
   !REAL(pr) :: tmp1, tmp2, tmp3
 
@@ -58,25 +61,61 @@ SUBROUTINE time_adv_dualtime (t_local)
   n = nwlt * n_integrated 
   ne = n_integrated       ! needed in user_rhs
   ng = nwlt               ! needed in user_rhs
+
   !--Allocate array for velocity at previous time step
+  IF (physic_time_integration_scheme == 2) THEN
+    IF (ALLOCATED(u_pprev_phystime)) DEALLOCATE(u_pprev_phystime) !for BDF2 scheme
+    ALLOCATE (u_pprev_phystime(1:n)) !for BDF2 scheme
+  END IF
+
   IF (ALLOCATED(u_prev_phystime)) DEALLOCATE(u_prev_phystime) 
   ALLOCATE (u_prev_phystime(1:n))
-  IF (ALLOCATED(rhs_prev_phystime)) DEALLOCATE(rhs_prev_phystime) 
-  ALLOCATE (rhs_prev_phystime(1:n))
 
-  !--Save old variables at previous physical timestep
-  DO ie = 1, n_integrated
-     shift = (ie-1)*nwlt
-     u(1:nwlt,n_den_prev+(ie-1)) = u(1:nwlt,ie) !update previous physical time variables before going to pseudo-time loop
-     u_prev_phystime(shift+1:shift+nwlt) = u(1:nwlt,n_den_prev+(ie-1))
-  END DO
+  IF (physic_time_integration_scheme == 1) THEN
+    IF (ALLOCATED(rhs_prev_phystime)) DEALLOCATE(rhs_prev_phystime) !for C-N scheme
+    ALLOCATE (rhs_prev_phystime(1:n)) !for C-N scheme
+  END IF
 
-  !--Save old rhs at previous physical timestep
-  rhs_prev_phystime = user_rhs(u_prev_phystime,u(:,n_var_pressure))
+  IF (first_call) THEN
+    !--Save old variables at previous physical timestep
+    DO ie = 1, n_integrated
+       shift = (ie-1)*nwlt
+       IF (physic_time_integration_scheme == 2) &
+       u(1:nwlt,n_den_pprev+(ie-1)) = u(1:nwlt,ie) !initialize second previous physical time variables before going to pseudo-time loop !for BDF2 scheme
 
-  CALL pseudo_time_loop(100, tol1, SCL=scl_global(1:n_integrated))
+       u(1:nwlt,n_den_prev+(ie-1)) = u(1:nwlt,ie)  !initialize previous physical time variables before going to pseudo-time loop 
 
-  t_local = t_local + dt
+       IF (physic_time_integration_scheme == 1) &
+       u_prev_phystime(shift+1:shift+nwlt) = u(1:nwlt,n_den_prev+(ie-1)) !for C-N scheme at first call
+    END DO
+    IF (physic_time_integration_scheme == 2) THEN 
+       CALL time_adv_cn (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, t_local) !for BDF2 scheme
+    END IF
+    IF (physic_time_integration_scheme == 1) THEN 
+       !--Save old rhs at previous physical timestep
+       rhs_prev_phystime = user_rhs(u_prev_phystime,u(:,n_var_pressure)) !for C-N scheme at first call
+       CALL pseudo_time_loop(100, tol1, SCL=scl_global(1:n_integrated))  !for C-N shceme at first call
+       t_local = t_local + dt
+    END IF
+    first_call = .FALSE.
+  ELSE 
+    !--Save old variables at last two previous physical timestep
+    DO ie = 1, n_integrated
+       shift = (ie-1)*nwlt
+       IF (physic_time_integration_scheme == 2) THEN
+       u(1:nwlt,n_den_pprev+(ie-1)) = u(1:nwlt,n_den_prev+(ie-1)) !update second previous physical time variables before going to pseudo-time loop !for BDF2 scheme
+       u_pprev_phystime(shift+1:shift+nwlt) = u(1:nwlt,n_den_pprev+(ie-1)) !for BDF2 scheme
+       END IF
+       u(1:nwlt,n_den_prev+(ie-1)) = u(1:nwlt,ie) !update previous physical time variables before going to pseudo-time loop
+       u_prev_phystime(shift+1:shift+nwlt) = u(1:nwlt,n_den_prev+(ie-1))
+    END DO
+    !--Save old rhs at previous physical timestep
+    IF (physic_time_integration_scheme == 1) &
+    rhs_prev_phystime = user_rhs(u_prev_phystime,u(:,n_var_pressure)) !for C-N scheme
+    CALL pseudo_time_loop(100, tol1, SCL=scl_global(1:n_integrated)) 
+    t_local = t_local + dt
+  END IF
+
 END SUBROUTINE time_adv_dualtime
 
 SUBROUTINE pseudo_time_loop(len, tol, SCL)
@@ -223,6 +262,14 @@ SUBROUTINE pseudo_time_loop(len, tol, SCL)
      ALLOCATE(q_local(1:nwlt,1:n_integrated))
      CALL U2Q_full(q_local(1:nwlt,1:n_integrated),u(1:nwlt,1:n_integrated),nwlt,n_integrated)
 
+     !tmp1 = SUM( ABS(q_local(:,n_den)-u(:,n_prs))*dA )
+     !CALL parallel_global_sum( REAL = tmp1 )
+     !IF(par_rank .EQ. 0) PRINT *, 'L1 norm of abs(q(prs)-u(prs)) in inner loop: ', tmp1/sumdA_global
+
+     !tmp1 = SUM( ABS(q_local(:,n_eng)-u(:,n_temp))*dA )
+     !CALL parallel_global_sum( REAL = tmp1 )
+     !IF(par_rank .EQ. 0) PRINT *, 'L1 norm of abs(q(temp)-u(temp)) in inner loop: ', tmp1/sumdA_global
+
      !--Calculate cfl
      CALL pseudotime_cal_cfl (q_local(1:nwlt,1:n_integrated), cfl_pseudo, dtau)
      IF (cfl_pseudo>cflmax_pseudo) THEN !--Limit time step
@@ -258,12 +305,10 @@ SUBROUTINE pseudo_time_loop(len, tol, SCL)
         CALL parallel_finalize; STOP
      END IF
 
-     !IF (par_rank.EQ.0) PRINT *, 'check point after pseudo time adv'
-
      ! primitive variables Q -> conservative variables U
      CALL Q2U_full(u(1:nwlt,1:n_integrated),q_local(1:nwlt,1:n_integrated),nwlt,n_integrated)
 
-     CALL user_project (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, 1)
+     CALL user_project (u(1:nwlt,1:n_integrated), q_local(1:nwlt,n_den), nwlt, 1) 
      
      CALL user_post_process
 
@@ -328,33 +373,46 @@ SUBROUTINE pseudo_time_loop(len, tol, SCL)
      n = nwlt * n_integrated 
      ne = n_integrated       ! needed in user_rhs
      ng = nwlt               ! needed in user_rhs
+
+     !--Allocate array for velocity at second previous time step
+     IF (physic_time_integration_scheme == 2) THEN 
+       IF (ALLOCATED(u_pprev_phystime)) DEALLOCATE(u_pprev_phystime) !for BDF2 scheme
+       ALLOCATE (u_pprev_phystime(1:n)) !for BDF2 scheme
+     END IF
+
      !--Allocate array for velocity at previous time step
      IF (ALLOCATED(u_prev_phystime)) DEALLOCATE(u_prev_phystime) 
      ALLOCATE (u_prev_phystime(1:n))
-     IF (ALLOCATED(rhs_prev_phystime)) DEALLOCATE(rhs_prev_phystime) 
-     ALLOCATE (rhs_prev_phystime(1:n))
+     
+     IF (physic_time_integration_scheme == 1) THEN 
+       IF (ALLOCATED(rhs_prev_phystime)) DEALLOCATE(rhs_prev_phystime) !for C-N scheme
+       ALLOCATE (rhs_prev_phystime(1:n)) !for C-N scheme
+     END IF
 
-     !--Save old variables at previous physical timestep
+     !--Save old variables at two previous physical timesteps
      DO ie = 1, n_integrated
         shift = (ie-1)*nwlt
+        IF (physic_time_integration_scheme == 2) &
+        u_pprev_phystime(shift+1:shift+nwlt) = u(1:nwlt,n_den_pprev+(ie-1)) !second previous physical time variables in u are only interpolated for new adaptive grids. They have no actual change each pseudo-time step !for BDF2 scheme
         u_prev_phystime(shift+1:shift+nwlt) = u(1:nwlt,n_den_prev+(ie-1)) !previous physical time variables in u are only interpolated for new adaptive grids. They have no actual change each pseudo-time step
      END DO
 
-     !--Save old rhs at previous physical timestep
-     rhs_prev_phystime = user_rhs(u_prev_phystime,u(:,n_var_pressure))
+     !--Save old rhs at previous physical timesteps
+     IF (physic_time_integration_scheme == 1) &
+     rhs_prev_phystime = user_rhs(u_prev_phystime,u(:,n_var_pressure)) !for C-N scheme
 
      !
      ! Check is either dt < dtmin or
      ! cfl < cflmin
      !
      IF( dtau < dtmin ) THEN
-        IF (par_rank.EQ.0) PRINT *,'Error, dtau < dtmin, Exiting main loop...'
-        EXIT !exit main loop
+        IF (par_rank.EQ.0) PRINT *,'Error, dtau < dtmin, Exiting pseudo loop...'
+        EXIT !exit pseudo loop
      END IF
 
      IF (cfl_pseudo < cflmin) THEN
-        IF (par_rank.EQ.0) PRINT *,'Error, cfl_pseudo < cflmin, Exiting main loop...'
-        EXIT !exit main loop
+        IF (par_rank.EQ.0) PRINT *,'Error, cfl_pseudo < cflmin, Exiting pseudo loop...'
+        EXIT !exit pseudo loop
      END IF
      
      ! The following call is needed on unpatched absoft compiler to make it release memory
@@ -366,7 +424,7 @@ SUBROUTINE pseudo_time_loop(len, tol, SCL)
      ALLOCATE(res(nwlt*n_integrated))
      
      ! Recalculate residual
-     res = res_rhs(u(1:nwlt,1:n_integrated),u(:,n_var_pressure),dt)
+     res = res_rhs(u(1:nwlt,1:n_integrated),q_local(:,n_den),dt)
      
   END DO
   !*************************************************************
@@ -376,22 +434,26 @@ SUBROUTINE pseudo_time_loop(len, tol, SCL)
 END SUBROUTINE pseudo_time_loop
 
 SUBROUTINE pseudotime_cal_cfl (ulocal, cfl_out, dtau)
-USE precision
-USE sizes
-USE pde
-USE variable_mapping
-USE curvilinear 
-USE curvilinear_mesh 
-IMPLICIT NONE
-REAL (pr),                                INTENT (INOUT) :: cfl_out
-REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-REAL (pr),                                INTENT (IN)    :: dtau
-INTEGER                    :: i
-REAL (pr), DIMENSION(nwlt,dim) :: cfl_conv
-REAL (pr), DIMENSION(nwlt,dim) :: v 
-REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-REAL (pr), DIMENSION(dim) :: delxyz
-REAL (pr) :: CFLconv, gamm
+  USE precision
+  USE sizes
+  USE pde
+  USE variable_mapping
+  USE field !u
+  USE curvilinear 
+  USE curvilinear_mesh 
+  IMPLICIT NONE
+  REAL (pr),                                INTENT (INOUT) :: cfl_out
+  REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
+  REAL (pr),                                INTENT (IN)    :: dtau
+  INTEGER                    :: i
+  REAL (pr), DIMENSION(nwlt,dim) :: cfl_conv, cfl_nonl
+  REAL (pr), DIMENSION(nwlt,dim) :: v, v_c
+  REAL (pr), DIMENSION(dim,nwlt) :: h_arr
+  REAL (pr), DIMENSION(dim) :: delxyz
+  REAL (pr) :: CFLconv, CFLnonl, gamm
+
+  REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
+  INTEGER :: ie, shift, i_maxloc(1:2)
 
   cfl_out = 1e-12_pr
 
@@ -399,45 +461,52 @@ REAL (pr) :: CFLconv, gamm
 
   CALL get_all_local_h (h_arr)
 
-  !! Calculate contravarient of velocity vector to alighn with local computational coordinates. Note that ulocal are primitive variables.
-  !v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
-  !
-  !DO i=1,dim
-  !!cfl_conv(:,i) = ( ABS(v(:,i))/ulocal(:,n_den)        ) * dtau/h_arr(i,:)
-  !cfl_conv(:,i) = ( ABS(v(:,i))        ) * dtau/h_arr(i,:)
-  !END DO
-
-  !Calculate characteristic velocity of the preconditioned system 
-  !ABS(0.5*(u_i*(1+gamm*M^2) +/- sqrt(u_i*u_i*(1-gamm*M^2)+4*gamm*R*T))) < 0.5*(ABS(u_i*(1+gamm*M^2)) + sqrt(u_i*u_i*(1-gamm*M^2)+4*gamm*R*T)) (|a+b| < |a| + |b|)
+  ! Calculate contravarient of velocity vector to alighn with local computational coordinates. Note that ulocal are primitive variables.
+  v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
+  
   DO i=1,dim
-    v(:,i) = 0.5_pr*(ABS(ulocal(:,n_mom(i))*(1.0_pr+1.0_pr/F_compress)) + &
-                 SQRT(SUM(ulocal(:,n_mom(1:dim))**2, DIM=2)*(1.0-1.0/F_compress)+4.0_pr*gamm*R_in(Nspec)*ulocal(:,n_eng)))
+  cfl_conv(:,i) = ( ABS(v(:,i))        ) * dtau/h_arr(i,:)
   END DO
 
-  IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-     DO i=1,dim
-        cfl_conv(:,i) = ( v(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
-     END DO
-  ELSE
-     DO i=1,dim
-        cfl_conv(:,i) = v(:,i) * dt/h_arr(i,:)
-     END DO
-  END IF
+  !Calculate characteristic velocity of the preconditioned system 
+  !ABS(0.5*(u_i*(1+gamm*M^2) +/- sqrt(u_i^2*(1-gamm*M^2)^2+4*gamm*R*T))) < 0.5*(ABS(u_i*(1+gamm*M^2)) + sqrt(u_i^2*(1-gamm*M^2)^2+4*gamm*R*T)) (|a+b| < |a| + |b|)
+  DO i=1,dim
+    v_c(:,i) = 0.5_pr*(ABS(ulocal(:,n_mom(i))*(1.0_pr+1.0_pr/F_compress)) + &
+                 SQRT(ulocal(:,n_mom(i))**2*(1.0-1.0/F_compress)**2+4.0_pr*gamm*R_in(Nspec)*ulocal(:,n_eng)))
+  END DO
+  ! Calculate contravarient of velocity vector to alighn with local computational coordinates. Note that ulocal are primitive variables.
+  v_c(:,1:dim) = transform_vector_to_comp( v_c(:,1:dim) )
 
-  CFLconv = MAXVAL(cfl_conv(:,:))
+  DO i=1,dim
+  cfl_nonl(:,i) = ( v_c(:,i)        ) * dtau/h_arr(i,:)
+  END DO
+
+  !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+  !   DO i=1,dim
+  !      cfl_nonl(:,i) = ( v_c(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dtau/h_arr(i,:)
+  !   END DO
+  !ELSE
+  !   DO i=1,dim
+  !      cfl_nonl(:,i) = v_c(:,i) * dtau/h_arr(i,:)
+  !   END DO
+  !END IF
+
+  CFLconv = MAXVAL(cfl_conv(:,:)); tmp1 = CFLconv
   CALL parallel_global_sum(REALMAXVAL=CFLconv)
+  CFLnonl = MAXVAL(cfl_nonl(:,:)); tmp2 = CFLnonl
+  CALL parallel_global_sum(REALMAXVAL=CFLnonl)
 
-  cfl_out = MAX(cfl_out, CFLconv)
+  cfl_out = MAX(cfl_out, MAX(CFLconv, CFLnonl))
+
+  IF ( ( use_freund_damping .OR. use_freund_convect) .AND. pseudo_time_integration_method == TIME_INT_RK ) THEN
+  cfl_out = MAX( cfl_out, freund_cal_cfl(dtau) )
+  END IF 
 
   IF (par_rank.EQ.0) THEN
-     PRINT *, '**********************************************************'
-     PRINT *, 'CFL_psuedo    = ', cfl_out
-     PRINT *, '**********************************************************'
+     PRINT *, '*******************************************************************************'
+     PRINT *, 'CFL_pseudo    = ', cfl_out, 'CFL_conv    = ', CFLconv, 'CFL_nonl    = ', CFLnonl
+     PRINT *, '*******************************************************************************'
   END IF
-
-  !IF ( ( use_freund_damping .OR. use_freund_convect) .AND. pseudo_time_integration_method == TIME_INT_RK ) THEN
-  !cfl_out = MAX( cfl_out, freund_cal_cfl(dtau) )
-  !END IF 
 
 END SUBROUTINE pseudotime_cal_cfl
 
@@ -528,8 +597,6 @@ SUBROUTINE pseudo_time_adv_rk3tvd (u, p,  nwlt_in, ddt, t_local)
   u_for_BCs = curu
   CALL project_BC (curu, meth)
 
-  !IF (par_rank.EQ.0) PRINT *, 'check point in pseudo_time_adv_rk3tvd'
-
   currhs = RK_rhs (curu, p, dt) !f*
   curu   = (3.0_pr*u_prev_timestep + curu + ddt*currhs)/4.0_pr !u** = 3/4.u_n + 1/4.u* + dt/4.f*
   u_for_BCs = curu
@@ -551,6 +618,29 @@ FUNCTION RK_rhs (Qvec,scalar,ddt)
   REAL (pr), DIMENSION (n) :: Uvec !conservative variables U
   REAL (pr), DIMENSION (n) :: res_rhs_local
   REAL (pr), DIMENSION (n) :: RK_rhs
+
+  REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
+  INTEGER :: ie, shift, i
+
+  !DO ie = 1, ne
+  !  shift = (ie-1)*ng
+  !  !tmp1 = MINVAL(Qvec(shift+1:shift+ng)); tmp1_old = tmp1
+  !  !tmp2 = MAXVAL(Qvec(shift+1:shift+ng)); tmp2_old = tmp2
+  !  !CALL parallel_global_sum( REALMINVAL = tmp1 )
+  !  !CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+  !  !IF (tmp1_old == tmp1) THEN
+  !  !  i = MINLOC(Qvec(shift+1:shift+ng), DIM=1)
+  !  !  PRINT *, 'Uvec ie',ie,' min', tmp1!, ' at', u(i, n_map(1:dim))
+  !  !END IF
+
+  !  !IF (tmp2_old == tmp2) THEN
+  !  !  i = MAXLOC(Qvec(shift+1:shift+ng), DIM=1)
+  !  !  PRINT *, 'Uvec ie',ie,' max', tmp2!, ' at', u(i, n_map(1:dim))
+  !  !END IF
+  !  CALL print_extrema( Qvec(shift+1:shift+ng), ng, 'Qvec in RK_rhs')
+  !END DO
+  !IF(par_rank .EQ. 0) PRINT *, '**************************************'
 
   CALL Q2U_full(Uvec,Qvec,ng,ne) !Q (i.e. Qvec) -> U (i.e. Uvec)
 
@@ -576,30 +666,29 @@ FUNCTION res_rhs(Uvec,scalar,ddt)
   !res_rhs = cur_rhs
 
   cur_rhs  = user_rhs(Uvec, scalar)
-  res_rhs  = cur_rhs - (2.0_pr/ddt*(Uvec - u_prev_phystime) - rhs_prev_phystime)
+
+  !Crank-Nicolson scheme (C-N, i.e. trapezoidal implicit)
+  IF (physic_time_integration_scheme == 1) res_rhs  = cur_rhs - (2.0_pr/ddt*(Uvec - u_prev_phystime) - rhs_prev_phystime)
+
+  !Three-step backward difference implicit scheme (BDF2)
+  IF (physic_time_integration_scheme == 2) res_rhs  = cur_rhs - 1.0_pr/ddt*(1.5_pr*Uvec - 2.0_pr*u_prev_phystime + 0.5*u_pprev_phystime)
  
   !DO ie = 1, ne
   !  shift = (ie-1)*ng
+  !  IF (par_rank .EQ. 0) PRINT *, '******* ie', ie
+  !  CALL print_extrema( u_pprev_phystime(shift+1:shift+ng), ng, 'u_pprev_phystime in res_rhs')
+  !  CALL print_extrema( u_prev_phystime(shift+1:shift+ng), ng, 'u_prev_phystime in res_rhs')
   !  CALL print_extrema( Uvec(shift+1:shift+ng), ng, 'Uvec in res_rhs')
-
-  !  tmp1 = SUM( Uvec(shift+1:shift+ng) )
-  !  CALL parallel_global_sum( REAL = tmp1 )
-  !  IF(par_rank .EQ. 0) PRINT *, 'sum of Uvec in func res_rhs: ', tmp1
   !END DO
 
   !DO ie = 1, ne
   !  shift = (ie-1)*ng
-  !  CALL print_extrema( u_prev_phystime(shift+1:shift+ng), ng, 'u_prev_phystime in res_rhs')
+  !  CALL print_extrema( cur_rhs(shift+1:shift+ng), ng, 'cur_rhs in res_rhs')
+
+  !  tmp1 = SUM( cur_rhs(shift+1:shift+ng) )
+  !  CALL parallel_global_sum( REAL = tmp1 )
+  !  IF(par_rank .EQ. 0) PRINT *, 'sum of cur_rhs in func res_rhs: ', tmp1
   !END DO
-
-  DO ie = 1, ne
-    shift = (ie-1)*ng
-    CALL print_extrema( cur_rhs(shift+1:shift+ng), ng, 'cur_rhs in res_rhs')
-
-    tmp1 = SUM( cur_rhs(shift+1:shift+ng) )
-    CALL parallel_global_sum( REAL = tmp1 )
-    IF(par_rank .EQ. 0) PRINT *, 'sum of cur_rhs in func res_rhs: ', tmp1
-  END DO
 
   !tmp1 = SUM( res_rhs(:) )
   !CALL parallel_global_sum( REAL = tmp1 )
@@ -640,16 +729,16 @@ SUBROUTINE project_BC (Qvec, meth)
   REAL (pr), DIMENSION (n), INTENT(INOUT) :: Qvec
   INTEGER, INTENT(IN) :: meth
   REAL (pr), DIMENSION (n) :: Uvec
+  REAL (pr), DIMENSION (ng,ne) :: Uvec_tmp
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Qvec_b, Uvec_b
   REAL (pr), DIMENSION (n) :: rhs, RK_diag
   INTEGER :: ie, shift, nwlt_bdr
   LOGICAL :: set_boundaries
 
-  rhs = 0.0_pr  
-  CALL user_algebraic_BC_rhs (rhs, ne, ng, j_lev)
-
   Uvec = 0.0_pr
+  CALL Q2U_full(Uvec,Qvec,ng,ne)
 
+  !Imposing linear BCs (i.e. user_algebraic_BCs)
   set_boundaries = ( Nwlt_lev(j_lev,1) >  Nwlt_lev(j_lev,0) )
   IF (set_boundaries) THEN
     !nwlt_bdr = nwlt - nwlt_intrnl
@@ -670,7 +759,11 @@ SUBROUTINE project_BC (Qvec, meth)
     !!NOTE that only boundary points are converted. This is valid when only Dirhichlet BCs are used in user_algebraic_BC
     !!And all U2Q, Q2U conversions are made in poisewise manner.
 
-    CALL Q2U_full(Uvec,Qvec,ng,ne)
+    rhs = 0.0_pr  
+    CALL user_algebraic_BC_rhs (rhs, ne, ng, j_lev)
+
+    !Uvec = 0.0_pr
+    !CALL Q2U_full(Uvec,Qvec,ng,ne)
 
     RK_diag = 0.0_pr
     CALL user_algebraic_BC (RK_diag, Uvec, ng, ne, j_lev, meth)
@@ -699,9 +792,16 @@ SUBROUTINE project_BC (Qvec, meth)
     !!NOTE that only boundary points are converted. This is valid when only Dirhichlet BCs are used in user_algebraic_BC.
     !!And all U2Q, Q2U conversions are made in poisewise manner.
 
-    CALL U2Q_full(Qvec,Uvec,ng,ne)
+    !CALL U2Q_full(Qvec,Uvec,ng,ne)
 
   END IF !set_boundaries
+
+  !Imposing non-linear BCs (i.e. inviscid and/or adiabatic BCs)
+  shift=ng*(n_den-1)
+  Uvec_tmp(1:ng,1:ne) = RESHAPE(Uvec(1:n), (/ng,ne/))
+  CALL user_project (Uvec_tmp, Qvec(shift+1:shift+ng), nwlt, 1) 
+
+  CALL U2Q_full(Qvec,Uvec,ng,ne)
 
 END SUBROUTINE project_BC
 

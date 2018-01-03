@@ -3078,8 +3078,8 @@ CONTAINS
 
     rho_inv(1:nlocal) = R_in(Nspec)*Qlocal(eshift+1:eshift+nlocal)/Qlocal(denshift+1:denshift+nlocal) !R*T/P
 
-    PRHSvec(mushift+1:mushift+nlocal) = -rho_inv(1:nlocal)/F_compress*Qlocal(mushift+1:mushift+nlocal)*RHSvec(denshift+1:denshift+nlocal) &
-                                              +rho_inv(1:nlocal)/F_compress*RHSvec(mushift+1:mushift+nlocal)
+    PRHSvec(mushift+1:mushift+nlocal) = -rho_inv(1:nlocal)*Qlocal(mushift+1:mushift+nlocal)*RHSvec(denshift+1:denshift+nlocal) &
+                                              +rho_inv(1:nlocal)*RHSvec(mushift+1:mushift+nlocal)
   END SUBROUTINE Low_Ma_P_SA
 
 END MODULE URANS_compressible
