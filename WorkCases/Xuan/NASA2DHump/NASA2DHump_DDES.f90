@@ -725,6 +725,7 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                            Lu(denshift+i_bnd) = u(denshift+i_bnd)                                     !Dirichlet conditions
+                           IF (dim .EQ. 3) Lu(velshift(dim)+i_bnd) = u(velshift(dim)+i_bnd)           !Dirichlet conditions
                       END DO
                    END DO
                 END DO
@@ -893,6 +894,7 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                            Lu_diag(denshift+i_bnd) = 1.0_pr                                     !Dirichlet conditions
+                           IF (dim .EQ. 3) Lu_diag(velshift(dim)+i_bnd) = 1.0_pr                !Dirichlet conditions
                       END DO
                    END DO
                 END DO
@@ -1100,6 +1102,7 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                            rhs(denshift+i_bnd) = Rhoin                                     !Dirichlet conditions
+                           IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                   !Dirichlet conditions
                       END DO
                    END DO
                 END DO
@@ -2147,15 +2150,15 @@ END SUBROUTINE user_initial_conditions
          CALL parallel_global_sum( REALMINVAL = tmp1 )
          CALL parallel_global_sum( REALMAXVAL = tmp2 )
 
-         IF (tmp1_old == tmp1) THEN
-           i = MINLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
-         END IF
+         !IF (tmp1_old == tmp1) THEN
+         !  i = MINLOC( u(:,n_den), DIM=1)
+         !  PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+         !END IF
 
-         IF (tmp2_old == tmp2) THEN
-           i = MAXLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
-         END IF
+         !IF (tmp2_old == tmp2) THEN
+         !  i = MAXLOC( u(:,n_den), DIM=1)
+         !  PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+         !END IF
 
          IF(par_rank == 0 ) THEN 
              PRINT *, '*********************************************************'
