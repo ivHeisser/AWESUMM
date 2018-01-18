@@ -17,6 +17,8 @@ MODULE equations_compressible
   USE input_file_reader
   USE parallel
   USE error_handling
+
+  USE variable_mapping 
   !USE equations_compressible_vars
 
 
@@ -659,76 +661,6 @@ CONTAINS
 
   END SUBROUTINE  compressible_finalize_setup_pde
 
-
-
-!  SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
-!    IMPLICIT NONE
-!    INTEGER, INTENT (IN) :: nlocal
-!    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pderiv
-!    REAL (pr), DIMENSION (nlocal,Nspecm), INTENT(IN) :: Yloc
-!    INTEGER, INTENT(IN) :: meth, myjl
-!    LOGICAL, INTENT(IN) :: split
-!    INTEGER :: i
-!    REAL (pr), DIMENSION (nlocal,dim) :: du
-!    REAL (pr), DIMENSION (nlocal,dim) :: d2u
-!
-!    IF (split) THEN 
-!       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, 10, 1, 1, 1)
-!       d2u(:,1) = du(:,1)
-!       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_FORWARD , 10, 1, 1, 1)
-!       IF (stepsplit) THEN
-!          d2u(:,2) = 1.0_pr
-!          d2u(:,2) = (SIGN(d2u(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr  ! ERIC: Y_Xhalf is not in this module
-!       ELSE
-!          d2u(:,2) = 1.0_pr  ! ERIC: check 
-!          IF (Nspec>1) d2u(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)  !Y_Nspec/W_Nspec
-!          DO i=1,Nspecm
-!             d2u(:,2) = d2u(:,2) + Yloc(:,i)/MW_in(i)  !Y_l/W_l
-!          END DO
-!          d2u(:,2) = Yloc(:,1)/MW_in(1)/d2u(:,2)  !X_1
-!          d2u(:,2) = (d2u(:,2)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
-!       END IF
-!       d2u(:,2) = MIN(1.0_pr,MAX(0.0_pr,d2u(:,2)))
-!       pderiv(:) = d2u(:,2)*d2u(:,1) + (1.0_pr - d2u(:,2))*du(:,1)
-!    ELSE
-!       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, meth, 10, 1, 1, 1)
-!       pderiv(:) = du(:,1)
-!    END IF
-!  END SUBROUTINE dpdx
-!
-!  SUBROUTINE dpdx_diag (pd_diag,nlocal,Yloc,meth,myjl,split)
-!    IMPLICIT NONE
-!    INTEGER, INTENT (IN) :: nlocal
-!    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pd_diag
-!    REAL (pr), DIMENSION (nlocal,Nspecm), INTENT(IN) :: Yloc
-!    INTEGER, INTENT(IN) :: meth, myjl
-!    LOGICAL, INTENT(IN) :: split
-!    INTEGER :: i
-!    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-!
-!    IF (split) THEN 
-!       CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, MOD(meth,2)+BIASING_FORWARD, 10) 
-!       pd_diag(:) = du_diag(:,1)
-!       CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_FORWARD, MOD(meth,2)+BIASING_BACKWARD, 10)   
-!       IF (stepsplit) THEN
-!          d2u_diag(:,2) = 1.0_pr
-!          d2u_diag(:,2) = (SIGN(d2u_diag(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr
-!       ELSE
-!          d2u_diag(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)
-!          DO i=1,Nspecm
-!             d2u_diag(:,2) = d2u_diag(:,2) + Yloc(:,i)/MW_in(i)
-!          END DO
-!          d2u_diag(:,2)=Yloc(:,1)/MW_in(1)/d2u_diag(:,2)  !X
-!          d2u_diag(:,2)=(d2u_diag(:,2)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
-!       END IF
-!       d2u_diag(:,2) = MIN(1.0_pr,MAX(0.0_pr,d2u_diag(:,2)))
-!       pd_diag(:) = d2u_diag(:,2)*pd_diag(:) + (1.0_pr - d2u_diag(:,2))*du_diag(:,1)
-!    ELSE
-!       CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2*methpd+meth, 2*methpd+meth, 10)   !dp/dx done using methpd 
-!       pd_diag(:) = du_diag(:,1)
-!    END IF
-!  END SUBROUTINE dpdx_diag
-
 !--********************************  
   ! Arguments
   ! u         - field on adaptive grid
@@ -828,13 +760,20 @@ CONTAINS
     props(:,1) = p(:)*cp_in(Nspec) !cp_Nspec
     !props(:,2) = p(:)/MW_in(Nspec) !R_Nspec
     props(:,2) = p(:)*R_in(Nspec) !R_Nspec
-    DO l=1,Nspecm
-       props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp
-       props(:,2) = props(:,2) + v(:,dim+1+l)*R_in(l) !R
-       !props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
-    END DO
+!    DO l=1,Nspecm
+!       props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp
+!       props(:,2) = props(:,2) + v(:,dim+1+l)*R_in(l) !R
+!       !props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
+!    END DO
+
+
     p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
-    v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
+
+
+    !v(:,dim+1) = p(:)/u_integrated(:,n_den)*props(:,1)/props(:,2)  !p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
+    !! Mohamad's formulation for temperature
+    v(:,dim+1) = p(:)/u_integrated(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)  !p(:)/props(:,2)/u_integrated(:,n_den)
+
     DO i = 1, dim
        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
     END DO
@@ -1043,8 +982,17 @@ CONTAINS
     p(:) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)) * (props_prev(:,1)*props(:,2)-props(:,1)*props_prev(:,2)) / (props_prev(:,1)-props_prev(:,2))**2 + &
            (u_p(:,n_eng)+0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2*u_p(:,n_den)-SUM(u_prev(:,n_mom(1):n_mom(dim))*u_p(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den)) /  &
              (props_prev(:,1)/props_prev(:,2)-1.0_pr) ) / F_compress
-    v_prev(:,dim+1) = p_prev(:)/props_prev(:,2)/u_prev(:,n_den)  !Temperature
-    v_prev(:,vshift+dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,n_den)/u_prev(:,n_den)))/props_prev(:,2)/u_prev(:,n_den)  !Temperature
+
+	!  v_prev(:,dim+1) = p_prev(:)/props_prev(:,2)/u_prev(:,n_den)  !Temperature
+
+	!! Mohamad's formulation for temprature
+        v_prev(:,dim+1) = p_prev(:)/u_prev(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)  !p(:)/props(:,2)/u_integrated(:,n_den)
+    
+	! v_prev(:,vshift+dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,n_den)/u_prev(:,n_den)))/props_prev(:,2)/u_prev(:,n_den)  !Temperature
+
+	!! Mohamad's formulation for temperature 
+	v_prev(:,vshift+dim+1) = gamm(1)/(gamm(1) - 1.0_pr)*(p(:)/u_prev(:,n_den) - p_prev(:)*u_p(:,n_den)/u_prev(:,n_den)**2)
+
     DO i = 1, dim
        v_prev(:,i) = u_prev(:,n_mom(i)) / u_prev(:,n_den) ! u_i
        v_prev(:,vshift+i) = u_p(:,n_mom(i))/u_prev(:,n_den) - u_prev(:,n_mom(i))*u_p(:,n_den)/u_prev(:,n_den)**2  !u_i
@@ -1482,6 +1430,8 @@ CONTAINS
 
     ! Reynolds averaged vars
 
+
+
     ! Integarated
     IF (saveReyAvgInt ) THEN
       IF( restart_ReyAvg .AND. first_call ) THEN
@@ -1514,7 +1464,7 @@ CONTAINS
       END DO
     END IF
 
-
+	print*, Nspec
     d2u(1,:,2) = cp_in(Nspec) 
     d2u(1,:,1) = R_in(Nspec)   ! ERIC: removed 1/Ma**2 factor
     !d2u(1,:,1) = 1.0_pr/MW_in(Nspec)   ! ERIC: removed 1/Ma**2 factor
@@ -1530,7 +1480,11 @@ CONTAINS
     END IF
     u(:,n_prs) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr) / F_compress ! p
 
-    IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
+    
+    !IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
+    !! Mohamad's way to calcualte temeprature
+    IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)
+
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
        DO i=1,dim
           u(:,n_vel(i)) = u(:,n_mom(i))/u(:,n_den)
@@ -1574,6 +1528,9 @@ CONTAINS
 !       END IF
 !       IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,n_buoy)))
     END IF
+
+
+
     IF( adaptMagVort .GT. 0  .OR. saveMagVort &
         .OR. adaptComVort .GT. 0  .OR. saveComVort &
         .OR. adaptMagVel .GT. 0  .OR. saveMagVel &
@@ -1585,6 +1542,7 @@ CONTAINS
        END DO
        CALL bonusvars_vel(du(1,:,1:dim))  !4extra - call it
     END IF
+
     IF( ( adaptGradY .GT. 0  .OR. saveGradY ) .AND. Nspec>1 ) THEN
        DO i=1,Nspecm
           du(1,:,i) = u(:,n_spc(i))/u(:,n_den)
@@ -2154,16 +2112,22 @@ CONTAINS
     ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
     cp_field(:) = cp_in(Nspec)
     R_field(:) = R_in(Nspec)
-    IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
-    IF (Nspec>1) R_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
-    DO l=1,Nspecm
-       cp_field(:) = cp_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
-       R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
-    END DO
 
-    calc_temperature(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-        /( ulocal(:,n_den) * ( cp_field - R_field) ) / F_compress
+    !IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
+    !IF (Nspec>1) R_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
 
+    !DO l=1,Nspecm
+    !   cp_field(:) = cp_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
+    !   R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
+    !END DO
+
+!    calc_temperature(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
+!        /( ulocal(:,n_den) * ( cp_field - R_field) ) / F_compress
+
+	!! Mohamad's new non dimensional temperature
+	calc_temperature(:) = (ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) & ! Internal Energy
+			      /(ulocal(:,n_den)/gamm(1))
+  
   END FUNCTION calc_temperature
 
   ! Helper function to calculate the pressure from integrated variables 

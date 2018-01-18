@@ -32,7 +32,7 @@ using std::vector;
 
 #include <execinfo.h>
 
-
+#include <unistd.h>
 
 // Clean ID values: ghost, significant, additional, etc.
 // IDs also can be mixed, e.g. significant+adjacent, etc.

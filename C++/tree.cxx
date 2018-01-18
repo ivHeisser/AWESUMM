@@ -11,6 +11,7 @@
 #include <iostream>
 #include <math.h>
 #include "tree.h"
+#include <unistd.h>
 
 using std::endl;
 using std::cout;
@@ -667,7 +668,7 @@ int Forest::add_by_coordinates (const int x[], const int xlevel,
           void *array[10];
           size_t size;
           size = backtrace(array, 10);// get void*'s for all entries on the stack
-          backtrace_symbols_fd(array, size, STDERR_FILENO);
+          backtrace_symbols_fd(array, size, STDERR_FILENO); 
     exit (1);
   }
 #endif
