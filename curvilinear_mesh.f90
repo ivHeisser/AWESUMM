@@ -91,7 +91,7 @@ CONTAINS
      
     END IF
 
-    IF ( ANY( prd(1:dim) .EQ. 1 ) ) THEN
+    IF (  ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
           DO i = 1, dim
              WRITE(Jij_str(i,j),'("J",I1,I1)') i,j
@@ -255,7 +255,7 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
          REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
@@ -381,7 +381,7 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
          REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
@@ -424,7 +424,7 @@ CONTAINS
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
          REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
@@ -465,7 +465,7 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
          IMPLICIT NONE
          INTEGER, INTENT (IN) :: nlocal
          REAL (pr), INTENT (IN) :: t_local
-         REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+         REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
          REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE

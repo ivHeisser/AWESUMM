@@ -1858,17 +1858,22 @@ CONTAINS
     END IF
     
     
-    ! set flag which n_var_interpolate(:,:) variables to use
-    flag = 0
-    IF(IC_restart) flag = 1
-
-
-    ! If we are restarting we use jmn as the lowest level instead of j_mn_init.
-    IF((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN
-       jmn = j_mn_l
-    ELSE
-       jmn = j_mn_init
-    END IF
+    
+    SELECT CASE (IC_restart_mode) ! new run / hard restart / soft restart / restart from IC
+    CASE (0)
+       flag = 0
+       jmn  = j_mn_init
+    CASE (1)
+       flag = 1          ! Set flag which n_var_interpolate(:,:) variables to use.
+       jmn  = j_mn_l     ! If we are restarting we use jmn as the lowest level instead of j_mn_init.
+    CASE (2)
+       flag = 1
+       jmn  = j_mn_l
+    CASE (3)
+       flag = 0
+       jmn  = j_mn_l
+    END SELECT
+    
     
     
     ! initialize lh bounds
@@ -3166,7 +3171,7 @@ CONTAINS
 
                       IF(dA(i) <= 0.0_pr) PRINT *, i,'after dA=',dA(i)
                       i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
-                      i_h(:) = MIN(i_l(:)+step2,nxyz(:)) 
+                      i_h(:) = MIN(i_l(:)+step2,nxyz(1:dim)) 
                       i_l(:) = MAX(i_h(:)-step2,ZERO(:,1))
                       i_l(1:dim) = (1-prd(1:dim))*i_l(1:dim) + prd(1:dim)*( ixyz - step )
                       i_h(1:dim) = (1-prd(1:dim))*i_h(1:dim) + prd(1:dim)*( ixyz + step )
@@ -3444,7 +3449,6 @@ CONTAINS
   
   
   !************************** Auxliary functions that are DB specific
-  !this subroutine uses working array iwrk.  It is not memory efficient this way, but in actual DBs it is more efficient.
   SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,j_vec,i_vec,ireg)
     USE precision
     USE db_tree

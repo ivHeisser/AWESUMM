@@ -248,7 +248,7 @@ IC_SINGLE_LOOP       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
 #IC_from_file        = F         # Do a new run with IC from a restart file
-IC_adapt_grid       = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_adapt_grid        = F         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
 #Data_file_format    = F         # T = formatted, F = unformatted
 ###############################################################################################################################################################
 

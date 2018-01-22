@@ -68,6 +68,12 @@ CONTAINS
     do i=1,dim
        if (i.eq.dim) then
           ce_pos = MAX_VALUE_LENGTH
+          IF ( SCAN(val(cb_pos:MAX_VALUE_LENGTH),',') .GT. 0 ) &
+               ce_pos = MIN (ce_pos, cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),',') ) !gfortran related
+          IF ( SCAN(val(cb_pos:MAX_VALUE_LENGTH),' ') .GT. 0 ) &
+               ce_pos = MIN (ce_pos, cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),' ') ) !gfortran related
+          IF ( SCAN(val(cb_pos:MAX_VALUE_LENGTH),'#') .GT. 0 ) &
+               ce_pos = MIN (ce_pos, cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),'#') ) !gfortran related
        else
           ce_pos = cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),',')
        end if
@@ -169,11 +175,20 @@ CONTAINS
     do i=1,dim
        if (i.eq.dim) then
           ce_pos = MAX_VALUE_LENGTH
+          IF ( SCAN(val(cb_pos:MAX_VALUE_LENGTH),',') .GT. 0 ) &
+               ce_pos = MIN (ce_pos, cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),',') ) !gfortran related
+          IF ( SCAN(val(cb_pos:MAX_VALUE_LENGTH),' ') .GT. 0 ) &
+               ce_pos = MIN (ce_pos, cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),' ') ) !gfortran related
+          IF ( SCAN(val(cb_pos:MAX_VALUE_LENGTH),'#') .GT. 0 ) &
+               ce_pos = MIN (ce_pos, cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),'#') ) !gfortran related
        else
           ce_pos = cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),',')
        end if
+       
+       
        READ(UNIT=val(cb_pos:ce_pos-1),FMT='('//input_int_format//')',ERR=1) &
             out_value(i)                                     ! transform to integer
+
        cb_pos = ce_pos -1 + SCAN(val(ce_pos:MAX_VALUE_LENGTH),'-+0123456789')
 
        if (verbose) then

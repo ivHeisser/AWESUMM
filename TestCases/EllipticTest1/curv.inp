@@ -15,12 +15,12 @@
 file_gen   = 'o-mesh.'
 #***************************************************************************************
 do_Sequential_run       = F    # do_Sequential_run
-IC_restart_mode 	= 2    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
                                #  Hard restart - restart a previous run (without changing any parameters)
                                # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                # Restart from IC - some parameters can be changed and user initial conditions can be imposed
  
-IC_restart_station 	= 0000 #  it_start, restart file number to use (NOT iteration!)
+IC_restart_station 	= 0 #  it_start, restart file number to use (NOT iteration!)
 IC_filename 		= 'results/o-mesh-scalar.0000.res'
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -81,7 +81,7 @@ coordinate_adapt_scale = 1.0e+00  # coordinate_adapt_scale: Scale for adapting o
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 2           #  N_predict
+N_predict = 3           #  N_predict
 N_predict_low_order = 1 # N_predict_low_order
 N_update = 0           	#  N_update
 N_update_low_order = 0  # N_update_low_order

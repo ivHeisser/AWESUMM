@@ -990,8 +990,7 @@ CONTAINS
           END DO
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('disk'))) THEN
-!!$          PI = 2.0_pr*ASIN(1.0_pr)
-          
+          PI = 2.0_pr*ASIN(1.0_pr)
           R1 = xyzlimits(1,1)
           R2 = xyzlimits(2,1)          
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
@@ -1018,7 +1017,8 @@ CONTAINS
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('ellipse'))) THEN
           
-!!$          PI = 2.0_pr*ASIN(1.0_pr)
+          PI = 2.0_pr*ASIN(1.0_pr)
+
           R1 = xyzlimits(1,1)
           R2 = xyzlimits(2,1)          
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1

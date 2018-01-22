@@ -1654,6 +1654,18 @@ CONTAINS
     ! so set for reading of all the files just in case
     IF (ANY(IC_mxyz(1:dim).NE.mxyz(1:dim)).OR.ANY(IC_prd(1:dim).NE.prd(1:dim))) RETURN
 
+    ! error check for developers
+    IF (.NOT. ALLOCATED(par_proc_tree) ) THEN
+       PRINT *, ' In parallel::parallel_set_files_to_read()', &
+            ' par_proc_tree() has not been allocated'
+       CALL parallel_finalize
+    END IF
+    IF (.NOT. ALLOCATED(IC_par_proc_tree) ) THEN
+       PRINT *, ' In parallel::parallel_set_files_to_read()', &
+            ' IC_par_proc_tree() has not been allocated'
+       CALL parallel_finalize
+    END IF
+    
 !!$    PRINT *, 'IC_par_proc_tree=',IC_par_proc_tree
 !!$    PRINT *, 'par_proc_tree   =',par_proc_tree
     
@@ -3242,7 +3254,7 @@ CONTAINS
     IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE(IC_Nwlt_per_Tree )  !OLEG: 07.14.2011 for beter load balancing of restart files
     
     IF (ALLOCATED(procbuffer)) DEALLOCATE( procbuffer )
-print *, "Waiting for finalize on proc", par_rank
+    !print *, "Waiting for finalize on proc", par_rank
     CALL MPI_BARRIER( MPI_COMM_WORLD, ierror )
     CALL MPI_FINALIZE(ierror)
     

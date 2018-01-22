@@ -65,7 +65,7 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 				are ignored except for IC\_restart\_mode and IC\_filename. Logging and file
 				numbering will be continued.
 
-				Soft restart (1), IC\_filename has to be provided. Result file numbering will
+				Soft restart (2), IC\_filename has to be provided. Result file numbering will
 				start from IC\_restart\_station. Logging will be continued. 
 				A number of parameters could be changed for the restart: file\_gen, IC\_restart\_station,
 				N\_predict, N\_update, wavelet thresholds, number of processors, \dots % WHAT ELSE ?
@@ -113,6 +113,14 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 \item[Data\_file\_format] LOGICAL; DEFAULT=F; T-formatted data file, F- unformatted data file.
 				This feature is obsolete. Currently,
 				the output files use an endianness independent binary format.
+
+\item[dot\_res\_file\_version] INTEGER; DEFAULT=5. Allowed values - 4 or 5.
+				Version of the output .res file. Versions 1-3 are obsolete. Version 4 and 5 are
+				identical for a serial run. In a parallel run a separate .com.res file is created
+				for version 5 to store partition table and other parameters which otherwise would
+				have been duplicated in each processor's version 4 .res file.
+
+				Nevertheless, the code should be able to read any version of .res file.
 
 
 %==========================================================================================================

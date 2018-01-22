@@ -66,16 +66,7 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = 2+dim 
-    n_time_levels = 1  !--3 time levels
-
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
-
-    n_var_additional = n_var_additional + 1+1 !pressure, temp
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
-
-    n_var_exact = 0
-
+   
 !    IF(ALLOCATED(n_var_mom)) DEALLOCATE(n_var_mom)
 !    ALLOCATE(n_var_mom(1:dim))
 
@@ -83,17 +74,6 @@ CONTAINS
        n_var_mom(i) = 1+i;
     END DO
 
-    n_var_pressure  = n_var_time_levels + 1 !pressure
-    n_var_temp      = n_var_time_levels + 2 !temp
-!    n_var_visc = n_var_time_levels + 3
-
-
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    CALL alloc_variable_mappings
 
 
     !
@@ -104,22 +84,38 @@ CONTAINS
     ! In integrated variables (3D)
 
     IF( dim == 3 ) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Density  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Y-Momentum  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'Z-Momentum  '
-       WRITE (u_variable_names(5), u_variable_names_fmt) 'Energy  '
+       CALL register_var( 'Density  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE.)
+       CALL register_var( 'X-Momentum  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE.)
+       CALL register_var( 'Y-Momentum  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE.)
+       CALL register_var( 'Z-Momentum  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE.)
+       CALL register_var( 'Energy  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE.)
     ELSE IF(dim == 2) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Density  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Y-Momentum  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'Energy  '
+       CALL register_var( 'Density  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE.)
+       CALL register_var( 'X-Momentum  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE.)
+       CALL register_var( 'Y-Momentum  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE.)
+       CALL register_var( 'Energy  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE.)
     ELSE IF(dim == 1) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Density  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'X-Momentum  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Energy  '
+       CALL register_var( 'Density  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE.) 
+       CALL register_var( 'X-Momentum  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE.) 
+       CALL register_var(  'Energy  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE.) 
     END IF
 
+
+    CALL setup_mapping()
+    CALL print_variable_registery( FULL=.TRUE.)
+    
 
     WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt) 'Pressure'
     WRITE (u_variable_names(n_var_temp), u_variable_names_fmt) 'Temp'
@@ -160,17 +156,7 @@ CONTAINS
 !    n_var_interpolate(1:n_integrated+n_var_additional,1) = .TRUE. 
     n_var_interpolate(1:n_integrated+n_var_additional,1) = .TRUE. 
 
-    !
-    ! setup which components we have an exact solution for
-    !
-    n_var_exact_soln = .FALSE. !intialize
-    n_var_exact_soln(1,0:1) = .FALSE. !.TRUE.
-
-    !
-    ! setup which variables we will save the solution
-    !
-    n_var_save = .FALSE. !intialize 
-    n_var_save(1:n_var) = .TRUE. ! save all for restarting code
+    
 
 	!OPTIONAL: set up variables useed for calculation of numerical viscosity
     IF( hypermodel /= 0 ) THEN
@@ -1289,5 +1275,19 @@ END SUBROUTINE  user_sgs_force
     IMPLICIT NONE
     
   END SUBROUTINE user_post_process
+
+
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
+
+  END FUNCTION user_mapping
+
 
 END MODULE user_case
