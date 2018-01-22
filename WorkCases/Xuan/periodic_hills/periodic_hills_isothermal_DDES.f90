@@ -2035,13 +2035,14 @@ END SUBROUTINE user_initial_conditions
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
-    IF ( sgsmodel > sgsmodel_max ) THEN 
-      IF (user_DDES) THEN
-        CALL nearest_wall_dist(nwlt, distance_t)
-        IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
-        ALLOCATE( distw_t(1:nwlt) )
-        distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+    IF (sgsmodel == compressible_SA ) THEN
+ 
+      CALL nearest_wall_dist(nwlt, distance_t)
+      IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
+      ALLOCATE( distw_t(1:nwlt) )
+      distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
 
+      IF (user_DDES) THEN
         !CALL get_local_h_phys (nwlt, h_phys)
         h_phys = 0.0_pr
         CALL determine_h_phys_max(nwlt, h_phys_max)
@@ -2056,11 +2057,6 @@ END SUBROUTINE user_initial_conditions
         !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
       ELSE IF (user_IDDES) THEN
-        CALL nearest_wall_dist(nwlt, distance_t)
-        IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
-        ALLOCATE( distw_t(1:nwlt) )
-        distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
-
         CALL get_local_h_phys (nwlt, h_phys)
         CALL determine_h_phys_max(nwlt, h_phys_max)
         IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
@@ -2074,9 +2070,10 @@ END SUBROUTINE user_initial_conditions
 
         CALL IDDES_length_scale(nwlt, u(:,n_var_distw), distance_t, h_phys, h_phys_max, 2, psi, u(:,n_var_fd_tilde), u(:,n_var_fe))
       ELSE
-        CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
-      END IF
-    END IF
+        !CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
+        u(:,n_var_distw) = distance_t
+      END IF 
+    END IF !sgsmodel 
 
 
   END SUBROUTINE user_pre_process

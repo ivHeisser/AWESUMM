@@ -110,6 +110,7 @@ MODULE user_case
   REAL (pr) :: mesh_cluster_param_0, mesh_cluster_param_1, mesh_cluster_param_2, mesh_cluster_param_3
   REAL (pr) :: LE_point, SP_point
   INTEGER, DIMENSION(4):: I_clusterInX
+  LOGICAL :: clusterInX
 
   INTEGER :: h_phys_opt ! options flag for h_phys calculation
 
@@ -125,9 +126,9 @@ MODULE user_case
   LOGICAL :: init_rans
   !LOGICAL :: slipBC    
   LOGICAL :: adiabatic !adiabatic BC imposed in algebraic_BC
-  LOGICAL :: clusterInX
-  LOGICAL :: tvInflow !time varying inflow
   LOGICAL :: viscousTop
+  LOGICAL :: tvInflow !time varying inflow
+  REAL(pr) :: tvInflow_ts !time varying inflow time scale
 
   LOGICAL :: hardInflow = .FALSE.
   LOGICAL :: hardOutflow = .FALSE.
@@ -430,44 +431,44 @@ CONTAINS
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
 
-     zone(1:nlocal) = calc_boundary_support( 1, 1, nlocal )
-     ! Velocity profiles consistent with the inflow BC. 
-     IF (dim .GE. 2) THEN
-      IF (prd(1) .EQ. 0 .AND. init_rans) THEN
-       IF (init_flag) THEN
-         DO j = 1, j_lev
-            DO wlt_type = MIN(j-1,1),2**dim-1
-               DO face_type = 0, 3**dim - 1
-                  DO j_df = j, j_lev
-                     DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                        i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                            IF(distance(i_field) .LE. R2) THEN ! within the BL
-                              imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
-                              u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * zone(i_field) + u(i_field,n_mom(1)) * (1 - zone(i_field))
-                              u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * zone(i_field) + u(i_field,n_mom(2)) * (1 - zone(i_field))
-                              IF ( sgsmodel == compressible_SA ) &
-                              u(i_field,n_var_MT) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field)) * zone(i_field) + u(i_field,n_var_MT) * (1 - zone(i_field))
-                            ELSE !outside the BL
-                              u(i_field,n_mom(1)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * zone(i_field) * zone(i_field) + u(i_field,n_mom(1)) * (1 - zone(i_field))
-                              u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileV(n_profileUV,2) * zone(i_field) * zone(i_field) + u(i_field,n_mom(2)) * (1 - zone(i_field))
-                              IF ( sgsmodel == compressible_SA ) &
-                              u(i_field,n_var_MT) = u(i_field,n_den) * bnd_profileNUT(n_profileUV,2) * zone(i_field) + u(i_field,n_var_MT) * (1 - zone(i_field))
-                            END IF
-                        
-                     END DO
-                  END DO
-               END DO
-            END DO
-         END DO
-         init_flag = .FALSE.
-       END IF !init_flag
-      END IF !prd
-     ELSE 
-       CALL error('Dimension is invalid. It should be either 2D or 3D')
-     END IF
-
      !do nothing
+     !zone(1:nlocal) = calc_boundary_support( 1, 1, nlocal )
+     !! Velocity profiles consistent with the inflow BC. 
+     !IF (dim .GE. 2) THEN
+     ! IF (prd(1) .EQ. 0 .AND. init_rans) THEN
+     !  IF (init_flag) THEN
+     !    DO j = 1, j_lev
+     !       DO wlt_type = MIN(j-1,1),2**dim-1
+     !          DO face_type = 0, 3**dim - 1
+     !             DO j_df = j, j_lev
+     !                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+     !                   i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+     !                       IF(distance(i_field) .LE. R2) THEN ! within the BL
+     !                         imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
+     !                         u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * zone(i_field) + u(i_field,n_mom(1)) * (1 - zone(i_field))
+     !                         u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * zone(i_field) + u(i_field,n_mom(2)) * (1 - zone(i_field))
+     !                         IF ( sgsmodel == compressible_SA ) &
+     !                         u(i_field,n_var_MT) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field)) * zone(i_field) + u(i_field,n_var_MT) * (1 - zone(i_field))
+     !                       ELSE !outside the BL
+     !                         u(i_field,n_mom(1)) = u(i_field,n_den) * bnd_profileU(n_profileUV,2) * zone(i_field) * zone(i_field) + u(i_field,n_mom(1)) * (1 - zone(i_field))
+     !                         u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileV(n_profileUV,2) * zone(i_field) * zone(i_field) + u(i_field,n_mom(2)) * (1 - zone(i_field))
+     !                         IF ( sgsmodel == compressible_SA ) &
+     !                         u(i_field,n_var_MT) = u(i_field,n_den) * bnd_profileNUT(n_profileUV,2) * zone(i_field) + u(i_field,n_var_MT) * (1 - zone(i_field))
+     !                       END IF
+     !                   
+     !                END DO
+     !             END DO
+     !          END DO
+     !       END DO
+     !    END DO
+     !    init_flag = .FALSE.
+     !  END IF !init_flag
+     ! END IF !prd
+     !ELSE 
+     !  CALL error('Dimension is invalid. It should be either 2D or 3D')
+     !END IF
+
 !     IF ( sgsmodel > sgsmodel_max .AND. IC_restart_mode .EQ. 3) THEN
 !        distance(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
 !        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
@@ -536,7 +537,7 @@ CONTAINS
                                 !u(i_field,n_mom(2)) = u(i_field,n_den) * bnd_profileV(n_profileUV,2) * zone(i_field)
                               END IF
                               IF ( sgsmodel == compressible_SA ) &
-                              u(i_field,n_var_MT) = u(i_field,n_den) * bnd_profileNUT(n_profileUV,2)
+                              u(i_field,n_var_MT) = u(i_field,n_den) * bnd_profileNUT(n_profileUV,2) !*EXP(-1.0_pr*(distance(i_field)-R2)/R2)
                             END IF
                         
                      END DO
@@ -1125,14 +1126,14 @@ END SUBROUTINE user_initial_conditions
                              V1 = bnd_profileU(n_profileU,2)
                              V2 = bnd_profileV(n_profileV,2)
                              IF( sgsmodel == compressible_SA ) THEN
-                               NUT = bnd_profileNUT(n_profileNUT,2)
+                               NUT = bnd_profileNUT(n_profileNUT,2) !*EXP(-1.0_pr*(x_phys(i_bnd,2)-R2)/R2)
                              END IF
                            END IF
-                           IF (tvInflow .AND. t .LE. 6.29_pr) THEN
-                             V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
-                             V2 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V2
+                           IF (tvInflow .AND. t .LE. tvInflow_ts) THEN
+                             V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
+                             V2 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V2
                              !IF( sgsmodel == compressible_SA ) THEN
-                             !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
+                             !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
                              !END IF
                            END IF
                            rhs(denshift+i_bnd) = Rhoin                                     !Dirichlet conditions
@@ -1141,7 +1142,7 @@ END SUBROUTINE user_initial_conditions
                            rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress * Pin / R_in(Nspec) &
                                             + 0.5_pr*Rhoin*(V1**2 + V2**2)                                     !Dirichlet conditions
                            IF( sgsmodel == compressible_SA ) THEN
-                             rhs(nlocal*(n_var_MT-1)+i_bnd) = Rhoin * NUT       !Dirichlet conditions
+                             rhs(nlocal*(n_var_MT-1)+i_bnd) = Rhoin * NUT      !Dirichlet conditions
                            END IF
                            IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                   !Dirichlet conditions
                       END DO
@@ -1226,7 +1227,7 @@ END SUBROUTINE user_initial_conditions
                       IF (.NOT. inviscidTop) THEN
                         rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                       ELSE
-                        rhs(shift+iloc(1:nloc)) = mutil_init                   ! freestream level
+                        rhs(shift+iloc(1:nloc)) = mutil_init !u(iloc(1:nloc),n_den) * bnd_profileNUT(n_profileNUT,2)*EXP(-1.0_pr*(distw_t(iloc(1:nloc))-R2)/R2)                    ! freestream level
                       END IF
                    END IF
                 END IF
@@ -1547,12 +1548,13 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
-    REAL (pr), DIMENSION (nlocal) :: temp
-    REAL (pr), DIMENSION (1, nlocal, dim) :: du
-    REAL (pr), DIMENSION (1, nlocal, dim) :: d2u
+    REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
+    REAL (pr), DIMENSION (nlocal) :: temp, pres, v_t
+    REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
+    REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
+    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
     REAL (pr), DIMENSION (dim, nlocal, dim) :: dux
     REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
 
     INTEGER :: i, j
     INTEGER :: face_type, nloc
@@ -1563,7 +1565,7 @@ END SUBROUTINE user_initial_conditions
 
     LOGICAL, SAVE :: header_flag_btm = .TRUE.
     LOGICAL, SAVE :: header_flag_top = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm, bnd_coords_top
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm, bnd_coords_top, curvature_top
     INTEGER, SAVE :: n_coords_btm = 0
     INTEGER, SAVE :: n_coords_top = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
@@ -1577,6 +1579,7 @@ END SUBROUTINE user_initial_conditions
 
     IF (adiabaticBtm .OR. inviscidTop) THEN
        temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
+       pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
        !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
 
        CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
@@ -1644,6 +1647,23 @@ END SUBROUTINE user_initial_conditions
        !  header_flag_top = .FALSE.
        !END IF
 
+       !DO idim = 1,dim
+       !  v(:,idim) = ulocal(:,n_mom(idim))/ulocal(:,n_den)
+       !END DO
+       !!tangential velocity field v_t
+       !CALL tangential_vel(nlocal, v(:,1:dim), v_t)
+       !!CALL print_extrema(v_t(:),nlocal,'tang vel')
+       !CALL c_diff_fast (v_t(:), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+       !IF (dim .EQ. 3) &
+       !CALL c_diff_fast (v(:,dim), du(3,:,:), d2u(3,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+
+       IF (header_flag_top) THEN
+         CALL bnd_coords_input(R1, R2, n_coords_top, curvature_top, 'curvature_top')
+         header_flag_top = .FALSE.
+       END IF
+
+       CALL c_diff_fast (pres(:), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+
        DO j = 1, j_lev
           i_p_face(0) = 1
           DO i=1,dim
@@ -1670,12 +1690,34 @@ END SUBROUTINE user_initial_conditions
                            normal_dir(2) = - tang_dir(1)
 
                            !Correct wall velocity algebraically by imposing no-penetration boundary condition.
+
                            !ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
+
                            tmp = ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
                            ulocal(i_bnd,n_mom(1)) = tmp*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
                            ulocal(i_bnd,n_mom(2)) = tmp*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+
+                           !imposing dv_t/dn=nx*dv_t/dx+ny*dv_t/dy=0 (tau_nt=0, shear stress in tangential direction t of the wall w/ normal direction n). 
+                           !v_t(i_bnd) = v_t(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) !magnitude of the tangential velocity in x-y plane
+                           !ulocal(i_bnd,n_mom(1)) = ulocal(i_bnd,n_den)*v_t(i_bnd)*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+                           !ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_den)*v_t(i_bnd)*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                           !IF (dim .EQ. 3) THEN
+                           !v(i_bnd,dim) = v(i_bnd,dim) - (normal_dir(1)*du(3,i_bnd,1) + normal_dir(2)*du(3,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) !magnitude of the tangential velocity in z direction
+                           !ulocal(i_bnd,n_mom(dim)) = ulocal(i_bnd,n_den)*v(i_bnd,dim)
+                           !END IF
+
                            !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
                            temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+
+                           !Correct wall pressure algebraically by imposing dp/dn = rho*ut_mag^2*kappa, where kappa is the local curvature.
+                           imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
+                           pres(i_bnd) = pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2) - ulocal(i_bnd,n_den)*tmp**2*curvature_top(imin,2)/F_compress) &
+                                        /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
+
+                           !Correct wall density algebraically
+                           ulocal(i_bnd,n_den) = pres(i_bnd)/temp(i_bnd)/R_in(Nspec)
+
+                           !Correct total energy algebraically
                            ulocal(i_bnd,n_eng) = temp(i_bnd) * cv_in(Nspec) * F_compress * ulocal(i_bnd,n_den) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy
 
                       END DO
@@ -1693,6 +1735,69 @@ END SUBROUTINE user_initial_conditions
 
     !no projection for compressible flow
   END SUBROUTINE user_project
+
+  SUBROUTINE tangential_vel(nlocal, ulocal, u_t)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal,1:dim), INTENT(IN) :: ulocal   !velocity
+    REAL (pr), DIMENSION(nlocal)                   :: u_t !tangential velocity scalar field
+    INTEGER :: idim
+
+    REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
+
+    INTEGER :: face_type, face_type_, nloc, wlt_type, k, j, i, j_df, i_field, inloc, imin, nnw
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nlocal) :: iloc
+    REAL (pr) :: tmp1
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr),ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_top
+    INTEGER, SAVE :: n_coords_top = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+
+    REAL (pr), DIMENSION(2) :: normal_dir !unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+    REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw_top !point wise distance to a certain internal point for all top bnd_coords
+
+    x_phys(:,:) = user_mapping(x, nlocal, t)
+    IF (header_flag) THEN
+      CALL bnd_coords_input(R1, R2, n_coords_top, bnd_coords_top, 'bnd_coords_top')
+      header_flag = .FALSE.
+    END IF
+
+    ALLOCATE(dist_pw_top(n_coords_top))
+
+    IF(DIM .GE. 2) THEN
+      !tangential velocity field for 2D gemotery cases.
+      DO j = 1, j_lev
+         DO wlt_type = MIN(j-1,1),2**dim-1
+            DO face_type_ = 0, 3**dim - 1
+               DO j_df = j, j_lev
+                  DO k = 1, indx_DB(j_df,wlt_type,face_type_,j)%length
+                     i_field = indx_DB(j_df,wlt_type,face_type_,j)%p(k)%i
+                     
+                     DO i=1,n_coords_top
+                        dist_pw_top(i) = SUM(( x_phys(i_field, 1:2) - bnd_coords_top(i,1:2) )**2, DIM=1)
+                     END DO
+
+                     imin = MINLOC(dist_pw_top(1:n_coords_top), DIM=1)
+                     normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
+                     !local tangential direction with respect to the top wall
+                     tang_dir(1) = - normal_dir(2)
+                     tang_dir(2) =   normal_dir(1)
+                     u_t(i_field) = ulocal(i_field, 1)*tang_dir(1) + ulocal(i_field, 2)*tang_dir(2)
+                     
+                  END DO
+               END DO
+            END DO
+         END DO
+      END DO
+
+    ELSE
+      CALL error( 'Tangential velocity calculation is only applicable to DIM = 2 or 3.' )
+    END IF
+  END SUBROUTINE tangential_vel
 
   !
   ! Calculate any statitics
@@ -1969,11 +2074,14 @@ END SUBROUTINE user_initial_conditions
     adiabatic = .FALSE.
     call input_logical ('adiabatic',adiabatic,'default', 'adiabatic: T to use adiabatic BC (imposes algebraic BC on the bottom wall). If F for both this flag and adiabaticBtm, imposes isothermal BC using algebraic BC.' )
 
+    viscousTop = .FALSE.
+    call input_logical ('viscousTop',viscousTop,'default', 'viscousTop: T to use no-slip isothermal BC for the top wall. All operations in algebraic BC subroutines.' )
+
     tvInflow = .FALSE.
     call input_logical ('tvInflow',tvInflow,'default', 'tvInflow: T to use time varying inflow profiles' )
 
-    viscousTop = .FALSE.
-    call input_logical ('viscousTop',viscousTop,'default', 'viscousTop: T to use no-slip isothermal BC for the top wall. All operations in algebraic BC subroutines.' )
+    tvInflow_ts = 6.29_pr
+    call input_real ('tvInflow_ts',tvInflow_ts,'default', 'tvInflow_ts: time varying inflow profiles time scale' )
 
     BL_regime = 0
     call input_integer ('BL_regime',BL_regime,'default','BL_regime: 0 - laminar, 1 - turbulent. Used for calculating adiabatic temperature')
@@ -2232,15 +2340,15 @@ END SUBROUTINE user_initial_conditions
          CALL parallel_global_sum( REALMINVAL = tmp1 )
          CALL parallel_global_sum( REALMAXVAL = tmp2 )
 
-         !IF (tmp1_old == tmp1) THEN
-         !  i = MINLOC( u(:,n_den), DIM=1)
-         !  PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
-         !END IF
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( u(:,n_den), DIM=1)
+           PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+         END IF
 
-         !IF (tmp2_old == tmp2) THEN
-         !  i = MAXLOC( u(:,n_den), DIM=1)
-         !  PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
-         !END IF
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( u(:,n_den), DIM=1)
+           PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+         END IF
 
          IF(par_rank == 0 ) THEN 
              PRINT *, '*********************************************************'
@@ -2648,12 +2756,21 @@ END SUBROUTINE user_initial_conditions
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
-    IF ( sgsmodel > sgsmodel_max ) THEN 
+    IF (sgsmodel == compressible_SA ) THEN
+ 
+      CALL nearest_wall_dist(nwlt, distance_t)
+      IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
+      ALLOCATE( distw_t(1:nwlt) )
+      distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+
       IF (user_DDES) THEN
-        CALL nearest_wall_dist(nwlt, distance_t)
         !CALL get_local_h_phys (nwlt, h_phys)
         h_phys = 0.0_pr
         CALL determine_h_phys_max(nwlt, h_phys_max)
+        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
+        ALLOCATE( h_max(1:nwlt) )
+        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+
         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
         !DO i = 1, nwlt
         !  IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd) = 1.0_pr !force fd = 1 for small fd at y = 0 due to discontinuity of gradU
@@ -2661,9 +2778,12 @@ END SUBROUTINE user_initial_conditions
         !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
       ELSE IF (user_IDDES) THEN
-        CALL nearest_wall_dist(nwlt, distance_t)
         CALL get_local_h_phys (nwlt, h_phys)
         CALL determine_h_phys_max(nwlt, h_phys_max)
+        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
+        ALLOCATE( h_max(1:nwlt) )
+        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+
         CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
         !DO i = 1, nwlt
         !  IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd_tilde) = 0.0_pr !force fd_tilde= 0 for small fdt at y = 0 due to discontinuity of gradU
@@ -2671,9 +2791,10 @@ END SUBROUTINE user_initial_conditions
 
         CALL IDDES_length_scale(nwlt, u(:,n_var_distw), distance_t, h_phys, h_phys_max, 2, psi, u(:,n_var_fd_tilde), u(:,n_var_fe))
       ELSE
-        CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
-      END IF
-    END IF
+        !CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
+        u(:,n_var_distw) = distance_t
+      END IF 
+    END IF !sgsmodel 
 
     !Prescribing freund_damping_target_varying fields
     IF (use_freund_damping) THEN
@@ -2722,14 +2843,14 @@ END SUBROUTINE user_initial_conditions
                                V1 = bnd_profileU(n_profileUV,2)
                                V2 = bnd_profileV(n_profileUV,2)
                                IF( sgsmodel == compressible_SA ) THEN
-                                 NUT = bnd_profileNUT(n_profileUV,2)
+                                 NUT = bnd_profileNUT(n_profileUV,2) !*EXP(-1.0_pr*(u(i_field,n_map(2))-R2)/R2)
                                END IF
                              END IF
-                             IF (tvInflow .AND. t.LE. 6.29_pr) THEN
-                               V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
-                               V2 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V2
+                             IF (tvInflow .AND. t.LE. tvInflow_ts) THEN
+                               V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
+                               V2 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V2
                                !IF( sgsmodel == compressible_SA ) THEN
-                               !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (6.29_pr - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
+                               !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
                                !END IF
                              END IF
                              u_aux(i_field,n_mom(1)) = Rhoin * V1
