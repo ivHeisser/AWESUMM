@@ -135,6 +135,7 @@ MODULE user_case
 
   INTEGER :: BL_regime ! boundary layer regime, 0: laminar 1: turbulent
   !INTEGER :: n_jacaux, n_djacaux
+  !INTEGER :: n_kappa
 CONTAINS
 
   SUBROUTINE iteration(x, y, aux, f, df)
@@ -227,6 +228,8 @@ CONTAINS
     !CALL register_var( 'Jac_aux',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     !CALL register_var( 'ddEta_Jac_aux',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
 
+    !CALL register_var( 'kappa',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+
     !Use variable thresholding
     CALL setup_VT
 
@@ -250,6 +253,8 @@ CONTAINS
     
     !n_jacaux = get_index('Jac_aux') 
     !n_djacaux = get_index('ddEta_Jac_aux') 
+
+    !n_kappa = get_index('kappa') 
     
     IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
@@ -1552,12 +1557,13 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal) :: temp, pres, v_t
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
+    REAL (pr), DIMENSION (nlocal,dim) :: normal_vec
     REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy
+    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux, dun
+    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy, dun_dummy
 
     INTEGER :: i, j
-    INTEGER :: face_type, nloc
+    INTEGER :: face_type 
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
@@ -1573,7 +1579,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
-    REAL (pr) :: floor, tmp
+    REAL (pr) :: floor, tmp1, tmp2
         
     floor = 1.0e-12_pr
 
@@ -1582,6 +1588,7 @@ END SUBROUTINE user_initial_conditions
        pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
        !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
 
+       !Calculate temperature gradient
        CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
@@ -1662,6 +1669,12 @@ END SUBROUTINE user_initial_conditions
          header_flag_top = .FALSE.
        END IF
 
+       !!Calculate unit normal vector field n_j with respect to the top wall and
+       !!it's gradient dn_j/dx_k
+       !CALL normal_field(nlocal, normal_vec)
+       !CALL c_diff_fast (normal_vec(1:nlocal, 1:dim), dun(1:dim,1:nlocal,1:dim), dun_dummy, j_lev, nlocal, meth, 10, dim, 1, dim)
+
+       !Calculate pressure gradient
        CALL c_diff_fast (pres(:), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
 
        DO j = 1, j_lev
@@ -1693,9 +1706,9 @@ END SUBROUTINE user_initial_conditions
 
                            !ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
 
-                           tmp = ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
-                           ulocal(i_bnd,n_mom(1)) = tmp*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
-                           ulocal(i_bnd,n_mom(2)) = tmp*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                           tmp1 = ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
+                           ulocal(i_bnd,n_mom(1)) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+                           ulocal(i_bnd,n_mom(2)) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
 
                            !imposing dv_t/dn=nx*dv_t/dx+ny*dv_t/dy=0 (tau_nt=0, shear stress in tangential direction t of the wall w/ normal direction n). 
                            !v_t(i_bnd) = v_t(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) !magnitude of the tangential velocity in x-y plane
@@ -1711,8 +1724,16 @@ END SUBROUTINE user_initial_conditions
 
                            !Correct wall pressure algebraically by imposing dp/dn = rho*ut_mag^2*kappa, where kappa is the local curvature.
                            imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
-                           pres(i_bnd) = pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2) - ulocal(i_bnd,n_den)*tmp**2*curvature_top(imin,2)/F_compress) &
-                                        /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
+                           tmp2 = interpolate_bnd_coords(imin, n_coords_top, curvature_top, u(i_bnd,n_map(1)))
+                           pres(i_bnd) = pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2) - ulocal(i_bnd,n_den)*tmp1**2*tmp2/F_compress) &
+                                       /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
+
+                           !tmp2 = 0.0_pr
+                           !DO idim = 1,dim
+                           !  tmp2 = tmp2 + ulocal(i_bnd,n_mom(idim))*SUM(ulocal(i_bnd,n_mom(1:dim))*dun(idim,i_bnd,1:dim), DIM=1)
+                           !END DO
+                           !pres(i_bnd) = pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2) - ulocal(i_bnd,n_den)*tmp2/F_compress) &
+                           !             /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
 
                            !Correct wall density algebraically
                            ulocal(i_bnd,n_den) = pres(i_bnd)/temp(i_bnd)/R_in(Nspec)
@@ -1736,6 +1757,85 @@ END SUBROUTINE user_initial_conditions
     !no projection for compressible flow
   END SUBROUTINE user_project
 
+  SUBROUTINE normal_field(nlocal, n_vec)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal,1:dim) :: n_vec !wall normal vector field
+    INTEGER :: idim
+
+    REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
+
+    INTEGER :: face_type, face_type_, nloc, wlt_type, k, j, i, j_df, i_field, inloc, imin
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nlocal) :: iloc
+    REAL (pr) :: tmp1
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr),ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_top
+    INTEGER, SAVE :: n_coords_top = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+
+    REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw_top !point wise distance to a certain internal point for all top bnd_coords
+    REAL (pr), DIMENSION(nlocal)      :: distance
+    REAL (pr), DIMENSION (1, nlocal, dim) :: du  
+    REAL (pr), DIMENSION (1, nlocal, dim) :: d2u 
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+
+    x_phys(:,:) = user_mapping(x, nlocal, t)
+    IF (header_flag) THEN
+      CALL bnd_coords_input(R1, R2, n_coords_top, bnd_coords_top, 'bnd_coords_top')
+      header_flag = .FALSE.
+    END IF
+
+    ALLOCATE(dist_pw_top(n_coords_top))
+
+    n_vec = 0.0_pr
+    IF(DIM .GE. 2) THEN
+      !nearest wall distance with respect to the top wall for 2D gemotery cases.
+      DO j = 1, j_lev
+         DO wlt_type = MIN(j-1,1),2**dim-1
+            DO face_type_ = 0, 3**dim - 1
+               DO j_df = j, j_lev
+                  DO k = 1, indx_DB(j_df,wlt_type,face_type_,j)%length
+                     i_field = indx_DB(j_df,wlt_type,face_type_,j)%p(k)%i
+                     
+                     DO i=1,n_coords_top
+                        dist_pw_top(i) = SUM(( x_phys(i_field, 1:2) - bnd_coords_top(i,1:2) )**2, DIM=1)
+                     END DO
+
+                     imin = MINLOC(dist_pw_top(1:n_coords_top), DIM=1)
+                     !n_vec(i_field,1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
+
+                     IF ( (imin == 1 .AND. dist_pw_top(imin) .LE. SQRT( SUM(( bnd_coords_top(imin+1,1:2) - bnd_coords_top(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
+                          (imin == n_coords_top .AND. dist_pw_top(imin) .LE. SQRT( SUM(( bnd_coords_top(imin-1,1:2) - bnd_coords_top(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
+                          (imin /= 1 .AND. imin /= n_coords_top .AND. dist_pw_top(imin) .LE. SQRT( SUM(( bnd_coords_top(imin-1,1:2) - bnd_coords_top(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr) &
+                        ) THEN !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
+                         normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
+                         distance(i_field) =  ABS(SUM ( normal_dir(1:2)*( x_phys(i_field, 1:2) - bnd_coords_top(imin,1:2) ) ))
+                     ELSE
+                         distance(i_field) = SQRT( dist_pw_top(imin) ) 
+                     END IF
+                     
+                  END DO
+               END DO
+            END DO
+         END DO
+      END DO
+
+    ELSE
+      CALL error( 'Tangential velocity calculation is only applicable to DIM = 2 or 3.' )
+    END IF
+
+    !wall distance gradients
+    CALL c_diff_fast (distance(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, 1, 10, 1, 1, 1)
+
+    DO idim=1,dim
+      n_vec(:,idim) = du(1,:,idim)/SQRT(SUM(du(1,:,1:dim)**2,DIM=2))
+    END DO
+
+  END SUBROUTINE normal_field
+
   SUBROUTINE tangential_vel(nlocal, ulocal, u_t)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal
@@ -1745,7 +1845,7 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
 
-    INTEGER :: face_type, face_type_, nloc, wlt_type, k, j, i, j_df, i_field, inloc, imin, nnw
+    INTEGER :: face_type, face_type_, nloc, wlt_type, k, j, i, j_df, i_field, inloc, imin
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nlocal) :: iloc
@@ -1982,7 +2082,6 @@ END SUBROUTINE user_initial_conditions
 
     END IF !additional_lines_active
 
-
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
@@ -2213,6 +2312,14 @@ END SUBROUTINE user_initial_conditions
     CHARACTER (LEN=15), ALLOCATABLE, DIMENSION(:) :: var_string
     REAL (pr), DIMENSION(nwlt, 1:dim) :: x_phys
 
+    LOGICAL, SAVE :: header_flag_top = .TRUE.
+    REAL (pr), DIMENSION (nwlt,dim) :: normal_vec
+    REAL (pr), DIMENSION (dim, nwlt, dim) :: dun
+    REAL (pr), DIMENSION (dim, nwlt, dim) :: dun_dummy
+
+    INTEGER :: i_field, idim
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+
     !x_phys(:,:) = user_mapping(x, nwlt, t )
 
     !REAL (pr) :: floor
@@ -2409,6 +2516,33 @@ END SUBROUTINE user_initial_conditions
     IF ( sgsmodel > sgsmodel_max ) THEN 
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF
+
+         !!Calculate unit normal vector field n_j with respect to the top wall and
+         !!it's gradient dn_j/dx_k
+         !CALL normal_field(nwlt, normal_vec)
+         !CALL c_diff_fast (normal_vec(1:nwlt, 1:dim), dun(1:dim,1:nwlt,1:dim), dun_dummy, j_lev, nwlt, 1, 10, dim, 1, dim)
+
+         !u(:,n_kappa) = 0.0_pr
+         !DO j = 1, j_lev
+         !   DO wlt_type = MIN(j-1,1),2**dim-1
+         !      DO face_type = 0, 3**dim - 1
+         !         DO j_df = j, j_lev
+         !            DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+         !               i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+         !               
+         !               tang_dir = 0.0_pr
+         !               tang_dir(1) = - normal_vec(i_field, 2)
+         !               tang_dir(2) =   normal_vec(i_field, 1)
+         !               DO idim = 1,dim
+         !                 u(i_field,n_kappa) = u(i_field,n_kappa) + tang_dir(idim)*SUM(tang_dir(1:dim)*dun(idim,i_field,1:dim), DIM=1)
+         !               END DO
+         !               
+         !            END DO
+         !         END DO
+         !      END DO
+         !   END DO
+         !END DO
+
 
     IF(flag .EQ. 1) THEN
        IF (t  >= twrite .OR. test_forcewrite ) THEN
