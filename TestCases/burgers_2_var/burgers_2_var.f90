@@ -501,6 +501,8 @@ CONTAINS
        END DO
 
     END IF
+
+
     IF (IMEXswitch .GE. 0) THEN
 
        !
@@ -534,6 +536,9 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal) :: user_chi
 
     user_chi = 0.0_pr
+  DO i=1,nlocal
+	!IF (x(i))
+  END DO
   END FUNCTION user_chi
 
 
