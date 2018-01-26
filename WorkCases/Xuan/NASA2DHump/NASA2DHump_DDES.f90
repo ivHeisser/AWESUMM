@@ -104,7 +104,7 @@ MODULE user_case
   REAL (pr) :: Rhoin  = 1.0000000_pr
   REAL (pr) :: Pin    = 1.0000000_pr
   REAL (pr) :: Tin    = 1.0000000_pr !Pin/Rhoin/R_in(Nspec) 
-  REAL (pr) :: Pout   !from read input != 0.9946 !0.9996200_pr/1.0049900_pr !data referred to NASA website
+  REAL (pr) :: Pout   !from read input != 0.994647_pr !0.99962/1.005 !data referred to NASA website
 
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param_0, mesh_cluster_param_1, mesh_cluster_param_2, mesh_cluster_param_3
@@ -1553,8 +1553,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
-    REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
-    REAL (pr), DIMENSION (nlocal) :: temp, pres, v_t
+    REAL (pr), DIMENSION (nlocal) :: temp !, v_t, pres
+    !REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
     REAL (pr), DIMENSION (nlocal,dim) :: normal_vec
@@ -1585,7 +1585,7 @@ END SUBROUTINE user_initial_conditions
 
     IF (adiabaticBtm .OR. inviscidTop) THEN
        temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
-       pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
+       !pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
        !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
 
        !Calculate temperature gradient
@@ -1674,8 +1674,11 @@ END SUBROUTINE user_initial_conditions
        !CALL normal_field(nlocal, normal_vec)
        !CALL c_diff_fast (normal_vec(1:nlocal, 1:dim), dun(1:dim,1:nlocal,1:dim), dun_dummy, j_lev, nlocal, meth, 10, dim, 1, dim)
 
-       !Calculate pressure gradient
-       CALL c_diff_fast (pres(:), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+       !!Calculate pressure gradient
+       !CALL c_diff_fast (pres(:), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+
+       !Calculate density gradient
+       CALL c_diff_fast (ulocal(:,n_den), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
 
        DO j = 1, j_lev
           i_p_face(0) = 1
@@ -1722,12 +1725,7 @@ END SUBROUTINE user_initial_conditions
                            !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
                            temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
 
-                           !Correct wall pressure algebraically by imposing dp/dn = rho*ut_mag^2*kappa, where kappa is the local curvature.
-                           imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
-                           tmp2 = interpolate_bnd_coords(imin, n_coords_top, curvature_top, u(i_bnd,n_map(1)))
-                           pres(i_bnd) = pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2) - ulocal(i_bnd,n_den)*tmp1**2*tmp2/F_compress) &
-                                       /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
-
+                           !!Correct wall pressure algebraically by imposing dp/dn = rho*ut_mag^2*kappa, where kappa is the local curvature.
                            !tmp2 = 0.0_pr
                            !DO idim = 1,dim
                            !  tmp2 = tmp2 + ulocal(i_bnd,n_mom(idim))*SUM(ulocal(i_bnd,n_mom(1:dim))*dun(idim,i_bnd,1:dim), DIM=1)
@@ -1735,8 +1733,19 @@ END SUBROUTINE user_initial_conditions
                            !pres(i_bnd) = pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2) - ulocal(i_bnd,n_den)*tmp2/F_compress) &
                            !             /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
 
-                           !Correct wall density algebraically
-                           ulocal(i_bnd,n_den) = pres(i_bnd)/temp(i_bnd)/R_in(Nspec)
+                           !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
+                           !tmp2 = interpolate_bnd_coords(imin, n_coords_top, curvature_top, u(i_bnd,n_map(1)))
+                           !pres(i_bnd) = pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2) - ulocal(i_bnd,n_den)*tmp1**2*tmp2/F_compress) &
+                           !            /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
+
+                           !!Correct wall density algebraically
+                           !ulocal(i_bnd,n_den) = pres(i_bnd)/temp(i_bnd)/R_in(Nspec)
+
+                           !Correct wall density algebraically by imposing drho/dn = dp/dn / (R*T) = rho*ut_mag^2*kappa / (R*T)
+                           imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
+                           tmp2 = interpolate_bnd_coords(imin, n_coords_top, curvature_top, u(i_bnd,n_map(1)))
+                           ulocal(i_bnd,n_den) = ulocal(i_bnd,n_den) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2) - ulocal(i_bnd,n_den)*tmp1**2*tmp2/F_compress/R_in(Nspec)/temp(i_bnd)) &
+                                       /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
 
                            !Correct total energy algebraically
                            ulocal(i_bnd,n_eng) = temp(i_bnd) * cv_in(Nspec) * F_compress * ulocal(i_bnd,n_den) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy
@@ -1961,7 +1970,7 @@ END SUBROUTINE user_initial_conditions
                       /(cp_in(Nspec)/R_in(Nspec)-1.0_pr) / F_compress
       p(:) = v_add(:,dim+1)
       ! pressure coefficient
-      v_add(:,dim+1) = (p(:) - 1.0_pr - 0.000462_pr) * F_compress * 2.0_pr
+      v_add(:,dim+1) = (p(:) - 1.0_pr) * F_compress * 2.0_pr
       ! modeled Reynolds stresses
       CALL Sij( v_add(:,1:dim), nwlt, s_ij, mu_loc, .TRUE.)
       IF (saveReyAvgRANS) THEN
