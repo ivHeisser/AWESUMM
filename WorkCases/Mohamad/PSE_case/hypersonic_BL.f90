@@ -61,14 +61,15 @@ MODULE user_case
  !! inputs associated with the hypersonic BL !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
   REAL (pr) :: Ma_inp = 0.3_pr
   REAL (pr) :: gamma_inp = 1.4_pr
-  REAL (pr) :: Re_inp = 400.0_pr
-  REAL (pr) :: Rex0_inp = 100.0_pr
+  REAL (pr) :: Re_inp = 2890.44
+  REAL (pr) :: Rex0_inp = 867.1340_pr
   REAL (pr) :: Twall_inp = 2.5_pr
   REAL (pr), DIMENSION(11) :: cfit1
   REAL (pr), DIMENSION(8)  :: cfit2
   REAL (pr), DIMENSION(10) :: cfit3
   REAL (pr) :: eta_inlet = 0.0_pr, perturb_amp = 0.005_pr, perturb_freq = 1.0_pr*1E-4   !450 Hz converted to non dim variables
   REAL (pr), DIMENSION(81) :: lociy, p_r, u_r, v_r, T_r,temp_imag
+  !REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
  !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
  !! inputs associated with the hypersonic BL !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -169,8 +170,8 @@ SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
-    REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
+    REAL (pr), DIMENSION(nlocal,dim) :: x_phys 
+    REAL (pr), DIMENSION(2,dim) :: x_phys_limits
 
     REAL (pr) :: u_max, u_min, v_max, v_min, w_max, w_min
     REAL (pr), DIMENSION(nlocal,1) :: forcing
@@ -229,40 +230,39 @@ SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)
        u(:,:) = 0.0_pr
        !! Similarity solution for boundary layer
 
-       cfit1(1)= 840.8488231338874
-       cfit1(2)= -245.8939769827056
-       cfit1(3)= 71.09548941837423
-       cfit1(4)= -0.3358643891785476
-       cfit1(5)= -1.978185313346997
-       cfit1(6)= 1791.444762062019
-       cfit1(7)= -530.0016955249554
-       cfit1(8)= 169.7800980019341
-       cfit1(9)= 8.786567118325799
-       cfit1(10)= 4.273182231469873
-       cfit1(11)= -2.112586071453191
-
-       cfit2(1)= 0.3578582608660799
-       cfit2(2)= 14.05113820432936
-       cfit2(3)= -5.846265122675636
-       cfit2(4)= 1.171680308549624
-       cfit2(5)= 68.92679846007684
-       cfit2(6)= -42.93737566596214
-       cfit2(7)= 21.54012797351742
-       cfit2(8)= -5.810428949093079
-
-       cfit3(1)= -46.14843481581394
-       cfit3(2)= 27.08975424444531
-       cfit3(3)= -5.904650339468006
-       cfit3(4)= 0.564768619134315
-       cfit3(5)= -0.01995250443972322
-       cfit3(6)= 430.7126764454952
-       cfit3(7)= -78.91767234978163
-       cfit3(8)= 25.29573744067282
-       cfit3(9)= 9.299732022208142
-       cfit3(10)= -2.656885796704421
-
+	!! this is for u/U_e 
+	cfit1(1)= 850.3327903888959
+	cfit1(2)= -247.8106389333052
+	cfit1(3)= 72.43740286796266
+	cfit1(4)= -0.8454478679758757
+	cfit1(5)= -1.816752396195243
+	cfit1(6)= 1811.489815946917
+	cfit1(7)= -533.3229546616503
+	cfit1(8)= 170.8990377536851
+	cfit1(9)= 9.811311856921954
+	cfit1(10)= 3.77617026137272	
+	cfit1(11)= -1.951187083931878
+	!! This is for v/U*sqrt(2)*Re_l
+	cfit2(1)= 0.3635052288980848
+	cfit2(2)= 14.09074702422574
+	cfit2(3)= -5.858551083890639
+	cfit2(4)= 1.171327856316255
+	cfit2(5)= 69.19569563152849
+	cfit2(6)= -43.13555453455096
+	cfit2(7)= 21.62693530302543
+	cfit2(8)= -5.826773775744836
+	!! this is for T/T_e 
+	cfit3(1)= 64.58923812449284
+	cfit3(2)= -30.23650718901866
+	cfit3(3)= 16.30687557501674
+	cfit3(4)= -4.311983780844826
+	cfit3(5)= 63.61763839843006
+	cfit3(6)= -29.78009005555817
+	cfit3(7)= 16.23721149569927
+	cfit3(8)= -4.308544541970209
+       
        eta_inlet = 1.0_pr/SQRT(2.0_pr)*SQRT(Re_inp/2.0_pr)
-
+        	
        DO jj=1,nlocal
 
           u(jj,n_den) = 1.0_pr
@@ -272,7 +272,7 @@ SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)
           eta_temp(jj) = 0.0_pr
           !eta_temp(jj) = ABS(x(jj,2))/(ABS(x(jj,1)) + 1E-12)*SQRT(Rex0_inp/2.0_pr + ABS(x(jj,1))*Re_inp/2.0_pr)
           
-	  eta_temp(jj) = MIN(10.0_pr,x_phys(jj,2)/SQRT(x_phys(jj,1) + 2.0_pr)*SQRT(Re_inp/2.0_pr))
+	  eta_temp(jj) = MIN(10.0_pr,x_phys(jj,2)/(x_phys(jj,1) + Rex0_inp)/SQRT(2.0_pr)*SQRT(Rex0_inp**2 + x_phys(jj,1)*Rex0_inp))
 
           !print *, 'eta is:' ,eta_temp(jj)
           
@@ -282,18 +282,20 @@ SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)
                                      (cfit1(6)              + cfit1(7)*eta_temp(jj)    + cfit1(8)*eta_temp(jj)**2 + cfit1(9)*eta_temp(jj)**3 + cfit1(10)*eta_temp(jj)**4 + cfit1(11)*eta_temp(jj)**5 + eta_temp(jj)**6) &
                                      ,Ma_inp)
              
-             u(jj,n_mom(2)) = Ma_inp*SQRT(1.0_pr/2.0_pr/Re_inp/(x_phys(jj,1) + 2.0_pr))*(cfit2(1)*eta_temp(jj) + cfit2(2)*eta_temp(jj)**2 + cfit2(3)*eta_temp(jj)**3 + cfit2(4)*eta_temp(jj)**4) / & 
+             u(jj,n_mom(2)) = Ma_inp*(cfit2(1)*eta_temp(jj) + cfit2(2)*eta_temp(jj)**2 + cfit2(3)*eta_temp(jj)**3 + cfit2(4)*eta_temp(jj)**4) / & 
 			      (cfit2(5)              + cfit2(6)*eta_temp(jj)    + cfit2(7)*eta_temp(jj)**2 + cfit2(8)*eta_temp(jj)**3 + eta_temp(jj)**4)
 
-             u(jj,n_eng) = (cfit3(1) + cfit3(2)*eta_temp(jj) + cfit3(3)*eta_temp(jj)**2 + cfit3(4)*eta_temp(jj)**3 + cfit3(5) *eta_temp(jj)**4)/ &
-                           (cfit3(6) + cfit3(7)*eta_temp(jj) + cfit3(8)*eta_temp(jj)**2 + cfit3(9)*eta_temp(jj)**3 + cfit3(10)*eta_temp(jj)**4 + eta_temp(jj)**5)
+	     u(jj,n_mom(2)) = u(jj,n_mom(2))/SQRT(2.0_pr)/SQRT(Rex0_inp**2 + x_phys(jj,1)*Rex0_inp)
+
+             u(jj,n_eng) = (cfit3(1)/cfit3(5) + cfit3(1)*eta_temp(jj) + cfit3(2)*eta_temp(jj)**2 + cfit3(3)*eta_temp(jj)**3 + cfit3(4) *eta_temp(jj)**4 + eta_temp(jj)**5)/ &
+                           (1.0_pr + cfit3(5)*eta_temp(jj) + cfit3(6)*eta_temp(jj)**2 + cfit3(7)*eta_temp(jj)**3 + cfit3(8)*eta_temp(jj)**4 + eta_temp(jj)**5)
  
           END IF
 
-          u(jj,n_eng) = (1.0_pr/(gamma_inp - 1.0_pr)/gamma_inp + 0.5_pr*Ma_inp**2)*(u(jj,n_eng) + 1.0_pr) - u(jj,n_mom(1))*u(jj,n_mom(1))/2.0_pr - u(jj,n_mom(2))*u(jj,n_mom(2))/2.0_pr
+          u(jj,n_eng) = u(jj,n_eng)/(gamma_inp - 1.0_pr) !(1.0_pr/(gamma_inp - 1.0_pr)/gamma_inp + 0.5_pr*Ma_inp**2)*(u(jj,n_eng) + 1.0_pr) - u(jj,n_mom(1))*u(jj,n_mom(1))/2.0_pr - u(jj,n_mom(2))*u(jj,n_mom(2))/2.0_pr
           !u(jj,n_eng) = (u(jj,n_eng) + 1.0_pr)*34.5_pr - u(jj,n_mom(1))*u(jj,n_mom(1))/2.0_pr
             
-          u(jj,n_den) = 1.0_pr/(gamma_inp - 1.0_pr)/u(jj,n_eng)/gamma_inp!MIN(,1.0_pr)
+          u(jj,n_den) = 1.0_pr/(gamma_inp - 1.0_pr)/u(jj,n_eng)!/gamma_inp!MIN(,1.0_pr)
           
           u(jj,n_mom(1)) = u(jj,n_den)*u(jj,n_mom(1))
           u(jj,n_mom(2)) = u(jj,n_den)*u(jj,n_mom(2)) 
@@ -484,7 +486,7 @@ END SUBROUTINE user_initial_conditions
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local,FORCE_RECTILINEAR=.TRUE.)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -524,25 +526,26 @@ END SUBROUTINE user_initial_conditions
 		END IF
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 		!! BOTTOM WALL  or Y_MIN
-                IF( face(2) == -1  ) THEN
+                IF( face(2) == -1  .AND. face(1) /= -1) THEN
  		   IF(ie == n_den) THEN  !density
-                      Lu(shift+iloc(1:nloc)) = du(1,iloc(1:nloc),2) !u(shift+iloc(1:nloc))     !Dirichlet conditions
+                      !Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !u(shift+iloc(1:nloc))     !Dirichlet conditions
                    ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       !Lu(shift+iloc(1:nloc)) = du(n_eng,iloc(1:nloc),2) !u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))/gamma_inp/(gamma_inp - 1.0_pr)   !- 1.0_pr/gamma_inp/(gamma_inp - 1.0_pr)  ! u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr    
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !- 1.0_pr/gamma_inp/(gamma_inp - 1.0_pr) ! - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_p)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*(1.0_pr + SQRT(Pra)*(gamma_inp - 1.0_pr)/2.0_pr*Ma_inp**2)/gamma_inp/(gamma_inp - 1.0_pr) !- 1.0_pr/gamma_inp/(gamma_inp - 1.0_pr) ! - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_p)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    END IF
 		END IF
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 !!$		!! TOP Free-stream Condition or Y_MAX
-                IF( face(2) == 1  ) THEN 
+                IF( face(2) == 1  .AND. face(1) /= -1 ) THEN 
  		   IF(ie == n_den) THEN  !density
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+		       Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !Dirichlet conditions - Isothermal, no slip
+                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !Dirichlet conditions - Isothermal, no slip
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    END IF
 		END IF
@@ -618,9 +621,9 @@ END SUBROUTINE user_initial_conditions
                 END IF
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
                 !! BOTTOM WALL or Y_MIN
- 		IF(face(2) == -1) THEN 
+ 		IF(face(2) == -1 .AND. face(1) /= -1 ) THEN 
                    IF(ie == n_den) THEN  !density
-                      Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)
+                      !Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)
                    ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
@@ -629,13 +632,13 @@ END SUBROUTINE user_initial_conditions
                 END IF
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 		!! TOP Free-stream Condition or Y_MAX
- 		IF(face(2) == 1) THEN 
+ 		IF(face(2) == 1 .AND. face(1) /= -1) THEN 
                    IF(ie == n_den) THEN  !density
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr
                    ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)! 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
-                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -669,61 +672,68 @@ END SUBROUTINE user_initial_conditions
 
  !!-- Aux. vars for BL problem
     REAL (pr), DIMENSION (nlocal) :: eta_BL,f_v,f_u,S_eng
-    REAL (pr), DIMENSION (11) :: cfit1
-    REAL (pr), DIMENSION (10) :: cfit2
-    REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
+    !REAL (pr), DIMENSION (11) :: cfit1
+    !REAL (pr), DIMENSION (10) :: cfit2
+    REAL (pr), DIMENSION(nlocal,dim) :: x_phys 
 
 !!    denshift=nlocal*(n_den-1)
-cfit1(1)= 840.8488231338874
-       cfit1(2)= -245.8939769827056
-       cfit1(3)= 71.09548941837423
-       cfit1(4)= -0.3358643891785476
-       cfit1(5)= -1.978185313346997
-       cfit1(6)= 1791.444762062019
-       cfit1(7)= -530.0016955249554
-       cfit1(8)= 169.7800980019341
-       cfit1(9)= 8.786567118325799
-       cfit1(10)= 4.273182231469873
-       cfit1(11)= -2.112586071453191
-
-       cfit2(1)= 0.3578582608660799
-       cfit2(2)= 14.05113820432936
-       cfit2(3)= -5.846265122675636
-       cfit2(4)= 1.171680308549624
-       cfit2(5)= 68.92679846007684
-       cfit2(6)= -42.93737566596214
-       cfit2(7)= 21.54012797351742
-       cfit2(8)= -5.810428949093079
-
-       cfit3(1)= -46.14843481581394
-       cfit3(2)= 27.08975424444531
-       cfit3(3)= -5.904650339468006
-       cfit3(4)= 0.564768619134315
-       cfit3(5)= -0.01995250443972322
-       cfit3(6)= 430.7126764454952
-       cfit3(7)= -78.91767234978163
-       cfit3(8)= 25.29573744067282
-       cfit3(9)= 9.299732022208142
-       cfit3(10)= -2.656885796704421
+       
+	!! this is for u/U_e 
+	cfit1(1)= 850.3327903888959
+	cfit1(2)= -247.8106389333052
+	cfit1(3)= 72.43740286796266
+	cfit1(4)= -0.8454478679758757
+	cfit1(5)= -1.816752396195243
+	cfit1(6)= 1811.489815946917
+	cfit1(7)= -533.3229546616503
+	cfit1(8)= 170.8990377536851
+	cfit1(9)= 9.811311856921954
+	cfit1(10)= 3.77617026137272	
+	cfit1(11)= -1.951187083931878
+	!! This is for v/U*sqrt(2)*Re_l
+	cfit2(1)= 0.3635052288980848
+	cfit2(2)= 14.09074702422574
+	cfit2(3)= -5.858551083890639
+	cfit2(4)= 1.171327856316255
+	cfit2(5)= 69.19569563152849
+	cfit2(6)= -43.13555453455096
+	cfit2(7)= 21.62693530302543
+	cfit2(8)= -5.826773775744836
+	!! this is for T/T_e 
+	cfit3(1)= 64.58923812449284
+	cfit3(2)= -30.23650718901866
+	cfit3(3)= 16.30687557501674
+	cfit3(4)= -4.311983780844826
+	cfit3(5)= 63.61763839843006
+	cfit3(6)= -29.78009005555817
+	cfit3(7)= 16.23721149569927
+	cfit3(8)= -4.308544541970209
 
     x_phys(:,:) = user_mapping(x, nlocal, t)
  
 
-    eta_BL(1:nlocal) = eta_inlet*x_phys(1:nlocal,2)	
-    eta_BL(1:nlocal) = MIN(10.0_pr,eta_BL(1:nlocal))
 
-    f_u(1:nlocal) = MIN(Ma_inp*(cfit1(1)*eta_BL(1:nlocal) + cfit1(2)*eta_BL(1:nlocal)**2 + cfit1(3)*eta_BL(1:nlocal)**3 + cfit1(4)*eta_BL(1:nlocal)**4 + & 
-                                  cfit1(5)*eta_BL(1:nlocal)**5 + eta_BL(1:nlocal)**6)/ & 
-                                 (cfit1(6)                     + cfit1(7)*eta_BL(1:nlocal) + cfit1(8)*eta_BL(1:nlocal)**2 + cfit1(9)*eta_BL(1:nlocal)**3 + cfit1(10)*eta_BL(1:nlocal)**4 + & 
-                                  cfit1(11)*eta_BL(1:nlocal)**5 + eta_BL(1:nlocal)**6),Ma_inp)
+    eta_BL(1:nlocal) = MIN(10.0_pr,x_phys(1:nlocal,2)/Rex0_inp/SQRT(2.0_pr)*SQRT(Rex0_inp**2))
+
+    !eta_BL(1:nlocal) = eta_inlet*x_phys(1:nlocal,2)	
+    !eta_BL(1:nlocal) = MIN(10.0_pr,eta_BL(1:nlocal))
+
+
+    f_u(1:nlocal) = MIN(Ma_inp*(cfit1(1)*eta_BL(1:nlocal)     + cfit1(2)*eta_BL(1:nlocal)**2 + cfit1(3)*eta_BL(1:nlocal)**3 + cfit1(4)*eta_BL(1:nlocal)**4 + & 
+                                cfit1(5)*eta_BL(1:nlocal)**5  + eta_BL(1:nlocal)**6)/ & 
+                               (cfit1(6)                      + cfit1(7)*eta_BL(1:nlocal) + cfit1(8)*eta_BL(1:nlocal)**2 + cfit1(9)*eta_BL(1:nlocal)**3 + cfit1(10)*eta_BL(1:nlocal)**4 + & 
+                                cfit1(11)*eta_BL(1:nlocal)**5 + eta_BL(1:nlocal)**6),Ma_inp)
          
-    f_v(1:nlocal) = Ma_inp*SQRT(1.0_pr/2.0_pr/Re_inp/2.0_pr)*(cfit2(1)*eta_BL(1:nlocal) + cfit2(2)*eta_BL(1:nlocal)**2 + cfit2(3)*eta_BL(1:nlocal)**3 + cfit2(4)*eta_BL(1:nlocal)**4) / & 
-			      (cfit2(5) + cfit2(6)*eta_BL(1:nlocal)    + cfit2(7)*eta_BL(1:nlocal)**2 + cfit2(8)*eta_BL(1:nlocal)**3 + eta_BL(1:nlocal)**4)
 
-    S_eng(1:nlocal) = (cfit3(1) + cfit3(2)*eta_BL(1:nlocal) + cfit3(3)*eta_BL(1:nlocal)**2 + cfit3(4)*eta_BL(1:nlocal)**3 + cfit3(5) *eta_BL(1:nlocal)**4)/ &
-                      (cfit3(6) + cfit3(7)*eta_BL(1:nlocal) + cfit3(8)*eta_BL(1:nlocal)**2 + cfit3(9)*eta_BL(1:nlocal)**3 + cfit3(10)*eta_BL(1:nlocal)**4 + eta_BL(1:nlocal)**5)
+    f_v(1:nlocal) = Ma_inp*(cfit2(1)*eta_BL(1:nlocal) + cfit2(2)*eta_BL(1:nlocal)**2 + cfit2(3)*eta_BL(1:nlocal)**3 + cfit2(4)*eta_BL(1:nlocal)**4) / & 
+			   (cfit2(5) + cfit2(6)*eta_BL(1:nlocal)    + cfit2(7)*eta_BL(1:nlocal)**2 + cfit2(8)*eta_BL(1:nlocal)**3 + eta_BL(1:nlocal)**4)
 
-    S_eng(1:nlocal) = (S_eng(1:nlocal) + 1.0_pr)*(1.0_pr/(gamma_inp - 1.0_pr)/gamma_inp + 0.5_pr*Ma_inp**2) -  f_u(1:nlocal)*f_u(1:nlocal)/2.0_pr - f_v(1:nlocal)*f_v(1:nlocal)/2.0_pr
+    f_v(1:nlocal) = f_v(1:nlocal)/SQRT(2.0_pr)/SQRT(Rex0_inp**2)
+
+    S_eng(1:nlocal) = (cfit3(1)/cfit3(5) + cfit3(1)*eta_BL(1:nlocal) + cfit3(2)*eta_BL(1:nlocal)**2 + cfit3(3)*eta_BL(1:nlocal)**3 + cfit3(4)*eta_BL(1:nlocal)**4 + eta_BL(1:nlocal)**5)/ &
+                      (1.0_pr + cfit3(5)*eta_BL(1:nlocal) + cfit3(6)*eta_BL(1:nlocal)**2 + cfit3(7)*eta_BL(1:nlocal)**3 + cfit3(8)*eta_BL(1:nlocal)**4 + eta_BL(1:nlocal)**5)
+
+    S_eng(1:nlocal) = S_eng(1:nlocal)/(gamma_inp - 1.0_pr)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -735,6 +745,7 @@ cfit1(1)= 840.8488231338874
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -742,21 +753,22 @@ cfit1(1)= 840.8488231338874
                 IF( face(1) == -1) THEN
                    IF(ie == n_den) THEN  !density
                       rhs(shift + iloc(1:nloc)) = 0.0_pr!map_perturbations(iloc,nloc,1)*perturb_amp*COS(perturb_freq*t)
-                      rhs(shift + iloc(1:nloc)) = rhs(shift + iloc(1:nloc)) + 1.0_pr/(gamma_inp - 1.0_pr)/S_eng(iloc(1:nloc))/gamma_inp
+                      rhs(shift + iloc(1:nloc)) = rhs(shift + iloc(1:nloc)) + 1.0_pr/(gamma_inp - 1.0_pr)/S_eng(iloc(1:nloc))!/gamma_inp
                    ELSE IF(ie == n_mom(1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr!map_perturbations(iloc,nloc,2)*perturb_amp*COS(perturb_freq*t)
-                      rhs(shift+iloc(1:nloc)) = rhs(shift + iloc(1:nloc)) +  1.0_pr/(gamma_inp - 1.0_pr)/S_eng(iloc(1:nloc))/gamma_inp*f_u(iloc(1:nloc))
+                      rhs(shift+iloc(1:nloc)) = rhs(shift + iloc(1:nloc)) +  1.0_pr/(gamma_inp - 1.0_pr)/S_eng(iloc(1:nloc))*f_u(iloc(1:nloc))
                    ELSE IF(ie == n_mom(2)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr!map_perturbations(iloc,nloc,3)*perturb_amp*COS(perturb_freq*t)
-                      rhs(shift+iloc(1:nloc)) = rhs(shift + iloc(1:nloc)) +  1.0_pr/(gamma_inp - 1.0_pr)/S_eng(iloc(1:nloc))/gamma_inp*f_v(iloc(1:nloc)) 
+                      rhs(shift+iloc(1:nloc)) = rhs(shift + iloc(1:nloc)) +  1.0_pr/(gamma_inp - 1.0_pr)/S_eng(iloc(1:nloc))*f_v(iloc(1:nloc)) 
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                       !map_perturbations(iloc,nloc,type_pert)
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
+
                    ELSE IF(ie == n_eng) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr!map_perturbations(iloc,nloc,4)*perturb_amp*COS(perturb_freq*t)
                       rhs(shift+iloc(1:nloc)) = rhs(shift + iloc(1:nloc)) + & 
-						1.0_pr/(gamma_inp - 1.0_pr)/gamma_inp/S_eng(iloc(1:nloc))*f_u(iloc(1:nloc))*f_u(iloc(1:nloc))/2.0_pr + &
-						1.0_pr/(gamma_inp - 1.0_pr)/gamma_inp/S_eng(iloc(1:nloc))*f_v(iloc(1:nloc))*f_v(iloc(1:nloc))/2.0_pr + &
+						1.0_pr/(gamma_inp - 1.0_pr)/S_eng(iloc(1:nloc))*f_u(iloc(1:nloc))*f_u(iloc(1:nloc))/2.0_pr + &
+						1.0_pr/(gamma_inp - 1.0_pr)/S_eng(iloc(1:nloc))*f_v(iloc(1:nloc))*f_v(iloc(1:nloc))/2.0_pr + &
 						1.0_pr/(gamma_inp - 1.0_pr)/gamma_inp
 			!PRINT*, 'I am at the left Xmin boundary: ', MAXVAL(rhs(shift+iloc(1:nloc)))
                    END IF
@@ -776,29 +788,29 @@ cfit1(1)= 840.8488231338874
                 END IF
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 		!! BOTTOM WALL or Y_MIN
-                IF( face(2) == -1) THEN
+                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN
                    IF(ie == n_den) THEN  !density
-                      rhs(shift + iloc(1:nloc)) = 0.0_pr!1.0_pr/Twall_inp/(gamma_inp - 1.0_pr)  !0.0_pr
+                      !rhs(shift + iloc(1:nloc)) = 0.0_pr!1.0_pr/Twall_inp/(gamma_inp - 1.0_pr)  !0.0_pr
                    ELSE IF(ie == n_mom(1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr/gamma_inp/(gamma_inp - 1.0_pr)! (1.0_pr + Pra*(gamma_inp-1.0_pr)/2.0_pr*Ma_inp**2)/(gamma_inp - 1.0_pr)/(gamma_inp - 1.0_pr)  !1.0_pr/gamma_inp/(gamma_inp - 1.0_pr)!0.0_pr !define temp in algebraic BC
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr! (1.0_pr + Pra*(gamma_inp-1.0_pr)/2.0_pr*Ma_inp**2)/(gamma_inp - 1.0_pr)/(gamma_inp - 1.0_pr)  !1.0_pr/gamma_inp/(gamma_inp - 1.0_pr)!0.0_pr !define temp in algebraic BC
 		      !PRINT*, 'The wall temperature is:', (1.0_pr + Pra*(gamma_inp-1.0_pr)/2.0_pr*Ma_inp**2)/(gamma_inp - 1.0_pr)/(gamma_inp - 1.0_pr)
                    END IF
                 END IF
  !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
                 !! TOP Free-stream Condition or Y_MAX
-                IF(face(2) == 1) THEN
+                IF(face(2) == 1 .AND. face(1) /= -1 ) THEN
                    IF(ie == n_den) THEN  !density
                       rhs(shift + iloc(1:nloc)) = 1.0_pr
-                   ELSE IF(ie == n_mom(1)) THEN
-                      rhs(shift+iloc(1:nloc)) = Ma_inp !0.0_pr 
-                   ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
+                   !ELSE IF(ie == n_mom(1)) THEN
+                      !rhs(shift+iloc(1:nloc)) = Ma_inp !0.0_pr 
+                   ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr/gamma_inp/(gamma_inp - 1.0_pr) + MA_inp**2/2.0_pr
+                      !rhs(shift+iloc(1:nloc)) = 1.0_pr/gamma_inp/(gamma_inp - 1.0_pr) + MA_inp**2/2.0_pr
                    END IF
                 END IF
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -819,7 +831,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
-    user_mapping(:,1:dim) = xlocal(:,1:dim)
+    !user_mapping(:,1:dim) = xlocal(:,1:dim)
 
     ! channel boundary layer stretching 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
@@ -1391,84 +1403,73 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     LOGICAL, SAVE :: first_skip = .TRUE.   !  Skip the first iteration - for sgs_calc_forcing control to allow restart.  Forcing needs to be called in wlt_3d_main once compressible variables and properties are set up
     LOGICAL, SAVE :: filter_field_flag = .TRUE.
 
+    !! for inflow BL
+    REAL (pr), DIMENSION (nwlt) :: eta_BL,f_v,f_u,S_eng
+    !REAL (pr), DIMENSION (11) :: cfit1
+    !REAL (pr), DIMENSION (8) :: cfit2
+    !REAL (pr), DIMENSION (10) :: cfit3
+    REAL (pr), DIMENSION(nwlt,dim) :: x_phys 
+
+
     CALL compressible_pre_process() 
 
 
-!    IF(add_noise .AND. t<dt) THEN  ! only call during initial run to avoid wiping out solution
-!    !IF(add_noise) THEN  ! only call during initial run to avoid wiping out solution
-!        call RANDOM_SEED(SIZE=iseedsize)  
-!        ALLOCATE(seed(iseedsize))
-!        seed(:)=1234
-!        call RANDOM_SEED(PUT=seed)
-!        DEALLOCATE(seed)
-!        !generate random coefficient
-!        call RANDOM_NUMBER(rand_array)
+! Velocity profiles consistent with the inflow BC. 
+
+      	!! this is for u/U_e 
+	cfit1(1)= 850.3327903888959
+	cfit1(2)= -247.8106389333052
+	cfit1(3)= 72.43740286796266
+	cfit1(4)= -0.8454478679758757
+	cfit1(5)= -1.816752396195243
+	cfit1(6)= 1811.489815946917
+	cfit1(7)= -533.3229546616503
+	cfit1(8)= 170.8990377536851
+	cfit1(9)= 9.811311856921954
+	cfit1(10)= 3.77617026137272	
+	cfit1(11)= -1.951187083931878
+	!! This is for v/U*sqrt(2)*Re_l
+	cfit2(1)= 0.3635052288980848
+	cfit2(2)= 14.09074702422574
+	cfit2(3)= -5.858551083890639
+	cfit2(4)= 1.171327856316255
+	cfit2(5)= 69.19569563152849
+	cfit2(6)= -43.13555453455096
+	cfit2(7)= 21.62693530302543
+	cfit2(8)= -5.826773775744836
+	!! this is for T/T_e 
+	cfit3(1)= 64.58923812449284
+	cfit3(2)= -30.23650718901866
+	cfit3(3)= 16.30687557501674
+	cfit3(4)= -4.311983780844826
+	cfit3(5)= 63.61763839843006
+	cfit3(6)= -29.78009005555817
+	cfit3(7)= 16.23721149569927
+	cfit3(8)= -4.308544541970209
+
+       x_phys(:,:) = user_mapping(x, nwlt, t)
+
+     eta_BL(1:nwlt) = MIN(10.0_pr,x_phys(1:nwlt,2)/Rex0_inp/SQRT(2.0_pr)*SQRT(Rex0_inp**2))
+
+    !eta_BL(1:nlocal) = eta_inlet*x_phys(1:nlocal,2)	
+    !eta_BL(1:nlocal) = MIN(10.0_pr,eta_BL(1:nlocal))
 
 
-!        IF(par_rank ==0) PRINT *, 'Random noise added to z-momentum'
-!        u(:,n_mom(3)) = 0.01_pr*(rand_array - 0.5_pr)
-    
-!        add_noise = .FALSE.
-!     END IF
+    f_u(1:nwlt) = MIN(Ma_inp*(cfit1(1)*eta_BL(1:nwlt)     + cfit1(2)*eta_BL(1:nwlt)**2 + cfit1(3)*eta_BL(1:nwlt)**3 + cfit1(4)*eta_BL(1:nwlt)**4 + & 
+                                cfit1(5)*eta_BL(1:nwlt)**5  + eta_BL(1:nwlt)**6)/ & 
+                               (cfit1(6)                      + cfit1(7)*eta_BL(1:nwlt) + cfit1(8)*eta_BL(1:nwlt)**2 + cfit1(9)*eta_BL(1:nwlt)**3 + cfit1(10)*eta_BL(1:nwlt)**4 + & 
+                                cfit1(11)*eta_BL(1:nwlt)**5 + eta_BL(1:nwlt)**6),Ma_inp)
+         
 
+    f_v(1:nwlt) = Ma_inp*(cfit2(1)*eta_BL(1:nwlt) + cfit2(2)*eta_BL(1:nwlt)**2 + cfit2(3)*eta_BL(1:nwlt)**3 + cfit2(4)*eta_BL(1:nwlt)**4) / & 
+			   (cfit2(5) + cfit2(6)*eta_BL(1:nwlt)    + cfit2(7)*eta_BL(1:nwlt)**2 + cfit2(8)*eta_BL(1:nwlt)**3 + eta_BL(1:nwlt)**4)
 
-    !IF(par_rank ==0) PRINT *, 'user_pre_process'
+    f_v(1:nwlt) = f_v(1:nwlt)/SQRT(2.0_pr)/SQRT(Rex0_inp**2)
 
-!!$    IF ( filter_field .AND. filter_field_flag ) THEN
-!!$       IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
-!!$       rho_m_before        = SUM(u(:,n_den)*dA)
-!!$       u_tmp(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
-!!$       CALL local_lowpass_filt( u_tmp(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
-!!$             lowpassfilt_support, lowpass_filt_type, tensorial_filt)
-!!$       u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_tmp(1:nwlt,1:n_integrated) ! To avoid zero coefficients
-!!$       ! maintain total mass
-!!$       rho_m_after        = SUM(u(:,n_den)*dA)
-!!$       CALL parallel_global_sum(REAL    = rho_m_before   )   
-!!$       CALL parallel_global_sum(REAL    = rho_m_after    )   
-!!$       u(:,n_den) = u(:,n_den) * rho_m_before / rho_m_after
-!!$
-!!$       filter_field_flag = .FALSE.
-!!$    END IF  
-    !IF(compressible_SCALES ) CALL SGS_compressible_pre_process(u(:,1:n_integrated),n_integrated,nwlt)
-    !IF(compressible_SCALES .AND. .NOT.( first_skip ) .AND. it > 0) THEN 
-    !!!!!IF(compressible_SCALES ) THEN 
-    !   cv_loc = (cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)
-    !   !calculate mu (dynamic) 
-    !   !Pressure    = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/( cp_in(Nspec) /(1.0_pr/MW_in(Nspec)/Ma**2.0_pr)-1.0_pr) 
-    !   !Temperature = u(:,n_prs)/(1.0_pr/MW_in(Nspec)/Ma**2.0_pr)/u(:,n_den)  !Temperature
-    !   Temperature = (u(:,n_eng) - 0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2.0_pr,DIM=2)/u(:,n_den)) /cv_loc /u(:,n_den) !Temperature
-    !   mu_loc      = mu_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !mu_loc - dynamic viscosity
-    !   kappa_loc   = kk_in(Nspec) * (1.0_pr+S1)/(Temperature +S1)*(Temperature)**(1.5_pr)  !kappa_loc - dynamic conductivity 
-    !   !Sanity check
-    !   IF (verb_level.GT.0 ) THEN
-    !      tmp1 = SUM(Temperature*dA)
-    !      tmp2 = SUM(mu_loc*dA)
-    !      tmp3 = SUM(dA)
-    !      CALL parallel_global_sum(REAL = tmp1)
-    !      CALL parallel_global_sum(REAL = tmp2)
-    !      CALL parallel_global_sum(REAL = tmp3)
-    !      IF(par_rank .EQ. 0) PRINT *, 'usr_pre_process: preparing to call sgs_compressible_model_setup and _model_force'
-    !      IF(par_rank .EQ. 0) PRINT *, 'SANITY CHECK: nondimensional, volume-averaged TEMPERATURE/MU:', tmp1/tmp3, tmp2/tmp3
-    !   END IF
-    !
-    !   a0_in = 1.0_pr/Ma          !nondimensional based on freestream velocity      
-    !   ! if it < = 0, this performs initialization
-    !   CALL sgs_compressible_force ( u, nwlt, mu_loc, kappa_loc, cv_loc, a0_in, MW_in(Nspec), 1.0_pr/MW_in(Nspec)/Ma**2.0_pr )  !ERIC: double check c_v
-    !END IF 
+    S_eng(1:nwlt) = (cfit3(1)/cfit3(5) + cfit3(1)*eta_BL(1:nwlt) + cfit3(2)*eta_BL(1:nwlt)**2 + cfit3(3)*eta_BL(1:nwlt)**3 + cfit3(4)*eta_BL(1:nwlt)**4 + eta_BL(1:nwlt)**5)/ &
+                      (1.0_pr + cfit3(5)*eta_BL(1:nwlt) + cfit3(6)*eta_BL(1:nwlt)**2 + cfit3(7)*eta_BL(1:nwlt)**3 + cfit3(8)*eta_BL(1:nwlt)**4 + eta_BL(1:nwlt)**5)
 
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    !CALL user_pre_process__VT
-  
-!!$    first_skip = .FALSE.
-
-
-
-
-
-
-
-
-
+    S_eng(1:nwlt) = S_eng(1:nwlt)/(gamma_inp - 1.0_pr)
 
       !! FREUND user_preprcocesing for Varying internal/external flows
       IF( ALLOCATED(freund_damping_target_varying) ) DEALLOCATE( freund_damping_target_varying )
@@ -1483,18 +1484,43 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        !! ************ XMIN Region: Inflow stream ********* !!                                                 
       ! Inflow hard BC target fields
             !inflow target fields
-      freund_damping_target_varying(1:nwlt,1,1,n_den)    = 1.0_pr 
-      freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
+      !freund_damping_target_varying(1:nwlt,1,1,n_den)    = map_perturbations(iloc,nloc,1)*perturb_amp*COS(perturb_freq*t) & 
+      !                                                   + 1.0_pr/(gamma_inp - 1.0_pr)/S_eng(1:nwlt)/gamma_inp
+
+      !freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) = 1.0_pr/(gamma_inp - 1.0_pr)/S_eng(1:nwlt)/gamma_inp*f_u(1:nwlt) & 
+      ! 							 + map_perturbations(iloc,nloc,2)*perturb_amp*COS(perturb_freq*t)
+
+      !freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) = 1.0_pr/(gamma_inp - 1.0_pr)/S_eng(1:nwlt)/gamma_inp*f_v(1:nwlt) & 
+      !						         + map_perturbations(iloc,nloc,3)*perturb_amp*COS(perturb_freq*t)
+
+      !freund_damping_target_varying(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
+      !                                                   + 1.0_pr/gamma_inp/(gamma_inp-1.0_pr)
+
+      freund_damping_target_varying(1:nwlt,1,1,n_den) = 1.0_pr/(gamma_inp - 1.0_pr)/S_eng(1:nwlt)
+                                                         
+      freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) = 1.0_pr/(gamma_inp - 1.0_pr)/S_eng(1:nwlt)*f_u(1:nwlt)  
+      							 
+      freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) = 1.0_pr/(gamma_inp - 1.0_pr)/S_eng(1:nwlt)*f_v(1:nwlt)  
+       						         
       freund_damping_target_varying(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
-                                                  + 1.0_pr/gamma_inp/(gamma_inp-1.0_pr)
+                                                         + 1.0_pr/gamma_inp/(gamma_inp - 1.0_pr)
 
       !! ******** YMAX Region: FREE Stream ******* !!
-      !! (2,2) regions: YMAX          
+      !! (2,2) regions: YMAX 
+
+      eta_BL(1:nwlt) = MIN(10.0_pr,x_phys(1:nwlt,2)/(x_phys(1:nwlt,1) + Rex0_inp)/SQRT(2.0_pr)*SQRT(Rex0_inp**2 + x_phys(1:nwlt,1)*Rex0_inp))
+
+      f_v(1:nwlt) = Ma_inp*(cfit2(1)*eta_BL(1:nwlt) + cfit2(2)*eta_BL(1:nwlt)**2 + cfit2(3)*eta_BL(1:nwlt)**3 + cfit2(4)*eta_BL(1:nwlt)**4) / & 
+			   (cfit2(5)                + cfit2(6)*eta_BL(1:nwlt)    + cfit2(7)*eta_BL(1:nwlt)**2 + cfit2(8)*eta_BL(1:nwlt)**3 + eta_BL(1:nwlt)**4)
+
+      f_v(1:nwlt) = f_v(1:nwlt)/SQRT(2.0_pr)/SQRT(Rex0_inp**2 + x_phys(1:nwlt,1)*Rex0_inp)
+         
       freund_damping_target_varying(1:nwlt,2,2,n_den)    = 1.0_pr 
       freund_damping_target_varying(1:nwlt,2,2,n_mom(1:dim)) = 0.0_pr 
-      freund_damping_target_varying(1:nwlt,2,2,n_mom(1)) = Ma_inp*1.0_pr  
+      freund_damping_target_varying(1:nwlt,2,2,n_mom(1)) = Ma_inp*1.0_pr 
+      freund_damping_target_varying(1:nwlt,2,2,n_mom(2)) = f_v(1:nwlt)*1.0_pr  
       freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,2,2,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,2,2,n_den) &
-+ 1.0_pr/gamma_inp/(gamma_inp - 1.0_pr)
+      							 + 1.0_pr/gamma_inp/(gamma_inp - 1.0_pr)
 
   END SUBROUTINE user_pre_process
 
@@ -1678,6 +1704,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        perturbed(1:81) = u_r(1:81)
     !! Y-MOM
     CASE (3)
+
        perturbed(1:81) = v_r(1:81)
     !! ENERGY
     CASE (4)
@@ -1714,6 +1741,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     
   END FUNCTION map_perturbations
   
+
   FUNCTION user_chi (nlocal, t_local)
     USE parallel
     USE threedobject
