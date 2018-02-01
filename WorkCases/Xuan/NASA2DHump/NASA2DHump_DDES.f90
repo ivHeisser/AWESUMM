@@ -3055,6 +3055,7 @@ END SUBROUTINE user_initial_conditions
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 
       IF (user_DDES)  CALL user_post_process__VT(n_var_fd)             ! Cf: OPTIONAL
       IF (user_IDDES) CALL user_post_process__VT(n_var_fd_tilde)             ! Cf: OPTIONAL
+      IF (uni_base) CALL user_post_process__VT(1) !VT with uniform base field. Used for inviscid BC.
     END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
