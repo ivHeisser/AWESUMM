@@ -275,8 +275,6 @@ CONTAINS
              END DO
           END IF
        END DO
-    ELSE
-       form_curvilinear_jacobian = 0.0_pr
     END IF
 
     CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
@@ -305,7 +303,7 @@ CONTAINS
     ! overriding non-transfromed direction
     DO j = 1, dim
        IF( transform_dir(j) .EQ. 0 .AND. prd(j) .EQ. 0 ) THEN  ! account for non-transformed directions
-          du(1:dim,:,j) = 0.0_pr
+          du(j,:,1:dim) = 0.0_pr
           du(j,:,j)  = 1.0_pr
        END IF
     END DO
@@ -316,6 +314,17 @@ CONTAINS
                           + du(1,:,3) * ( du(2,:,1) * du(3,:,2) - du(2,:,2) * du(3,:,1) ) 
       flag = 0
       IF ( MINVAL( ABS( jacobian_det ) ) .LT. 1.0e-10_pr ) flag = 1
+!!$      !Print for diagnostics
+!!$      IF( flag  .EQ. 1) THEN
+!!$         DO k = 1, nwlt
+!!$            IF( ABS( jacobian_det(k) ) .LT. 1.0e-10_pr ) THEN
+!!$               WRITE(*,'("Jacobian at x_comp=(",E12.5,", ",E12.5,", ",E12.5,")")') x_comp(k,1:dim)
+!!$               DO i = 1, dim
+!!$                  WRITE(*,'(3(E12.5,", "))') du(i,k,1:dim)
+!!$               END DO
+!!$            END IF
+!!$         END DO
+!!$      END IF
       CALL parallel_global_sum( INTEGERMAXVAL= flag )
       IF ( flag .EQ. 1 ) THEN
         CALL error('Transform Jacobian Determinant is zero.')
