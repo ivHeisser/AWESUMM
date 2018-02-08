@@ -339,12 +339,12 @@ CONTAINS
     IF ( adapttmp .LT. 0 .OR. adapttmp .GT. 2 )     fail = .TRUE. 
     IF ( adapttmp_avg .LT. 0 .OR. adapttmp_avg .GT. 2 )     fail = .TRUE. 
     IF ( adapttmp_flt .LT. 0 .OR. adapttmp_flt .GT. 2 )     fail = .TRUE. 
-    IF ( adaptMagVort .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE. 
-    IF ( adaptComVort .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE. 
-    IF ( adaptMagVel .LT. 0 .OR. adapttmp .GT. 2 )  fail = .TRUE. 
-    IF ( adaptNormS .LT. 0 .OR. adapttmp .GT. 2 )   fail = .TRUE. 
-    IF ( adaptGradY .LT. 0 .OR. adapttmp .GT. 2 )   fail = .TRUE. 
-    IF ( adaptbuoy .LT. 0 .OR. adapttmp .GT. 2 )    fail = .TRUE. 
+    IF ( adaptMagVort .LT. 0 .OR. adaptMagVort .GT. 2 ) fail = .TRUE. 
+    IF ( adaptComVort .LT. 0 .OR. adaptComVort .GT. 2 ) fail = .TRUE. 
+    IF ( adaptMagVel .LT. 0 .OR. adaptMagVel .GT. 2 )  fail = .TRUE. 
+    IF ( adaptNormS .LT. 0 .OR. adaptNormS .GT. 2 )   fail = .TRUE. 
+    IF ( adaptGradY .LT. 0 .OR. adaptGradY .GT. 2 )   fail = .TRUE. 
+    IF ( adaptbuoy .LT. 0 .OR. adaptbuoy .GT. 2 )    fail = .TRUE. 
     IF ( fail ) THEN
        IF (par_rank .EQ. 0) PRINT *, "ERROR: bad value for one of the adapt flags.  Pleach check that all are between 0 and 2.  Exiting..."
        CALL parallel_finalize()
@@ -1557,7 +1557,7 @@ CONTAINS
           shift=(n_mom(j)-1)*ng
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,4)+mu_turb)/u_prev(:,n_den)*d2u_diag(:,j)/3.0_pr * d2u(j,:,j)
           shift=(n_eng-1)*ng
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + F_compress * (props_prev(:,5)+kk_turb)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
+          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,5)+kk_turb)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
           DO l = 1, Nspecm
              shift=(n_spc(l)-1)*ng
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + ((props_prev(:,6)+bD_turb)*d2u_diag(:,j)+bD_in(l)*du(l,:,j)) * d2u(2,:,j)
