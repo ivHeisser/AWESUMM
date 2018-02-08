@@ -13,10 +13,10 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   	= 'sphere3d_Re550_n32.'
+file_gen   	= 'cylinder2d_Re100.'
 
-dimension  	= 3		 		#  dimensions
-Re      	= 5.5e+02    			#  Reynolds number
+dimension  	= 2		 		#  dimensions
+Re      	= 1.e+02    			#  Reynolds number
 
 t_begin		= 0.00e+00    			#  tbeg
 t_end   	= 3.50e+00     			#  tend
@@ -36,9 +36,9 @@ M_vector   	= 8, 8, 8	  		#  Mx, My, Mz
 j_mn_init  	= 3             		#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init 	= 3                  		#  force j_lev == j_lev_init when initializing
 J_MN 		= 3         			#  J_MN
-J_MX 		= 8         			#  J_MX
-j_IC 		= 8             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_FILT 		= 8            			#  J_FILT
+J_MX 		= 5         			#  J_MX
+j_IC 		= 5             		#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
+J_FILT 		= 5            			#  J_FILT
 periodic 	= 1,1,1				#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	= 0,0,0				#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
