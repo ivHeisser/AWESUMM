@@ -295,7 +295,6 @@ else
    LINKFLAGS:=${CCFLAG}
 endif
 
-# all: wlt_3d vis $(NMP_OUT) #inter convert spectrum spectrum_adaptive int
 all: wlt_3d vis #$(NMP_OUT) #inter convert spectrum spectrum_adaptive int
 wlt_3d: wlt_3d_  #$(NMP_OUT)
 

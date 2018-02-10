@@ -181,7 +181,7 @@ CONTAINS
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
-    call input_logical ('NSdiag',NS,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
+    call input_logical ('NSdiag',NSdiag,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
@@ -307,9 +307,9 @@ CONTAINS
 
     ! Set defaults for a single species flow
     IF (Nspec<2) THEN
-       adaptspc=.FALSE. 
+       adaptspc = 0         !.FALSE. 
        adaptspconly=.FALSE. 
-       adaptGradY=.FALSE. 
+       adaptGradY = 0       !.FALSE. 
        saveGradY=.FALSE. 
     END IF
     Nspecm = Nspec - 1
@@ -1569,8 +1569,6 @@ CONTAINS
           shift=(n_mom(j)-1)*ng
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,4)+mu_turb)/u_prev(:,n_den)*d2u_diag(:,j)/3.0_pr * d2u(j,:,j)
           shift=(n_eng-1)*ng
-          !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + F_compress * (props_prev(:,5)+kk_turb)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
-          !Xuan - No F_compress
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,5)+kk_turb)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
           DO l = 1, Nspecm
              shift=(n_spc(l)-1)*ng
@@ -1781,7 +1779,7 @@ CONTAINS
     IF( adaptMagVort .GT. 0  .OR. saveMagVort &
         .OR. adaptComVort .GT. 0  .OR. saveComVort &
         .OR. adaptMagVel .GT. 0  .OR. saveMagVel &
-        .OR. adaptNormS .OR. saveNormS &
+        .OR. adaptNormS .GT. 0 .OR. saveNormS &
         .OR. saveQCrit &
         .OR. adaptDivU .GT. 0  .OR. saveDivU ) THEN
        tmp = 0.0_pr

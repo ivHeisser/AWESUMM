@@ -264,7 +264,7 @@ CONTAINS
     !
     Umn = 0.0_pr
 
-    x_loc = user_mapping(nlocal, t_local)
+    x_loc = user_mapping(x, nlocal, t_local)
 
     !set variables by hand
     IF(dim == 1) THEN
@@ -987,11 +987,12 @@ CONTAINS
   END FUNCTION user_chi
 
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
     USE curvilinear
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     user_mapping(:,1:dim) = x(:,1:dim)

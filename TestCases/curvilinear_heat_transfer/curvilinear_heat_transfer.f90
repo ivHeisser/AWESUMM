@@ -26,9 +26,11 @@ MODULE user_case
   INTEGER n_var_temp      ! start of temperature in u array
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
-  REAL (pr) :: T_0    ! Temperature of the top wall + initial temperature
-  REAL (pr) :: T_1    ! Temperature of the lower wall
-  INTEGER, PARAMETER :: Tdim = 1
+  REAL (pr) :: T_0    ! Temperature of the inner cylinder
+  REAL (pr) :: T_1    ! Temperature of the outer cylinder
+  REAL (pr) :: q_0    ! Flux of the min edge
+  REAL (pr) :: q_1    ! Flux of the max edge
+  INTEGER :: Tdim = 1 ! radial direction is 1
 
 CONTAINS
 
@@ -126,9 +128,11 @@ CONTAINS
 
     REAL (pr), DIMENSION(nlocal, dim) :: x_phys
 
-    t_zero = 0.0_pr
-    IF(t_local == 0) t_zero = 1.0e-12_pr
-    u(:,n_var_temp) = 0.0_pr 
+  IF (IC_restart_mode > 0 ) THEN !in the case of restart
+     !do nothing
+  ELSE IF (IC_restart_mode .EQ. 0) THEN
+    u(:,n_var_temp) =  T_0 + (T_1-T_0)*((x(:,Tdim)-xyzlimits(1,Tdim))/(xyzlimits(2,Tdim)-xyzlimits(1,Tdim)))**2
+  END IF
 
   END SUBROUTINE user_initial_conditions
 
@@ -162,7 +166,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -176,8 +180,10 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ANY(ABS(face(:)) .EQ. 1)  ) THEN               !All faces 
-                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                IF( ABS(face(1)) .EQ. 1 ) THEN                    !iner and outer cylinders 
+                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))               !Dirichlet conditions
+                ELSE IF( dim > 1 .AND. ABS(face(2)) .EQ. 1 ) THEN                             !edges 
+                   Lu(shift+iloc(1:nloc)) = face(2)*du(ie,iloc(1:nloc),2)       !Neuman conditions
                 END IF
              END IF
           END IF
@@ -202,7 +208,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10, FORCE_RECTILINEAR=.TRUE.)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -216,8 +222,10 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( ANY(ABS(face(:)) .EQ. 1 )  ) THEN                   ! All faces 
-                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                ! Dirichlet conditions
+                IF( ABS(face(1)) .EQ. 1 ) THEN                  !iner and outer cylinders 
+                   Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                       ! Dirichlet conditions
+                ELSE IF( dim > 1 .AND. ABS(face(2)) .EQ. 1 ) THEN                           !edges 
+                   Lu_diag(shift+iloc(1:nloc)) = face(2)*du(iloc(1:nloc),2)   !Dirichlet conditions
                 END IF
              END IF
           END IF
@@ -252,10 +260,14 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) .EQ. 1 )  THEN                   ! YMin face 
-                   rhs(shift+iloc(1:nloc)) = 1.0_pr!T_1                 
-                ELSE IF( ANY(ABS(face(:)) .EQ. 1 ) ) THEN                   ! All faces 
-                   rhs(shift+iloc(1:nloc)) = 0.0_pr!T_1                 
+                IF( face(1) .EQ. -1 )  THEN                   ! outer cylinder 
+                   rhs(shift+iloc(1:nloc)) = T_0                 
+                ELSE IF( face(1) .EQ. 1 ) THEN            ! inner cylinder 
+                   rhs(shift+iloc(1:nloc)) = T_1
+                ELSE IF( dim > 1 .AND. face(2) .EQ. -1 ) THEN            ! min edge 
+                   rhs(shift+iloc(1:nloc)) = q_0                 
+                ELSE IF( dim > 1 .AND. face(2) .EQ.  1 ) THEN            ! min edge 
+                   rhs(shift+iloc(1:nloc)) = q_1                 
                 END IF
              END IF
           END IF
@@ -376,21 +388,23 @@ CONTAINS
     user_chi = 0.0_pr
   END FUNCTION user_chi
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
+    USE wlt_vars!, ONLY: dim 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
     IF ( dim .EQ. 2 ) THEN       ! Cylindrical 
-       user_mapping = cylindrical( x(:,1:dim), nlocal )
+       user_mapping = cylindrical( xlocal(:,1:dim), nlocal )
     ELSE IF ( dim .EQ. 3 ) THEN  ! Spherical
-       user_mapping = spherical( x(:,1:dim), nlocal )
+       user_mapping = spherical( xlocal(:,1:dim), nlocal )
     END IF
 
   END FUNCTION user_mapping
@@ -439,11 +453,16 @@ CONTAINS
        ' nu: heat conduction coefficient')
 
   call input_real ('T_0',T_0,'stop', &
-       ' T_0: initial temperature')
+       ' T_0:  Temperature of the inner cylinder')
 
   call input_real ('T_1',T_1,'stop', &
-       ' T_1: temperature at Xmin')
+       ' T_1: Temperature of the outer cylinder')
 
+    call input_real ('q_0',q_0,'stop', &
+       ' q_0:  Flux of the min edge')
+
+    call input_real ('q_1',q_1,'stop', &
+       ' q_1:  Flux of the max edge')
 
   END SUBROUTINE user_read_input
 
@@ -467,11 +486,9 @@ CONTAINS
     DOUBLE PRECISION :: DERF
     EXTERNAL :: DERF
 
-    t_zero = 0.0_pr
-    IF(t_local == 0) t_zero = 1.0e-12_pr
+    !Initial conditionsare set up in computational space
     DO i =1, nwlt
-       u(i,n_var_pressure) = T_1 - (T_1 - T_0)*DERF( (x(i,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*(t_local+t_zero)) ) &
-            /DERF( (xyzlimits(2,Tdim) - xyzlimits(1,Tdim))/SQRT(4.0_pr*nu*t_local) )
+       u(i,n_var_pressure) = T_0 + (T_1 - T_0)*LOG(x(i,Tdim)/xyzlimits(1,Tdim))/LOG(xyzlimits(2,Tdim)/xyzlimits(1,Tdim))
     END DO
 
 

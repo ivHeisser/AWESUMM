@@ -109,6 +109,7 @@ PROGRAM wavelet_transform
 
   CHARACTER (LEN = 12) DATE_TIME_ZONE(3)
   INTEGER :: DATE_TIME(8)             ! Date and Time   to be written in   file_gen.sequentialrun.log
+
   
 #ifdef OLEG_CONV
   !OLEG: convergence test
@@ -232,14 +233,9 @@ PROGRAM wavelet_transform
   ! (we have already read all the input parameters)
   IF(IC_restart_mode > 0 ) &
        CALL read_solution( scl, IC_filename, READ_COMMONFILE=.TRUE., VERBLEVEL=verb_level )
-
-  !IF(IC_restart_mode > 0 ) THEN
-  !   CALL read_solution_version( IC_filename )
-  !   !!!!IF ( IC_COMMONFILE ) &
-  !   IF ( IC_RES_VERSION .EQ. 5 ) &
-  !      CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE, VERBLEVEL=verb_level )
-  !END IF
+  
   CALL pre_init_DB
+  
 
 
   !********* Open _user_stats and _log files ************
@@ -253,8 +249,6 @@ PROGRAM wavelet_transform
   !
   IF ( IC_restart_mode .GT. 0 ) THEN
      IF( par_rank.EQ.0 .AND. verb_level.GT.0 ) THEN 
-  !IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN !--Restart with
-  !   IF( IC_restart .AND. par_rank.EQ.0 .AND. verb_level.GT.0 ) THEN 
         PRINT *, '********************** RESTART ************************'
         PRINT *, 'Restarting from file:', TRIM(IC_filename)
         PRINT *, 'Next station number after restart will be: ', IC_restart_station
@@ -262,16 +256,13 @@ PROGRAM wavelet_transform
      
      flag = 1                                      ! hard/soft restart
      IF (IC_restart_mode .EQ. 3) flag = 0          ! restart with IC
-
-     !flag = 0                     ! restart from IC
-     !IF(IC_restart) flag = 1      ! pure restart
-
+     
+     
      !
      ! Read in restart data
      ! data is read in field u(,)
      ! in wlt space.
      CALL read_solution( scl, IC_filename, READ_COMMONFILE=.FALSE., VERBLEVEL=verb_level )
-     !CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_FALSE, VERBLEVEL=verb_level )
      
      !j_lev_old = j_lev ! added DG I think this is correct
      
@@ -288,7 +279,6 @@ PROGRAM wavelet_transform
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
           j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
           .TRUE. )
-          !(IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
 
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
@@ -356,7 +346,6 @@ PROGRAM wavelet_transform
      !
      ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a restart
      ! by looking at the flag IC_restart_mode
-     !!$ by looking at the logical flag IC_restart
      ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
@@ -576,7 +565,7 @@ PROGRAM wavelet_transform
         CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,flag) .AND. n_var_interpolate(:,flag)) )
         !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
      END IF
-
+     
   ELSE
      ALLOCATE ( scl(1:n_var), scl_global(1:n_var), STAT=io_status )
      CALL test_alloc( io_status, 'scl, scl_global in main', n_var*2 )
@@ -587,10 +576,10 @@ PROGRAM wavelet_transform
   CALL timer_stop(1)
   CALL timer_start(2)
 
-     
+  
+
   !--Fresh start (0) (possibly with a restart file as the IC (3))
   IF ( (IC_restart_mode .EQ. 0) .OR. (IC_restart_mode .EQ. 3) ) THEN
-  !IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
   
      !CALL open_single_file( 'user_stats', 'replace' )
      !     OPEN  (13, FILE = TRIM(res_path)//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
@@ -604,8 +593,7 @@ PROGRAM wavelet_transform
         CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
              j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz_a,&
              .FALSE. )
-             !(IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)))
-     ENDIF
+     END IF
      !*****************************************************************
      !*        Adapt wavelet grid to initial conditions               *
      !*****************************************************************
@@ -1043,9 +1031,8 @@ PROGRAM wavelet_transform
   ! or in the case of restart we will zero out vars that will not be adapted to in main time integration loop
   !
   ! hard (1) or soft (2) restart
-   DO ie = 1,n_var
+  DO ie = 1,n_var
      IF ( (IC_restart_mode .EQ. 1) .OR. (IC_restart_mode .EQ. 2) ) THEN
-     !IF( IC_restart) THEN
         IF( .NOT. (n_var_interpolate(ie,1) .OR. n_var_adapt(ie,1)) ) u(:,ie) = 0.0_pr
      ELSE
         IF( .NOT. (n_var_interpolate(ie,0) .OR. n_var_adapt(ie,0)) ) u(:,ie) = 0.0_pr
@@ -1067,16 +1054,10 @@ PROGRAM wavelet_transform
   IF (par_rank.EQ.0) WRITE (6,'("Start Time Integration"/)')
   new_grid = .TRUE.
   
-  !IF (IC_restart_mode .eq. 2) THEN 
-
-  !   CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
-
-  !   iwrite = iwrite + 1
-  !END IF
+  
   
   !*********** Initial Conditions ************
   IF ( (IC_restart_mode .EQ. 1) .OR. (IC_restart_mode .EQ. 2) ) THEN
-  !IF(IC_restart) THEN
      twrite = t + dtwrite 
      first_loop_after_restart = .TRUE.
   ELSE
@@ -1372,7 +1353,7 @@ PROGRAM wavelet_transform
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
            CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
-           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )
         ELSE
            CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
         END IF

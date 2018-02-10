@@ -3449,7 +3449,6 @@ CONTAINS
   
   
   !************************** Auxliary functions that are DB specific
-  !this subroutine uses working array iwrk.  It is not memory efficient this way, but in actual DBs it is more efficient.
   SUBROUTINE get_indices_by_coordinate(nvec,ixyz_vec,j_vec,i_vec,ireg)
     USE precision
     USE db_tree
