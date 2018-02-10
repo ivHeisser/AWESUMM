@@ -1,0 +1,13 @@
+ZOLTAN_AR = ar
+ZOLTAN_ALTERNATE_AR = 
+ZOLTAN_CC = /opt/mvapich2/intel/ib/bin/mpicc
+ZOLTAN_CFLAGS = -O1 -traceback 
+ZOLTAN_CPPFLAGS = -DAUTOTOOLS_BUILD  
+ZOLTAN_CXX = /opt/mvapich2/intel/ib/bin/mpicxx
+ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -O1 -traceback 
+ZOLTAN_DEFS = -DHAVE_CONFIG_H
+ZOLTAN_FC = 
+ZOLTAN_FCFLAGS = 
+ZOLTAN_LDFLAGS = 
+ZOLTAN_RANLIB = ranlib
+ZOLTAN_prefix = /home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet

@@ -1,0 +1,5 @@
+#!/bin/bash
+
+module load mpi/intel_openmpi
+
+mpirun ./wlt_3d_parallel_external_cylinder.out  external_cylinder_2DWDNS.inp  >  jobde-2DWDNS.log
