@@ -1,3 +1,8 @@
+
+
+cd /home/giuliano/wlt_git
+
+
 ### export makefile ###
 export WLT_COMPILE_HOSTNAME=comet-giuliano
 #export WLT_COMPILE_HOSTNAME=comet-giuliano_vis
