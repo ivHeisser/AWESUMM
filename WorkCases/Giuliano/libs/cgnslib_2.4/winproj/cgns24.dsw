@@ -1,0 +1,188 @@
+Microsoft Developer Studio Workspace File, Format Version 6.00
+# WARNING: DO NOT EDIT OR DELETE THIS WORKSPACE FILE!
+
+###############################################################################
+
+Project: "adflist"=.\adflist.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name cgnslib
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Project: "all"=.\all.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name adflist
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name cgnslib
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name write_test
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name write_zones
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name dbtest
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name open_cgns
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name test_exts
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name write_array
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name write_bcdata
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Project: "cgnslib"=.\cgnslib.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "dbtest"=.\dbtest.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name cgnslib
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Project: "open_cgns"=.\open_cgns.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name cgnslib
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Project: "test_exts"=.\test_exts.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name cgnslib
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Project: "write_array"=.\write_array.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name cgnslib
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Project: "write_bcdata"=.\write_bcdata.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name cgnslib
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Project: "write_test"=.\write_test.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name cgnslib
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Project: "write_zones"=.\write_zones.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name cgnslib
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Global:
+
+Package=<5>
+{{{
+}}}
+
+Package=<3>
+{{{
+}}}
+
+###############################################################################
+

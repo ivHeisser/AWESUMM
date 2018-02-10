@@ -13,9 +13,9 @@ HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
 HDFINC    = /usr/local/hdf.4.1r5-linux/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
-SUPPORT_CGNS=NO
-CGNSLIBDIR = /home/giuliano/MyFiles/cgnslib_2.4/LINUX/
-CGNSINC    = /home/giuliano/MyFiles/cgnslib_2.4/
+SUPPORT_CGNS=YES
+CGNSLIBDIR = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/cgnslib_2.4/LINUX/
+CGNSINC    = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/cgnslib_2.4/
 
 # MPI library (standard compilation)
 # First, load this module:          module load openmpi/openmpi-1.6.4_intel-13.0.0_ib
@@ -25,8 +25,8 @@ MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
-ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.5/comet/lib/ -lzoltan
-ZOLTANINC= -I./lib/partitioning/Zoltan_v3.5/comet/include/
+ZOLTANLIB= -L./WorkCases/Giuliano/libs/Zoltan_v3.5/comet/lib/ -lzoltan
+ZOLTANINC= -I./WorkCases/Giuliano/libs/Zoltan_v3.5/comet/include/
 
 
 ############################
