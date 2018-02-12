@@ -294,7 +294,7 @@ CONTAINS
 
     !IF (NOT(evolBC)) dervFlux = 0
 
-    pi=4.0_pr*ATAN(1.0_pr)
+    !pi=4.0_pr*ATAN(1.0_pr)
 
     IF (IC_restart_mode .EQ. 1) eps_init=eps_run
 
