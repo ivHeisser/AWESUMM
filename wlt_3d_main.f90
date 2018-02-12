@@ -256,8 +256,6 @@ PROGRAM wavelet_transform
      
      flag = 1                                      ! hard/soft restart
      IF (IC_restart_mode .EQ. 3) flag = 0          ! restart with IC
-     
-     
      !
      ! Read in restart data
      ! data is read in field u(,)
@@ -355,7 +353,6 @@ PROGRAM wavelet_transform
      !!PAUSE 'WARNING: user_pre_process/user_post_process have been ignored in main:281,293'
 
      CALL user_post_process
-
      IF(flag == 1 .AND. ( sgsmodel .NE. 0 .OR. sgsmodel_compress .NE. sgsmodel_compress_none) ) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
@@ -576,8 +573,6 @@ PROGRAM wavelet_transform
   CALL timer_stop(1)
   CALL timer_start(2)
 
-  
-
   !--Fresh start (0) (possibly with a restart file as the IC (3))
   IF ( (IC_restart_mode .EQ. 0) .OR. (IC_restart_mode .EQ. 3) ) THEN
   
@@ -698,7 +693,6 @@ PROGRAM wavelet_transform
         !   get filled in DG
         !
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
-
 
         IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max ) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
         IF(sgsmodel > sgsmodel_max ) CALL URANS_compressible_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
@@ -1053,7 +1047,6 @@ PROGRAM wavelet_transform
   !*************************************************************
   IF (par_rank.EQ.0) WRITE (6,'("Start Time Integration"/)')
   new_grid = .TRUE.
-  
   
   
   !*********** Initial Conditions ************
