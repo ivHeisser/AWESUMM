@@ -32,11 +32,11 @@ MODULE URANS_compressible_KOME
   
   REAL (pr), PROTECTED, PUBLIC :: Ksgs_init, Kdiss_init, delta_n, C_delta_n
 
+  ! Reynolds-averaged variables
+  INTEGER, PROTECTED, PUBLIC :: n_var_K_avg, n_var_W_avg
+
  
   PRIVATE
-  ! Reynolds-averaged variables
-  INTEGER :: n_var_K_avg, n_var_W_avg
-  INTEGER :: n_var_MTB_avg
 
   INTEGER, ALLOCATABLE :: &
        n_stress_mdl(:), &   ! Reynolds stresses modeled

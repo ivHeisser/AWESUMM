@@ -295,7 +295,7 @@ CONTAINS
     IF ( adaptMagVel .LT. 0 .OR. adaptMagVel .GT. 2 )  fail = .TRUE. 
     IF ( adaptNormS .LT. 0 .OR. adaptNormS .GT. 2 )   fail = .TRUE. 
     IF ( adaptGradY .LT. 0 .OR. adaptGradY .GT. 2 )   fail = .TRUE. 
-    IF ( adaptbuoy .LT. 0 .OR. adaptbuoy .GT. 2 )    fail = .TRUE.
+    IF ( adaptbuoy .LT. 0 .OR. adaptbuoy .GT. 2 )    fail = .TRUE. 
     IF ( fail ) THEN
        IF (par_rank .EQ. 0) PRINT *, "ERROR: bad value for one of the adapt flags.  Pleach check that all are between 0 and 2.  Exiting..."
        CALL parallel_finalize()

@@ -55,9 +55,10 @@ MODULE URANS_compressible_SA
   INTEGER, PROTECTED, PUBLIC :: n_var_fe    
   INTEGER, PROTECTED, PUBLIC :: n_var_fd_tilde 
 
-  PRIVATE
   ! Reynolds-averaged variables
-  INTEGER :: n_var_MT_avg, n_var_MTB_avg
+  INTEGER, PROTECTED, PUBLIC :: n_var_MT_avg
+
+  PRIVATE
 
   INTEGER, ALLOCATABLE :: &
        n_stress_mdl(:), &   ! Reynolds stresses modeled
