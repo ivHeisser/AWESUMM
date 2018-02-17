@@ -13,7 +13,7 @@ HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
 HDFINC    = /usr/local/hdf.4.1r5-linux/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
-SUPPORT_CGNS=NO
+SUPPORT_CGNS=YES
 CGNSLIBDIR = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/cgnslib_2.4/LINUX/
 CGNSINC    = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/cgnslib_2.4/
 
