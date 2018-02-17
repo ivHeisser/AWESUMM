@@ -4,7 +4,7 @@
 cd /home/giuliano/wlt_git
 
 ### export makefile ###
-cp WorkCases/Giuliano/makefiles/*comet*   makefiles.machine_specific/
+cp WorkCases/Giuliano/makefiles/*comet-giuliano*   makefiles.machine_specific/
 export WLT_COMPILE_HOSTNAME=comet-giuliano
 
 ### export makefile for serial vis ###
@@ -32,3 +32,5 @@ gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isot
 ### copy executable ###
 cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/giuliano/channel_isothermal/
 
+### rm specific makefiles ###
+rm -f makefiles.machine_specific/makefile.comet-giuliano*
