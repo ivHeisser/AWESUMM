@@ -3,27 +3,31 @@
 cd /home/gide7432/wlt_git
 
 ### export makefile ###
-export WLT_COMPILE_HOSTNAME=comet-giuliano
-#export WLT_COMPILE_HOSTNAME=comet-giuliano_nozoltan
+#export WLT_COMPILE_HOSTNAME=summit-giuliano
+export WLT_COMPILE_HOSTNAME=summit-giuliano_nozoltan
 
 ### module load ###
-module load intel/16.0.3
-module load openmpi/1.10.2
+#module load intel/16.0.3
+#module load openmpi/1.10.2
+
+### module load for Intel MPI ###
+module load intel/17.4
+module load impi/17.3
 
 gmake clean
 
 ### make parallel CASE ###
 #gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
 #gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
-gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
 
 ### make parallel vis ###
 #gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
 
 ### make serial vis (use _nozoltan) ###
-#gmake DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+gmake DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
 
 ### copy executable ###
-cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/gide7432/channel_isothermal/
-#cp WorkCases/Giuliano/channel_isothermal/res2vis*.out /home/gide7432/channel_isothermal/
+#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/gide7432/channel_isothermal/
+cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal*.out /home/gide7432/channel_isothermal/
 
