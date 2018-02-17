@@ -1,0 +1,80 @@
+#SIMPI_INCDIR = -I/home/gide7432/lib/partitioning/Zoltan_v3.5/BUILD_DIR/../siMPI/pyMPI/siMPI
+#SIMPI_LIBS = -L/home/gide7432/lib/partitioning/Zoltan_v3.5/BUILD_DIR/siMPI/pyMPI/siMPI -lsimpi
+
+ZOLTAN_INCLUDES = -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/include -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/include $(SIMPI_INCDIR)
+
+#@BUILD_FORTRAN90DRIVER_TRUE@ZFORLIBS = 
+@USE_FORTRAN_TRUE@ZFLIBS = @FLIBS@
+#The following line can be edited in the case that -lm is not available
+@USE_FORTRAN_FALSE@ZFLIBS = -lm
+#@BUILD_FORTRAN90DRIVER_FALSE@ZFORLIBS = $(ZFLIBS)
+ZFORLIBS = $(ZFLIBS)
+
+ZOLTAN_LIBS = -g  -L/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/lib -lzoltan  -lm $(ZFORLIBS) $(SIMPI_LIBS) 
+
+ZOLTAN_LIBRARY_INCLUDES = -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/include -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/include -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/all -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/coloring -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/ha -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/hier -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/hsfc -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/lb -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/oct -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/order -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/par -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/params -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/tpls -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/ccolamd -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/phg -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/rcb -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/reftree -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/timer -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/Utilities/Communication -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/Utilities/Timer -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/Utilities/DDirectory -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/Utilities/Memory -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/Utilities/shared -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/zz -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/graph -I/home/gide7432/lib/partitioning/Zoltan_v3.5/summit_intel-16.0.3_openmpi-1.10.2/include/matrix $(SIMPI_INCDIR)
+
+ZOLTAN_DEPS = /home/gide7432/lib/partitioning/Zoltan_v3.5/BUILD_DIR/src/libzoltan.a
+
+############################################################################
+#
+# Export MPI settings
+#
+############################################################################
+
+# MPI libraries
+ZOLTAN_MPI_LIBS = @MPI_LIBS@
+
+# MPI include path
+ZOLTAN_MPI_INC = @MPI_INC@
+
+# Path to MPI libraries
+ZOLTAN_MPI_LIBDIR = @MPI_LIBDIR@
+
+# Path to MPI root
+ZOLTAN_MPI_DIR = @MPI_DIR@
+
+############################################################################
+#
+# Export Fortran libraries
+#
+############################################################################
+
+# Fortran & standard math libs
+#ZOLTAN_FCLIBS = 
+ZOLTAN_FLIBS = $(ZFLIBS)
+
+# Extra libraries
+ZOLTAN_EXTRA_LIBS =  -lm
+
+############################################################################
+#
+# Export compiler settings
+#
+############################################################################
+
+# Extra definitions
+ZOLTAN_DEFS = -DHAVE_CONFIG_H
+
+# Fortran compilation flags
+@BUILD_FORTRAN90DRIVER_TRUE@ZOLTAN_FCFLAGS = -g 
+@USE_FORTRAN_TRUE@ZOLTAN_FFLAGS = @FFLAGS@
+ 
+# C compilation flags
+ZOLTAN_CFLAGS = -g -O1 -traceback 
+
+# C++ compilation flags
+ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -g -O1 -traceback 
+
+# linker flags
+ZOLTAN_LDFLAGS = -g 
+
+
+############################################################################
+#
+# Export the ranlib and archiver to be used
+#
+############################################################################
+
+ZOLTAN_RANLIB = ranlib
+
