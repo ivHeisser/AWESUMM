@@ -1,10 +1,9 @@
 
-
 ### working directory ###
 cd /home/giuliano/wlt_git
 
-### export makefile ###
-cp WorkCases/Giuliano/makefiles/*comet-giuliano*   makefiles.machine_specific/
+### cp & export makefile ###
+cp WorkCases/Giuliano/makefiles/makefile.comet-giuliano*   makefiles.machine_specific/
 export WLT_COMPILE_HOSTNAME=comet-giuliano
 
 ### export makefile for serial vis ###
