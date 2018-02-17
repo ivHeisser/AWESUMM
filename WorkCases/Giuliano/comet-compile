@@ -1,15 +1,20 @@
 
+
 ### working directory ###
 cd /home/giuliano/wlt_git
 
 ### export makefile ###
+cp WorkCases/Giuliano/makefiles/*comet*   makefiles.machine_specific/
 export WLT_COMPILE_HOSTNAME=comet-giuliano
 
 ### export makefile for serial vis ###
 #export WLT_COMPILE_HOSTNAME=comet-giuliano_nozoltan
 
 ### module load ###
-#module load mpi/intel_mpi  (already loaded by default)
+module purge
+#module load intel/2013_sp1.2.144
+module load intel/2016.3.210
+module load intelmpi/2016.3.210
 
 gmake clean
 
