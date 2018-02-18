@@ -25,8 +25,8 @@ MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=NO
-ZOLTANLIB= -L./WorkCases/Giuliano/libs/Zoltan_v3.5/summit_impi/lib/ -lzoltan
-ZOLTANINC= -I./WorkCases/Giuliano/libs/Zoltan_v3.5/summit_impi/include/
+ZOLTANLIB= -L./WorkCases/Giuliano/libs/Zoltan_v3.5/summit/lib/ -lzoltan
+ZOLTANINC= -I./WorkCases/Giuliano/libs/Zoltan_v3.5/summit/include/
 
 
 ############################

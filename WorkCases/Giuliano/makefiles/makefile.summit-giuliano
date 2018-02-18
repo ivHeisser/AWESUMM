@@ -25,8 +25,8 @@ MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
-ZOLTANLIB= -L./WorkCases/Giuliano/libs/Zoltan_v3.5/summit_impi/lib/ -lzoltan
-ZOLTANINC= -I./WorkCases/Giuliano/libs/Zoltan_v3.5/summit_impi/include/
+ZOLTANLIB= -L./WorkCases/Giuliano/libs/Zoltan_v3.5/summit/lib/ -lzoltan
+ZOLTANINC= -I./WorkCases/Giuliano/libs/Zoltan_v3.5/summit/include/
 
 
 ############################
@@ -50,9 +50,9 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized
-  FFLAGS   =  -O1 -fpp -DPTR_INTEGER8  -warn usage # -heap-arrays
-  F77FLAGS =	-O1 -fpp  -warn usage # -heap-arrays
-  CCFLAG   =	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =  -O2 -fpp -DPTR_INTEGER8  -warn usage # -heap-arrays
+  F77FLAGS =	-O2 -fpp  -warn usage # -heap-arrays
+  CCFLAG   =	-O2 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)

@@ -3,7 +3,7 @@
 cd /home/gide7432/wlt_git
 
 ### export makefile ###
-cp WorkCases/Giuliano/makefiles/*summit*    makefiles.machine_specific/
+cp WorkCases/Giuliano/makefiles/makefile.summit*    makefiles.machine_specific/
 
 export WLT_COMPILE_HOSTNAME=summit-giuliano
 #export WLT_COMPILE_HOSTNAME=summit-giuliano_nozoltan
@@ -26,8 +26,8 @@ gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isot
 #gmake DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
 
 ### copy executable ###
-cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/gide7432/channel_isothermal/
+cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/gide7432/channel_isothermal/wlt_3d_parallel_channel_isothermal-2.out
 #cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal*.out /home/gide7432/channel_isothermal/
 
 ### rm makefiles ###
-rm -f makefiles.machine_specific/*summit-giuliano*
+rm -f makefiles.machine_specific/makefile.summit-giuliano*
