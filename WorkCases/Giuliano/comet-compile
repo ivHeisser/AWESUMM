@@ -18,9 +18,9 @@ module load intelmpi/2016.3.210
 gmake clean
 
 ### make parallel CASE ###
-#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
+gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
 #gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
-gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
 
 ### make parallel vis ###
 #gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
@@ -30,6 +30,7 @@ gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isot
 
 ### copy executable ###
 cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/giuliano/channel_isothermal/
+#cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out /home/giuliano/channel_isothermal/
 
 ### rm specific makefiles ###
 rm -f makefiles.machine_specific/makefile.comet-giuliano*

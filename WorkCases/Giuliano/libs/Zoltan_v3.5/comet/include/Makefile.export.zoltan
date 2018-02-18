@@ -1,7 +1,7 @@
-#SIMPI_INCDIR = -I/home/giuliano/lib/partitioning/Zoltan_v3.5/BUILD_DIR/../siMPI/pyMPI/siMPI
-#SIMPI_LIBS = -L/home/giuliano/lib/partitioning/Zoltan_v3.5/BUILD_DIR/siMPI/pyMPI/siMPI -lsimpi
+#SIMPI_INCDIR = -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/partitioning/Zoltan_v3.5/BUILD_DIR/../siMPI/pyMPI/siMPI
+#SIMPI_LIBS = -L/home/giuliano/wlt_git/WorkCases/Giuliano/libs/partitioning/Zoltan_v3.5/BUILD_DIR/siMPI/pyMPI/siMPI -lsimpi
 
-ZOLTAN_INCLUDES = -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/include -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/include $(SIMPI_INCDIR)
+ZOLTAN_INCLUDES = -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/include -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/include $(SIMPI_INCDIR)
 
 #@BUILD_FORTRAN90DRIVER_TRUE@ZFORLIBS = 
 @USE_FORTRAN_TRUE@ZFLIBS = @FLIBS@
@@ -10,11 +10,11 @@ ZOLTAN_INCLUDES = -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioni
 #@BUILD_FORTRAN90DRIVER_FALSE@ZFORLIBS = $(ZFLIBS)
 ZFORLIBS = $(ZFLIBS)
 
-ZOLTAN_LIBS =  -L/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/lib -lzoltan  -lm $(ZFORLIBS) $(SIMPI_LIBS) 
+ZOLTAN_LIBS =  -L/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/lib -lzoltan  -lm $(ZFORLIBS) $(SIMPI_LIBS) 
 
-ZOLTAN_LIBRARY_INCLUDES = -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/include -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/include -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/all -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/coloring -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/ha -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/hier -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/hsfc -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/lb -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/oct -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/order -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/par -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/params -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/tpls -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/ccolamd -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/phg -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/rcb -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/reftree -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/timer -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/Utilities/Communication -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/Utilities/Timer -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/Utilities/DDirectory -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/Utilities/Memory -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/Utilities/shared -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/zz -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/graph -I/home/giuliano/wlt_git-URANS-LES_compressible/lib/partitioning/Zoltan_v3.5/comet/include/matrix $(SIMPI_INCDIR)
+ZOLTAN_LIBRARY_INCLUDES = -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/include -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/include -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/all -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/coloring -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/ha -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/hier -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/hsfc -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/lb -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/oct -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/order -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/par -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/params -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/tpls -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/ccolamd -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/phg -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/rcb -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/reftree -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/timer -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/Utilities/Communication -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/Utilities/Timer -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/Utilities/DDirectory -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/Utilities/Memory -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/Utilities/shared -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/zz -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/graph -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/matrix $(SIMPI_INCDIR)
 
-ZOLTAN_DEPS = /home/giuliano/lib/partitioning/Zoltan_v3.5/BUILD_DIR/src/libzoltan.a
+ZOLTAN_DEPS = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/partitioning/Zoltan_v3.5/BUILD_DIR/src/libzoltan.a
 
 ############################################################################
 #
@@ -61,10 +61,10 @@ ZOLTAN_DEFS = -DHAVE_CONFIG_H
 @USE_FORTRAN_TRUE@ZOLTAN_FFLAGS = @FFLAGS@
  
 # C compilation flags
-ZOLTAN_CFLAGS = -O1 -traceback 
+ZOLTAN_CFLAGS = -g -O2
 
 # C++ compilation flags
-ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -O1 -traceback 
+ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -g -O2
 
 # linker flags
 ZOLTAN_LDFLAGS = 
