@@ -1,0 +1,35 @@
+
+### working directory at $PROJECT ###
+cd /home/destefa/wlt_git
+
+### export makefile ###
+cp WorkCases/Giuliano/makefiles/makefile.bridges-giuliano*    makefiles.machine_specific/
+
+export WLT_COMPILE_HOSTNAME=bridges-giuliano
+#export WLT_COMPILE_HOSTNAME=bridges-giuliano_nozoltan
+
+### module load for Intel MPI ###
+module purge
+module load mpi/intel_mpi
+#module load intel/17.4
+#module load impi/17.3
+
+gmake clean
+
+### make parallel CASE ###
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
+gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+
+### make parallel vis ###
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+
+### make serial vis (use _nozoltan) ###
+#gmake DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+
+### copy executable at $SCRATCH ###
+cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /pylon5/ac5615p/destefa/channel_isothermal/
+#cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal*.out /pylon5/ac5615p/destefa/channel_isothermal/
+
+### rm makefiles ###
+rm -f makefiles.machine_specific/makefile.bridges-giuliano*
