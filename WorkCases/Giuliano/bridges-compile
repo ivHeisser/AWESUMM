@@ -28,7 +28,7 @@ gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isot
 #gmake DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
 
 ### copy executable at $SCRATCH ###
-cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /pylon5/ac5615p/destefa/channel_isothermal/
+mv WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /pylon5/ac5615p/destefa/channel_isothermal/
 #cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal*.out /pylon5/ac5615p/destefa/channel_isothermal/
 
 ### rm makefiles ###

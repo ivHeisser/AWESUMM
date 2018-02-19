@@ -1,0 +1,20 @@
+#!/bin/bash
+#SBATCH -A ac5615p
+#SBATCH -p RM
+#SBATCH -t 0:05:00
+#SBATCH -N 1
+#SBATCH --ntasks-per-node=6
+
+#SBATCH --error=job.%J.err
+#SBATCH --output=job.%J.err
+
+##SBATCH --mail-user=giuliano.de.stefano@alice.it
+##SBATCH --mail-type=ALL
+
+rm -f *vis*.log
+rm -f *err
+
+./res2vis_db_tree_channel_isothermal.out -cgt results/channel_AMD3_R3000_Rt200_M1p5_OS.0074.p0.res 1000 900  >  output-vis.log 
+
+mv results/*cgns $HOME
+
