@@ -406,7 +406,6 @@ CONTAINS
         DO i=2, n_profileUV
           bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
           CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), mu_in(Nspec), func, dfunc)
-          bnd_profileNUT(i,2) = bnd_profileNUT(i,2) * Rhoin
         END DO
       END IF
       END IF
@@ -1062,7 +1061,6 @@ END SUBROUTINE user_initial_conditions
         DO i=2, n_profileNUT
           bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
           CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), mu_in(Nspec), func, dfunc)
-          bnd_profileNUT(i,2) = bnd_profileNUT(i,2) * Rhoin
         END DO
       END IF
       END IF
@@ -2955,7 +2953,6 @@ END SUBROUTINE user_initial_conditions
           DO i=2, n_profileUV
             bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
             CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), mu_in(Nspec), func, dfunc)
-            bnd_profileNUT(i,2) = bnd_profileNUT(i,2) * Rhoin
           END DO
         END IF
         END IF
