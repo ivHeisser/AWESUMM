@@ -93,6 +93,10 @@ MODULE equations_compressible
   LOGICAL, PRIVATE :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.                   
   REAL (pr), PRIVATE :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
   REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, tempScale=1.0_pr
+	!1 mohamad's change in the scaling for the momnetum EQ
+  REAL (pr), PRIVATE :: momScaleU=1.0_pr, momScaleV = 1.0_pr, momScaleW = 1.0_pr
+  LOGICAL, PRIVATE :: adapt_mom_vary = .FALSE.
+
   REAL (pr), PRIVATE :: divUScale=1.0_pr
   LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
   LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
@@ -197,7 +201,7 @@ CONTAINS
     gamm(:) = 1.0_pr
     ALLOCATE(cv_in(1:Nspec))
     ALLOCATE(R_in(1:Nspec))
-    F_compress = 1.0 
+    !F_compress = 1.0 
 
     call input_real_vector ('gamm',gamm(1:Nspec),Nspec,'stop',' gamm: cp/(cp-R)')
     call input_real_vector ('MW',MW_in(1:Nspec),Nspec,'stop',' MW: Normalized molecular weight')
@@ -206,8 +210,6 @@ CONTAINS
       IF ( MW_in(i) .LT. 0.0_pr ) CALL error('Molecular weight must be > 0')
     END DO 
     
-
-
     ! CFL control
     call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
     call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
@@ -226,6 +228,14 @@ CONTAINS
     call input_real    ('denScale',denScale,'stop',         '   denScale: scale/coefficient for density')
     call input_integer ('adaptmom',adaptmom,'stop',         'adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('momScale',momScale,'stop',         '   momScale: scale/coefficient for momentum')
+
+    !! MOhamad change in the scaling bc of the V velocity
+    call input_real    ('momScaleU',momScaleU,'stop',         '   momScaleU: scale/coefficient for U')
+    call input_real    ('momScaleV',momScaleV,'stop',         '   momScaleV: scale/coefficient for V')
+    call input_real    ('momScaleW',momScaleW,'stop',         '   momScaleW: scale/coefficient for W')  
+    call input_logical ('adapt_mom_vary',adapt_mom_vary,'stop', '   vary adaptivity for differnet velocity:')
+
+
     vel_vect_scale = Scale_Meth 
     call input_integer ('vel_vect_scale',vel_vect_scale,'default',         '   vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)')
     call input_logical ('adaptvelonly',adaptvelonly,'stop', '   adaptvelonly: T to adapt on velocity instead of momentum')
@@ -540,6 +550,13 @@ CONTAINS
 
       IF (adaptden .GT. 0) scaleCoeff(n_den)                  = denScale 
       IF (adaptmom .GT. 0) scaleCoeff(n_mom(1):n_mom(dim))    = momScale
+      
+      IF (adapt_mom_vary .AND. adaptmom) THEN	
+         IF (adaptmom .AND. dim >= 1) scaleCoeff(n_mom(1))    = momScaleU		
+         IF (adaptmom .AND. dim >= 2) scaleCoeff(n_mom(2))    = momScaleV
+         IF (adaptmom .AND. dim >  2) scaleCoeff(n_mom(dim))  = momScaleW
+      END IF
+      
       IF (adapteng .GT. 0) scaleCoeff(n_eng)                  = engScale
       IF (adaptspc .GT. 0 .AND. Nspec .GT. 1) scaleCoeff(n_spc(1):n_spc(Nspecm)) = specScale
 
@@ -767,12 +784,13 @@ CONTAINS
 !    END DO
 
 
-    p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
+    p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr)/F_compress  !pressure
 
+    
+    v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
 
-    !v(:,dim+1) = p(:)/u_integrated(:,n_den)*props(:,1)/props(:,2)  !p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
-    !! Mohamad's formulation for temperature
-    v(:,dim+1) = p(:)/u_integrated(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)  !p(:)/props(:,2)/u_integrated(:,n_den)
+    !! Mohamad's formulation for temperature {based on acoustics}
+    !!v(:,dim+1) = p(:)/u_integrated(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)  !p(:)/props(:,2)/u_integrated(:,n_den)
 
     DO i = 1, dim
        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
@@ -787,6 +805,7 @@ CONTAINS
 !       CALL c_diff_fast(v(:,1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du/dx
 !       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)*p(:)   !p*du/dx
 !    END IF
+
     !
     !--Form right hand side of Euler Equations
     !
@@ -820,11 +839,14 @@ CONTAINS
        props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec
        props(:,2)=p(:)*kk_in(Nspec)  !kk_Nspec
        props(:,3)=p(:)*bD_in(Nspec)  !bD_Nspec
+!! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+       !! For Nspec=1, Nspecm=0 and the following loop does nothing!
        DO l=1,Nspecm
           props(:,1)=props(:,1)+v(:,dim+1+l)*mu_in(l)  !mu
           props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
           props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
        END DO
+!!%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
        IF (kinevisc .GT. 0) THEN
           CALL buffkine (p, u_integrated(:,n_den), ng)
           props(:,1) = props(:,1)*p(:)
@@ -983,15 +1005,15 @@ CONTAINS
            (u_p(:,n_eng)+0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2*u_p(:,n_den)-SUM(u_prev(:,n_mom(1):n_mom(dim))*u_p(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den)) /  &
              (props_prev(:,1)/props_prev(:,2)-1.0_pr) ) / F_compress
 
-	!  v_prev(:,dim+1) = p_prev(:)/props_prev(:,2)/u_prev(:,n_den)  !Temperature
+	v_prev(:,dim+1) = p_prev(:)/props_prev(:,2)/u_prev(:,n_den)  !Temperature
 
-	!! Mohamad's formulation for temprature
-        v_prev(:,dim+1) = p_prev(:)/u_prev(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)  !p(:)/props(:,2)/u_integrated(:,n_den)
+	!! Mohamad's formulation for temprature {Acoustic ones}
+        !v_prev(:,dim+1) = p_prev(:)/u_prev(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)  !p(:)/props(:,2)/u_integrated(:,n_den)
     
-	! v_prev(:,vshift+dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,n_den)/u_prev(:,n_den)))/props_prev(:,2)/u_prev(:,n_den)  !Temperature
+	v_prev(:,vshift+dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,n_den)/u_prev(:,n_den)))/props_prev(:,2)/u_prev(:,n_den)  !Temperature
 
 	!! Mohamad's formulation for temperature 
-	v_prev(:,vshift+dim+1) = gamm(1)/(gamm(1) - 1.0_pr)*(p(:)/u_prev(:,n_den) - p_prev(:)*u_p(:,n_den)/u_prev(:,n_den)**2)
+	!!v_prev(:,vshift+dim+1) = gamm(1)/(gamm(1) - 1.0_pr)*(p(:)/u_prev(:,n_den) - p_prev(:)*u_p(:,n_den)/u_prev(:,n_den)**2)
 
     DO i = 1, dim
        v_prev(:,i) = u_prev(:,n_mom(i)) / u_prev(:,n_den) ! u_i
@@ -1464,7 +1486,7 @@ CONTAINS
       END DO
     END IF
 
-	print*, Nspec
+	!print*, Nspec
     d2u(1,:,2) = cp_in(Nspec) 
     d2u(1,:,1) = R_in(Nspec)   ! ERIC: removed 1/Ma**2 factor
     !d2u(1,:,1) = 1.0_pr/MW_in(Nspec)   ! ERIC: removed 1/Ma**2 factor
@@ -1481,9 +1503,9 @@ CONTAINS
     u(:,n_prs) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr) / F_compress ! p
 
     
-    !IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
+    IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
     !! Mohamad's way to calcualte temeprature
-    IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)
+    !IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)
 
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
        DO i=1,dim
@@ -1528,8 +1550,6 @@ CONTAINS
 !       END IF
 !       IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,n_buoy)))
     END IF
-
-
 
     IF( adaptMagVort .GT. 0  .OR. saveMagVort &
         .OR. adaptComVort .GT. 0  .OR. saveComVort &
@@ -1878,7 +1898,10 @@ CONTAINS
     cfl_out = flor
 
     CALL get_all_local_h (h_arr)
-
+    
+!!$    maxMA = MINVAL(h_arr(:,:))
+!!$    PRINT*, 'This is the smallest grid point in the domain: ', maxMA
+!!$    STOP 'stop here!'
     ! Calculate contravarient of momentum vector to alighn with local computational coordinates
     v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
  
@@ -2091,6 +2114,8 @@ CONTAINS
     gam(:) = gam(:)/(gam(:)-props(:))
 
     calc_speed_of_sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
+     
+    !calc_speed_of_sound(:) = SQRT(gamm(1)*(gamm(1)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
 
   END FUNCTION calc_speed_of_sound 
 
@@ -2121,12 +2146,12 @@ CONTAINS
     !   R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
     !END DO
 
-!    calc_temperature(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-!        /( ulocal(:,n_den) * ( cp_field - R_field) ) / F_compress
+    calc_temperature(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
+        /( ulocal(:,n_den) * ( cp_field - R_field) )/ F_compress
 
 	!! Mohamad's new non dimensional temperature
-	calc_temperature(:) = (ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) & ! Internal Energy
-			      /(ulocal(:,n_den)/gamm(1))
+	!!calc_temperature(:) = (ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) & ! Internal Energy
+			      !!/(ulocal(:,n_den)/gamm(1))
   
   END FUNCTION calc_temperature
 
