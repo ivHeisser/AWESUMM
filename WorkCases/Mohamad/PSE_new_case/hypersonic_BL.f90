@@ -67,7 +67,7 @@ MODULE user_case
   REAL (pr) :: Rel0_inp = 867.1350_pr
   REAL (pr) :: Twall_inp = 1.01527351_pr
   REAL (pr) :: eta_inlet
-  REAL (pr) :: perturb_amp = 0.005_pr, perturb_freq = 0.03763_pr   !450 Hz converted to non dim variables
+  REAL (pr) :: perturb_amp = 0.001_pr, perturb_freq = 0.03763_pr   !450 Hz converted to non dim variables
   REAL (pr), DIMENSION(81) ::temp_image
    REAL (pr), DIMENSION(81,5) :: Fpert
   REAL (pr), DIMENSION(101,6) :: Finp
@@ -226,7 +226,7 @@ CONTAINS
        IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
     END DO
 
-    IF (IC_restart_mode .EQ. 0 ) THEN !in the case of restart
+   
 
        !IF ( par_rank .EQ. 0 ) THEN
        OPEN (30, FILE='fieldx0.dat')
@@ -236,6 +236,9 @@ CONTAINS
        CLOSE(30)
        ! END IF
 
+
+	IF (IC_restart_mode .EQ. 0 ) THEN !in the case of restart
+
        !! Initialize everything with zero
        u(:,:) = 0.0_pr
        !! Similarity solution for boundary layer   
@@ -244,6 +247,7 @@ CONTAINS
           
           !! Fix for the intel freund non-F BC
           tmpxphys = x_phys(jj,1)
+          
           IF (tmpxphys .LE. 0.0_pr) THEN
              tmpxphys = 0.0_pr
           END IF
@@ -367,7 +371,7 @@ CONTAINS
              ELSE !! Free stream points
                 
                 u(jj,n_mom(1)) = 1.0_pr
-                u(jj,n_mom(2)) = 0.00101390 !!0.00879183_pr
+                u(jj,n_mom(2)) = 0.00101390 !!0.00879183_pr 
                 u(jj,n_eng)    = 1.0_pr !! Density
                 
              END IF
@@ -395,6 +399,10 @@ CONTAINS
 
 !! This reads in the initial data for PSE case
 !!          OPEN (20, FILE='eigenfunc_450hz_xc=0.7.dat')
+
+          END IF
+
+
           OPEN(20,FILE='inflow_eigen_edited.dat') !! pressure fixed file
           DO i = 1,81
              READ(20,*)  Fpert(i,1),Fpert(i,2),temp_image(i),Fpert(i,3),temp_image(i),Fpert(i,4),temp_image(i),temp_image(i),temp_image(i),Fpert(i,5),temp_image(i)
@@ -434,7 +442,8 @@ CONTAINS
           ! Initialize Freund zone ====> For top freestream and Outflow BCs
           ! Regions are ordered as following:
           ! (1,1) Xmin (1,2) Ymin (2,1) Xmax (2,2) Ymax
-          
+         
+!!END IF	 
           IF ( use_freund_damping .OR. use_freund_convect ) CALL setup_freund()
           
           IF ( use_freund_damping ) THEN
@@ -503,7 +512,7 @@ CONTAINS
 !!$       CALL parallel_global_sum(INTEGERMAXVAL=nwlt_max)
 !!$       IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max
 
-       END IF
+       !!END IF
 
        nwlt_total = nwlt
        CALL parallel_global_sum(INTEGER=nwlt_total) 
@@ -789,7 +798,7 @@ CONTAINS
     REAL (pr) :: p_bc,Inflow_time
     INTEGER :: lowvar, highvar
 
- !!-- Aux. vars for BL problem
+    !!-- Aux. vars for BL problem
     REAL (pr), DIMENSION (nlocal) :: ppert,f_v,f_u,S_eng
     !REAL (pr), DIMENSION(nlocal,dim) :: x_phys 
 
@@ -1545,7 +1554,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 
     LOGICAL, SAVE :: first_skip = .TRUE.   !  Skip the first iteration
     LOGICAL, SAVE :: filter_field_flag = .TRUE.
-
+    LOGICAL :: inflow_perturbed_freund = .FALSE.
+    
     !! for inflow BL
     REAL (pr), DIMENSION (nwlt) :: f_v,f_u,S_eng,ppert
 
@@ -1579,7 +1589,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     !f_v(:) = f_v(:)*S_eng(:)
 
     !! FIND the perturbation for the inflow and add to the mean flow
-    IF (inflow_perturbed) THEN
+    IF (inflow_perturbed .AND. inflow_perturbed_freund) THEN
        
        ppert(:) = map_perturb_inflow(2) !! Pressure
        S_eng(:) = ((1.0_pr + ppert(:)) - map_perturb_inflow(5)*S_eng(:))*S_eng(:)  !! Density mean + perturbation 
@@ -1641,7 +1651,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
       !freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) = Inflow_time*freund_damping_target_varying(1:nwlt,1,1,n_mom(2))
        						         
       freund_damping_target_varying(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
-                                                         + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
+                                                         + (1.0_pr + ppert(:))/(gamma_inp - 1.0_pr)*F_compress
       
       !freund_damping_target_varying(1:nwlt,1,1,n_eng) = Inflow_time*freund_damping_target_varying(1:nwlt,1,1,n_eng) + (1.0_pr - Inflow_time)*1.0_pr/gamma_inp/(gamma_inp - 1.0_pr)
 
@@ -1749,8 +1759,6 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     REAL (pr), DIMENSION(3) :: x_loc
 
     INTEGER :: ipoint, idim, iloc
-
-
 
     CALL RANDOM_SEED(SIZE=iseedsize)  
     
@@ -2131,8 +2139,13 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        END IF
           
     END DO
-    
-    map_perturb_inflow(:) =  map_perturb_inflow(:)*perturb_amp*COS(perturb_freq*t)
+
+    IF (t > 10.0_pr) THEN
+       map_perturb_inflow(:) =  map_perturb_inflow(:)*perturb_amp*COS(perturb_freq*(t - 10.0_pr))
+    ELSE
+       map_perturb_inflow(:) = 0.0_pr
+    END IF
+    !PRINT*, map_perturb_inflow
     
 !!!!! Make everything conservative
 !!$    u(:,n_den)    = u(:,n_eng)

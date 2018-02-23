@@ -15,9 +15,9 @@
 file_gen = 'heat_transfer_anis_eps1e-5.'
 results_dir = './results/'
 #***************************************************************************************
-IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/heat_transfer_anis.0050.com.res'
-IC_restart_station 	= 1    #  it_start, restart file number to use (NOT iteration!)
+IC_restart_mode 	= 2    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_filename 		= '/home/mohamad/projects/wlt_git/TestCases/heat_transfer/results/heat_transfer_anis_eps1e-5.0003.com.res'
+IC_restart_station 	= 3    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
 IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
@@ -34,8 +34,8 @@ coord_max = 3.14159265358979323846, 3.14159265358979323846, 1.0   		#  XMAX, YMA
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
 
-eps_init = 1.0000000e-5  	#  EPS used to adapt initial grid  
-eps_run = 1.0000000e-5  	#  EPS used in run  
+eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
+eps_run = 1.0000000e-3  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
@@ -44,7 +44,7 @@ j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 2             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 2             	#  J_MN
-J_MX = 11             	#  J_MX
+J_MX = 6             	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 4,4,4  	#  Mx, etc
