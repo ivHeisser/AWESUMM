@@ -1,0 +1,13 @@
+ZOLTAN_AR = ar
+ZOLTAN_ALTERNATE_AR = 
+ZOLTAN_CC = /curc/sw/intel/17.4/impi/2017.3.196/bin64/mpicc
+ZOLTAN_CFLAGS = -g -O2
+ZOLTAN_CPPFLAGS = -DAUTOTOOLS_BUILD  
+ZOLTAN_CXX = /curc/sw/intel/17.4/impi/2017.3.196/bin64/mpicxx
+ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -g -O2
+ZOLTAN_DEFS = -DHAVE_CONFIG_H
+ZOLTAN_FC = mpifc
+ZOLTAN_FCFLAGS = 
+ZOLTAN_LDFLAGS = 
+ZOLTAN_RANLIB = ranlib
+ZOLTAN_prefix = /home/gide7432/wlt_git/WorkCases/Giuliano/libs/summit-impi

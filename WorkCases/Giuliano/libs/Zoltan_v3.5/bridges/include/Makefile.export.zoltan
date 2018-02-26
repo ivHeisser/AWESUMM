@@ -1,0 +1,80 @@
+#SIMPI_INCDIR = -I/home/destefa/partitioning/Zoltan_v3.5/BUILD_DIR/../siMPI/pyMPI/siMPI
+#SIMPI_LIBS = -L/home/destefa/partitioning/Zoltan_v3.5/BUILD_DIR/siMPI/pyMPI/siMPI -lsimpi
+
+ZOLTAN_INCLUDES = -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/include -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/include $(SIMPI_INCDIR)
+
+#@BUILD_FORTRAN90DRIVER_TRUE@ZFORLIBS = 
+@USE_FORTRAN_TRUE@ZFLIBS = @FLIBS@
+#The following line can be edited in the case that -lm is not available
+@USE_FORTRAN_FALSE@ZFLIBS = -lm
+#@BUILD_FORTRAN90DRIVER_FALSE@ZFORLIBS = $(ZFLIBS)
+ZFORLIBS = $(ZFLIBS)
+
+ZOLTAN_LIBS =  -L/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/lib -lzoltan  -lm $(ZFORLIBS) $(SIMPI_LIBS) 
+
+ZOLTAN_LIBRARY_INCLUDES = -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/include -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/include -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/all -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/coloring -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/ha -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/hier -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/hsfc -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/lb -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/oct -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/order -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/par -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/params -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/tpls -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/ccolamd -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/phg -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/rcb -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/reftree -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/timer -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/Utilities/Communication -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/Utilities/Timer -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/Utilities/DDirectory -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/Utilities/Memory -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/Utilities/shared -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/zz -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/graph -I/home/destefa/wlt_git/WorkCases/Giuliano/libs/comet/include/matrix $(SIMPI_INCDIR)
+
+ZOLTAN_DEPS = /home/destefa/partitioning/Zoltan_v3.5/BUILD_DIR/src/libzoltan.a
+
+############################################################################
+#
+# Export MPI settings
+#
+############################################################################
+
+# MPI libraries
+ZOLTAN_MPI_LIBS = @MPI_LIBS@
+
+# MPI include path
+ZOLTAN_MPI_INC = @MPI_INC@
+
+# Path to MPI libraries
+ZOLTAN_MPI_LIBDIR = @MPI_LIBDIR@
+
+# Path to MPI root
+ZOLTAN_MPI_DIR = @MPI_DIR@
+
+############################################################################
+#
+# Export Fortran libraries
+#
+############################################################################
+
+# Fortran & standard math libs
+#ZOLTAN_FCLIBS = 
+ZOLTAN_FLIBS = $(ZFLIBS)
+
+# Extra libraries
+ZOLTAN_EXTRA_LIBS =  -lm
+
+############################################################################
+#
+# Export compiler settings
+#
+############################################################################
+
+# Extra definitions
+ZOLTAN_DEFS = -DHAVE_CONFIG_H
+
+# Fortran compilation flags
+@BUILD_FORTRAN90DRIVER_TRUE@ZOLTAN_FCFLAGS = 
+@USE_FORTRAN_TRUE@ZOLTAN_FFLAGS = @FFLAGS@
+ 
+# C compilation flags
+ZOLTAN_CFLAGS = -g -O2
+
+# C++ compilation flags
+ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -g -O2
+
+# linker flags
+ZOLTAN_LDFLAGS = 
+
+
+############################################################################
+#
+# Export the ranlib and archiver to be used
+#
+############################################################################
+
+ZOLTAN_RANLIB = ranlib
+

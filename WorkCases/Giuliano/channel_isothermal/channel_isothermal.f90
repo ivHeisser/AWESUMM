@@ -354,18 +354,18 @@ CONTAINS
 
      END IF
 
-     CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 23423, DEFINE_Z = 1.0_pr )
-     CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
-     IF( dim .EQ. 3 ) THEN
-        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
-        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
-       CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
-       CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
-     END IF
+     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 23423, DEFINE_Z = 1.0_pr )
+     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
+     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
+     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
+     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
+     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
+     !IF( dim .EQ. 3 ) THEN
+     !   CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
+     !   CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
+     !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
+     !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
+     !END IF
 
      !Set Energy for constant temperature
      ! ERIC: different nondimensionalization
@@ -658,14 +658,10 @@ END SUBROUTINE user_initial_conditions
        user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
     END IF
 
-!    IF( transform_dir(1) .NE. 0 &
-!        .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
-!       CALL error( 'Incorrect transform directions for channel flow.  Check transform_dir()' )
-!    END IF
-
-    ! unaltered mesh in streamwise and spanwise directions (even if transformed)
-    IF( transform_dir(1) .NE. 0 ) user_mapping(:,1) = xlocal(:,1)
-    IF( dim .GE. 3 .AND. transform_dir(3) .NE. 0 ) user_mapping(:,3) = xlocal(:,3)
+    IF( transform_dir(1) .NE. 0 &
+        .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
+       CALL error( 'Incorrect transform directions for channel flow.  Check transform_dir()' )
+    END IF
 
   END FUNCTION user_mapping
 
@@ -1184,14 +1180,8 @@ END SUBROUTINE user_initial_conditions
     IF( .NOT. use_default ) THEN
        CALL compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        CALL curv_mesh_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
-
-       ! Restore original scales in non-transformed directions
-!       scl(n_map(1)) = 1.0_pr!/eps_run
-!       IF(dim > 2) scl(n_map(3)) = 1.0_pr!/eps_run
-
        startup_init = .FALSE.
     END IF
-
 
   END SUBROUTINE user_scales
 

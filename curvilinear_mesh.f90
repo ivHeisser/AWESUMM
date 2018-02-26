@@ -33,7 +33,7 @@ MODULE curvilinear_mesh
         const_aspect_cylindrical, &
         spherical    
 
-  REAL (pr), PRIVATE :: coordinate_adapt_scale
+  REAL (pr), DIMENSION ( max_dim ), PRIVATE :: coordinate_adapt_scale
   LOGICAL, PRIVATE :: curv_low_asymmetry  
 
 
@@ -51,7 +51,7 @@ CONTAINS
          '  transform_dir(:) (0/1) 0: uniform; 1: case-specified curvilinear mapping')
 
     coordinate_adapt_scale = 1.0_pr
-    call input_real ('coordinate_adapt_scale',coordinate_adapt_scale,'default', &
+    call input_real_vector ('coordinate_adapt_scale',coordinate_adapt_scale(1:dim),dim,'default', &
          '  coordinate_adapt_scale: Scale for adapting on the coordinate map')
 
     curv_low_asymmetry = .FALSE. 
@@ -122,7 +122,7 @@ CONTAINS
       IF( dim .GE. 2 ) n_map(2) = get_index('YCoord')
       IF( dim .GE. 3 ) n_map(3) = get_index('ZCoord')
 
-      scaleCoeff(n_map(1:dim)) = coordinate_adapt_scale
+      scaleCoeff(n_map(1:dim)) = coordinate_adapt_scale(1:dim)
 
    END IF
 
