@@ -2393,10 +2393,8 @@ CONTAINS
       kk_turb = 0.0_pr
 
       IF( ALLOCATED(bD_turb) )         DEALLOCATE( bD_turb )
-      IF( Nspec > 1          ) THEN
                                        ALLOCATE(   bD_turb(1:nwlt) )
-        bD_turb = 0.0_pr
-      END IF
+      bD_turb = 0.0_pr
     END IF
 
     IF (boundY .AND. Nspec>1 ) THEN
