@@ -2186,8 +2186,10 @@ END SUBROUTINE user_initial_conditions
     tvInflow = .FALSE.
     call input_logical ('tvInflow',tvInflow,'default', 'tvInflow: T to use time varying inflow profiles' )
 
+    IF (tvInflow) THEN
     tvInflow_ts = 6.29_pr
     call input_real ('tvInflow_ts',tvInflow_ts,'default', 'tvInflow_ts: time varying inflow profiles time scale' )
+    END IF
 
     BL_regime = 0
     call input_integer ('BL_regime',BL_regime,'default','BL_regime: 0 - laminar, 1 - turbulent. Used for calculating adiabatic temperature')
