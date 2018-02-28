@@ -112,7 +112,7 @@ MODULE user_case
   INTEGER, DIMENSION(2):: I_clusterInX
   LOGICAL :: clusterInX
 
-  INTEGER :: h_phys_opt ! options flag for h_phys calculation
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: h_phys ! grid spacing in the physical domain
 
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
@@ -354,7 +354,6 @@ CONTAINS
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
 
     REAL (pr), DIMENSION(nlocal) :: distance
-    REAL (pr), DIMENSION(nlocal) :: h_phys_max
     REAL (pr) :: delta_min
 
     REAL (pr) :: tmp1, tmp2 
@@ -370,7 +369,7 @@ CONTAINS
     INTEGER, SAVE :: n_profileUV = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
     REAL (pr) :: R3, R4
-    REAL (pr) :: floor
+    REAL (pr) :: floor, props_loc
 
     REAL (pr) :: volume_total 
        volume_total = SUM(dA)
@@ -399,8 +398,12 @@ CONTAINS
         bnd_profileNUT(1,1) = 0.0_pr 
         bnd_profileNUT(1,2) = 0.0_pr 
         DO i=2, n_profileUV
+          props_loc = mu_in(Nspec)
+          IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+            props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
+          END IF
           bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
-          CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), mu_in(Nspec), func, dfunc)
+          CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
         END DO
       END IF
       END IF
@@ -422,9 +425,8 @@ CONTAINS
   ! Nearest wall distance field
   CALL nearest_wall_dist(nlocal, distance)
 
+  CALL get_local_h_phys (nlocal, h_phys)
   CALL determine_deltamin(nlocal, delta_min)
-
-  !CALL determine_h_phys_max(nlocal, h_phys_max)
 
   IF (par_rank .EQ. 0) print *, 'delta_min = ', delta_min
 
@@ -506,7 +508,7 @@ CONTAINS
        CALL error('Dimension is invalid. It should be either 2D or 3D')
      END IF
  
-     !done above
+     !Done above
      !!Set Energy 
      !IF (prd(1) .EQ. 0 .AND. .NOT. tvInflow) THEN
      !  u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + cv_in(Nspec) * F_compress * (-(x_phys(:, 1) - R3) / (R4 - R3) * (Pin - Pout) + Pin) / R_in(Nspec)
@@ -983,15 +985,26 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: tmp1, tmp2
 
     LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_profileU, bnd_profileV, bnd_profileT, bnd_profileP, bnd_profileNUTB, bnd_profileNUT
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: &
+        bnd_profileU, bnd_profileV, &
+        bnd_profileT, bnd_profileP, &
+        bnd_profileuv, bnd_profileNUTB, bnd_profileNUT
     INTEGER, SAVE :: n_profileUV = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
     REAL (pr), DIMENSION(nlocal, 1:dim) :: x_phys
 
+    REAL (pr), DIMENSION(nlocal,dim) :: v
+    REAL (pr), DIMENSION(dim, nlocal, dim) :: du, d2u
+    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: S0_ij
+    REAL (pr), DIMENSION(nlocal) :: Smod
+    REAL (pr), DIMENSION(nlocal, 1:dim) :: aux_vec_fluc, vec_fluc
+    REAL (pr) :: R_normal, R_shear
+    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: a_ij
+
     !REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
-    REAL (pr) :: floor, V1, V2, NUT
+    REAL (pr) :: floor, V1, V2, NUT, NUTB, props_loc
         
     floor = 1.0e-12_pr
 
@@ -1003,14 +1016,19 @@ END SUBROUTINE user_initial_conditions
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
+      IF(STG_flag) CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileuv, 'profiles_RANS_uv')
       IF (sgsmodel == compressible_SA) THEN
         CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileNUTB,'profiles_RANS_nu_t')
         ALLOCATE(bnd_profileNUT(n_profileUV, 2))
         bnd_profileNUT(1,1) = 0.0_pr 
         bnd_profileNUT(1,2) = 0.0_pr 
         DO i=2, n_profileUV
+          props_loc = mu_in(Nspec)
+          IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+            props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
+          END IF
           bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
-          CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), mu_in(Nspec), func, dfunc)
+          CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
         END DO
       END IF
       END IF
@@ -1026,6 +1044,25 @@ END SUBROUTINE user_initial_conditions
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multiple species, requires modification'
        STOP
     END IF 
+
+    IF(STG_flag) THEN
+      IF (dim .EQ. 3) THEN
+        DO i = 1, dim
+          v(:,i) = u(:,n_mom(i))/u(:,n_den)
+        END DO
+
+        IF (saveReyAvgInt) THEN
+          v(:,i) = u(:,n_mom_avg(i))/u(:,n_den_avg)
+        END IF
+
+        CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, meth, 10, dim, 1, dim )  
+        CALL Sij_velgrad( du(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+
+        CALL STG_aux_vec_fluc(nlocal, aux_vec_fluc, Smod)
+      ELSE 
+        call error('synthetic turbulence generator (STG) only works for 3D cases')
+      END IF
+    END IF
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
@@ -1071,7 +1108,16 @@ END SUBROUTINE user_initial_conditions
                            tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileT, x_phys(i_bnd, 2))
                            tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, x_phys(i_bnd, 2))
                            IF( sgsmodel == compressible_SA ) THEN
-                             NUT = interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, x_phys(i_bnd, 2))
+                             IF(STG_flag .AND. dim .EQ. 3) THEN
+                               NUTB = (0.16_pr*delta(i_bnd))**2*Smod(i_bnd) !Eddy viscosity estimated by the Smagorinsky model
+                               props_loc = mu_in(Nspec)
+                               IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+                                 props_loc = props_loc * (1.0_pr + sutherland_const)/(tmp1 + sutherland_const)*tmp1**1.5_pr
+                               END IF
+                               CALL iteration(NUT, NUTB, props_loc, func, dfunc)
+                             ELSE
+                               NUT = interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, x_phys(i_bnd, 2))
+                             END IF
                            END IF
                            IF (tvInflow .AND. t .LE. tvInflow_ts) THEN
                              V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
@@ -1079,6 +1125,20 @@ END SUBROUTINE user_initial_conditions
                              !IF( sgsmodel == compressible_SA ) THEN
                              !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
                              !END IF
+                           END IF
+                           IF(STG_flag .AND. dim .EQ. 3) THEN
+                             R_shear = interpolate_bnd_coords(imin, n_profileUV, bnd_profileuv, x_phys(i_bnd, 2))
+                             R_normal = 2.0_pr/3.0_pr*interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUTB, x_phys(i_bnd,2))*Smod(i_bnd)/0.3_pr
+                             a_ij(i_bnd,:) = 0.0_pr
+                             a_ij(i_bnd,1) = SQRT(R_normal)
+                             a_ij(i_bnd,4) = R_shear/a_ij(i_bnd,1)
+                             a_ij(i_bnd,2) = SQRT(R_normal - a_ij(i_bnd,4)**2)
+                             a_ij(i_bnd,3) = SQRT(R_normal - a_ij(i_bnd,5)**2 - a_ij(i_bnd,6)**2)
+                             vec_fluc(i_bnd,1) = a_ij(i_bnd,1) * aux_vec_fluc(i_bnd,1)
+                             vec_fluc(i_bnd,2) = a_ij(i_bnd,4) * aux_vec_fluc(i_bnd,1) + a_ij(i_bnd,2) * aux_vec_fluc(i_bnd,2)
+                             vec_fluc(i_bnd,3) = a_ij(i_bnd,5) * aux_vec_fluc(i_bnd,1) + a_ij(i_bnd,6) * aux_vec_fluc(i_bnd,2) + a_ij(i_bnd,3) * aux_vec_fluc(i_bnd,3)
+                             V1 = V1 + vec_fluc(i_bnd,1)
+                             V2 = V2 + vec_fluc(i_bnd,2)
                            END IF
                            rhs(denshift+i_bnd) = tmp2/R_in(Nspec)/tmp1                                     !Dirichlet conditions
                            rhs(velshift(1)+i_bnd) = rhs(denshift+i_bnd) * V1                          !Dirichlet conditions
@@ -1088,7 +1148,13 @@ END SUBROUTINE user_initial_conditions
                            IF( sgsmodel == compressible_SA ) THEN
                              rhs(nlocal*(n_var_MT-1)+i_bnd) = rhs(denshift+i_bnd) * NUT      !Dirichlet conditions
                            END IF
-                           IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                   !Dirichlet conditions
+                           IF (dim .EQ. 3) THEN 
+                             IF(STG_flag) THEN 
+                               rhs(velshift(dim)+i_bnd) = vec_fluc(i_bnd,3)
+                             ELSE
+                               rhs(velshift(dim)+i_bnd) = 0.0_pr                   !Dirichlet conditions
+                             END IF 
+                           END IF
                       END DO
                    END DO
                 END DO
@@ -1843,6 +1909,7 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_read_input()
     CALL compressible_mean_read_input()
     CALL freund_read_input()  
+    CALL STG_read_input()
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
@@ -1886,9 +1953,6 @@ END SUBROUTINE user_initial_conditions
     call input_integer_vector('I_clusterInX',I_clusterInX(1:2),2,'default','I_clusterInX: grid indecies of LE_point and SP_point are I3/I4*(# non-adaptive points in X) and I1/I2*(# non-adaptive points in X)')
     END IF
 
-    h_phys_opt = 0
-    call input_integer ('h_phys_opt',h_phys_opt,'default','h_phys_opt: 0 - get h_phys using curvilinear jacobian; 1 - get h_phys using non-adaptive indices')
- 
     init_rans = .FALSE.
     call input_logical ('init_rans',init_rans,'default', 'init_rans: T to initialize RANS variables fields' )
 
@@ -2552,7 +2616,6 @@ END SUBROUTINE user_initial_conditions
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
-    REAL (pr), DIMENSION(1:nwlt,1:dim)       :: h_phys
     INTEGER :: i
 
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
@@ -2579,9 +2642,9 @@ END SUBROUTINE user_initial_conditions
       ALLOCATE( distw_t(1:nwlt) )
       distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
 
+      CALL get_local_h_phys (nwlt, h_phys)
+
       IF (user_DDES) THEN
-        !CALL get_local_h_phys (nwlt, h_phys)
-        h_phys = 0.0_pr
         CALL determine_h_phys_max(nwlt, h_phys_max)
         IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
         ALLOCATE( h_max(1:nwlt) )
@@ -2594,7 +2657,6 @@ END SUBROUTINE user_initial_conditions
         !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
       ELSE IF (user_IDDES) THEN
-        CALL get_local_h_phys (nwlt, h_phys)
         CALL determine_h_phys_max(nwlt, h_phys_max)
         IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
         ALLOCATE( h_max(1:nwlt) )
@@ -2626,8 +2688,12 @@ END SUBROUTINE user_initial_conditions
           bnd_profileNUT(1,1) = 0.0_pr 
           bnd_profileNUT(1,2) = 0.0_pr 
           DO i=2, n_profileUV
+            props_loc = mu_in(Nspec)
+            IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+              props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
+            END IF
             bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
-            CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), mu_in(Nspec), func, dfunc)
+            CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
           END DO
         END IF
         END IF
@@ -2844,7 +2910,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: inwlt(1)
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
 
-    REAL (pr) :: da_line, h_phys
+    REAL (pr) :: da_line, tmp
 
     result_out = 0.0_pr
 
@@ -2883,12 +2949,12 @@ END SUBROUTINE user_initial_conditions
           ! Calculate discrete area
           da_line = h(j_line_loc,dir_lines(i_line))
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-            h_phys = 0.0_pr
+            tmp = 0.0_pr
             DO idim = 1,dim 
-              !h_phys = h_phys + curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))* curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))
-              h_phys = h_phys + du(idim,inwlt(1),dir_lines(i_line)) * du(idim,inwlt(1),dir_lines(i_line)) 
+              !tmp = tmp + curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))* curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))
+              tmp = tmp + du(idim,inwlt(1),dir_lines(i_line)) * du(idim,inwlt(1),dir_lines(i_line)) 
             END DO
-            da_line = SQRT(h_phys) * h(j_line_loc,dir_lines(i_line)) 
+            da_line = SQRT(tmp) * h(j_line_loc,dir_lines(i_line)) 
 !print *, 'ERIC: area',h(j_line_loc,dir_lines(i_line)), da_line 
           END IF
 
@@ -3022,7 +3088,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION (dim,3)   :: ixyz ! ixyz(idim,2) and ixyz(idim, 3) are the left and right active point indices to a point with indices ixyz(idim, 1) in direction idim
     REAL (pr), DIMENSION (dim,3)   :: xx_phys !xx_phys(idim,2) and xx_phys(idim,3) are the left and right active points to xx_phys(idim,1) in direction idim
     REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys, h_phys
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
 
     REAL (pr) :: frac, R1, R2, R5, R6
@@ -3032,6 +3098,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), SAVE :: R3=0.0_pr, R4=0.0_pr
 
     REAL (pr) :: btm_local
+
+    IF( ALLOCATED(h_phys) )       DEALLOCATE( h_phys )
+    ALLOCATE( h_phys(1:nlocal,1:dim) )
 
     CALL get_all_local_h (h_arr)
 
@@ -3086,7 +3155,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
     REAL (pr), DIMENSION(nlocal,dim) :: v
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys 
     REAL (pr), DIMENSION(nlocal) :: cf, y_plus
 
     REAL (pr) :: y_plus_mx, y_plus_mn, y_plus_sum, delta_min, tmp1, tmp2
@@ -3138,9 +3206,6 @@ END SUBROUTINE user_initial_conditions
           ij2k(j,i) = k                                                                  
        END DO
     END DO  
-
-    !CALL determine_deltamin(nlocal, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
-    CALL get_local_h_phys(nlocal, h_phys)
 
     y_plus_mx=0.0_pr
     y_plus_mn=100.0_pr
@@ -3222,9 +3287,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr)            :: h_phys_max_max, h_phys_max_min
     
     REAL (pr), DIMENSION(1:nlocal)       :: h_phys_max
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
 
-    CALL get_local_h_phys (nlocal, h_phys)
     h_phys_max(:) = MAXVAL(h_phys(:,1:dim), DIM=2)
 
     !h_phys_max_max = MAXVAL( h_phys_max(:) )
@@ -3244,13 +3307,11 @@ END SUBROUTINE user_initial_conditions
     REAL (pr)            :: deltamin
     REAL (pr), DIMENSION(nlocal) :: deltamin_local
     
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
     INTEGER :: imin
     REAL (pr) :: deltamin_old
 
     !CALL get_all_local_h (h_arr)
-    CALL get_local_h_phys (nlocal, h_phys)
     deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
 
     !IF(ANY(transform_dir(:) .EQ. 1)) THEN
