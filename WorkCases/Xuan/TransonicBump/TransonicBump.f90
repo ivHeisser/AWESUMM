@@ -370,7 +370,7 @@ CONTAINS
     INTEGER, SAVE :: n_profileUV = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
     REAL (pr) :: R3, R4
-    REAL (pr) :: floor
+    REAL (pr) :: floor, props_loc
 
     REAL (pr) :: volume_total 
        volume_total = SUM(dA)
@@ -399,8 +399,12 @@ CONTAINS
         bnd_profileNUT(1,1) = 0.0_pr 
         bnd_profileNUT(1,2) = 0.0_pr 
         DO i=2, n_profileUV
+          props_loc = mu_in(Nspec)/(bnd_profileP(i,2)/R_in(Nspec)/bnd_profileT(i,2))
+          IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+            props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
+          END IF
           bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
-          CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), mu_in(Nspec), func, dfunc)
+          CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
         END DO
       END IF
       END IF
@@ -991,7 +995,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
-    REAL (pr) :: floor, V1, V2, NUT
+    REAL (pr) :: floor, V1, V2, NUT, props_loc
         
     floor = 1.0e-12_pr
 
@@ -1009,8 +1013,12 @@ END SUBROUTINE user_initial_conditions
         bnd_profileNUT(1,1) = 0.0_pr 
         bnd_profileNUT(1,2) = 0.0_pr 
         DO i=2, n_profileUV
+          props_loc = mu_in(Nspec)/(bnd_profileP(i,2)/R_in(Nspec)/bnd_profileT(i,2))
+          IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+            props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
+          END IF
           bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
-          CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), mu_in(Nspec), func, dfunc)
+          CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
         END DO
       END IF
       END IF
@@ -2564,7 +2572,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER              :: j_df, wlt_type, j, k, imin, i_field
-    REAL(pr) :: V1, V2, NUT, tmp1, tmp2
+    REAL(pr) :: V1, V2, NUT, tmp1, tmp2, props_loc
 
     CALL compressible_pre_process() 
 
@@ -2624,8 +2632,12 @@ END SUBROUTINE user_initial_conditions
           bnd_profileNUT(1,1) = 0.0_pr 
           bnd_profileNUT(1,2) = 0.0_pr 
           DO i=2, n_profileUV
+            props_loc = mu_in(Nspec)/(bnd_profileP(i,2)/R_in(Nspec)/bnd_profileT(i,2))
+            IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+              props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
+            END IF
             bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
-            CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), mu_in(Nspec), func, dfunc)
+            CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
           END DO
         END IF
         END IF
