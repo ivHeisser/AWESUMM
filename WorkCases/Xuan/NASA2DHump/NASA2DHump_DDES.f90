@@ -1336,6 +1336,7 @@ END SUBROUTINE user_initial_conditions
     IF (header_flag) THEN
       CALL bnd_coords_input(R3, R4, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
       CALL bnd_coords_input(R3, R4, n_coords_top, bnd_coords_top, 'bnd_coords_top')
+      IF (clusterInX) THEN 
       nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
       tmp_int = nxyz_j_mx(1)*I_clusterInX(1)/I_clusterInX(2) !19/32 !1/2 !dividing point for mesh clustering in x direction, i.e. located at 19/32 (user defined) of the total points in non-adapitve index
       R7 = (R2 - R1)/real(nxyz_j_mx(1),pr)*real((tmp_int),pr) + R1
@@ -1343,6 +1344,7 @@ END SUBROUTINE user_initial_conditions
       tmp_int = nxyz_j_mx(1)*I_clusterInX(3)/I_clusterInX(4) !3/8 !dividing point for mesh clustering in x direction, i.e. located at 3/8 (user defined) of the total points in non-adapitve index
       R9 = (R2 - R1)/real(nxyz_j_mx(1),pr)*real((tmp_int),pr) + R1
       R10 = LE_point !0.0_pr !dividing point's x-coordinate in physical domain, i.e. the leading edge (x=0.0, user defined) of the hump
+      END IF
       header_flag = .FALSE.
     END IF
 

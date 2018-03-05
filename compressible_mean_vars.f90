@@ -36,6 +36,8 @@ MODULE compressible_mean_vars
   REAL (pr), PROTECTED :: avg_timestart = 0.0_pr, avg_timescale
   LOGICAL, PROTECTED   :: restart_ReyAvg = .FALSE., exp_avg = .FALSE.
 
+  LOGICAL :: IC_prev_scales
+
   PUBLIC :: &
     compressible_mean_read_input, &
     compressible_setup_mean, &
@@ -86,6 +88,10 @@ CONTAINS
     call input_integer ('adapttmp_flt',adapttmp_flt,'default',         'adapt on temperature flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real  ('tempScale_avg',tempScale_avg,'default',         '   tempScale_avg: scale/coefficient for temperature avg')
     call input_real  ('tempScale_flt',tempScale_flt,'default',         '   tempScale_flt: scale/coefficient for temperature flt')
+
+    IC_prev_scales = .FALSE.
+    call input_logical ('IC_prev_scales',IC_prev_scales,'default', 'IC_prev_scales: T to initialize global scales by reading scales input file at restart' )
+ 
 
     ! Sanity checks
     fail = .FALSE.
@@ -506,6 +512,8 @@ CONTAINS
     INTEGER :: i, ie
     REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL, SAVE :: startup_init = .TRUE.
+    LOGICAL :: test_forcewrite
+    CHARACTER (LEN=u_variable_name_len) , DIMENSION(ne_local) :: u_variable_names_tmp
 
     !
     ! Ignore the output of this routine and use default scales routine
@@ -610,6 +618,20 @@ CONTAINS
          END IF
          !END IF
       END DO
+
+       IF(startup_init .AND. IC_prev_scales .AND. IC_restart_mode > 0) THEN
+         IF (par_rank.EQ.0) THEN
+            OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'scales.log', FORM='formatted', STATUS='OLD')
+         DO ie=1,ne_local
+            READ (430, FMT='(A,E12.5)')   u_variable_names_tmp(ie), scl(ie)
+         END DO
+            CLOSE (430)
+         ELSE
+            scl = 0.0_pr
+         END IF
+         CALL parallel_vector_sum (REAL=scl(1:ne_local), LENGTH=ne_local)
+         scl_old(1:ne_local) = scl(1:ne_local)/scaleCoeff(1:ne_local)
+       END IF
       
       !scl_old = scl !save scl for this time step
       startup_init = .FALSE.
@@ -623,6 +645,25 @@ CONTAINS
        END DO
        WRITE(*,'("**********************************************************")')
     END IF
+
+    !
+    !check control file <run name>.forcewrite in working directory,
+    !
+    INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+    IF ((t  >= twrite .OR. test_forcewrite) .AND. IC_prev_scales ) THEN
+        !
+        ! save Time-Varying grav_coeff
+        !
+        IF (par_rank.EQ.0) THEN
+           OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'scales.log', FORM='formatted', STATUS='UNKNOWN')
+        DO ie=1,ne_local
+           WRITE (430, FMT='(A,E12.5)')   u_variable_names(ie), scl(ie)
+        END DO
+           CLOSE (430)
+        END IF
+    END IF
+
   END SUBROUTINE compressible_mean_scales
 
 END MODULE compressible_mean_vars
