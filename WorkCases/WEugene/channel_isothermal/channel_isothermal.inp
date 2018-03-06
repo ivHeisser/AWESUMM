@@ -48,7 +48,7 @@ M_vector = 16,32,2	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
 periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
-#transform_dir = 1,1,0
+#transform_dir = 0,1,0
 coordinate_adapt_scale = 1.0  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
@@ -58,15 +58,15 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
-eps_run  = 1.0000000e-3  	#  EPS used in run
-eps_adapt_steps = 200             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid
+eps_run  = 1.0000000e-2  	#  EPS used in run
+eps_adapt_steps = 10             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
-N_predict = 4           #  N_predict
+N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
-N_update = 4           	#  N_update
+N_update =2           	#  N_update
 N_update_low_order = 1  #  N_update_low_order
-N_diff = 4              #  N_diff
+N_diff = 1              #  N_diff
 
 Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
@@ -132,7 +132,7 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 #
 time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
-t_begin = 3.2000e+01   	#  tbeg
+t_begin = 0.0000e+01   	#  tbeg
 t_end = 4.00000e+02	#  tend
 #dt = 1.666666e-04      #  dt
 dt = 5 .00000e-03      #  dt
@@ -249,7 +249,7 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 ########## CASE SETUP ##########
 grav_coeff  = 0.0044     #0.0044      # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
-Nspec = 3                 # Nsp: number of species
+Nspec = 2                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
@@ -374,7 +374,7 @@ buff_thick = 0.1
     saveQCrit    = F  # saveQCrit: if T adds and saves Q-criterion
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
-
+    savevisc     = F  #
     saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
       avg_timestart = 25.0     #   avg_timescale: moving average time window start
       restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
