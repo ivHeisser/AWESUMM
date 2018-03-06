@@ -249,7 +249,7 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 ########## CASE SETUP ##########
 grav_coeff  = 0.0044     #0.0044      # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
-Nspec = 2                 # Nsp: number of species
+Nspec = 3                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
@@ -280,8 +280,8 @@ Ma  = 1.5000000e-00          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
 S1  = 0.3765990e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
 
-gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
-MW = 1.0e+00, 1.0e+00
+gamm = 1.400e+00, 1.400e+00, 1.400e+00 #  gamm: specific heat ratio for each pure fluid
+MW = 1.0e+00, 1.0e+00, 1.0e+00
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
@@ -468,7 +468,7 @@ buff_thick = 0.1
 ########################################
 
 ###########Hyperbolic Module############
-    hypermodel = 1	       # hypermodel: flag to turn on hyperbolic module
+    hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module
     eps_high   = 2.000e-03     # eps_high: error upper bound
     eps_low    = 1.000e-04     # eps_low:  error lower bound
     hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative
