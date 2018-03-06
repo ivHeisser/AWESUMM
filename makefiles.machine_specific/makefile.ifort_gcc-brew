@@ -29,6 +29,7 @@ ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 ############################
 FC	=	mpifort
+FCLIB   =    /opt/pgi/osx86-64/17.10/include
 FC77    =       $(FC)
 CC	=	g++-7
 LINK	=	$(FC)

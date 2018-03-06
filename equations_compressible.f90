@@ -365,36 +365,35 @@ CONTAINS
             WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
             CALL register_var( specname,  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
                 exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+            print *, "specname:",specname
         END DO
       END IF
-
       ! Reynolds Averaged integrated variables
       IF (saveReyAvgInt ) THEN
-
         ! Density
         CALL register_var( 'Density_rho_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+              exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+
+        ! Velocity
+        CALL register_var( 'X_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
-      ! Velocity
-      CALL register_var( 'X_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        ! Energy
+        CALL register_var( 'E_Total_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),    interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
-      ! Energy
-      CALL register_var( 'E_Total_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),    interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-
-      ! Species
-      IF (Nspec>1) THEN
-        DO l=1,Nspecm
-            WRITE (specnum,'(I8)') l
-            WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG  '
-            CALL register_var( specname,  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        END DO
+        ! Species
+        IF (Nspec>1) THEN
+          DO l=1,Nspecm
+              WRITE (specnum,'(I8)') l
+              WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG  '
+              CALL register_var( specname,  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+                  exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+          END DO
       END IF
 
 
@@ -522,7 +521,7 @@ CONTAINS
       IF (ALLOCATED(n_spc)) DEALLOCATE(n_spc)
       ALLOCATE( n_mom(dim) )
       IF( Nspec .GT. 1 ) ALLOCATE(n_spc(Nspecm))  ! Only allocate species fields if the total number of species is greater than one
-
+      print *, "index_Species_Scalar_1 :",get_index('Species_Scalar_1  ')
       ! Integrated Variables
       n_den                     = get_index('Density_rho')
       n_mom(1)                  = get_index('X_Momentum')
@@ -531,9 +530,10 @@ CONTAINS
       n_eng = get_index('E_Total')
       IF (Nspec>1) THEN
         DO i=1,Nspecm
-          WRITE (specnum,'(I8)') i          
+          WRITE (specnum,'(I8)') i
           WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
           n_spc(i) = get_index(specname)
+          print *, "n_spc=",n_spc(i)!,specname,i
         END DO
       END IF
 
@@ -556,7 +556,7 @@ CONTAINS
         DO i=1,Nspecm
           WRITE (specnum,'(I8)') i          
           WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG '
-          n_spc_avg(i) = get_index(specname)
+          n_spc_avg(l) = get_index(specname)
         END DO
       END IF
 
@@ -876,7 +876,6 @@ CONTAINS
     !
   IF (IMEXswitch .GE. 0) THEN
     IF(NS) THEN
-       !print *,"................1.............."
        CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
        p(:)=1.0_pr
        IF (Nspec>1) p(:)=(1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))
@@ -946,7 +945,6 @@ CONTAINS
     END IF
 
     tempintd=ne*dim
-    !print *,"................2.............."
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
     DO j = 1, dim
@@ -969,7 +967,6 @@ CONTAINS
     END DO
     ! ERIC: check for single species
     IF (NS .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
-      !print *,"................3............."
        CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
        DO i = 2, dim
           F(:,i-1) = props(:,1)*( du(i,:,1)+du(1,:,i) )  !2*mu*S_ij/Re
@@ -980,10 +977,8 @@ CONTAINS
              F(:,dim+l) =  u_integrated(:,n_den)*props(:,3)*du(dim+1+l,:,1)
           END DO
           F(:,dim+Nspec) = -u_integrated(:,n_den)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,1),DIM=1)
-          !print *,"................4.............."
           CALL c_diff_fast(F(:,1:dim+Nspec), du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec)  !du(i,:,k)=dF_ij/dx_k
        ELSE
-         !print *,"................5.............."
           CALL c_diff_fast(F(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, ng, meth, 10, dim, 1, dim)  !du(i,:,k)=dF_ij/dx_k ERIC: just different in the number of fields
        END IF
        CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
@@ -1096,7 +1091,6 @@ CONTAINS
     !
     IF(NS .AND. IMEXswitch .GE. 0) THEN
        tempintd = 2*vshift
-       !print *,"................6.............."
        CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
        p_prev(:) = 1.0_pr
        p(:) = 0.0_pr
@@ -1207,9 +1201,7 @@ CONTAINS
       END DO
     END IF
     tempintd=ne*dim
-    !print *,"................7.............."
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-    !print *, '.....end 7................'
     DO j = 1, dim
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
@@ -1230,7 +1222,6 @@ CONTAINS
     END DO
     IF (NS .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
        tempintd = 2*vshift
-       !print *,"................8.............."
        CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
        DO i = 2, dim
           F(:,i-1) = props_prev(:,1)*( du(vshift+i,:,1)+du(vshift+1,:,i) )  !2*mu*S_ij/Re
@@ -1262,7 +1253,6 @@ CONTAINS
        F(:,dim+ne) = F_compress * props_prev(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
 
        tempintd = 2*vshift
-       !print *,"................9.............."
        CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)
        CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
        d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
@@ -1346,7 +1336,6 @@ CONTAINS
 !       shift = (n_eng-1)*ng
 !       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (du(1,:,1) + du_diag(:,1)*u_prev(:,n_mom(1))/u_prev(:,n_den))*(props_prev(:,3)-1.0_pr) !pd_rhoe*(du0/dx+u0*diagFB_x)
 !    END IF
-    !print *,"................10diag.............."
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
     !
     !--Form right hand side of Euler Equations
@@ -1374,9 +1363,7 @@ CONTAINS
     !-- Form right hand side of Navier-Stokes Equations
     !
     IF(NS .AND. NSdiag .AND. IMEXswitch .GE. 0) THEN
-      !print *,"................11.............."
        CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
-       !print *,"................after 11.............."
        IF (dervFlux==1) THEN
           CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
        ELSE
@@ -1428,14 +1415,12 @@ CONTAINS
           DO l = 1, Nspec
              v_prev(:,l) = du(l,:,1)*props_prev(:,6)*u_prev(:,n_den)
           END DO
-          !print *,"................12.............."
           CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! d/dx_j(rho0*D0*dY_l/dx)
           DO l = 1, Nspec
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - cp_in(l)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*du(l,:,1) * d2u(2,:,1)
           END DO
        END IF
     END IF
-    !print *,"................internal DRHS_diag end .............."
   END SUBROUTINE internal_Drhs_diag
 
   SUBROUTINE compressible_rhs (comp_rhs, u_integrated, meth)
@@ -1496,7 +1481,6 @@ CONTAINS
     REAL (pr) :: exp_avg
 
     ! Reynolds averaged vars
-
     ! Integarated
     IF (saveReyAvgInt ) THEN
       IF( restart_ReyAvg .AND. first_call ) THEN
@@ -1509,7 +1493,6 @@ CONTAINS
           u(:,n_spc_avg(i)) = u(:,n_spc(i))
         END DO
       END IF
-
       !exp_avg = dt / avg_timescale
       !u(:,n_den_avg) = ( 1.0_pr - exp_avg ) * u(:,n_den_avg) + ( exp_avg ) * u(:,n_den)
       !DO i = 1,dim
@@ -1529,13 +1512,13 @@ CONTAINS
       END DO
     END IF
 
-
     d2u(1,:,2) = cp_in(Nspec)
     d2u(1,:,1) = R_in(Nspec)   ! ERIC: removed 1/Ma**2 factor
     !d2u(1,:,1) = 1.0_pr/MW_in(Nspec)   ! ERIC: removed 1/Ma**2 factor
     IF (Nspec>1) THEN
        d2u(1,:,2) = (1.0_pr - SUM(u(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u(:,n_den))*cp_in(Nspec)
        d2u(1,:,1) = (1.0_pr - SUM(u(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u(:,n_den))*R_in(Nspec)
+
        !d2u(1,:,1) = (1.0_pr - SUM(u(:,n_spc(1):n_spc(Nspecm)),DIM=2)/u(:,n_den))/MW_in(Nspec)
        DO l=1,Nspecm
           d2u(1,:,2) = d2u(1,:,2) + u(:,n_spc(l))/u(:,n_den)*cp_in(l) !cp
@@ -1544,7 +1527,6 @@ CONTAINS
        END DO
     END IF
     u(:,n_prs) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr) / F_compress ! p
-
     IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
        DO i=1,dim
@@ -1554,11 +1536,13 @@ CONTAINS
     IF (adapteng  .GT. 0 .AND.  adaptengonly ) THEN
        u(:,n_eon) = u(:,n_eng)/u(:,n_den)
     END IF
+
     IF (adaptspc  .GT. 0 .AND. adaptspconly .AND. Nspec>1 ) THEN
        DO i=1,Nspecm
           u(:,n_son(i)) = u(:,n_spc(i))/u(:,n_den)
        END DO
     END IF
+
     IF ( adaptbuoy .GT. 0 .OR. savebuoys ) THEN
        !u(:,n_dpdx) = u(:,n_prs)
        u(:,n_buoy) = u(:,n_prs)  ! ERIC: dummy var, since pulling the calcs below
@@ -1595,6 +1579,7 @@ CONTAINS
         .OR. adaptNormS .GT. 0  .OR. saveNormS &
         .OR. saveQCrit &
         .OR. adaptDivU .GT. 0  .OR. saveDivU ) THEN
+
        DO i=1,dim
           du(1,:,i) = u(:,n_mom(i))/u(:,n_den)
        END DO
@@ -1624,7 +1609,6 @@ CONTAINS
           IF( dt < dt_original) dt_changed = .TRUE.
        END IF
     END IF
-
 
     first_call = .FALSE.
   END SUBROUTINE compressible_additional_vars
@@ -1679,7 +1663,6 @@ CONTAINS
        END IF
        ! Calculate the Divergence of U
        IF( adaptDivU .GT. 0  .OR. saveDivU) THEN
-         !print *,"................13.............."
           CALL c_diff_fast(velvec(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt,HIGH_ORDER, 10, dim, 1, dim)  !du/dx
           u(:,n_divu) = du(1,:,1)
           DO i = 2,dim
@@ -1698,7 +1681,6 @@ CONTAINS
     INTEGER, PARAMETER :: meth=1
 
     IF( adaptGradY .GT. 0  .OR. saveGradY) THEN
-      !print *,"................14.............."
        CALL c_diff_fast(spcvec(:,1:Nspecm), du(1:Nspecm,:,:), d2u(1:Nspecm,:,:), j_lev, nwlt,meth, 10, Nspecm, 1, Nspecm)  !dY/dx
        DO i=1,Nspecm
           u(:,n_gdy(i)) = SUM(du(i,:,:)**2,DIM=2) !|dY/dx_i*dY/dx_i|
@@ -1733,7 +1715,6 @@ CONTAINS
     !
     ! Ignore the output of this routine and use default scales routine
     !
-    print *,"SCALES begin...................."
     use_default = .FALSE.
     IF( .NOT. use_default ) THEN
        !IF (par_rank.EQ.0) PRINT *,'Use user_scales()
@@ -1899,7 +1880,7 @@ CONTAINS
        !scl_old = scl !save scl for this time step
        startup_init = .FALSE.
     END IF
-    print *,"SCALES almost end...................."
+
     IF (par_rank.EQ.0) THEN
        WRITE(*,'("************************ SCALES **************************")')
        DO ie=1,ne_local
@@ -1907,7 +1888,7 @@ CONTAINS
        END DO
        WRITE(*,'("**********************************************************")')
     END IF
-    print *,"SCALES end...................."
+
   END SUBROUTINE compressible_scales
 
   SUBROUTINE compressible_cal_cfl (use_default, ulocal, cfl_out)

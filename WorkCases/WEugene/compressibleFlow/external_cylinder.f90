@@ -201,7 +201,15 @@ CONTAINS
 
      !Set Density
      u(:,n_den)              = 1.0_pr
-
+     !Set species
+     IF (Nspec>1) THEN
+       !WHERE ((x(:,1)-1.5_pr)**2+(x(:,2)-1.5_pr)**2.LE.0.3)
+       WHERE ((x_phys(:,1)-1.0_pr)**2+(x_phys(:,2)-1.0_pr)**2.LE.2.0_pr)
+          u(:,n_spc(1)) = 0.1_pr
+       ELSEWHERE
+          u(:,n_spc(1)) = 0.0_pr
+       END WHERE
+     END IF
      !Set Background Momentum
      DO i=1,dim
         u(:,n_mom(i)) = 0.0_pr
@@ -220,10 +228,6 @@ CONTAINS
                   ) * distance(:) )  ! Asymmetric distribution to encourace initiation of shedding for 2D laminar case
 
      u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * 1.0_pr
-     !Set species
-     IF (Nspec>1) u(:,n_spc(:)) = 0.001_pr
-
-
 
      DO i = 1,dim + 2 !rho,ru,rv,rw, re
         tmp1 = MINVAL(u(:,i))
@@ -643,8 +647,8 @@ END SUBROUTINE user_initial_conditions
     DO idim = 1,dim
       v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
     END DO
-    CALL Sij( v, nwlt, s_ij, mu_loc, .TRUE.)
 
+    CALL Sij( v, nwlt, s_ij, mu_loc, .TRUE.)
 
     ! Assume isothermal single species
     DO i = 1,dim*(dim+1)/2
@@ -829,6 +833,7 @@ END SUBROUTINE user_initial_conditions
 
     LOGICAL :: dummy(1:n_var)
 
+    print *,"Add. vars",t_local
     IF (saveUtil) THEN
       CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy)
       u(:,n_util) = s_ij(:,1)

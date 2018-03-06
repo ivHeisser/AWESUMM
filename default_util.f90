@@ -59,10 +59,9 @@ CONTAINS
     !       Use the subroutine scales of default_util.f90 as an example,
     !       subroutine parallel_global_sum of parallel.f90 may be helpful.
     !       Already synchronized: sumdA_global
-    print *, "=+!!!!!!!!!!!!!!!++++++++++++++++++++"
     CALL user_scales( flag, use_default, u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
          scl, scl_fltwt)
-    print *, "=+!!!!!!!!!!!!!!!!!!!!++++++++++++++++++++"
+
 
     IF( use_default ) THEN
        IF (verb_level.GT.0.AND.par_rank.EQ.0) &
