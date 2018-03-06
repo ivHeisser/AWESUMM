@@ -80,7 +80,8 @@ MODULE variable_mapping
     set_interpolate, &           ! Override, to be able to adjust interpolate flags on the fly 
     set_exact, &                 ! Override, to be able to adjust if an equation has an exact solution 
     reset_mapping, &             ! Reset the mapping.  ERIC: should this be exposed, or do we enforce single reading? 
-    print_variable_registery     ! Diagnostic
+    print_variable_registery, &  ! Diagnostic
+    get_n_var                    ! Returns the total number of variables
     
 
   PRIVATE :: &
@@ -691,7 +692,15 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
   END SUBROUTINE print_variable_registery
 
 
-
-END MODULE 
+  ! Returns the total number of variables
+  FUNCTION get_n_var
+    INTEGER get_n_var
+    
+    get_n_var = n_var
+    
+  END FUNCTION get_n_var
+  
+  
+END MODULE variable_mapping
 
 
