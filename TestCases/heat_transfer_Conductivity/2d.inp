@@ -142,3 +142,4 @@ cyl = 0.5, 0.5	   #  cylinder coord
 rad = 0.1          #  radius of cylinder
 Tobst = 1.0        #  Temperature on the obstacle
 eta_B = 1.0e-5     #  Brinkman penalization coefficient
+nu_m=100.0

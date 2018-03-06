@@ -72,7 +72,7 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 1  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
+time_integration_method = 3  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 RKtype = 3
 
 t_begin = 0.0000e+00   	#  tbeg
@@ -214,7 +214,7 @@ kinevisc = 0
 Re  = 2.5000000e+2          #  Re: Reynolds Number
 Re_tau_target  = 2.0000000e+02          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
-Sc  = 1.0000000e+00          #  Sc: Schmidt Number
+Sc  = 1.0000000e-3          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
 Gr  = -1.0000000e+00          #  Fr: Froude Number
 Ma  = 5.0000000e-02          #  Ma: Mach Number
