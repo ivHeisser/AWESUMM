@@ -269,7 +269,7 @@ CONTAINS
 
 
           !parameters
-        u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
+        !u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
 
      IF ( use_os_ic ) THEN
         !******** Orr - Sommerfeld Solution from fourier modes *************
@@ -645,7 +645,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     user_mapping(:,1:dim) = xlocal(:,1:dim)
-    print*, 'transform_dir=',transform_dir
     ! channel boundary layer stretching
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN
        user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
@@ -917,7 +916,7 @@ END SUBROUTINE user_initial_conditions
     IF(.TRUE.   ) THEN
        tau_wall(:)     = 0.0_pr
        a_total         = 0.0_pr
-       pts_total(:)    = 0
+       pts_total(:)    = 1
        rho_wav         = 0.0_pr
        IF ( dim .EQ. 3 ) THEN
           DO j = 1, j_wall
@@ -962,7 +961,6 @@ END SUBROUTINE user_initial_conditions
        volume_total = SUM(dA)
        !vel_bulk     = SUM(SQRT(SUM( u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den)**2.0_pr)*dA)
        vel_bulk     =  SUM(u(:,n_mom(1))/u(:,n_den)*dA)
-
        !PRINT *, 'summing on proc', par_rank
        !sum across processors
        CALL parallel_vector_sum(REAL    = tau_wall(1:2), LENGTH = 2  )
@@ -1032,7 +1030,6 @@ END SUBROUTINE user_initial_conditions
                   '%t      Re_bulk             Re_tau           vel_bulk'
                 header_flag = .FALSE.
              END IF
-
              OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
              WRITE(431,'(4(E20.12))') t, Re_bulk, Re_tau, vel_bulk
           END IF
