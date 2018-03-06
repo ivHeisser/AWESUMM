@@ -56,8 +56,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-2  	#  EPS used in run  
+eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid
+eps_run  = 1.0000000e-2  	#  EPS used in run
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -76,16 +76,16 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 3  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
+time_integration_method = 3  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 RKtype = 3
 
-t_begin = 0.0000e+00   	#  tbeg  
-t_end = 2.50000e+02	#  tend  
+t_begin = 0.0000e+00   	#  tbeg
+t_end = 2.50000e+02	#  tend
 #dt = 1.666666e-04      #  dt
 dt = 1.00000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 2.0000000e-02	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 5.0000000e-01 	#  cflmax
@@ -118,7 +118,7 @@ domain_debug  =F
 domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
 domain_meth  = 4      # domain meth decomposition is based on . . .
-                      #       0 (default) geometric simultaneous - based on prime number 
+                      #       0 (default) geometric simultaneous - based on prime number
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
                       #       3 Zoltan library, Hypergraph
@@ -134,7 +134,7 @@ domain_imbalance_tol = 0.1,0.85,0.95
 ###############################################################################################################################################################
 #  D e b u g     F l a g s
 #
-debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, only set T for debug purposes 
+debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, only set T for debug purposes
 debug_level               = 0      #  debug
 verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
 debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
@@ -151,7 +151,7 @@ Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (veloc
 
 Jacoby_correction = F           # Jacoby_correction
 multigrid_correction = F        # multigrid_correction
-GMRES_correction  = F           # GMRES_correction 
+GMRES_correction  = F           # GMRES_correction
 
 kry_p = 3			#  kry_p
 kry_p_coarse = 100           	#  kry_p_coarse
@@ -163,8 +163,8 @@ W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
 W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
 W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
-W_min = 1.00000e-02	#  W_min correcton factor 
-W_max = 1.00000e-00 	#  W_max correction factor 
+W_min = 1.00000e-02	#  W_min correcton factor
+W_max = 1.00000e-00 	#  W_max correction factor
 
 tol1 = 1.00e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
 tol2 = 1.00e-06 	#  tol2 used to set tolerence for solenoidal half-step
@@ -212,8 +212,8 @@ boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_proce
 
 
 ########## CASE SETUP ##########
-dervFlux = 0 
-kinevisc = 0 
+dervFlux = 0
+kinevisc = 0
 
 ########## NONDIMENSIONALS ##########
 Re  = 2.5000000e+02          #  Re: Reynolds Number
@@ -233,17 +233,17 @@ adaptAt = F                  # adaptAt: T to modify At to get effective At = inp
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
 
-########## CASE SPECIFIC CONFIGS ##########    
+########## CASE SPECIFIC CONFIGS ##########
 mesh_clustering = T               # Turn clustering optimizations on or off (F - use const aspect ration cylindrical formulation)
 BL_cluster_param = 0.5            # clustering parameter for boundary layer hyperbolic tan stretched mesh ( 0 = no stretching)
 azimuth_cluster_param = 1.5       # clustering parameter for hyperbolic tan stretched mesh in the azimuthal direction
 #####################################
 
-########## FREUND BOUNDARY CONDITIONS ##########    
+########## FREUND BOUNDARY CONDITIONS ##########
 use_freund_damping = T    # use_freund_damping: use Freund zone damping
   coeff_damping = 0.25     # coeff_damping: damping coefficient for Freund BC
 use_freund_convect = T    # use_freund_convect: use Freund zone convection
-  coeff_convect = 0.165     # coeff_damping: damping coefficient for Freund BC 
+  coeff_convect = 0.165     # coeff_damping: damping coefficient for Freund BC
 zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 #########################################
 
@@ -306,9 +306,9 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
     saveQCrit    = F  # saveQCrit: if T adds and saves Q-criterion
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
-    
+
     saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-      avg_timestart = 25.0     #   avg_timescale: moving average time window start 
+      avg_timestart = 25.0     #   avg_timescale: moving average time window start
       restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
       fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
 
@@ -351,10 +351,10 @@ zone_thickness = 0.0, 0.09, 0.0, 0.0, 0.0, 0.0
 ########################################
 
 ###########Hyperbolic Module############
-    hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
+    hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module
     eps_high   = 2.000e-03     # eps_high: error upper bound
     eps_low    = 1.000e-04     # eps_low:  error lower bound
-    hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 
+    hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative
     min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
     max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
 

@@ -9,7 +9,7 @@ MODULE default_mod
        place_pt_wlt_space,         &
        scales
 
-  CHARACTER (LEN=*) , PRIVATE, PARAMETER :: Err_FMT = 'e21.11' !'e12.5' !'e21.11' 
+  CHARACTER (LEN=*) , PRIVATE, PARAMETER :: Err_FMT = 'e21.11' !'e12.5' !'e21.11'
 CONTAINS
 
   !
@@ -17,7 +17,7 @@ CONTAINS
   !
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
-  ! 
+  !
   SUBROUTINE scales(flag,u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     USE precision
@@ -43,7 +43,7 @@ CONTAINS
     LOGICAL :: use_default = .TRUE.
 
 
-    
+
 
     !
     ! ALLOCATE scl_old if it was not done previously in user_scales
@@ -53,30 +53,31 @@ CONTAINS
        scl_old = 0.0_pr
     END IF
 
-    
+
     !
     ! NOTE: For a parallel run, synchronize scl(:) across the processors in user_scales.
     !       Use the subroutine scales of default_util.f90 as an example,
     !       subroutine parallel_global_sum of parallel.f90 may be helpful.
     !       Already synchronized: sumdA_global
+    print *, "=+!!!!!!!!!!!!!!!++++++++++++++++++++"
     CALL user_scales( flag, use_default, u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
          scl, scl_fltwt)
+    print *, "=+!!!!!!!!!!!!!!!!!!!!++++++++++++++++++++"
 
-    
     IF( use_default ) THEN
        IF (verb_level.GT.0.AND.par_rank.EQ.0) &
-            WRITE (*,'("Using default Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
-       
+            WRITE (*,'("Using default Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth
+
        floor = 1.e-12_pr
        scl   =1.0_pr
        DO ie=1,ieq
           IF(l_n_var_adapt(ie)) THEN
              ie_index = l_n_var_adapt_index(ie)
 
-             IF( Scale_Meth == 1 ) THEN ! Use Linf scale                
+             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
                 scl(ie) = MAXVAL ( ABS( u_loc(1:nwlt_loc,ie_index) ) )
                 CALL parallel_global_sum( REALMAXVAL=scl(ie) )
-                
+
              ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
                 scl(ie) = SUM( (u_loc(1:nwlt_loc,ie_index)**2) )
                 itmp = nwlt_loc
@@ -102,13 +103,13 @@ CONTAINS
              ! temporally filter scl
              IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
              scl_old(ie) = scl(ie) !save scl for this time step
-             
+
              ! Save unmodified scale for temporal filtering
              scl_old(ie) = scl(ie) !save scl for this time step
 
              ! multiply scale coefficient read in from input file
              scl(ie) = scaleCoeff(ie) * scl(ie)
-             
+
              IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )' ) &
                      ie, scl(ie), scaleCoeff(ie)
@@ -118,14 +119,14 @@ CONTAINS
        END DO
        startup_init = .FALSE.
        !PRINT *,'TEST scl_old ', scl_old
-       
+
     ELSE
        IF (verb_level.GT.0.AND.par_rank.EQ.0) &
-            WRITE (*,'("Using user_Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth 
-       
-    END IF ! IF( use_default ) 
-    
-    scl_global(1:n_var) = scl  !copies to global scl array (module PDE) that can be used from other subrouthines 
+            WRITE (*,'("Using user_Scales() routine, Scale_Meth = ", i3 )' ) Scale_Meth
+
+    END IF ! IF( use_default )
+
+    scl_global(1:n_var) = scl  !copies to global scl array (module PDE) that can be used from other subrouthines
 
 
   END SUBROUTINE scales
@@ -140,7 +141,7 @@ CONTAINS
     USE pde
     USE user_case
     USE parallel
-    USE curvilinear_mesh 
+    USE curvilinear_mesh
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -148,7 +149,7 @@ CONTAINS
 
     INTEGER                    :: i
     REAL (pr)                  :: floor
-    REAL (pr), DIMENSION (1:nwlt,1:dim) :: v  ! velocity components for transformation 
+    REAL (pr), DIMENSION (1:nwlt,1:dim) :: v  ! velocity components for transformation
     REAL (pr), DIMENSION (dim) :: cfl_all
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     LOGICAL :: use_default = .TRUE.
@@ -161,7 +162,7 @@ CONTAINS
 
        CALL get_all_local_h (h_arr)
        DO i = 1, nwlt
-          v(i,1:dim) = u_loc(i,1:dim)+Umn(1:dim) 
+          v(i,1:dim) = u_loc(i,1:dim)+Umn(1:dim)
        END DO
        v(:,1:dim) = transform_vector_to_comp( v(:,1:dim) )
 
@@ -177,7 +178,7 @@ CONTAINS
   END SUBROUTINE cal_cfl
 
 
-  ! 
+  !
   ! Check exact solution at this time step if there is an exact solution for this case
   !
   SUBROUTINE Check_Exact_Soln(u_loc,  u_ex_loc,  t_local, scl, l_n_var_exact_soln, VERB )
@@ -203,21 +204,21 @@ CONTAINS
     INTEGER :: i_exact, ie, i
     LOGICAL, INTENT(IN), OPTIONAL :: VERB        ! controls screen output
     LOGICAL :: verb_                             !
-    
+
     verb_ = .FALSE.                      ! all output at
     IF (PRESENT(VERB)) verb_ = VERB      ! processor 0 only
-    
-    IF( n_var_exact > 0 ) THEN 
-       
+
+    IF( n_var_exact > 0 ) THEN
+
        ! Call the case specific exact solution routine
        call user_exact_soln(u_ex_loc, nwlt, t_local, l_n_var_exact_soln )
-       
+
        ! Log error results on zero processor only
        IF (par_rank.EQ.0) THEN
           CALL open_file(TRIM(res_path)//TRIM(file_gen)//'err.exact.soln', it, 13, .TRUE., .TRUE.)
           CALL open_file(TRIM(res_path)//TRIM(file_gen)//'err.exact.soln_HighPrec', it, 14, .TRUE., .TRUE.)
        END IF
-       
+
        IF( start.AND.par_rank.EQ.0 ) THEN
           WRITE(13,'("% time iteration ")',ADVANCE='NO')
           WRITE(14,'("% time iteration ")',ADVANCE='NO') !HighPrec
@@ -232,28 +233,28 @@ CONTAINS
           WRITE(13,'(" ")') !finish line
           WRITE(14,'(" ")') !finish line !HighPrec
        END IF
-       
-       
+
+
        IF (par_rank.EQ.0) THEN
           WRITE(13,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it
           WRITE(14,'(E12.5,1x,I10,1x,3(E12.5,1x) )',ADVANCE='NO') t,it !HighPrec
-          
+
           ! Print out the results of comparing to the exact solution
           IF (verb_) THEN
              PRINT *,'== Compare Result to User Provided Exact Solution =='
              PRINT *,'===================================================='
           END IF
        END IF
-       
-       
-       
-       
-       
+
+
+
+
+
        i_exact = 0
        DO ie = 1,n_var
           i_exact = i_exact + 1
           IF( l_n_var_exact_soln(ie)  ) THEN
-             
+
              IF(imask_obstacle) THEN
                 Linferr = MAXVAL (ABS ((1.0_pr-penal)*(u_loc(1:nwlt,n_var_index(ie)) - u_ex_loc(1:nwlt,i_exact))))
                 L2err = DOT_PRODUCT ( &
@@ -271,8 +272,8 @@ CONTAINS
              CALL parallel_global_sum (REAL=L2err)
 #endif
              L2err = SQRT( L2err )/sumdA_global
-             
-             
+
+
              IF (par_rank.EQ.0) THEN
                 IF (verb_) THEN
                    WRITE (*, '("ie=",i2," L2 error   = ",'//Err_FMT//'," scl = ",'//Err_FMT//')') &
@@ -284,26 +285,26 @@ CONTAINS
              END IF
           END IF
        END DO
-       
-       
-       
-       
+
+
+
+
        i_exact = 0
        DO ie = 1,n_var
           i_exact = i_exact + 1
           IF( l_n_var_exact_soln(ie)  ) THEN
-             
+
              ! now find relative error
              IF(imask_obstacle) THEN
-                L2error_scale = SUM((1-penal)*u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error 
+                L2error_scale = SUM((1-penal)*u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error
                 Linferror_scale = MAXVAL( (1-penal)*ABS(u_ex_loc(:,n_var_index(ie)))) !--Linf error
-                
+
                 relL2err = SUM( (1-penal)*(u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact))**2.0_pr*dA )
                 relLinferr = MAXVAL( (1-penal)*ABS( u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact)))
              ELSE
-                L2error_scale = SUM(u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error 
+                L2error_scale = SUM(u_ex_loc(:,n_var_index(ie))**2.0_pr*dA) !--L2 error
                 Linferror_scale = MAXVAL( ABS(u_ex_loc(:,n_var_index(ie)))) !--Linf error
-                
+
                 relL2err = SUM( (u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact))**2.0_pr*dA )
                 relLinferr = MAXVAL( ABS( u_loc(:,n_var_index(ie))-u_ex_loc(:,i_exact)))
              END IF
@@ -313,40 +314,40 @@ CONTAINS
              CALL parallel_global_sum (REALMAXVAL=Linferror_scale)
              CALL parallel_global_sum (REALMAXVAL=relLinferr)
 #endif
-             
+
              IF( L2error_scale == 0.0_pr ) L2error_scale = 1.0_pr
              IF( Linferror_scale == 0.0_pr ) Linferror_scale = 1.0_pr
-             
+
              relL2err = SQRT(relL2err/L2error_scale)
              relLinferr = relLinferr/Linferror_scale
-             
+
              IF (verb_.AND.par_rank.EQ.0) THEN
                 WRITE (6, '("ie=",i2," Rel. L2  error   = ", '//Err_FMT//'," scl = ",'//Err_FMT//')') &
                      n_var_index(ie), relL2err, scl(ie)
-                
+
                 WRITE (6, '(6x,"Rel. Linf error  = ", '//Err_FMT//'/)') relLinferr
              END IF
-             
-             
+
+
           END IF
        END DO
-       
-       
+
+
        IF (par_rank.EQ.0) THEN
           IF (verb_) THEN
              WRITE(13,'(" ")') !finish line
              WRITE(14,'(" ")') !finish line !HighPrec
              PRINT *,'===================================================='
           END IF
-          
+
           CLOSE (13) !close log file
           CLOSE (14) !close log file !HighPrec
        END IF
-       
+
        start = .FALSE.
-       
+
     END IF
-    
+
   END SUBROUTINE Check_Exact_Soln
 
   !
@@ -369,7 +370,7 @@ CONTAINS
     INTEGER coord(1:dim), i, nloc
     INTEGER, DIMENSION(1:nwlt) :: i_arr
     INTEGER, DIMENSION(1:nwlt,1:dim) :: indx_loc
-    INTEGER, DIMENSION(1:nwlt) :: deriv_lev_loc 
+    INTEGER, DIMENSION(1:nwlt) :: deriv_lev_loc
 
     PRINT *,'Debugging, Place point =1 in wlt space'
     PRINT *,'coordinates relative to j_lev = ', j_lev

@@ -603,7 +603,7 @@ END SUBROUTINE user_initial_conditions
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u ,j_mn_, startup_flag)
     USE parallel
     USE penalization
     USE variable_mapping
@@ -611,7 +611,7 @@ END SUBROUTINE user_initial_conditions
     USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_ 
     INTEGER , INTENT (IN) :: startup_flag
 
     REAL (pr), DIMENSION (1:nwlt, dim)           :: v
