@@ -35,12 +35,12 @@ FC	=	$(BINDIR)pgf90
 FC77    =       $(BINDIR)pgf77
 CC	=	$(BINDIR)pgc++
 LINK	=	$(FC)
-LINKLIB =	/usr/lib/x86_64-linux-gnu/libstdc++.so.6  #-L /usr/lib/x86_64-linux-gnu  #-L/opt/pgi/linux86-64/17.4/lib -lC -lstd
+LINKLIB =	/usr/lib/x86_64-linux-gnu/libstdc++.so.6  -lboost_serialization  #-L/opt/pgi/linux86-64/17.4/lib -lC -lstd
 
 
-FFLAGS   =      -g -O0 -Mpreprocess -DPTR_INTEGER8 #-w95  -extend_source  -cm -tpp7 -xW -Vaxlib -cpp -check noarg_temp_created #-CB 
+FFLAGS   =      -g -O0 -Mpreprocess -DPTR_INTEGER8 
 F77FLAGS =	-g -O0 -Mpreprocess #-w95 -w90  -cm -tpp7 -xW -cpp -check noarg_temp_created
-CCFLAG   =	-g -O0 -Mpreprocess -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE #-DEBUG_SAFE
+CCFLAG   =	-g -O0 -Mpreprocess -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -std=c++11 # -DEBUG_SAFE
 
 
 # compiler flag to force real size  8 bytes (required for F77 fft files)

@@ -147,7 +147,7 @@ CONTAINS
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform if required
-  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, verb_level, pre_init_DB_only, NUM_VARS )
+  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, verb_level, pre_init_DB_only )
     USE precision
     USE share_consts
     USE pde
@@ -164,7 +164,6 @@ CONTAINS
     LOGICAL, INTENT(INOUT) :: SAVE_TREE
     INTEGER, INTENT(IN), OPTIONAL :: verb_level
     LOGICAL, INTENT(IN), OPTIONAL :: pre_init_DB_only
-    INTEGER, INTENT(IN), OPTIONAL :: NUM_VARS
     INTEGER   :: i, j, k, do_verb_level, n_var_local
     LOGICAL :: new_grid, do_pre_init_DB
     INTEGER :: j_lev_old, j_filt
@@ -181,12 +180,11 @@ CONTAINS
     
     do_verb_level = 0             ! no output
     do_pre_init_DB = .TRUE.       ! return after pre_init_DB() call
-    n_var_local = 0               ! no variables, error
 
     IF (PRESENT(verb_level))        do_verb_level  = verb_level
     IF (PRESENT (pre_init_DB_only)) do_pre_init_DB = pre_init_DB_only
-    IF (PRESENT(NUM_VARS))          n_var_local = NUM_VARS
     
+
     
     
     ! set pre-init parameters
@@ -249,7 +247,8 @@ CONTAINS
     END IF
     
     
-
+    ! get n_var from variable_mapping module
+    n_var_local = get_n_var()    
 
     IF (n_var_local.EQ.0) THEN
        CALL error ('Something is wrong.','In aux_0 (in code_aux.f90) n_var=0.', &
@@ -261,13 +260,13 @@ CONTAINS
     !  CALL map_veloc_timesteps
     IF(.NOT.ALLOCATED(n_var_adapt_loc) )       ALLOCATE (n_var_adapt_loc(1:n_var_local,0:1))
     IF(.NOT.ALLOCATED(n_var_interpolate_loc) ) ALLOCATE (n_var_interpolate_loc(1:n_var_local,0:1))
-    IF(.NOT.ALLOCATED(n_var_index) )       ALLOCATE (n_var_index(1:n_var_local))
+    IF(.NOT.ALLOCATED(n_var_index))            ALLOCATE (n_var_index(1:n_var_local))
     n_var_adapt_loc(:,0) = .TRUE.
     n_var_interpolate_loc(:,0) = .TRUE.
     DO i=1,n_var_local        
-        CALL set_adapt( i, (/.TRUE.,.FALSE./) )
-        CALL set_interpolate( i, (/.TRUE.,.FALSE./) )
-        n_var_index(i) = i        
+       CALL set_adapt( i, (/.TRUE.,.FALSE./) )
+       CALL set_interpolate( i, (/.TRUE.,.FALSE./) )
+       n_var_index(i) = i        
     END DO
 
 

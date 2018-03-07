@@ -39,6 +39,8 @@ FFLAGS += -DVIS_IO3D
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
 %.cc.o : $(TOP)C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
+%.db.o : $(TOP)C++/db_tree/%.cxx
+	$(CC) $(CCFLAG) -c $< -o $@
 
 # Define list of all object files to be made
 # fft_util.o

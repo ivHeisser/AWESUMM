@@ -82,12 +82,13 @@ endif
 %.cc.o : C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 
+
 # Database related flags to be passed to the makefiles in subdirectories
 #  db_tree is the default one for visualization and other postprocessing
 #  which will initialize db_tree regardless of the main database used.
 # Defining MP, e.g. as MP=1, will set multiple processor mode.
 DBEXTRAFLAG =
-CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
+CC_OBJ = tree.db.o interface.db.o amr.db.o
 NMP_OBJ =
 NMP_OUT =
 MULTIPROC = 0
@@ -98,7 +99,9 @@ MULTIPROC = 0
 
 # Mixed DB (Fortran, fixed sizes, line extractions)
 ifeq ($(DB),db_mix)
-CC_OBJ =tree.cc.o interface.cc.o amr.cc.o
+%.db.o : C++/db_tree/%.cxx
+	$(CC) $(CCFLAG) -c $< -o $@
+CC_OBJ =tree.db.o interface.db.o amr.db.o
 DATA_STRUCT_SPECIFIC_WLT = db_mix.o wavelet_3d_mix.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_mix_vars.o wavelet_3d_mix_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
@@ -121,7 +124,9 @@ theDB:
 else
 # Tree DB (C++ quad tree with fixed size nodes)
 ifeq ($(DB),db_tree1)
-CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
+%.db.o : C++/db_tree/%.cxx
+	$(CC) $(CCFLAG) -c $< -o $@
+CC_OBJ = global_variables.db.o memory_management.db.o node.db.o type_level.db.o tree.db.o forest.db.o interface.db.o amr.db.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
@@ -131,9 +136,27 @@ theDB:
 else
 # Tree DB (C++ variable size nodes)
 ifeq ($(DB),db_tree)
-CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
+%.db.o : C++/db_tree/%.cxx
+	$(CC) $(CCFLAG) -c $< -o $@
+CC_OBJ = global_variables.db.o memory_management.db.o node.db.o type_level.db.o tree.db.o forest.db.o interface.db.o amr.db.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
+DBEXTRAFLAG = -DTREE_VERSION=0
+DATA_STRUCT_SPECIFIC_VT = variable_thresholding.o
+ifdef MP
+MULTIPROC=1
+endif
+theDB:
+
+else
+# 3D Octree by Simon Perreault
+ifeq ($(DB),db_octree)
+%.db.o : C++/db_octree/%.cxx
+	$(CC) $(CCFLAG) -c $< -o $@
+CC_OBJ = global_variables.db.o memory_management.db.o node.db.o type_level.db.o tree.db.o forest.db.o interface.db.o
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
+DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
+DBEXTRAFLAG = -DTREE_VERSION=0
 DATA_STRUCT_SPECIFIC_VT = variable_thresholding.o
 ifdef MP
 MULTIPROC=1
@@ -175,6 +198,7 @@ theDB:
 else
 theDB:
 	$(error 'DB is not correctly defined. DB types: db_mix, db_tree, db_lines, db_wrk, etc ...')
+endif
 endif
 endif
 endif
@@ -484,3 +508,5 @@ tar:
 dos2unix:
 	find .   \( -name '*.f90' -o -name '*.f'  \)  -exec  echo {} \; -exec dos2unix --dos2unix {} \;
 
+make:
+	@vi makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)

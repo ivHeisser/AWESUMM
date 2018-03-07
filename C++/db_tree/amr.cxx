@@ -1955,9 +1955,9 @@ void AMR::set_points_plot3d (const int action_flag, float*xyz, float*var, Node**
   //
   // size = 0 by AMR constructor (for the first call only)
   //
-  Node *tmp;
-  int coord [DIM_MAX];
-  int delta [DIM_MAX];
+  //Node *tmp;
+  //int coord [DIM_MAX];
+  //int delta [DIM_MAX];
   
   int depth = g->J_MAX - g->J_TREE + 1;
   vector <Node*> path_node (depth, (Node*) 0);
@@ -2073,9 +2073,9 @@ void AMR::set_points (FILE *file, const bool binary, const int val_index) {
   // size = 0 by AMR constructor (for the first call only)
   //
   // --------------- tree search for all the nodes -----------------------
-  Node *tmp;
-  int coord [DIM_MAX];
-  int delta [DIM_MAX];
+  //Node *tmp;
+  //int coord [DIM_MAX];
+  //int delta [DIM_MAX];
   
   int depth = g->J_MAX - g->J_TREE + 1;
   vector <Node*> path_node (depth, (Node*) 0);
@@ -2156,9 +2156,9 @@ void AMR::set_points_ensght (FILE *file, const bool binary, const int val_index,
   // size = 0 by AMR constructor (for the first call only)
   //
   // --------------- tree search for all the nodes -----------------------
-  Node *tmp;
-  int coord [DIM_MAX];
-  int delta [DIM_MAX];
+  //Node *tmp;
+  //int coord [DIM_MAX];
+  //int delta [DIM_MAX];
   
   int depth = g->J_MAX - g->J_TREE + 1;
   vector <Node*> path_node (depth, (Node*) 0);
@@ -2395,9 +2395,9 @@ void AMR::fill_record_vector () {
   if (size > 0) {
     rec.reserve (size);
     // --------------- tree search for all the nodes -----------------------
-    Node *tmp;
-    int *coord = new int [g->DIM_NUM];
-    int *delta = new int [g->DIM_NUM];
+    //Node *tmp;
+    //int *coord = new int [g->DIM_NUM];
+    //int *delta = new int [g->DIM_NUM];
     
     int depth = g->J_MAX - g->J_TREE + 1;
     vector <Node*> path_node (depth, (Node*) 0);
@@ -2454,8 +2454,8 @@ void AMR::fill_record_vector () {
 	path_cindex [i] = 0;
       }
     }
-    delete [] coord;
-    delete [] delta;
+    //delete [] coord;
+    //delete [] delta;
 
     if ( size != rec.size() ) {
       fprintf (stderr,

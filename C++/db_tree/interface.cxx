@@ -18,13 +18,15 @@
 // #endif
 
 #include "tree.h"
-#include "interface.h"
+#include "../interface.h"
 #include "amr.h"
 
 #ifdef xgraphics  
 #include "xx.h"
 Xgraphics * XG;
 #endif
+
+namespace wlt_db {
 
 // ---------------------------- global variables
 Global_variables *g;
@@ -711,7 +713,7 @@ void DB_SET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 				 const int*const i_low, const int*const i_high,
 				 const Value*const f_in)
 {
-  Node* node = (Node*) *p_in;
+  //Node* node = (Node*) *p_in;
   for (int i=*i_low-1; i<*i_high; i++) {
     ((Node*) *p_in)->set_element_of_value_vector(i,*(f_in + i - *i_low + 1));
     //printf ("%e ",*(f_in + i - *i_low + 1));
@@ -1037,7 +1039,7 @@ void DB_DECLARE_GLOBALS (const int* m, const int* p,
 			 const int* p_size, const int* p_rank, const int*const procs)
 {
   g = new Global_variables (m, p, *j_tree, *j_max, *f_num, *if_num, *dim, *p_size, *p_rank);
-  ::m = new Memory_management( *dim, *f_num, *if_num,   // system_MM
+  wlt_db::m = new Memory_management( *dim, *f_num, *if_num,   // system_MM
 			       *j_tree, *j_max );       // childclustering_MM
   
   
@@ -1063,7 +1065,7 @@ void DB_DECLARE_GLOBALS (const int* m, const int* p,
   for (int i=0; i<*dim; i++)                       // at the level of
     x[i] = m[i] << (*j_tree-1);                    // the tree roots
 
-  f = new Forest(x,g,::m,procs);
+  f = new Forest(x,g,wlt_db::m,procs);
   delete [] x;
   
   amr = new AMR (f,g);
@@ -1087,3 +1089,9 @@ extern "C" void BD_RESHUFFLE_1 ()
 {
   f->reshuffle();
 }
+
+
+
+
+} // namespace wlt_db
+

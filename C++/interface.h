@@ -1,5 +1,5 @@
 /*----------------------------------------------------------------*/
-/*     Tree Structured Database                                   */
+/*     General interface for the database.                        */
 /*                                                                */
 /*     Developed by Alexei Vezolainen                             */
 /*                                                                */
@@ -13,13 +13,8 @@
 // uppend underscore or set lowercase if necessary
 #include "lowercase.h"
 
-#include "tree.h"
+namespace wlt_db {
 
-/* #if TREE_VERSION == 1 */
-/* #include "tree1.h" */
-/* #else */
-/* #include "tree.h" */
-/* #endif */
 
 extern "C" 
 {
@@ -333,5 +328,9 @@ extern "C"
   
 
 
-}
+} // extern "C"
+
+} // namespace wlt_db
+
+
 #endif /* DATABASE_INTERFACE_H */

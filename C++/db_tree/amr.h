@@ -62,6 +62,10 @@
 /* ----------------------------------------------------------------------------- */
 
 
+using wlt_db::Node;
+using wlt_db::Forest;
+
+
 class Box {                      // 2-3D VTK cell
  public:
   Node* p[8];

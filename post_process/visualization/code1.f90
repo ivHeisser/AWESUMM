@@ -144,14 +144,17 @@ PROGRAM res2vis
      ! read common data from v5 .com file or v4 .res file
      
      CALL read_solution( scl, IC_filename, READ_ALL_VARS=.TRUE., READ_COMMONFILE=.TRUE., VERBLEVEL=verb_read, &
-          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE., NUM_VARS=n_var_res)
+          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
      
-     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, pre_init_DB_only=.TRUE., NUM_VARS=n_var_res)
+     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, pre_init_DB_only=.TRUE. )
      
      CALL read_solution( scl, IC_filename, READ_ALL_VARS=.TRUE., READ_COMMONFILE=.FALSE., VERBLEVEL=verb_read, &
-          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE., NUM_VARS=n_var_res)
+          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
      
+     ! get the number of variables from the module variable_mapping
+     n_var_res = get_n_var()
      
+
      
      ! add domain number and level
      ! as additional integer variables
@@ -219,7 +222,7 @@ PROGRAM res2vis
      !   c_wlt_trns_mask() will perform inverse transform;
      !   DB_finalize() will clean the initialized database if SAVE_TREE is false;
      !   tree to be saved for DB=db_tree and non-periodic case
-     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, pre_init_DB_only=.FALSE., NUM_VARS=n_var_res )
+     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, pre_init_DB_only=.FALSE. )
      
      u_variable_names_tmp(1:n_var_res) = u_variable_names(1:n_var_res)
      
