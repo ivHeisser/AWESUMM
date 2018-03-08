@@ -105,8 +105,8 @@ MODULE user_case
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param 
 
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: h_phys ! grid spacing in the physical domain
   INTEGER :: h_phys_opt ! options flag for h_phys calculation
-
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field
@@ -331,7 +331,6 @@ CONTAINS
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
 
     REAL (pr), DIMENSION(nlocal) :: distance
-    REAL (pr), DIMENSION(nlocal) :: h_phys_max
     REAL (pr) :: delta_min
 
     REAL (pr) :: tmp1, tmp2 
@@ -368,9 +367,8 @@ CONTAINS
   !END IF
   CALL nearest_wall_dist(nlocal, distance)
 
+  CALL get_local_h_phys (nlocal)
   CALL determine_deltamin(nlocal, delta_min)
-
-  CALL determine_h_phys_max(nlocal, h_phys_max)
 
   IF (par_rank .EQ. 0) print *, 'delta_min = ', delta_min
 
@@ -1727,38 +1725,50 @@ END SUBROUTINE user_initial_conditions
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
-    REAL (pr), DIMENSION(1:nwlt,1:dim)       :: h_phys
     INTEGER (pr) :: i
 
     CALL compressible_pre_process() 
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
-    IF ( sgsmodel > sgsmodel_max ) THEN 
+    IF (sgsmodel == compressible_SA ) THEN
+ 
+      CALL nearest_wall_dist(nwlt, distance_t)
+      IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
+      ALLOCATE( distw_t(1:nwlt) )
+      distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+
+      CALL get_local_h_phys (nwlt)
+
       IF (user_DDES) THEN
-        CALL nearest_wall_dist(nwlt, distance_t)
-        CALL get_local_h_phys (nwlt, h_phys)
         CALL determine_h_phys_max(nwlt, h_phys_max)
+        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
+        ALLOCATE( h_max(1:nwlt) )
+        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+
         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
-        DO i = 1, nwlt
-          IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd) = 1.0_pr !force fd = 1 for small fd at y = 0 due to discontinuity of gradU
-        END DO
+        !DO i = 1, nwlt
+        !  IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd) = 1.0_pr !force fd = 1 for small fd at y = 0 due to discontinuity of gradU
+        !END DO
         !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
       ELSE IF (user_IDDES) THEN
-        CALL nearest_wall_dist(nwlt, distance_t)
-        CALL get_local_h_phys (nwlt, h_phys)
         CALL determine_h_phys_max(nwlt, h_phys_max)
+        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
+        ALLOCATE( h_max(1:nwlt) )
+        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+
         CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
-        DO i = 1, nwlt
-          IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd_tilde) = 0.0_pr !force fd_tilde= 0 for small fdt at y = 0 due to discontinuity of gradU
-        END DO
+        !DO i = 1, nwlt
+        !  IF (distance_t(i) .GT. 0.999_pr ) u(i,n_var_fd_tilde) = 0.0_pr !force fd_tilde= 0 for small fdt at y = 0 due to discontinuity of gradU
+        !END DO
 
         CALL IDDES_length_scale(nwlt, u(:,n_var_distw), distance_t, h_phys, h_phys_max, 2, psi, u(:,n_var_fd_tilde), u(:,n_var_fe))
       ELSE
-        CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
-      END IF
-    END IF
+        !CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
+        u(:,n_var_distw) = distance_t
+      END IF 
+    END IF !sgsmodel 
 
 
   END SUBROUTINE user_pre_process
@@ -2037,7 +2047,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: inwlt(1)
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
 
-    REAL (pr) :: da_line, h_phys
+    REAL (pr) :: da_line, tmp
 
     result_out = 0.0_pr
 
@@ -2076,12 +2086,12 @@ END SUBROUTINE user_initial_conditions
           ! Calculate discrete area
           da_line = h(j_line_loc,dir_lines(i_line))
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-            h_phys = 0.0_pr
+            tmp = 0.0_pr
             DO idim = 1,dim 
-              !h_phys = h_phys + curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))* curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))
-              h_phys = h_phys + du(idim,inwlt(1),dir_lines(i_line)) * du(idim,inwlt(1),dir_lines(i_line)) 
+              !tmp = tmp + curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))* curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))
+              tmp = tmp + du(idim,inwlt(1),dir_lines(i_line)) * du(idim,inwlt(1),dir_lines(i_line)) 
             END DO
-            da_line = SQRT(h_phys) * h(j_line_loc,dir_lines(i_line)) 
+            da_line = SQRT(tmp) * h(j_line_loc,dir_lines(i_line)) 
 !print *, 'ERIC: area',h(j_line_loc,dir_lines(i_line)), da_line 
           END IF
 
@@ -2098,7 +2108,7 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE integrate_additional_line
 
-  SUBROUTINE get_local_h_phys(nlocal, h_phys)
+  SUBROUTINE get_local_h_phys(nlocal)
     USE curvilinear
     IMPLICIT NONE
 
@@ -2110,16 +2120,12 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION (dim)   :: ixyz, ixyz_l, ixyz_r
     REAL (pr), DIMENSION (dim)   :: xx_phys, xx_phys_l, xx_phys_r
     REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys, h_phys
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
     REAL (pr) :: R1, R2, length
 
-    ! Set up to normalize against 
-    R1 = MINVAL( x(:,2) )
-    R2 = MAXVAL( x(:,2) )
-    CALL parallel_global_sum(REALMINVAL=R1)
-    CALL parallel_global_sum(REALMAXVAL=R2)
-    length = R2 - R1
+    IF( ALLOCATED(h_phys) )       DEALLOCATE( h_phys )
+    ALLOCATE( h_phys(1:nlocal,1:dim) )
 
     CALL get_all_local_h (h_arr)
 
@@ -2130,6 +2136,14 @@ END SUBROUTINE user_initial_conditions
       h_phys (:, i) = h_arr(i, :) / SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) 
       END DO
     ELSE IF (h_phys_opt .EQ. 1) THEN
+
+      ! Set up to normalize against 
+      R1 = MINVAL( x(:,2) )
+      R2 = MAXVAL( x(:,2) )
+      CALL parallel_global_sum(REALMINVAL=R1)
+      CALL parallel_global_sum(REALMAXVAL=R2)
+      length = R2 - R1
+
       i_p(0) = 1
       DO i=1,dim
          i_p(i) = i_p(i-1)*(1+nxyz(i))
@@ -2214,7 +2228,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
     REAL (pr), DIMENSION(nlocal,dim) :: v
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys 
     REAL (pr), DIMENSION(nlocal) :: cf, y_plus
 
     REAL (pr) :: y_plus_mx, y_plus_sum, delta_min, tmp1, tmp2
@@ -2243,9 +2256,6 @@ END SUBROUTINE user_initial_conditions
           ij2k(j,i) = k                                                                
        END DO
     END DO  
-
-    !CALL determine_deltamin(nlocal, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
-    CALL get_local_h_phys(nlocal, h_phys)
 
     normal_dir = 0.0_pr
     tang_dir = 0.0_pr
@@ -2375,9 +2385,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr)            :: h_phys_max_max, h_phys_max_min
     
     REAL (pr), DIMENSION(1:nlocal)       :: h_phys_max
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
 
-    CALL get_local_h_phys (nlocal, h_phys)
     h_phys_max(:) = MAXVAL(h_phys(:,1:dim), DIM=2)
 
     !h_phys_max_max = MAXVAL( h_phys_max(:) )
@@ -2397,11 +2405,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr)            :: deltamin
     REAL (pr), DIMENSION(nlocal) :: deltamin_local
     
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
 
     !CALL get_all_local_h (h_arr)
-    CALL get_local_h_phys (nlocal, h_phys)
     deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
 
     !IF( COUNT(u_g_mdl_gridfilt_mask==1.0_pr) == nwlt ) THEN
