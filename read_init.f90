@@ -26,6 +26,7 @@ CONTAINS
     USE debug_vars            ! verb_level
     USE sizes
     USE read_netcdf_mod
+    USE share_consts
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ieq,file_fmt, j_init

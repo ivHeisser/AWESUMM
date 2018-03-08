@@ -11,7 +11,7 @@ MODULE hyperbolic_solver
   USE io_3d_vars
   USE share_consts
   USE pde
-    USE variable_mapping 
+  USE variable_mapping 
   USE sizes
   USE share_kry
   USE vector_util_mod
@@ -457,7 +457,7 @@ CONTAINS
              visc = 0.0_pr
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
              v(:,1:dim) = transform_vector_to_comp( u(:,n_var_mom_hyper(1:dim)) )         ! Find contravarient momentum vector
-             !visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
+             visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
                 !visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) )
                 visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  

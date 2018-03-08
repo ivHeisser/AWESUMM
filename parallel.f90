@@ -1723,7 +1723,8 @@ CONTAINS
           ! the correspondent current processor's tree coordinates
           i = 1+SUM( t_coord(1:dim)/2**(IC_j_tree_root-j_tree_root) *i_pt(0:dim-1) )
 
-          !!PRINT*, 'par_proc_tree', par_proc_tree(i)
+          !PRINT*, 'i is: ', i
+          !PRINT*, 'IC_number_of_trees', IC_number_of_trees
 
 	  IF (par_rank .EQ. par_proc_tree(i)) THEN
              fntr(IC_par_proc_tree(IC_i)+1) = .TRUE.

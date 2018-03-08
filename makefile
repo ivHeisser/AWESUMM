@@ -258,7 +258,7 @@ OBJ     =  ${SHARED_OBJ} \
 		$(DOMAIN_DECOMPOSITION) parallel.o error_handling.o variable_mapping.o additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o curvilinear_mesh.o distance.o \
-		freundBC.o equations_compressible.o equations_compressible_utils.o \
+		freundBC.o equations_compressible.o equations_compressible_utils.o compressible_mean_vars.o \
 		sgs_util.o sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		lagrangian.o nonlinear_solver.o\
 		$(DATA_STRUCT_SPECIFIC_VT) \
@@ -290,7 +290,7 @@ else
    LINKFLAGS:=${CCFLAG}
 endif
 
-all: wlt_3d vis #$(NMP_OUT) #inter convert spectrum spectrum_adaptive int
+all: wlt_3d vis $(NMP_OUT) #inter convert spectrum spectrum_adaptive int
 wlt_3d: wlt_3d_  #$(NMP_OUT)
 
 wlt_3d_ : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ) $(WLT3D_OBJ) $(LAPACK_OBJ)
