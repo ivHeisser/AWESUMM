@@ -126,6 +126,9 @@ MODULE user_case
   REAL (pr) :: Tlow, Thigh
   LOGICAL :: use_anisothermal_ic
 
+  LOGICAL :: tvTBC !time varying inflow
+  REAL(pr) :: tvTBC_ts !time varying inflow time scale
+
 CONTAINS
 
   SUBROUTINE newton_iteration(x, y, f, df)
@@ -418,17 +421,23 @@ CONTAINS
      END IF
      END IF
 
-     !Use incompressible and anisothermal restart, i.e. constant density and linear distribution of the temperature across the channel
+     !Use incompressible and anisothermal restart, i.e. linear distribution of the temperature across the channel
      IF ( use_anisothermal_ic ) THEN
 
        R1 = x_phys_limits(1,2)
        R2 = x_phys_limits(2,2)
 
+       IF (tvTBC .AND. t .LE. tvTBC_ts) THEN
+         tmp1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvTBC_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*(Thigh - Tlow) + Tlow
+       ELSE 
+         tmp1 = Thigh
+       END IF
+
        !Set Density
-       u(:,n_den)              = 1.0_pr
+       u(:,n_den)              = 1.0_pr/((x_phys(:, 2) - R1) / (R2 - R1) * (tmp1 - Tlow) + Tlow)/R_in(Nspec)
 
        !Set Energy for constant temperature
-       u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * ((x_phys(:, 2) - R1) / (R2 - R1) * (Thigh - Tlow) + Tlow)
+       u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * ((x_phys(:, 2) - R1) / (R2 - R1) * (tmp1 - Tlow) + Tlow)
      END IF
 
   ELSE IF (IC_restart_mode .EQ. 0) THEN
@@ -733,6 +742,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+    REAL (pr) :: tmp
 
     !shift markers for BC implementation
     denshift  = nlocal*(n_den-1)
@@ -775,7 +785,12 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(face(2) == 1) THEN ! upper walls
                       IF(ie == n_eng) THEN
                          ! For multi species implementation, will need to average for cv
-                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * Thigh     !Dirichlet conditions - Isothermal, no slip
+                         IF (tvTBC .AND. t .LE. tvTBC_ts) THEN
+                           tmp = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvTBC_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*(Thigh - Tlow) + Tlow
+                         ELSE 
+                           tmp = Thigh
+                         END IF
+                         Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * tmp     !Dirichlet conditions - Isothermal, no slip
                       END IF
                    END IF
                 END IF
@@ -1198,8 +1213,16 @@ END SUBROUTINE user_initial_conditions
     call input_real ('Tlow',Tlow,'stop',' Tlow: low wall Temperature')
     call input_real ('Thigh',Thigh,'stop',' Thight: high wall Temperature')
 
+    tvTBC = .FALSE.
+    call input_logical ('tvTBC',tvTBC,'default', 'tvTBC: T to use time varying top wall temp BC' )
+
+    IF (tvTBC) THEN
+    tvTBC_ts = 4.0_pr*pi
+    call input_real ('tvTBC_ts',tvTBC_ts,'default', 'tvTBC_ts: time varying top wall temp BC' )
+    END IF
+
     use_anisothermal_ic = .FALSE.
-    call input_logical ('use_anisothermal_ic',use_anisothermal_ic,'default', 'use_anisothermal_ic: use constant density and linear distribution of the temperature across the channel for restart') 
+    call input_logical ('use_anisothermal_ic',use_anisothermal_ic,'default', 'use_anisothermal_ic: use linear distribution of the temperature across the channel for restart') 
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -1321,7 +1344,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
     INTEGER :: j_wall    !minimum j_level at the wall
 
-    REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2
+    REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2, tmp1_old, tmp2_old
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
@@ -1466,8 +1489,13 @@ END SUBROUTINE user_initial_conditions
        !ELSE
        !  Re_tau        = - SQRT(rho_wav * (tau_wall(2)-tau_wall(1))/2.0_pr * Re)
        !END IF
+       IF (tvTBC .AND. t .LE. tvTBC_ts) THEN
+         tmp1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvTBC_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*(Thigh - Tlow) + Tlow
+       ELSE
+         tmp1 = Thigh
+       END IF
        props(1) = (1.0_pr+sutherland_const)/(Tlow+sutherland_const)*(Tlow)**(1.5_pr)
-       props(2) = (1.0_pr+sutherland_const)/(Thigh+sutherland_const)*(Thigh)**(1.5_pr)
+       props(2) = (1.0_pr+sutherland_const)/(tmp1+sutherland_const)*(tmp1)**(1.5_pr)
        Re_tau_wav(1:2) = SQRT( rho_wav(1:2) * ABS(tau_wall(1:2)) * Re / props(1:2) )
        Re_tau   = (Re_tau_wav(1) + Re_tau_wav(2))/2.0_pr
        u_tau(1:2) = Re_tau_wav(1:2)*props(1:2)/Re/rho_wav(1:2)
@@ -1483,7 +1511,7 @@ END SUBROUTINE user_initial_conditions
        !wall
        Re_tau_hist(MOD(it,200)+1)     = Re_tau
        !bulk
-       Re_bulk                        = rho_m*vel_bulk/mu_bulk*Re
+       Re_bulk                        = rho_m*vel_bulk/mu_bulk
        Re_bulk_hist(MOD(it,200)+1)    = Re_bulk
        !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
        !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
@@ -1528,10 +1556,20 @@ END SUBROUTINE user_initial_conditions
 
        END IF
 
-         tmp1 = MINVAL(u(:,n_den))
-         tmp2 = MAXVAL(u(:,n_den))
+         tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
+         tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
          CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( u(:,n_den), DIM=1)
+           PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( u(:,n_den), DIM=1)
+           PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+         END IF
 
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'

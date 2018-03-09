@@ -1289,7 +1289,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
     INTEGER :: j_wall    !minimum j_level at the wall
 
-    REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2
+    REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2, tmp1_old, tmp2_old
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
@@ -1480,10 +1480,20 @@ END SUBROUTINE user_initial_conditions
 
        END IF
 
-         tmp1 = MINVAL(u(:,n_den))
-         tmp2 = MAXVAL(u(:,n_den))
+         tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
+         tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
          CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( u(:,n_den), DIM=1)
+           PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( u(:,n_den), DIM=1)
+           PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+         END IF
 
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
