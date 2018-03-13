@@ -63,13 +63,14 @@ CONTAINS
   ! We also set the variable names that are used when the result files are written.
   !
 
-  FUNCTION user_mapping (nlocal, t_local)
+  FUNCTION user_mapping ( xlocal, nlocal, t_local)
     USE curvilinear
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal, DIM) :: user_mapping
-    user_mapping(:, 1:dim)=x(:, 1:dim)
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+    user_mapping(:, 1:dim)=xlocal(:, 1:dim)
 
   END FUNCTION user_mapping
 
