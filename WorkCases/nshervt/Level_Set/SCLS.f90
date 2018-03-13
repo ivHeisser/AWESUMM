@@ -690,6 +690,12 @@ CONTAINS
        END IF
        
        IF (par_rank==0) then
+          OPEN(UNIT=6,FILE="area_error_stat.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
+          WRITE (6,'(8(E22.14))') t, area, Sa, Sc, ABS(area-Sa), sym_err, ABS(area-Sexact), ABS(Sa-Sexact)
+          CLOSE(6)
+       END IF
+
+       IF (par_rank==0) then
           OPEN(UNIT=1,FILE="area_stat.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
           WRITE (UNIT=1, FMT=* ), area, t!,l
           CLOSE(1)

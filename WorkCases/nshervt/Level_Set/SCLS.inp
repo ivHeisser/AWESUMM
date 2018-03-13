@@ -98,14 +98,14 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 
 t_begin = 0.0000e-00  	#  tbeg  0.2500000e+00
 t_end   = 1.00000e+00	#  tend  1.50000e+00
-dt      = 1.00000e-03   #  dt   # it was  5.0000000e-03  
+dt      = 5.00000e-04   #  dt   # it was  5.0000000e-03  
 dtmax   = 1.00000e-00 	#  dtmax
 dtmin   = 1.00000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.00000e-03   # dtwrite 1.0000000e-02 
+dtwrite = 1.00000e-02   # dtwrite 1.0000000e-02 
 t_adapt = 1.e+10        # when t > t_adapt use an adaptive time step if possible
 	  		# NO time adaptation for RK and IMEX methods
 
-cflmax = 0.5000000e-00 	#  cflmax
+cflmax = 0.2500000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 nu = 1.0000000e00       #  nu 1.0000000e-03, viscosity
@@ -175,11 +175,11 @@ domain_imbalance_tol = 0.9,0.8,0.90
 
 
 #------------- Level Set
-LS_delta = 2.0          #  interface thickness parameter divided by dx
+LS_delta = 1.8          #  interface thickness parameter divided by dx
 
 LS_alph = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
 
-N_corr_steps = 5        #  Number of correction steps during user_pre_process
+N_corr_steps = 10        #  Number of correction steps during user_pre_process
 N_corr_steps_init = 100 #  Number of correction steps during initial conditions
 N_loop = 1              #  Number of correction loops
 
