@@ -1086,7 +1086,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     REAL (pr), DIMENSION(1:dim) :: force 
     
-    INTEGER :: i,idim, j, i_plane, ny_plane, step
+    INTEGER :: i,idim, j, i_plane, nx_plane, ny_plane, step, jj, ie
+    INTEGER :: inwlt(1), proc
+    INTEGER, DIMENSION(1:dim) :: ixyz, ixyz_line
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm 
     REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: profiles, profs_spanavg
@@ -1135,6 +1137,69 @@ END SUBROUTINE user_initial_conditions
         END IF
 
       END IF
+
+    ELSE IF (dim .EQ. 2 .AND. additional_lines_active) THEN
+
+      step = MAX(1,2**(j_lev-MIN(j_additional_lines,j_lev)))
+
+      ny_plane = nxyz(2)/step+1-prd(2)
+      IF (ALLOCATED(profiles)) DEALLOCATE(profiles)
+      ALLOCATE(profiles(ny_plane,n_var))
+
+      profiles = 0.0_pr
+
+      !---------- go through all points on the line for  j <= j_line ------------------
+      DO idim = 1, dim
+        ixyz_line(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_lines(idim,i)), DIM = 1  ) - 1 )*step
+      END DO
+
+      jj = 0
+      ixyz(1:dim) = ixyz_line(1:dim)
+      DO i=0,nxyz(dir_lines(1))-prd(dir_lines(1)),STEP
+        jj = jj + 1
+        ixyz(dir_lines(1)) = i
+
+        CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+        IF (proc.EQ.par_rank) THEN
+          CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+          DO ie = 1, n_var
+            profiles(jj,ie) = u(inwlt(1),ie)
+          END DO
+
+        END IF
+        CALL parallel_vector_sum( REAL=profiles(jj,1:n_var), LENGTH=n_var)
+      END DO
+
+      !
+      !check control file <run name>.forcewrite in working directory,
+      !
+      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+        !
+        ! save Time-Varying grav_coeff
+        !
+        WRITE(it_string,'(I4.4)') iwrite
+
+        IF (par_rank .EQ. 0) THEN
+          OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
+          DO i = 1,n_var-1
+             WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='NO') u_variable_names(i) 
+          END DO
+          WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='YES') u_variable_names(n_var)
+          DO i = 1,ny_plane
+            DO j = 1,n_var-1
+               WRITE( UNIT=431, ADVANCE='NO', FMT='(2X, E20.12)') profiles(i,j) 
+            END DO
+            WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') profiles(i,n_var)
+          END DO
+          CLOSE(UNIT=431, STATUS= 'KEEP')
+        END IF
+
+      END IF
+
+
     END IF
 
   END SUBROUTINE user_stats
@@ -1369,11 +1434,11 @@ END SUBROUTINE user_initial_conditions
     IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
     j_wall = j_mn !j_lev !
-    IF( dim .EQ. 3) THEN
-      IF(additional_planes_active) j_wall = j_additional_planes
-    ELSEIF( dim .EQ. 2) THEN
-      IF(additional_lines_active) j_wall = j_additional_lines
-    END IF
+    !IF( dim .EQ. 3) THEN
+    !  IF(additional_planes_active) j_wall = j_additional_planes
+    !ELSEIF( dim .EQ. 2) THEN
+    !  IF(additional_lines_active) j_wall = j_additional_lines
+    !END IF
 
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
@@ -1561,15 +1626,15 @@ END SUBROUTINE user_initial_conditions
          CALL parallel_global_sum( REALMINVAL = tmp1 )
          CALL parallel_global_sum( REALMAXVAL = tmp2 )
 
-         IF (tmp1_old == tmp1) THEN
-           i = MINLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
-         END IF
+         !IF (tmp1_old == tmp1) THEN
+         !  i = MINLOC( u(:,n_den), DIM=1)
+         !  PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+         !END IF
 
-         IF (tmp2_old == tmp2) THEN
-           i = MAXLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
-         END IF
+         !IF (tmp2_old == tmp2) THEN
+         !  i = MAXLOC( u(:,n_den), DIM=1)
+         !  PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+         !END IF
 
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
