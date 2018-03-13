@@ -12,22 +12,46 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'o-mesh_rectangular.'
+file_gen   = 'o-mesh-single-from-parallel.'
 #***************************************************************************************
-IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/o-mesh.p0.res'
+do_Sequential_run       = F    # do_Sequential_run
+IC_restart_mode 	= 3    # 0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+                               # Hard restart - restart a previous run (without changing any parameters)
+                               # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
+                               # Restart from IC - some parameters can be changed and user initial conditions can be imposed
+ 
 IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
+IC_filename 		= 'results/o-mesh-parallel.0000.p0.res'
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
+IC_adapt_grid 		= F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_single_loop          = F    # if T grid is adapted on ICs just once 
 Data_file_format 	= F    #  T = formatted, F = unformatted
-IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
-IC_SINGLE_LOOP          = T    # if T grid is adapted on ICs just once 
-do_Sequential_run       = F
 #***************************************************************************************
+
+###############################################################################################################################################################
+#  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
+#
+domain_debug  = F
+domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+
+domain_meth  = 0      # domain meth decomposition is based on . . .
+                      #       0 (default) geometric simultaneous - based on prime number 
+                      #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
+                      #       2 Zoltan library, Geometric
+                      #       3 Zoltan library, Hypergraph
+                      #       4 Zoltan library, Hilbert Space-Filling Curve
+                      #       10 tree number
+                      #       11 tree number as if the boundaries are excluded
+                      #       -1 read domain decomposition from the restart file
+                      #           (during restart or in postprocessing only)
+domain_imbalance_tol = 0.1,0.85,0.95
+###############################################################################################################################################################
+
 
 dimension = 2		#  dim (2,3), # of dimensions
 
-coord_min =   0.1, -1.0, -1.0 	                #  XMIN, YMIN, ZMIN, etc
-coord_max =   1.1,  1.0,  1.0		 	#  XMAX, YMAX, ZMAX, etc
+coord_min =   0.1, -0.3, -1.0 	                #  XMIN, YMIN, ZMIN, etc
+coord_max =   1.1,  1.15,  1.0		 	#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -0.11e+10, -0.5e+10, -1e+10,  # XMINzone, default to -1.0e12
 coord_zone_max =  1.09e+10,  0.5e+10 , 1e+10 ,	# XMAXzone, default to 1.0e12
@@ -40,23 +64,24 @@ Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 scaleCoeff = 1 1 1 1 1 1 1 1
 
-M_vector 	 =  5, 5, 5	#  Mx, My, Mz
+M_vector   =  4, 4, 2	#  Mx, My, Mz
 j_mn_init  = 2             	#  4 J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 4                  #  4 force j_lev == j_lev_init when initializing
+j_lev_init = 2                  #  4 force j_lev == j_lev_init when initializing
 J_MN 	   = 2         		#  4 J_MN
-J_MX 	   = 8        		#  8 J_MX
-j_zn       = 4                  #  6 
+J_MX 	   = 5        		#  8 J_MX
+j_zn       = 20                  #  6 
 j_IC       = 20                 #  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_FILT     = 20        	        #  J_FILT
-#j_tree_root= 1 
+j_tree_root= 2 
 
-periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
-uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
-transform_dir = 1,1,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
+periodic      = 0,1,0 	          #  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform       = 0,0,0		  #  grid(:) (0/1) 0: uniform; 1: non-uniform
+transform_dir = 1,1,0	 	  #  grid(:) (0/1) 0: uniform; 1: non-uniform
+coordinate_adapt_scale = 1.0e+00  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 2           #  N_predict
+N_predict = 3           #  N_predict
 N_predict_low_order = 1 # N_predict_low_order
 N_update = 0           	#  N_update
 N_update_low_order = 0  # N_update_low_order
@@ -77,7 +102,7 @@ dt = 1.0000000e-04 	    #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-04 #  dtwrite 1.0000000e-02 
-t_adapt = 2.0e-4        # when t > t_adapt use an adaptive time step if possible
+t_adapt = 2.0e-04        # when t > t_adapt use an adaptive time step if possible
 
 # cfl = 1.0000000e-00 	#  cfl
 cflmax = 1.0000000e-00 	#  cflmax

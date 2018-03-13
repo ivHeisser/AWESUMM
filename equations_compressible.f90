@@ -166,7 +166,7 @@ CONTAINS
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
-    call input_logical ('NSdiag',NS,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
+    call input_logical ('NSdiag',NSdiag,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
@@ -297,9 +297,9 @@ CONTAINS
 
     ! Set defaults for a single species flow
     IF (Nspec<2) THEN
-       adaptspc=.FALSE. 
+       adaptspc = 0         !.FALSE. 
        adaptspconly=.FALSE. 
-       adaptGradY=.FALSE. 
+       adaptGradY = 0       !.FALSE. 
        saveGradY=.FALSE. 
     END IF
     Nspecm = Nspec - 1
@@ -1342,9 +1342,11 @@ CONTAINS
     !
     F(:,:,:) = 0.0_pr
   IF (IMEXswitch .LE. 0) THEN
-    DO j = 1, dim
-       DO i = 1, dim ! (rho*u_i*u_j)'
-          F(:,n_mom(i),j) = F(:,n_mom(i),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
+    DO j = 1, dim 
+       ! (rho*u_i*u_j)' = (rho*u_i)'* (rho*u_j)/rho + (rho*u_i)*(rho*u_j)'/rho - rho'*u_i*u_j
+       F(:,n_mom(j),j) = F(:,n_mom(j),j) + u_prev(:,n_mom(j))/u_prev(:,n_den) ! (rho*u_j)/rho* { (rho*u_j)' }
+       DO i = 1, dim 
+          F(:,n_mom(i),j) = F(:,n_mom(i),j) + u_prev(:,n_mom(j))/u_prev(:,n_den) ! { (rho*u_i)' } * (rho*u_j)/rho
        END DO
        F(:,n_mom(j),j) = F(:,n_mom(j),j) + F_compress * u_prev(:,n_mom(j))/u_prev(:,n_den)*(1.0_pr-props_prev(:,3))
        F(:,n_eng,j) = F(:,n_eng,j) + F_compress * props_prev(:,3)*u_prev(:,n_mom(j))/u_prev(:,n_den)
@@ -1380,7 +1382,7 @@ CONTAINS
           shift=(n_mom(j)-1)*ng
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,j)/3.0_pr * d2u(j,:,j)
           shift=(n_eng-1)*ng
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
+          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
           DO l = 1, Nspecm
              shift=(n_spc(l)-1)*ng
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,6)*d2u_diag(:,j)+bD_in(l)*du(l,:,j)) * d2u(2,:,j)
@@ -1624,7 +1626,7 @@ CONTAINS
     IF( adaptMagVort .GT. 0  .OR. saveMagVort &
         .OR. adaptComVort .GT. 0  .OR. saveComVort &
         .OR. adaptMagVel .GT. 0  .OR. saveMagVel &
-        .OR. adaptNormS .OR. saveNormS &
+        .OR. adaptNormS .GT. 0 .OR. saveNormS &
         .OR. saveQCrit &
         .OR. adaptDivU .GT. 0  .OR. saveDivU ) THEN
        tmp = 0.0_pr
@@ -1903,7 +1905,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
-    REAL (pr), DIMENSION(nwlt,dim) :: cfl, cfl_conv, cfl_acou
+    REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
@@ -1952,7 +1954,7 @@ CONTAINS
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
@@ -1961,11 +1963,10 @@ CONTAINS
     END IF
 
     DO i=1,dim
-       cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
-       cfl(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) 
+       cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
+       cfl_local(:,i) = sqrt( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
     END DO
-    CFLnonl = MAXVAL(cfl(:,:))
+    CFLnonl = MAXVAL(cfl_local(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))
     CALL parallel_global_sum(REALMAXVAL=CFLnonl)
@@ -2060,7 +2061,7 @@ CONTAINS
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'max Ma = ', maxMa
-       PRINT *, 'max SoS = ', maxsos
+       PRINT *, 'max SozS = ', maxsos
        PRINT *, 'CFL    = ', cfl_out,        '  CFLacou = ', CFLacou
        PRINT *, 'CFLconv= ', cflconv,        '  CFLnonl = ', CFLnonl
        PRINT *, 'CFLvisc= ', cflvisc,        '  CFLthrm = ', CFLthrm

@@ -4,7 +4,7 @@ MODULE curvilinear
   USE user_case_db
   PUBLIC
   REAL (pr), DIMENSION (:,:,:), ALLOCATABLE ::  curvilinear_jacobian
-  INTEGER, DIMENSION ( max_dim )                    ::  transform_dir 
+  INTEGER, DIMENSION ( max_dim )            ::  transform_dir
 
   PUBLIC :: calc_jacobian_determinant
 

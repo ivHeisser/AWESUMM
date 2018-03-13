@@ -14,10 +14,10 @@ include $(TOP)makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 # Define list of all object files to be made
 OBJ     =       shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_filters_vars.o wavelet_3d_vars.o wavelet_3d_wrk_vars.o \
-                additional_nodes.o io_3d_vars.o wavelet_3d.o wavelet_3d_wrk.o \
+                parallel.o error_handling.o inter_params.o user_case_stubs.o variable_mapping.o  additional_nodes.o \
+		io_3d_vars.o wavelet_3d.o autoCAD_geometry.o wavelet_3d_wrk.o \
                 user_case_stubs.o elliptic_solve_3d_vars.o \
-		parallel.o \
-		input_files_reader.o io.cc.o io_3d.o \
+		input_files_reader.o io.cc.o distance.o io_3d.o \
 		com_sol_aux.o com_sol.o bins.o
 ifeq ($(LINK),$(FC))
    LINKFLAGS:=${FFLAGS}
