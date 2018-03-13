@@ -677,13 +677,15 @@ CONTAINS
 
        !OLEG: CONSISTENCY CHECK:
        Sexact = PI * 0.15_pr**2
-       PRINT *, '|area - Sexact| =', ABS(area-Sexact)
-       PRINT *, '  |Sa - Sexact| =', ABS(Sa-Sexact)
-       PRINT *, '  |Sc - Sexact| =', ABS(Sc-Sexact)
        IF(ABS(area-Sa) <= sym_err) THEN
-          PRINT *, '|Snum-Sa|=', ABS(area-Sa),' <= sym_err=', sym_err
+          PRINT *,'++++++++++++++++++++++++++++++++++++++++++++'
+          PRINT *, '|area - Sexact| =', ABS(area-Sexact)
+          PRINT *, '  |Sa - Sexact| =', ABS(Sa-Sexact)
+          PRINT *, '  |Sc - Sexact| =', ABS(Sc-Sexact)
+          PRINT *, '      |Snum-Sa| =', ABS(area-Sa),' <= sym_err =', sym_err
+          PRINT *,'++++++++++++++++++++++++++++++++++++++++++++'
        ELSE
-          PRINT *, 'INCONSITENT: |Snum-Sa|=', ABS(area-Sa),' > sym_err=', sym_err
+          PRINT *, 'INCONSITENT: |Snum-Sa| =', ABS(area-Sa),' > sym_err =', sym_err
           STOP
        END IF
        
