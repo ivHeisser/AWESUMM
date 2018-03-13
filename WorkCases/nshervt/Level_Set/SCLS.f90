@@ -186,16 +186,23 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal):: del
     REAL (pr) :: t_zero, x1, x2, x3, x4, y1, y2, y3, y4, x_cent, y_cent, r
     REAL (pr) :: l1, l2, l3, dumtau
-    INTEGER :: i, ie
+    INTEGER :: i, j, ie
     DOUBLE PRECISION :: DERF
     REAL (pr), DIMENSION (dim,nwlt) :: h_arr
 
     REAL (pr), SAVE             :: area
 
+!!$    !OLEG for testing area calcualtion
+!!$    REAL (pr) :: x_arr(1:4), y_arr(1:4), f_arr(1:4), dx
+!!$    REAL (pr) :: area1, area2
+!!$
+!!$    !*********************************
+    
     EXTERNAL :: DERF
 
+!!$ 
+    
     !-- Initial value for First variable
-
 
     x0 = (xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr
     y0 = (xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr
@@ -210,11 +217,12 @@ CONTAINS
           !-- Circle disk
 
           DO i =1, nlocal
-             u(i,1)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*LS_eps))+1.0_pr)
+!!$             u(i,n_var_phi)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*LS_eps))+1.0_pr)
+             u(i,n_var_phi)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-(xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr+0.25_pr*sin(2.0_pr*pi*(t-t_begin)))**2+(x(i,2)-((xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr+0.25_pr*cos(2.0_pr*pi*(t-t_begin))))**2))/(2.0_pr*LS_eps))+1.0_pr)
           END DO
 
-          u(:,n_var_phiA) = u(:,1)
-          u(:,n_var_phiC) = max(u(:,1), u(:,2))
+          u(:,n_var_phiA) = u(:,n_var_phi)
+          u(:,n_var_phiC) = max(u(:,n_var_phi), u(:,n_var_phiA))
 
        ELSEIF (test_no ==2) THEN
           !-- Zalesak's Disk
@@ -296,10 +304,10 @@ CONTAINS
           CALL get_all_local_h (h_arr)
 
           DO i =1, nlocal
-             u(i,1)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_eps))+1.0_pr)
+             u(i,n_var_phi)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_eps))+1.0_pr)
           END DO
 
-          u(:,n_var_phiA) = u(:,1)
+          u(:,n_var_phiA) = u(:,n_var_phi)
 
        END IF
 
@@ -645,7 +653,7 @@ CONTAINS
     INTEGER , INTENT (IN) :: j_mn 
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     !  REAL (pr)::l
-    REAL (pr) :: Sa, Sc, sym_err 
+    REAL (pr) :: Sa, Sc, sym_err, Sexact 
     !===============================
     REAL (pr), SAVE             :: area
     !==============================================
@@ -656,12 +664,29 @@ CONTAINS
     !PRINT * ,'area_txt=', area_txt
     if (area_plot==.True.) then
 
-       CALL area_calc (u(:,1), area)
-       CALL area_calc (u(:,2), Sa)
-       CALL area_calc (u(:,3), Sc)
+!!$       CALL area_calc (u(:,n_var_phi),  area)
+!!$       CALL area_calc (u(:,n_var_phiA), Sa)
+!!$       CALL area_calc (u(:,n_var_phiC), Sc)
+
        
+       CALL area_calc_cut_cell (u(:,n_var_phi),  0.5_pr, area)
+       CALL area_calc_cut_cell (u(:,n_var_phiA), 0.5_pr, Sa)
+       CALL area_calc_cut_cell (u(:,n_var_phiC), 0.5_pr, Sc)
+
        sym_err = 2.0_pr* Sc-Sa-area
 
+       !OLEG: CONSISTENCY CHECK:
+       Sexact = PI * 0.15_pr**2
+       PRINT *, '|area - Sexact| =', ABS(area-Sexact)
+       PRINT *, '  |Sa - Sexact| =', ABS(Sa-Sexact)
+       PRINT *, '  |Sc - Sexact| =', ABS(Sc-Sexact)
+       IF(ABS(area-Sa) <= sym_err) THEN
+          PRINT *, '|Snum-Sa|=', ABS(area-Sa),' <= sym_err=', sym_err
+       ELSE
+          PRINT *, 'INCONSITENT: |Snum-Sa|=', ABS(area-Sa),' > sym_err=', sym_err
+          STOP
+       END IF
+       
        IF (par_rank==0) then
           OPEN(UNIT=1,FILE="area_stat.txt",FORM="FORMATTED",STATUS="UNKNOWN",ACTION="WRITE",position="append")
           WRITE (UNIT=1, FMT=* ), area, t!,l
@@ -933,7 +958,7 @@ END SUBROUTINE user_stats
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
     INTEGER :: i
-
+    
     do i=1,N_loop
        CALL level_set_correction(u(:,1), N_corr_steps, LS_A, LS_B, LS_C)
     end do
@@ -973,10 +998,10 @@ END SUBROUTINE user_stats
     INTEGER :: i
 
     DO i =1, nwlt
-       u(i,2)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-(xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr+0.25_pr*sin(2.0_pr*pi*(t-1.0000e-02)))**2+(x(i,2)-((xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr+0.25_pr*cos(2.0_pr*pi*(t-1.0000e-02))))**2))/(2.0_pr*LS_eps))+1.0_pr)
+       u(i,n_var_phiA)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-(xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr+0.25_pr*sin(2.0_pr*pi*(t-t_begin)))**2+(x(i,2)-((xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr+0.25_pr*cos(2.0_pr*pi*(t-t_begin))))**2))/(2.0_pr*LS_eps))+1.0_pr)
     END DO
 
-    u(:,3)=max(u(:,1),u(:,2))
+    u(:,n_var_phiC) = max(u(:,n_var_phi), u(:,n_var_phiA))
 
   END SUBROUTINE user_post_process
 
@@ -1301,7 +1326,104 @@ END SUBROUTINE user_stats
 
   ! END SUBROUTINE user_cal_LS_area
 
-  SUBROUTINE area_calc(u_in, area)
+  SUBROUTINE area_calc_cut_cell(u_in, zero_level, area)
+    !   USE parallel
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt), INTENT (IN)  :: u_in
+    REAL (pr), INTENT (IN) :: zero_level
+    REAL (pr), INTENT (INOUT) :: area
+    REAL (pr), DIMENSION (dim, nwlt) :: h_arr
+    INTEGER, DIMENSION (dim, 4) :: ixyz
+    INTEGER, DIMENSION (4) :: ind_vec
+    INTEGER :: i, ii, j, step, n_res
+    REAL (pr):: s
+
+    CALL get_all_local_h (h_arr)
+
+    area=0.0_pr !initialization
+    ixyz = 0 ! initialization
+
+    step = 1  !OLEG: you are going through j_lev level, ixyz is indexed on j_lev
+
+    DO i = 0, nxyz(1) - 1, step !OLEG: it should be 0
+       DO j = 0, nxyz(2) - 1, step !OLEG: it should be 0
+          ixyz(1,1) = i
+          ixyz(1,2) = i+step
+          ixyz(1,3) = i
+          ixyz(1,4) = i+step
+          ixyz(2,1) = j
+          ixyz(2,2) = j
+          ixyz(2,3) = j+step
+          ixyz(2,4) = j+step
+
+          !OLEG: treatment of periodic case, wrapping up indeices
+          DO ii = 1, 4
+             ixyz(1:dim,ii) = (1-prd(1:dim))*ixyz(1:dim,ii) + prd(1:dim)*MOD(ixyz(1:dim,ii)+9*nxyz(1:dim),nxyz(1:dim))
+          END DO
+
+          CALL get_indices_by_coordinate(4, ixyz, j_lev, ind_vec, 0)
+
+          area = area + area_cut_cell (u_in(ind_vec(1:4)), zero_level)
+
+       END DO
+    END DO
+    area=area*MINVAL(h_arr(1,:))*MINVAL(h_arr(2,:))
+
+  END SUBROUTINE area_calc_cut_cell
+
+  FUNCTION area_cut_cell(f_in, zero_level) 
+    IMPLICIT NONE
+    
+    REAL (pr), DIMENSION (0:1,0:1), INTENT (IN)  :: f_in
+    REAL (pr), INTENT (IN) :: zero_level
+    REAL (pr), DIMENSION (0:1,0:1):: f_local, perm, sgn
+    REAL (pr) :: area_cut_cell
+    REAL (pr) :: size(1:2)
+    INTEGER :: i, j
+    
+    area_cut_cell=0.0_pr
+    f_local = f_in - zero_level
+    sgn = SIGN(1.0_pr,f_local)
+    DO i = 0,1
+       DO j = 0,1
+          perm(i,j)=(-1.0_pr)**(i+j);
+       END DO
+    END DO
+    
+    IF( SUM(SUM(sgn,DIM=2)) == 4.0_pr ) THEN  ! all pozitive verticies
+       area_cut_cell=1.0_pr
+    ELSE IF( SUM(SUM(sgn,DIM=2)) == -4.0_pr ) THEN ! all negative verticies
+       area_cut_cell=0.0_pr
+    ELSE IF( ALL( SUM(sgn,DIM=1) == 0.0_pr ) .AND. ALL( SUM(sgn,DIM=2) == 0.0_pr ) ) THEN ! different alternative signs along the edges, i.e (-1)^(i+j)
+       area_cut_cell=0.0_pr
+       WRITE(*, '("ERROR: resolution is to coarse, element is double crossed")')
+       STOP
+    ELSE IF( SUM(SUM(sgn,DIM=2)) == -2.0_pr ) THEN ! 3 negative and one positive verticies
+       size=0.0_pr
+       DO i = 0,1
+          size(1) = size(1) + ABS(SUM(perm(0:1,i)*sgn(0:1,i)))*MAXVAL(f_local(0:1,i))/SUM(ABS(f_local(0:1,i)))
+          size(2) = size(2) + ABS(SUM(perm(i,0:1)*sgn(i,0:1)))*MAXVAL(f_local(i,0:1))/SUM(ABS(f_local(i,0:1)))
+       END DO
+       area_cut_cell = 0.125_pr*PRODUCT(size)
+    ELSE IF( SUM(SUM(sgn,DIM=2)) == 0.0_pr ) THEN ! 2 negative and 2 positive
+       area_cut_cell=0.0_pr
+       DO i = 0,1
+          area_cut_cell = area_cut_cell &
+                        + ABS(SUM(perm(0:1,i)*sgn(0:1,i)))*MAXVAL(f_local(0:1,i))/SUM(ABS(f_local(0:1,i))) &
+                        + ABS(SUM(perm(i,0:1)*sgn(i,0:1)))*MAXVAL(f_local(i,0:1))/SUM(ABS(f_local(i,0:1)))
+       END DO
+       area_cut_cell = 0.25_pr*area_cut_cell
+    ELSE IF( SUM(SUM(sgn,DIM=2)) == 2.0_pr ) THEN ! 3 positive and one negative verticies
+       size=0.0_pr
+       DO i = 0,1
+          size(1) = size(1) + ABS(SUM(perm(0:1,i)*sgn(0:1,i)))*MINVAL(f_local(0:1,i))/SUM(ABS(f_local(0:1,i)))
+          size(2) = size(2) + ABS(SUM(perm(i,0:1)*sgn(i,0:1)))*MINVAL(f_local(i,0:1))/SUM(ABS(f_local(i,0:1)))
+       END DO
+       area_cut_cell = 1.0_pr-0.125_pr*PRODUCT(size)
+    END IF
+  END FUNCTION area_cut_cell
+    
+   SUBROUTINE area_calc(u_in, area)
     !   USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT (IN)  :: u_in
@@ -1384,7 +1506,7 @@ END SUBROUTINE user_stats
     area=area*MINVAL(h_arr(1,:))*MINVAL(h_arr(2,:))
 
   END SUBROUTINE area_calc
-
+  
   SUBROUTINE bilinear (u_in, s, i00, i10, i01, i11, D1, D2, D3, D4, n_res) 
     IMPLICIT NONE
     
