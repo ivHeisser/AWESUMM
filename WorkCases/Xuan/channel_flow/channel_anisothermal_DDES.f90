@@ -1585,7 +1585,7 @@ END SUBROUTINE user_initial_conditions
        
        IF ( dynamic_gravity ) THEN
           grav_coeff = grav_coeff + 0.05_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
-          grav_coeff = MIN(0.05_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+          grav_coeff = MIN(0.1_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
 
           !grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
           !grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.06_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
