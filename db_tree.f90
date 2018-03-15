@@ -1149,7 +1149,8 @@ CONTAINS
   SUBROUTINE significant_wlt_DB (scl_local, leps, var_adapt, ilow, ihigh, j_lev_old, &
        Adp_Eps_Spatial, eps_size, &
        eps_SpatialSpace, var_adapt_eps, &
-       proc_l, proc_h, in_adapt_grid)
+       proc_l, proc_h, in_adapt_grid, &
+       sclcoeff_SpatialSpace, var_sclcoeff_Spatial)
     USE precision
     USE user_case_db
     USE wlt_vars
@@ -1170,10 +1171,12 @@ CONTAINS
     LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN), OPTIONAL   :: var_adapt_eps    ! Spatial Adaptive Epsilon
     LOGICAL, OPTIONAL :: in_adapt_grid ! called from adapt_grid
     LOGICAL :: do_in_adapt_grid
+    REAL (pr), DIMENSION(1:eps_size,1:ihigh-ilow+1),   INTENT (IN), OPTIONAL   :: sclcoeff_SpatialSpace ! Spatial scale coefficients
+    LOGICAL, DIMENSION(1:ihigh-ilow+1), INTENT (IN), OPTIONAL   :: var_sclcoeff_Spatial  ! Spatial scale coefficients
 
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
-    INTEGER :: j, inum, inum1, inum2,  ii
+    INTEGER :: j, inum, inum1, inum2,  ii, i
     INTEGER  :: id, id_in, proc
     INTEGER  :: wlt_type, face_type, lnxyz(1:dim), proc_l_, proc_h_
 
@@ -1266,7 +1269,15 @@ CONTAINS
                       !leps_adapt_eps = leps
                       !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps_adapt_eps
                       !eps_SpatialSpace(eps_i) = leps
-                      scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
+
+                      !scl_eps_adp(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * eps_SpatialSpace(eps_i)
+                      DO i = 1,ihigh-ilow+1
+                        IF(PRESENT(var_sclcoeff_Spatial) .AND. var_sclcoeff_Spatial(i)) THEN
+                          scl_eps_adp(i) = scl_local(i) * sclcoeff_SpatialSpace(eps_i,i) * eps_SpatialSpace(eps_i)
+                        ELSE
+                          scl_eps_adp(i) = scl_local(i) * eps_SpatialSpace(eps_i)
+                        END IF
+                      END DO
                       leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_eps_adp .AND. var_adapt)
                       !leps_Decision = ANY(ABS(fvec(ilow:ihigh)) >= scl_local(1:ihigh-ilow+1)*eps_SpatialSpace(eps_i) .AND. var_adapt)
                       

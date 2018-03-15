@@ -1024,9 +1024,17 @@ CONTAINS
     
     IF( (do_Adp_Eps_Spatial .EQV. .TRUE.) .OR. (do_Adp_Eps_Spatial_Evol .EQV. .TRUE.) ) THEN
        ! Spatial Adaptive Epsilon
+      IF (ANY(n_var_sclcoeff_Spatial(1:n_var_adapt_max,flag))) THEN
+       CALL significant_wlt_DB (scl(1:n_var_adapt_max), leps, n_var_adapt(1:n_var_adapt_max,flag), 1, n_var_adapt_max, &
+            j_lev_old, .TRUE., nwlt, &
+            eps_in_SpatialSpace(1:nwlt), n_var_adapt_eps(1:n_var,flag), par_rank, par_rank, &
+            sclcoeff_SpatialSpace=sclcoeff_in_SpatialSpace(1:nwlt,1:n_var_adapt_max), &
+            var_sclcoeff_Spatial=n_var_sclcoeff_Spatial(1:n_var_adapt_max,flag))
+      ELSE
        CALL significant_wlt_DB (scl(1:n_var_adapt_max), leps, n_var_adapt(1:n_var_adapt_max,flag), 1, n_var_adapt_max, &
             j_lev_old, .TRUE., nwlt, &
             eps_in_SpatialSpace(1:nwlt), n_var_adapt_eps(1:n_var,flag), par_rank, par_rank)
+      END IF
     ELSE
        CALL significant_wlt_DB (scl(1:n_var_adapt_max), leps, n_var_adapt(1:n_var_adapt_max,flag), 1, n_var_adapt_max, &
             j_lev_old, .FALSE., nwlt, proc_l=par_rank, proc_h=par_rank)

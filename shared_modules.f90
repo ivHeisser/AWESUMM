@@ -103,6 +103,14 @@ MODULE pde
   LOGICAL                  :: do_Adp_Eps_Spatial_Evol    ! Perform  Spatial Adaptation  for  Epsilon   Usinf An Evolution Equation
   INTEGER                  :: n_var_EpsilonEvol          ! Start Index of Epsilon (defined as an Integrated Variable)  in u array 
 
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE   :: sclcoeff_in_SpatialSpace  ! A Global Array for  sclcoeff_in_SpatialSpace(:), used for hybird turbulence models with distinct scale coefficients in different model regimes.
+                                                                       ! First index corresponds to grid points, and second index is associated with Varibles in u(,).
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_sclcoeff_Spatial       ! Logical map into Variables in u(,) used for hybird turbulence models with distinct scale coefficients in different model regimes. 
+                                                                       ! T to switch on this method for corresponding variable(s).
+                                                                       ! First index is associated with Varibles in u(,), and second index (0:1) stands for the flag for either initialization or main loop stage.
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: sclcoeff_hybrid           ! Scale coeffificents for hybrid turbulence modeling. 
+                                                                       ! First index is associated with Varibles in u(,), and second index (0:1) stands for RANS or LES regimes.
+
 END MODULE pde
 
 

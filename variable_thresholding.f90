@@ -585,10 +585,6 @@ END IF  !IF (  (IC_restart  ....
                                                                                           END SELECT
     END IF
 
-
-
-
-
     IF( do_Adp_Eps_Spatial ) THEN      
        Forcing_Norm_Denom__av  = 0.0_pr
        Number__av              = 0
@@ -655,6 +651,10 @@ END IF  !IF (  (IC_restart  ....
 
        IF( ALLOCATED(eps_in_SpatialSpace) ) DEALLOCATE (eps_in_SpatialSpace)
                                             ALLOCATE   (eps_in_SpatialSpace(1:nwlt), STAT=Allocate_Status)
+
+       IF( ALLOCATED(sclcoeff_in_SpatialSpace) ) DEALLOCATE (sclcoeff_in_SpatialSpace)
+                                            ALLOCATE   (sclcoeff_in_SpatialSpace(1:nwlt,1:n_var_adapt_max), STAT=Allocate_Status)
+       sclcoeff_in_SpatialSpace = 1.0_pr
     ENDIF
 
 
@@ -675,6 +675,24 @@ END IF  !IF (  (IC_restart  ....
          IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  CALL user_initial_conditions__VT again for Eps'
 !#endif
          CALL user_initial_conditions__VT(u, nwlt, n_var)        
+
+         IF (do_Adp_Eps_DDES) THEN
+
+           DO i=1,n_var_adapt_max
+             IF(n_var_sclcoeff_Spatial(i,1)) THEN
+               sclcoeff_in_SpatialSpace(:,i) = sclcoeff_hybrid(i,0) + u(:,n_var__AdpEpsSp)*(sclcoeff_hybrid(i,1) - sclcoeff_hybrid(i,0))
+             END IF
+           END DO
+
+         ELSE IF (do_Adp_Eps_IDDES) THEN
+
+           DO i=1,n_var_adapt_max
+             IF(n_var_sclcoeff_Spatial(i,1)) THEN
+               sclcoeff_in_SpatialSpace(:,i) = u(:,n_var__AdpEpsSp)*sclcoeff_hybrid(i,0) + (1.0_pr - u(:,n_var__AdpEpsSp))*sclcoeff_hybrid(i,1)
+             END IF
+           END DO
+
+         END IF
         
        ELSE    ! IF (it == 0)   ! IF (iwrite <= 1)   ! IF (t_local <= 0.01)
 !#ifdef DEBUG_VT
@@ -684,6 +702,11 @@ END IF  !IF (  (IC_restart  ....
        IF (do_Adp_Eps_DDES) THEN
 
        u(:,n_var_Epsilon) = eps_RANS + u(:,n_var__AdpEpsSp)*(eps_LES - eps_RANS)
+       DO i=1,n_var_adapt_max
+         IF(n_var_sclcoeff_Spatial(i,1)) THEN
+           sclcoeff_in_SpatialSpace(:,i) = sclcoeff_hybrid(i,0) + u(:,n_var__AdpEpsSp)*(sclcoeff_hybrid(i,1) - sclcoeff_hybrid(i,0))
+         END IF
+       END DO
 
        ! Bounding Epsilon 
        u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )
@@ -691,6 +714,11 @@ END IF  !IF (  (IC_restart  ....
        ELSE IF (do_Adp_Eps_IDDES) THEN
 
        u(:,n_var_Epsilon) = u(:,n_var__AdpEpsSp)*eps_RANS + (1.0_pr - u(:,n_var__AdpEpsSp))*eps_LES
+       DO i=1,n_var_adapt_max
+         IF(n_var_sclcoeff_Spatial(i,1)) THEN
+           sclcoeff_in_SpatialSpace(:,i) = u(:,n_var__AdpEpsSp)*sclcoeff_hybrid(i,0) + (1.0_pr - u(:,n_var__AdpEpsSp))*sclcoeff_hybrid(i,1)
+         END IF
+       END DO
 
        ! Bounding Epsilon 
        u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )

@@ -61,6 +61,7 @@ MODULE variable_mapping
     LOGICAL :: saved
     LOGICAL :: req_restart
     LOGICAL :: front_load          ! Send the variable to the front of its resepected block
+    LOGICAL :: adapt_sclcoeff_Spatial(0:1) ! adaptation with spatially variable scale coefficient in different turbulence model regimes
   END TYPE VARIABLE_REGISTER
 
   ! Private variables for registering variables
@@ -95,19 +96,22 @@ MODULE variable_mapping
 CONTAINS
 
   ! Register a new AWCM variable.  The mapping are formed from the registry
-  SUBROUTINE register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD, IC_MAP_NAME )
+  SUBROUTINE register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD, IC_MAP_NAME, adapt_sclcoeff_Spatial )
     USE error_handling
     IMPLICIT NONE
     CHARACTER (LEN=*), INTENT(IN) :: var_name
     LOGICAL, INTENT(IN) :: integrated, adapt(0:1), interpolate(0:1), exact(0:1), saved, req_restart
     LOGICAL,           OPTIONAL, INTENT(IN) :: FRONT_LOAD
     CHARACTER (LEN=*), OPTIONAL, INTENT(IN) :: IC_MAP_NAME 
+    LOGICAL,           OPTIONAL, INTENT(IN) :: adapt_sclcoeff_Spatial(0:1)
 
-    LOGICAL :: do_front_load
+    LOGICAL :: do_front_load, sclcoeff_Spatial(0:1)
 
     do_front_load = .FALSE.
     IF( PRESENT(FRONT_LOAD) ) do_front_load = FRONT_LOAD
 
+    sclcoeff_Spatial = .FALSE.
+    IF( PRESENT(adapt_sclcoeff_Spatial) ) sclcoeff_Spatial = adapt_sclcoeff_Spatial
 
 
     ! Ensure that the mapping has not already been set
@@ -147,6 +151,7 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
       variableRegisterArray(n_vars_registered)%saved            =     saved
       variableRegisterArray(n_vars_registered)%req_restart      =     req_restart
       variableRegisterArray(n_vars_registered)%front_load       =     do_front_load 
+      variableRegisterArray(n_vars_registered)%adapt_sclcoeff_Spatial(0:1)       =     sclcoeff_Spatial(0:1)
     ELSE
       CALL error('WARNING: Variable name has already been registered.  Check for errors or pick a unique name. ', var_name ) 
     END IF
@@ -358,6 +363,7 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
        n_var_exact_soln(:,0:1)     = .FALSE. 
        n_var_save                  = .FALSE. 
        n_var_req_restart           = .FALSE. 
+       n_var_sclcoeff_Spatial(:,0:1) = .FALSE.
 
        ! Set up the maps from the sorted registry
        DO i = 1,n_vars_registered
@@ -368,6 +374,7 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
           n_var_exact_soln(i,0:1)     = variableRegisterArray(i)%exact
           n_var_save(i)               = variableRegisterArray(i)%saved
           n_var_req_restart(i)        = variableRegisterArray(i)%req_restart
+          n_var_sclcoeff_Spatial(i,0:1) = variableRegisterArray(i)%adapt_sclcoeff_Spatial
        END DO
 
        n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
@@ -481,7 +488,8 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
     ALLOCATE ( scaleCoeff(1:n_var) )
     scaleCoeff = 1.0_pr
 
-
+    IF( .NOT. ALLOCATED(n_var_sclcoeff_Spatial) )        ALLOCATE (n_var_sclcoeff_Spatial(1:n_var,0:1))
+    n_var_sclcoeff_Spatial = .FALSE.
   END SUBROUTINE alloc_variable_mappings
 
   !
@@ -657,6 +665,9 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
 
     ! Spatial Adaptive Epsilon
     IF( ALLOCATED (n_var_adapt_eps)   ) DEALLOCATE ( n_var_adapt_eps )
+
+    ! Spatially variable scale coefficients
+    IF( ALLOCATED (n_var_sclcoeff_Spatial)   ) DEALLOCATE ( n_var_sclcoeff_Spatial )
 
   END SUBROUTINE reset_variable_mapping 
 
