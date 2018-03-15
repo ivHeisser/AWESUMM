@@ -39,7 +39,9 @@ MODULE compressible_mean_vars
   REAL (pr), PROTECTED :: avg_timestart = 0.0_pr, avg_timescale
   LOGICAL, PROTECTED   :: restart_ReyAvg = .FALSE., exp_avg = .FALSE.
 
-  LOGICAL :: IC_prev_scales
+  INTEGER, PROTECTED :: flt_scale_meth
+
+  LOGICAL, PROTECTED :: IC_prev_scales
 
   PUBLIC :: &
     compressible_mean_read_input, &
@@ -57,7 +59,7 @@ CONTAINS
     call input_logical ('saveReyAvgInt',saveReyAvgInt,'stop',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
     call input_logical ('saveReyAvgFlt',saveReyAvgFlt,'stop',         'saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars')
     call input_logical ('saveReyAvgPrs',saveReyAvgPrs,'stop',         'saveReyAvgPrs: if T adds and saves Reynolds averaged pressure                  ')
-    call input_logical ('saveReyAvgTmp',saveReyAvgTmp,'stop',         'saveReyAvgTmp: if T adds and saves Reynolds averaged temperature               ')
+    IF (savetmp) call input_logical ('saveReyAvgTmp',saveReyAvgTmp,'stop',         'saveReyAvgTmp: if T adds and saves Reynolds averaged temperature               ')
     call input_logical ('saveReyStrRsv',saveReyStrRsv,'stop',         'saveReyStrRsv: if T adds and saves resolved Reynolds stresses                  ')
     call input_logical ('saveReyStrMdl',saveReyStrMdl,'stop',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses                   ')
     call input_logical ('saveReyAvgRANS',saveReyAvgRANS,'stop',      'saveReyAvgRANS: if T adds and saves Reynolds averaged URANS variables           ')
@@ -114,6 +116,9 @@ CONTAINS
     call input_real  ('tempScale_flt',tempScale_flt,'default',         '   tempScale_flt: scale/coefficient for temperature flt')
     call input_real  ('tempScale_flt_RANS',tempScale_flt_RANS,'default',         '   tempScale_flt_RANS: scale/coefficient for temperature flt')
     call input_real  ('tempScale_flt_LES',tempScale_flt_LES,'default',         '   tempScale_flt_LES: scale/coefficient for temperature flt')
+
+    flt_scale_meth = 0
+    call input_integer ('flt_scale_meth',flt_scale_meth,'default',         '   flt_scale_meth: Scale method for the fluctuation variables, 0 - defaults to global method, 1 - forces to use Linf')
 
     IC_prev_scales = .FALSE.
     call input_logical ('IC_prev_scales',IC_prev_scales,'default', 'IC_prev_scales: T to initialize global scales by reading scales input file at restart' )
@@ -541,8 +546,9 @@ CONTAINS
     LOGICAL , INTENT (IN) :: l_n_var_adapt(ne_local)
     INTEGER , INTENT (IN) :: l_n_var_adapt_index(1:ne_local)
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
+    REAL (pr), DIMENSION (1:ne_local) :: mean
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-    REAL (pr) :: floor, tmp
+    REAL (pr) :: floor, tmp,tmpmax,tmpmin
     INTEGER :: i, ie
     REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL, SAVE :: startup_init = .TRUE.
@@ -578,7 +584,66 @@ CONTAINS
         ELSE IF ( vel_vect_scale == 3 ) THEN ! Use L2 scale using dA
            scl(n_mom_avg(1):n_mom_avg(dim)) = SQRT(SUM(scl(n_mom_avg(1):n_mom_avg(dim))**2)) !now velocity vector length, rather than individual component
         END IF
+
         IF (saveReyAvgFlt) THEN
+          IF( Scale_Meth /= 1 .AND. flt_scale_meth ==1 ) THEN ! Use Linf scale for fluctuation varaibles
+            DO ie = n_mom_flt(1),n_mom_flt(dim)
+              tmpmax=MAXVAL ( u_loc(1:nlocal,ie) )
+              tmpmin=MINVAL ( u_loc(1:nlocal,ie) )
+              CALL parallel_global_sum(REALMAXVAL=tmpmax)
+              CALL parallel_global_sum(REALMINVAL=tmpmin)
+              mean(ie)= 0.5_pr*(tmpmax+tmpmin)
+              scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie) - mean(ie) ) )
+              CALL parallel_global_sum( REALMAXVAL=scl(ie) )
+            END DO
+
+            tmpmax=MAXVAL ( u_loc(1:nlocal,n_den_flt_rms) )
+            tmpmin=MINVAL ( u_loc(1:nlocal,n_den_flt_rms) )
+            CALL parallel_global_sum(REALMAXVAL=tmpmax)
+            CALL parallel_global_sum(REALMINVAL=tmpmin)
+            mean(n_den_flt_rms)= 0.5_pr*(tmpmax+tmpmin)
+            scl(n_den_flt_rms)= MAXVAL ( ABS( u_loc(1:nlocal,n_den_flt_rms) - mean(n_den_flt_rms) ) )
+            CALL parallel_global_sum( REALMAXVAL=scl(n_den_flt_rms) )
+
+            tmpmax=MAXVAL ( u_loc(1:nlocal,n_eng_flt_rms) )
+            tmpmin=MINVAL ( u_loc(1:nlocal,n_eng_flt_rms) )
+            CALL parallel_global_sum(REALMAXVAL=tmpmax)
+            CALL parallel_global_sum(REALMINVAL=tmpmin)
+            mean(n_eng_flt_rms)= 0.5_pr*(tmpmax+tmpmin)
+            scl(n_eng_flt_rms)= MAXVAL ( ABS( u_loc(1:nlocal,n_eng_flt_rms) - mean(n_eng_flt_rms) ) )
+            CALL parallel_global_sum( REALMAXVAL=scl(n_eng_flt_rms) )
+
+            IF (Nspec > 1) THEN
+              DO i = 1,Nspecm
+                 scl(n_spc_flt_rms(i)) = 1.0_pr
+                 tmpmax=MAXVAL ( u_loc(1:nlocal,n_spc_flt_rms(i)) )
+                 tmpmin=MINVAL ( u_loc(1:nlocal,n_spc_flt_rms(i)) )
+                 CALL parallel_global_sum(REALMAXVAL=tmpmax)
+                 CALL parallel_global_sum(REALMINVAL=tmpmin)
+                 mean(n_spc_flt_rms(i))= 0.5_pr*(tmpmax+tmpmin)
+                 scl(n_spc_flt_rms(i))= MAXVAL ( ABS( u_loc(1:nlocal,n_spc_flt_rms(i)) - mean(n_spc_flt_rms(i)) ) )
+                 CALL parallel_global_sum( REALMAXVAL=scl(n_spc_flt_rms(i)) )
+              END DO
+            END IF
+            IF (saveReyAvgPrs) THEN
+              tmpmax=MAXVAL ( u_loc(1:nlocal,n_prs_flt_rms) )
+              tmpmin=MINVAL ( u_loc(1:nlocal,n_prs_flt_rms) )
+              CALL parallel_global_sum(REALMAXVAL=tmpmax)
+              CALL parallel_global_sum(REALMINVAL=tmpmin)
+              mean(n_prs_flt_rms)= 0.5_pr*(tmpmax+tmpmin)
+              scl(n_prs_flt_rms)= MAXVAL ( ABS( u_loc(1:nlocal,n_prs_flt_rms) - mean(n_prs_flt_rms) ) )
+              CALL parallel_global_sum( REALMAXVAL=scl(n_prs_flt_rms) )
+            END IF
+            IF (savetmp .AND. saveReyAvgTmp) THEN
+              tmpmax=MAXVAL ( u_loc(1:nlocal,n_temp_flt_rms) )
+              tmpmin=MINVAL ( u_loc(1:nlocal,n_temp_flt_rms) )
+              CALL parallel_global_sum(REALMAXVAL=tmpmax)
+              CALL parallel_global_sum(REALMINVAL=tmpmin)
+              mean(n_temp_flt_rms)= 0.5_pr*(tmpmax+tmpmin)
+              scl(n_temp_flt_rms)= MAXVAL ( ABS( u_loc(1:nlocal,n_temp_flt_rms) - mean(n_temp_flt_rms) ) )
+              CALL parallel_global_sum( REALMAXVAL=scl(n_temp_flt_rms) )
+            END IF
+          END IF !Scale_Meth /= 1 .AND. flt_scale_meth ==1
           IF( vel_vect_scale == 1 ) THEN ! Use Linf scale
              scl(n_mom_flt(1):n_mom_flt(dim)) = MAXVAL(scl(n_mom_flt(1):n_mom_flt(dim)))
           ELSE IF ( vel_vect_scale == 2 ) THEN ! Use L2 scale
