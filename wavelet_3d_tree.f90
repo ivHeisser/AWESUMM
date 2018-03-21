@@ -3464,7 +3464,8 @@ CONTAINS
     USE wlt_vars   ! dim
     USE parallel
     IMPLICIT NONE
-    INTEGER , INTENT(IN) :: nvec,ireg,j_vec
+    INTEGER*8 , INTENT(IN) :: nvec
+    INTEGER , INTENT(IN) :: ireg,j_vec
     INTEGER, DIMENSION(dim,nvec), INTENT(IN) :: ixyz_vec !ixyz coordinates for points needed
     INTEGER, DIMENSION(nvec), INTENT(INOUT) :: i_vec       !i_vec is the vector of indices in 
 
