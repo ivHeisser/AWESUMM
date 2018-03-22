@@ -100,8 +100,8 @@ MODULE user_case
   REAL (pr) :: u_init_param
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
-  REAL (pr), DIMENSION(200) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist, Re_inav_hist    !vectors with spatially averaged values for the previous 1000 steps
-  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, Re_inav                                                !spatio-temporal averaged values
+  REAL (pr), DIMENSION(200) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist !, Re_inav_hist    !vectors with spatially averaged values for the previous 1000 steps
+  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target !, Re_inav                                                !spatio-temporal averaged values
 
   REAL (pr) :: height = 3.035_pr
 
@@ -1394,7 +1394,7 @@ END SUBROUTINE user_initial_conditions
     !Re_tau_hist = Re_tau_target 
     IF (par_rank .EQ. 0) PRINT *, 'Re_bulk_target = ', Re_bulk_hist(1)
 
-    Re_inav_hist = Re
+    !Re_inav_hist = Re
 
     ! Intermediate quantities for calculating diffusivity
     IF( ALLOCATED( YR ) ) DEALLOCATE( YR )
@@ -1500,9 +1500,9 @@ END SUBROUTINE user_initial_conditions
     INTEGER,   DIMENSION(2) :: pts_total
     INTEGER :: j_wall    !minimum j_level at the wall
 
-    REAL (pr) ::  mom_inav, rho_inav
-    REAL (pr), DIMENSION(dim)   :: mom_inav_vec
-    REAL (pr), DIMENSION(1) :: rho_inav_vec
+    !REAL (pr) ::  mom_inav, rho_inav
+    !REAL (pr), DIMENSION(dim)   :: mom_inav_vec
+    !REAL (pr), DIMENSION(1) :: rho_inav_vec
 
     REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
@@ -1529,16 +1529,16 @@ END SUBROUTINE user_initial_conditions
     CALL cpu_time(tmp1)
     IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
-    j_wall = j_mn
-    IF( dim .EQ. 3) THEN
-      IF(additional_planes_active) j_wall = j_additional_planes
-    ELSEIF( dim .EQ. 2) THEN
-      IF(additional_lines_active) j_wall = j_additional_lines
-    END IF
+    !j_wall = j_mn
+    !IF( dim .EQ. 3) THEN
+    !  IF(additional_planes_active) j_wall = j_additional_planes
+    !ELSEIF( dim .EQ. 2) THEN
+    !  IF(additional_lines_active) j_wall = j_additional_lines
+    !END IF
 
     !IF(MOD(it,21)==0   ) THEN
     IF(.TRUE.   ) THEN
-       mom_inav        = 0.0_pr
+       !mom_inav        = 0.0_pr
        CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
        IF( par_rank == 0 ) PRINT *, 'delta_min = ', delta_min
 
@@ -1554,28 +1554,28 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_global_sum(REAL    = vel_bulk                   )   
 
 
-       !Inlet bulk mass flow rate
-       IF( dim .EQ. 2 .AND. additional_lines_active) THEN
-         CALL integrate_additional_line( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
-         mom_inav       = mom_inav_vec(1)/(height - 1.0_pr)
-         CALL integrate_additional_line( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
-         rho_inav       = rho_inav_vec(1)/(height - 1.0_pr)
-       ELSE IF (dim .EQ. 3 .AND. additional_planes_active) THEN
-         CALL integrate_additional_plane( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
-         mom_inav       = mom_inav_vec(1)/(height - 1.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
-         CALL integrate_additional_plane( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
-         rho_inav       = rho_inav_vec(1)/(height - 1.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
-       END IF
+       !!Inlet bulk mass flow rate
+       !IF( dim .EQ. 2 .AND. additional_lines_active) THEN
+       !  CALL integrate_additional_line( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
+       !  mom_inav       = mom_inav_vec(1)/(height - 1.0_pr)
+       !  CALL integrate_additional_line( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
+       !  rho_inav       = rho_inav_vec(1)/(height - 1.0_pr)
+       !ELSE IF (dim .EQ. 3 .AND. additional_planes_active) THEN
+       !  CALL integrate_additional_plane( mom_inav_vec(1:dim), u(:,n_mom(1:dim)), 1, nwlt, dim )
+       !  mom_inav       = mom_inav_vec(1)/(height - 1.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
+       !  CALL integrate_additional_plane( rho_inav_vec(1), u(:,n_den), 1, nwlt, 1)
+       !  rho_inav       = rho_inav_vec(1)/(height - 1.0_pr)/(xyzlimits(2,dim) - xyzlimits(1,dim))
+       !END IF
 
-       Re_inav        = Re * mom_inav
+       !Re_inav        = Re * mom_inav
 
        !Bulk Averaging
        rho_m    = rho_m/volume_total
        vel_bulk = vel_bulk/volume_total
 
  
-       !inlet
-       Re_inav_hist(MOD(it,200)+1)    = Re_inav
+       !!inlet
+       !Re_inav_hist(MOD(it,200)+1)    = Re_inav
        !bulk
        Re_bulk_hist(MOD(it,200)+1)    = vel_bulk*Re 
        Re_bulk                        = vel_bulk*Re 
@@ -1621,10 +1621,10 @@ END SUBROUTINE user_initial_conditions
              PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
              PRINT *, 'Bulk mass flux', vel_bulk,                   'RHO_M          ', rho_m
              PRINT *, 'Re_m          ', Re_bulk,                    'Re_m (t avg)   ', SUM(Re_bulk_hist)/200.0_pr 
-             IF (additional_lines_active .OR. additional_planes_active) THEN
-               PRINT *, 'Re_inav       ', Re_inav,                    'Re_inav (t avg)', SUM(Re_inav_hist)/200.0_pr
-               !PRINT *, 'Bulk mass flux', mom_inav,                  'Bulk inlet rho', rho_inav
-             END IF
+             !IF (additional_lines_active .OR. additional_planes_active) THEN
+             !  PRINT *, 'Re_inav       ', Re_inav,                    'Re_inav (t avg)', SUM(Re_inav_hist)/200.0_pr
+             !  !PRINT *, 'Bulk mass flux', mom_inav,                  'Bulk inlet rho', rho_inav
+             !END IF
              IF (dynamic_gravity) THEN
                PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
              ELSE 
@@ -1632,31 +1632,32 @@ END SUBROUTINE user_initial_conditions
              END IF
              PRINT *,'**********************************************************'
             
-             IF (additional_lines_active .OR. additional_planes_active) THEN
-               IF(header_flag) THEN
-                  OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_inlet.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
-                  WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
-                  !  '%t      Re_bulk             Re_tau           vel_bulk'
-                     'VARIABLES = "t", "Re_inav", "mom_inav", "grav_coeff"'
-                  WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
-                     'ZONE T = "'//TRIM(file_gen)//'"'
-                  WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
-                     'DT = (DOUBLE DOUBLE DOUBLE DOUBLE)'
-                  header_flag = .FALSE.
-               END IF 
+             !IF (additional_lines_active .OR. additional_planes_active) THEN
+             !  IF(header_flag) THEN
+             !     OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_inlet.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
+             !     WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
+             !     !  '%t      Re_bulk             Re_tau           vel_bulk'
+             !        'VARIABLES = "t", "Re_inav", "mom_inav", "grav_coeff"'
+             !     WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
+             !        'ZONE T = "'//TRIM(file_gen)//'"'
+             !     WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
+             !        'DT = (DOUBLE DOUBLE DOUBLE DOUBLE)'
+             !     header_flag = .FALSE.
+             !  END IF 
 
-               OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_inlet.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
-               WRITE(431,'(4(E20.12))') t, Re_inav, mom_inav, grav_coeff
-             END IF
+             !  OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_inlet.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
+             !  WRITE(431,'(4(E20.12))') t, Re_inav, mom_inav, grav_coeff
+             !END IF
          END IF
     END IF !.TRUE.
        Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
 
-       IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
-          CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
-       END IF
-
     END IF !flag .EQ. 1
+
+    IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
+       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+    END IF
+
 
     CALL compressible_additional_vars( t_local, flag )
     CALL compressible_cal_mean( t_local, flag )
@@ -1665,26 +1666,26 @@ END SUBROUTINE user_initial_conditions
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF
 
-    IF(flag .EQ. 1) THEN
-       IF (t  >= twrite .OR. test_forcewrite ) THEN
-           !
-           ! save friction coefficient Cf
-           !
-           IF ( sgsmodel > sgsmodel_max .AND. additional_lines_active) THEN 
-              ne_extract = 2
-              ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
-              n_var_extract(1) = n_var_cf
-              n_var_extract(2) = n_var_cf_avg
-              var_string (1)   = 'Cf'
-              var_string (2)   = 'Cf_AVG'
+    !IF(flag .EQ. 1) THEN
+    !   IF (t  >= twrite .OR. test_forcewrite ) THEN
+    !       !
+    !       ! save friction coefficient Cf
+    !       !
+    !       IF ( sgsmodel > sgsmodel_max .AND. additional_lines_active) THEN 
+    !          ne_extract = 2
+    !          ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
+    !          n_var_extract(1) = n_var_cf
+    !          n_var_extract(2) = n_var_cf_avg
+    !          var_string (1)   = 'Cf'
+    !          var_string (2)   = 'Cf_AVG'
 
-              CALL extract_additional_line( u(:,:), n_var_extract, var_string, 2, nwlt, ne_extract, iwrite ) 
-              
-              DEALLOCATE( n_var_extract, var_string )
-           END IF
+    !          CALL extract_additional_line( u(:,:), n_var_extract, var_string, 2, nwlt, ne_extract, iwrite ) 
+    !          
+    !          DEALLOCATE( n_var_extract, var_string )
+    !       END IF
 
-       END IF
-    END IF
+    !   END IF
+    !END IF
 
        IF (modczn) THEN
           IF (t>tczn) THEN
@@ -2551,7 +2552,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i_bnd
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
-    REAL (pr), DIMENSION(nlocal,dim) :: v
+    REAL (pr), DIMENSION(nlocal,dim+1) :: v
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys 
     REAL (pr), DIMENSION(nlocal) :: cf, y_plus
 
@@ -2579,8 +2580,10 @@ END SUBROUTINE user_initial_conditions
     END IF
 
     DO i = 1,dim
-       v(:,i) = u(:,n_mom(i))/u(:,n_den)
+      v(:,i) = u(:,n_mom(i))/u(:,n_den)
     END DO
+    v(:,dim+1) = u(:,n_den)
+
     CALL Sij( v, nlocal, s_ij, smod, .TRUE.) 
     s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
 
@@ -2620,7 +2623,7 @@ END SUBROUTINE user_initial_conditions
                          tang_dir(1) = normal_dir(2)
                          tang_dir(2) = - normal_dir(1)
 
-                         tmp1 = u(i_bnd, n_den) * Re
+                         tmp1 = v(i_bnd, dim+1) * Re
                          tmp2 = 0.0_pr
                          DO ii=1,dim
                              tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
@@ -2640,20 +2643,10 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                         !tmp1 = u(i_bnd, n_den) * Re
-                         !IF ( dim .EQ. 3 ) THEN
-                         !   u_tau(i_bnd) = SQRT( - S_ij(i_bnd, 4) / tmp1 )
-                         !   y_plus(i_bnd) = tmp1 * u_tau(i_bnd) * h_phys(i_bnd, 2)
-                         !ELSEIF ( dim .EQ. 2) THEN
-                         !   u_tau(i_bnd) = SQRT( - S_ij(i_bnd, 3) / tmp1 )
-                         !   y_plus(i_bnd) = tmp1 * u_tau(i_bnd) * h_phys(i_bnd, 2)
-                         !END IF
-                         !IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
-
                          normal_dir(1:2) =  (/0.0_pr, -1.0_pr/)
                          tang_dir(1:2)   =  (/1.0_pr, 0.0_pr/)
 
-                         tmp1 = u(i_bnd, n_den) * Re
+                         tmp1 = v(i_bnd, dim+1) * Re
                          tmp2 = 0.0_pr
                          DO ii=1,dim
                              tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
