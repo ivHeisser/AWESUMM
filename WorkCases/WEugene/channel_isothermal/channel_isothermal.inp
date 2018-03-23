@@ -32,8 +32,8 @@ coord_max =  6.28, 1.0, 2.09	#  XMAX, YMAX, ZMAX, etc
 j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 3         	#  J_MN
-J_MX = 5            	#  J_MX
+J_MN = 1         	#  J_MN
+J_MX = 7            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -42,10 +42,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 16,32,2	#  Mx, etc
-#M_vector = 512,256,0	#  Mx, etc
-#M_vector = 1024,256,0	#  Mx, etc
-#M_vector = 1536,256,0	#  Mx, etc
+M_vector = 16,8,2	#  Mx, etc
 periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 #transform_dir = 0,1,0
@@ -60,13 +57,13 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 #
 eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid
 eps_run  = 1.0000000e-2  	#  EPS used in run
-eps_adapt_steps = 10             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_adapt_steps = 5             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
 N_update =2           	#  N_update
 N_update_low_order = 1  #  N_update_low_order
-N_diff = 1              #  N_diff
+N_diff = 2              #  N_diff
 
 Scale_Meth = 3             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
@@ -132,10 +129,10 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 #
 time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 
-t_begin = 0.0000e+01   	#  tbeg
+t_begin = 0.0000e+0   	#  tbeg
 t_end = 4.00000e+02	#  tend
 #dt = 1.666666e-04      #  dt
-dt = 5 .00000e-03      #  dt
+dt =   5.00000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-2	#  dtwrite 1.0000000e-02
@@ -252,7 +249,7 @@ dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow qu
 Nspec = 2                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
-NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
+NSdiag  = T               # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = T                  # GRAV: T to include body force terms, F to ingore them
 viscmodel = 0             # viscmodel: 0 - const, 1-sutherland
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
@@ -269,9 +266,9 @@ dervFlux = 0
 kinevisc = 0
 
 ########## NONDIMENSIONALS ##########
-Re  = 3.0000000e+03          #  Re: Reynolds Number
-Rep  = -3.0000000e+03          #  Re: Reynolds Number
-Re_tau_target  = 2.0000000e+02          #  Re: Reynolds Number
+Re  = 1.0000000e+2          #  Re: Reynolds Number
+Rep  = -1.0000000e+02          #  Re: Reynolds Number
+Re_tau_target  = 1.0000000e+02          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
@@ -469,9 +466,9 @@ buff_thick = 0.1
 
 ###########Hyperbolic Module############
     hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module
-    eps_high   = 2.000e-03     # eps_high: error upper bound
-    eps_low    = 1.000e-04     # eps_low:  error lower bound
-    hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative
+    eps_high   = 1.000e-02     # eps_high: error upper bound
+    eps_low    = 1.000e-02     # eps_low:  error lower bound
+    hyper_mode = 0	       # hyper_mode: 0 for non-conservative, 1 for conservative
     min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
     max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
 

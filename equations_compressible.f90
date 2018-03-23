@@ -816,6 +816,7 @@ CONTAINS
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,ne*dim) :: F
     REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
+    REAL (pr), DIMENSION (dim+Nspec,ng,dim) :: dv, d2v
     REAL (pr) :: usej
     REAL (pr), DIMENSION (ng) :: p
     REAL (pr), DIMENSION (ng,3) :: props
@@ -876,7 +877,7 @@ CONTAINS
     !
   IF (IMEXswitch .GE. 0) THEN
     IF(NS) THEN
-       CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+       CALL c_diff_fast(v, dv, d2v, j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
        p(:)=1.0_pr
        IF (Nspec>1) p(:)=(1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))
        props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec  kinetic viscosity
@@ -898,9 +899,9 @@ CONTAINS
          props(:,2) = props(:,2) * calc_nondim_sutherland_visc( v(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
          !CALL print_extrema(props(:,1),nwlt,'sutherland visc check in RHS')
        END IF
-       p(:) = du(1,:,1) !reuse of a variable
+       p(:) = dv(1,:,1) !reuse of a variable
        DO i = 2, dim
-          p(:) = p(:) + du(i,:,i) !du_i/dx_i  calc divergence
+          p(:) = p(:) + dv(i,:,i) !dv_i/dx_i  calc divergence
        END DO
        IF (dervFlux==1) THEN   !off  0 to set fluxes to 0 on boundary only
           CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
@@ -910,21 +911,21 @@ CONTAINS
        DO j = 1, dim
           jshift=ne*(j-1)
           DO i = 1, dim
-             F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - props(:,1)*( du(i,:,j)+du(j,:,i) ) * d2u(i,:,j)  !rho*u_i*u_j - 2*mu*S_ij/Re
+             F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - props(:,1)*( dv(i,:,j)+dv(j,:,i) ) * d2u(i,:,j)  !rho*u_i*u_j - 2*mu*S_ij/Re
           END DO
           F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:) * d2u(j,:,j)  !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ]
           DO i = 1, dim
-             F(:,n_eng+jshift) =  F(:,n_eng+jshift) - props(:,1)*( du(i,:,j)+du(j,:,i) )*v(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
+             F(:,n_eng+jshift) =  F(:,n_eng+jshift) - props(:,1)*( dv(i,:,j)+dv(j,:,i) )*v(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
           END DO
-          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) - F_compress * props(:,2)*du(dim+1,:,j) * d2u(2,:,j)
+          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) - F_compress * props(:,2)*dv(dim+1,:,j) * d2u(2,:,j)
                                                                                   !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           IF (Nspec>1) THEN
              DO l=1,Nspecm
-                F(:,n_eng+jshift) =  F(:,n_eng+jshift) - u_integrated(:,n_den)*cp_in(l)*v(:,dim+1)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
+                F(:,n_eng+jshift) =  F(:,n_eng+jshift) - u_integrated(:,n_den)*cp_in(l)*v(:,dim+1)*props(:,3)*dv(dim+1+l,:,j) * d2u(2,:,j)
              END DO
-             F(:,n_eng+jshift) =  F(:,n_eng+jshift) +  u_integrated(:,n_den)*cp_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
+             F(:,n_eng+jshift) =  F(:,n_eng+jshift) +  u_integrated(:,n_den)*cp_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(dv(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
              DO l=1,Nspecm
-               F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - u_integrated(:,n_den)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
+               F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - u_integrated(:,n_den)*props(:,3)*dv(dim+1+l,:,j) * d2u(2,:,j)
              END DO
           END IF
        END DO
