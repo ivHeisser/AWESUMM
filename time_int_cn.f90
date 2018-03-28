@@ -63,7 +63,6 @@ CONTAINS
     n = nwlt_in * n_integrated
     ne = n_integrated
     ng = nwlt_in
-
     !--Allocate array for velocity at previous time step
     IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
     ALLOCATE (u_prev_timestep(1:n))

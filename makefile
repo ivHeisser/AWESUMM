@@ -20,7 +20,7 @@
 # gmake tests
 #
 
-TOP = .  
+TOP = .
 
 # defaults
 FIX_LFCR = NO
@@ -33,13 +33,13 @@ no_target:
 	@echo ""
 	@echo "  DB=[db_tree,db_wrk]         The database structure to compile and use"
 	@echo ""
-	@echo "  CASE=[...path to user_case] The path to the user_case module file to compile." 
+	@echo "  CASE=[...path to user_case] The path to the user_case module file to compile."
 	@echo "                              Do not include the \".f90\" suffix in the filename"
 	@echo "                                Ex: \"CASE=./TestCases/heat_transfer/heat_transfer\" "
 	@echo "                                     For a user_case file \"heat_transfer.f90\" "
 	@echo ""
 	@echo ""
-	@echo "  USER_MODULES=[...path]      The path(s) to any additional, user_defined modules" 
+	@echo "  USER_MODULES=[...path]      The path(s) to any additional, user_defined modules"
 	@echo "                              to compile.  They will be compiled in order of definition"
 	@echo "                              immediately preceding the user_case (CASE)."
 	@echo "                              Do not include the \".f90\" suffix"
@@ -68,7 +68,7 @@ ifeq ($(FIX_LFCR),YES)
 %.o : %.f90
 	dos2unix $<
 	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
-.f.o  : 
+.f.o  :
 	dos2unix $<
 	$(FC77) $(F77FLAGS) -c $< -o $@
 else
@@ -102,7 +102,7 @@ CC_OBJ =tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_mix.o wavelet_3d_mix.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_mix_vars.o wavelet_3d_mix_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
-DATA_STRUCT_SPECIFIC_VT = 
+DATA_STRUCT_SPECIFIC_VT =
 #$(error db_mix is not ready yet)
 theDB:
 
@@ -115,7 +115,7 @@ CC_OBJ =
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o db_tree_f.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=3
-DATA_STRUCT_SPECIFIC_VT = 
+DATA_STRUCT_SPECIFIC_VT =
 theDB:
 
 else
@@ -125,7 +125,7 @@ CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
 DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
-DATA_STRUCT_SPECIFIC_VT = 
+DATA_STRUCT_SPECIFIC_VT =
 theDB:
 
 else
@@ -145,7 +145,7 @@ else
 ifeq ($(DB),db_lines)
 DATA_STRUCT_SPECIFIC_WLT =  db_lines_V2_frontend.o   wavelet_3d_lines.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_lines_vars.o db_lines_V2_backend.o wavelet_3d_lines_vars.o
-DATA_STRUCT_SPECIFIC_VT = 
+DATA_STRUCT_SPECIFIC_VT =
 theDB:
 	@echo 'DB is defined: ' $(DB)
 else
@@ -153,7 +153,7 @@ else
 ifeq ($(DB),pseudo_db_lines)
 DATA_STRUCT_SPECIFIC_WLT = db_lines.o wavelet_3d_lines.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_lines_vars.o
-DATA_STRUCT_SPECIFIC_VT = 
+DATA_STRUCT_SPECIFIC_VT =
 theDB:
 	@echo 'DB is defined: ' $(DB)
 else
@@ -163,7 +163,7 @@ ifeq ($(DB),db_wrk)
 FFLAGS += -DDBWRK_IO3D
 DATA_STRUCT_SPECIFIC_WLT = wavelet_3d_wrk.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = wavelet_3d_wrk_vars.o
-DATA_STRUCT_SPECIFIC_VT = 
+DATA_STRUCT_SPECIFIC_VT =
 theDB:
 	@echo 'DB is defined: ' $(DB)
 	@echo 'OBJ =  ' $(OBJ)
@@ -218,7 +218,7 @@ theParameters:
 ifeq ($(DEBUG),YES)
   DEBUG_STR = _debug
 else
-  DEBUG_STR = 
+  DEBUG_STR =
 endif
 EXEC = $(dir ${CASE})/wlt_3d_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
 EXEC2 = $(dir ${CASE})/n2m_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR).out
@@ -248,7 +248,7 @@ FFT     =	fft/fft.interface.temperton.o fft/fft.o fft/spectra.o \
 		fft/ch_resolution_fs.o fft/fftpacktvms.o
 
 VARS    =	wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
-		wavelet_filters_vars.o elliptic_solve_3d_vars.o 
+		wavelet_filters_vars.o elliptic_solve_3d_vars.o
 
 OBJ     =  ${SHARED_OBJ} \
 		$(CASE).PARAMS.o \
@@ -258,11 +258,12 @@ OBJ     =  ${SHARED_OBJ} \
 		$(DOMAIN_DECOMPOSITION) parallel.o error_handling.o variable_mapping.o additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o curvilinear_mesh.o distance.o \
-		freundBC.o equations_compressible.o equations_compressible_utils.o \
+		freundBC.o equations_compressible.o equations_compressible_utils.o  \
 		sgs_util.o sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		lagrangian.o nonlinear_solver.o\
 		$(DATA_STRUCT_SPECIFIC_VT) \
 		$(addsuffix .o, $(USER_MODULES) ) $(CASE).o \
+		equations_compressible_smod.o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o time_int_rk.o time_int_imex.o
@@ -272,12 +273,12 @@ ifndef LIB_LAPACK
 LAPACK_OBJ = zgetri.o zgetrf.o  r1mach.o needblas.o gaussq.o dtrsm.o \
 		dqage.o dqag.o dgels.o  \
 		 dgeev.o dgamma.o \
-		derfc.o derf.o  d1mach.o 
+		derfc.o derf.o  d1mach.o
 endif
 
 
-ifneq (,$(findstring YES,$(SUPPORT_HDF))) 
-READNETCDF	=	read_netcdf.o 
+ifneq (,$(findstring YES,$(SUPPORT_HDF)))
+READNETCDF	=	read_netcdf.o
 NETCDFLINK	=	read_netcdf.o -I$(HDFINC) -L$(HDFLIBDIR) -lnetcdf -L$(LIBJPEG) -ljpeg -lz $(LIBS)
 else
 READNETCDF	=	read_netcdf_empty.o
@@ -443,7 +444,7 @@ tar:
 		./fft/fft.interface.temperton.f90   \
 		./fft/fft.f90  \
 		./fft/fft_util.f90 \
-		./read_data_wray.f90 
+		./read_data_wray.f90
 
 #
 # fix dos linefeed/return -> linefeed to compile correctly on unix

@@ -17,6 +17,8 @@ MODULE equations_compressible
   USE input_file_reader
   USE parallel
   USE error_handling
+
+
   !USE equations_compressible_vars
 
 
@@ -99,9 +101,34 @@ MODULE equations_compressible
 
   REAL (pr), PRIVATE :: avg_timestart = 0.0_pr
   LOGICAL, PRIVATE   :: restart_ReyAvg = .FALSE., fluct_scales_vel = .FALSE.
+  LOGICAL, PRIVATE   :: use_user_state_eq=.FALSE.
 
+INTERFACE
+     ! Helper function to calculate the pressure from integrated variables
+    MODULE FUNCTION calc_pressure(props, ulocal, nlocal, ne_local )
+      IMPLICIT NONE
+      INTEGER, INTENT(IN)                    :: nlocal, ne_local
+      REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+      REAL (pr), DIMENSION(nlocal) :: calc_pressure
+      REAL (pr), DIMENSION (nlocal,2) :: props
+    END FUNCTION calc_pressure
 
+    MODULE FUNCTION calc_pressure_drhs(props, props_prev,ulocal,ulocal_prev,nlocal,ne_local)
+      INTEGER, INTENT(IN) :: nlocal,ne_local
+      REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
+      REAL (pr), DIMENSION(nlocal) :: calc_pressure_drhs
+      REAL (pr), DIMENSION (nlocal,2) :: props,props_prev
 
+    END FUNCTION calc_pressure_drhs
+
+    MODULE FUNCTION calc_sound(ulocal, nlocal, ne_local,PROPS )
+      IMPLICIT NONE
+      INTEGER, INTENT(IN)                    :: nlocal, ne_local
+      REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+      REAL (pr), DIMENSION(nlocal) :: calc_sound
+      REAL (pr), DIMENSION (nlocal,2) ,OPTIONAL,INTENT(IN):: PROPS !cp,R,nothing
+    END FUNCTION calc_sound
+END INTERFACE
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
   PUBLIC :: &
@@ -116,9 +143,10 @@ MODULE equations_compressible
     compressible_drhs, &
     compressible_drhs_diag, &
     compressible_additional_vars, &
-    calc_speed_of_sound, &
+    calc_sound, &
     calc_temperature, &
     calc_pressure, &
+    calc_pressure_drhs, &
     calc_dynamic_viscosity, &
     set_body_force, &
     set_F_compress, &
@@ -272,6 +300,8 @@ CONTAINS
       call input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging')
       call input_logical ('fluct_scales_vel', fluct_scales_vel,'stop',       '   fluct_scales: Use fluctuating scales for momenta/velocity adaptation')
     END IF
+    !calling or not user pressure - S
+    call input_logical ('use_user_state_eq', use_user_state_eq,'default',       '   use/do not use state equation ')
 
     ! Sanity checks
     fail = .FALSE.
@@ -828,14 +858,12 @@ CONTAINS
     p(:) = 1.0_pr                                               ! ??? вспомогательный массив
     IF(Nspec>1)p(:) = (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
     props(:,1) = p(:)*cp_in(Nspec) !cp_Nspec                    !??? cp_in of main solution
-    !props(:,2) = p(:)/MW_in(Nspec) !R_Nspec
-    props(:,2) = p(:)*R_in(Nspec) !R_Nspec
+    props(:,2) = p(:)*R_in(Nspec)  !R_Nspec
     DO l=1,Nspecm
        props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp  Y_l*cp_in ! cp_in of whole mixture
        props(:,2) = props(:,2) + v(:,dim+1+l)*R_in(l) !R
-       !props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
     END DO
-    p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
+    p(:) = calc_pressure(props(:,1:2), u_integrated, ng, ne )
     v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
     DO i = 1, dim
        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
@@ -1041,10 +1069,9 @@ CONTAINS
        props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)*R_in(l) !R'
        !props(:,2)      = props(:,2)      + v_prev(:,vshift+dim+1+l)/MW_in(l) !R'
     END DO
-    p_prev(:) = (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/(props_prev(:,1)/props_prev(:,2)-1.0_pr) / F_compress  !pressure
-    p(:) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)) * (props_prev(:,1)*props(:,2)-props(:,1)*props_prev(:,2)) / (props_prev(:,1)-props_prev(:,2))**2 + &
-           (u_p(:,n_eng)+0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2*u_p(:,n_den)-SUM(u_prev(:,n_mom(1):n_mom(dim))*u_p(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den)) /  &
-             (props_prev(:,1)/props_prev(:,2)-1.0_pr) ) / F_compress
+    p_prev(:) = calc_pressure(props_prev(:,1:2), u_prev, ng, ne )    ! (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/(props_prev(:,1)/props_prev(:,2)-1.0_pr) / F_compress  !pressure
+    p(:) = calc_pressure_drhs(props(:,1:2),props_prev(:,1:2),u_p,u_prev,ng,ne) ! props, props_prev,ulocal,ulocal_prev,nlocal,ne_local
+
     v_prev(:,dim+1) = p_prev(:)/props_prev(:,2)/u_prev(:,n_den)  !Temperature
     v_prev(:,vshift+dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,n_den)/u_prev(:,n_den)))/props_prev(:,2)/u_prev(:,n_den)  !Temperature
     DO i = 1, dim
@@ -1322,7 +1349,8 @@ CONTAINS
        props_prev(:,5) = props_prev(:,5)*props_prev(:,3)
     END IF
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN ! ERIC: Only approximate, since it is slowly varying (consistent with DRHS)
-       props_prev(:,3) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/( u_prev(:,n_den) * (props_prev(:,1) - props_prev(:,2)) ) / F_compress)   !temperature
+       props_prev(:,3) = calc_pressure(props_prev(:,1:2), u_prev, ng, ne )
+       !( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/( u_prev(:,n_den) * (props_prev(:,1) - props_prev(:,2)) ) / F_compress)   !temperature
       !CALL print_extrema(props_prev(:,3), nwlt, 'temperature check in NS_diag')
 
        props_prev(:,4) = props_prev(:,4) * calc_nondim_sutherland_visc( props_prev(:,3), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
@@ -1450,9 +1478,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: comp_Drhs_diag
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
     INTEGER :: ie, shift
-
+    REAL, DIMENSION(ng):: uu
        CALL internal_Drhs_diag(comp_Drhs_diag,u_prev,meth )
-
   END SUBROUTINE compressible_Drhs_diag
 
 
@@ -1527,7 +1554,8 @@ CONTAINS
           !d2u(1,:,1) = d2u(1,:,1) + u(:,n_spc(l))/u(:,n_den)/MW_in(l) !R
        END DO
     END IF
-    u(:,n_prs) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr) / F_compress ! p
+    u(:,n_prs) = calc_pressure(d2u(1,:,1:2), u, nwlt, ne )
+    !(u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr) / F_compress ! p
     IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
        DO i=1,dim
@@ -1939,7 +1967,7 @@ CONTAINS
     !gam(:) = gam(:)/(gam(:)-sos(:))
     !sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
 
-    sos(:) = calc_speed_of_sound( ulocal, nwlt, n_integrated )
+    sos(:) = calc_sound( ulocal, nwlt, n_integrated )
     maxsos = MAXVAL(sos(:))
     CALL parallel_global_sum(REALMAXVAL=maxsos)
 
@@ -2103,38 +2131,6 @@ CONTAINS
     CALL compressible_pre_process
   END SUBROUTINE compressible_post_process
 
-  ! Helper function to calculate the speed of sound
-  FUNCTION calc_speed_of_sound( ulocal, nlocal, ne_local )
-    USE precision
-    USE sizes
-    USE pde
-    USE variable_mapping
-    IMPLICIT NONE
-    INTEGER, INTENT(IN)                    :: nlocal, ne_local
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION(nlocal) :: calc_speed_of_sound
-
-    REAL (pr), DIMENSION(nlocal) :: gam, props
-    INTEGER :: l
-
-    ! Calculating speed of sound
-    ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
-    gam(:) = cp_in(Nspec)
-    props(:) = R_in(Nspec)
-    !props(:) = 1.0_pr/MW_in(Nspec)
-    IF (Nspec>1) gam(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
-    IF (Nspec>1)props(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
-    !IF (Nspec>1)props(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))/MW_in(Nspec) !R_Nspec
-    DO l=1,Nspecm
-       gam(:) = gam(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
-       props(:) = props(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
-       !props(:) = props(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)/MW_in(l) !R
-    END DO
-    gam(:) = gam(:)/(gam(:)-props(:))
-
-    calc_speed_of_sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
-
-  END FUNCTION calc_speed_of_sound
 
   ! Helper function to calculate the temperature from integrated variables
   PURE FUNCTION calc_temperature( ulocal, nlocal, ne_local )
@@ -2166,35 +2162,7 @@ CONTAINS
 
   END FUNCTION calc_temperature
 
-  ! Helper function to calculate the pressure from integrated variables
-  PURE FUNCTION calc_pressure( ulocal, nlocal, ne_local )
-    USE precision
-    USE sizes
-    USE pde
-    USE variable_mapping
-    IMPLICIT NONE
-    INTEGER, INTENT(IN)                    :: nlocal, ne_local
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION(nlocal) :: calc_pressure
 
-    REAL (pr), DIMENSION(nlocal) :: cp_field, R_field
-    INTEGER :: l
-
-    ! Calculating speed of sound
-    ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
-    cp_field(:) = cp_in(Nspec)
-    R_field(:) = R_in(Nspec)
-    IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
-    IF (Nspec>1) R_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
-    DO l=1,Nspecm
-       cp_field(:) = cp_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
-       R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
-    END DO
-
-    calc_pressure(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-        /(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
-
-  END FUNCTION calc_pressure
 
   ! Helper function to calculate the pressure from integrated variables
   PURE FUNCTION calc_dynamic_viscosity( ulocal, nlocal, ne_local )
@@ -2221,8 +2189,6 @@ CONTAINS
        R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
     END DO
     calc_dynamic_viscosity(:) = mu_in(Nspec)
-    !calc_pressure(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-    !    /(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
 
   END FUNCTION calc_dynamic_viscosity
 
