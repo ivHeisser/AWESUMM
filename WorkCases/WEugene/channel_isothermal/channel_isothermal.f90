@@ -31,6 +31,8 @@ MODULE user_case
   USE hyperbolic_solver
   USE equations_compressible
 
+
+
   !
   ! case specific variables
   !
@@ -198,6 +200,8 @@ CONTAINS
     REAL (pr) :: phase_loc
     REAL (pr), DIMENSION(18) :: fourier_coeffs
     REAL (pr), DIMENSION(nlocal) :: signal, d_signal
+    REAL (pr), DIMENSION (ng,3) :: props
+    REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
     !REAL (pr), DIMENSION(2049) :: eigenfcn_real, eigenfcn_imag
     !REAL (pr), DIMENSION(nlocal) :: u_pert
     !INTEGER, DIMENSION(nlocal) :: iy_loc
@@ -225,7 +229,18 @@ CONTAINS
     IF ( correct_thermo .EQ. 1 .OR. correct_thermo .EQ. 2 ) THEN ! For Ma = 1.5 case
 
       ! Store current pressure and velocity field
-      p(:) = calc_pressure( u, nlocal, ne_local )
+      DO l = 1,Nspecm
+         v(:,dim+1+l) = u(:,n_spc(l))/u(:,n_den) !Y_l = rho_i*fi_y//rho_whole
+      END DO
+      p(:) = 1.0_pr                                               ! ??? вспомогательный массив
+      IF(Nspec>1)p(:) = (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
+      props(:,1) = p(:)*cp_in(Nspec) !cp_Nspec                    !??? cp_in of main solution
+      props(:,2) = p(:)*R_in(Nspec)  !R_Nspec
+      DO l=1,Nspecm
+         props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp  Y_l*cp_in ! cp_in of whole mixture
+         props(:,2) = props(:,2) + v(:,dim+1+l)*R_in(l) !R
+      END DO
+      p(:) = user_pressure(props, u, nlocal, ne_local )
       DO idim = 1,dim
         u(:,n_mom(idim)) = u(:,n_mom(idim))/u(:,n_den)
       END DO
@@ -736,163 +751,39 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
-    
-    REAL (pr), DIMENSION (nlocal) :: temp !, v_t, pres
-    !REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
-    REAL (pr), DIMENSION (1:3, nlocal, dim) :: du
-    REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u
-    REAL (pr), DIMENSION (nlocal,dim) :: normal_vec
+    REAL (pr), DIMENSION (1, nlocal, dim) :: du,d2u
     REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux, dun
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy, dun_dummy
-
     INTEGER :: i, j
-    INTEGER :: face_type
+    INTEGER :: face_type,jlev,nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
 
-    LOGICAL, SAVE :: header_flag_btm = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
-    INTEGER, SAVE :: n_coords_btm = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
-    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
-    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
-    REAL (pr) :: floor, tmp1, tmp2
+    CALL c_diff_fast (ulocal(1:nlocal,n_den), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+    CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
-    floor = 1.0e-12_pr
-
-    IF (adiabaticBtm .OR. inviscidTop) THEN
-       temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
-       !pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
-       !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
-
-       !Calculate temperature gradient
-       CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
-       CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
-
-       !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-       CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-       DO idim = 1, dim
-         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-           dux(1:dim,:,idim) = 0.0_pr
-           dux(idim,:,1:dim) = 0.0_pr
-           dux(idim,:,idim)  = 1.0_pr
-         END IF
-       END DO
-    END IF
-
-    IF (dim .GE. 2) THEN
-     !Imposing adiabatic boundary condition at the bottom wall
-     IF (adiabaticBtm) THEN
-
-        !IF (header_flag_btm) THEN
-        !  CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
-        !  header_flag_btm = .FALSE.
-        !END IF
-
-        DO j = 1, j_lev
-           i_p_face(0) = 1
-           DO i=1,dim
-              i_p_face(i) = i_p_face(i-1)*3
-           END DO
-           DO face_type = 0, 3**dim - 1
-              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-              IF( face(2) == -1 ) THEN                !adiabatic bottom wall
-                 DO wlt_type = MIN(j-1,1),2**dim-1
-                    DO j_df = j, j_lev
-                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                            normal_dir = 0.0_pr
-                            tang_dir = 0.0_pr
-                            !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
-                            !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0)
-                            tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
-                            tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
-                            normal_dir(1) = - tang_dir(2)
-                            normal_dir(2) =   tang_dir(1)
-                            !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
-                            temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
-                            ulocal(i_bnd,n_eng) = temp(i_bnd) * cv_in(Nspec) * F_compress * ulocal(i_bnd,n_den) !Calculate total energy with no-slip BC
-
-                       END DO
-                    END DO
-                 END DO
-              END IF
-           END DO
-        END DO
-
-     END IF !adiabaticBtm
-
-     !correct the velocity components as no-penetration velocity
-     IF(inviscidTop) THEN
-
-       !Calculate density gradient
-       CALL c_diff_fast (ulocal(:,n_den), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
-
-       DO j = 1, j_lev
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN                                 !top wall (slip BC) except the inflow points
-             IF( face(2) == 1 ) THEN                                 !top wall (slip BC)
-                DO wlt_type = MIN(j-1,1),2**dim-1
-                   DO j_df = j, j_lev
-                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                           tang_dir(1) = 1.0_pr
-                           tang_dir(2) = 0.0_pr
-                           normal_dir(1) =   tang_dir(2)
-                           normal_dir(2) = - tang_dir(1)
-
-                           !Correct wall velocity algebraically by imposing no-penetration boundary condition.
-
-                           !ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
-
-                           tmp1 = ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
-                           ulocal(i_bnd,n_mom(1)) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
-                           ulocal(i_bnd,n_mom(2)) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
-
-                           !imposing dv_t/dn=nx*dv_t/dx+ny*dv_t/dy=0 (tau_nt=0, shear stress in tangential direction t of the wall w/ normal direction n).
-                           !v_t(i_bnd) = v_t(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) !magnitude of the tangential velocity in x-y plane
-                           !ulocal(i_bnd,n_mom(1)) = ulocal(i_bnd,n_den)*v_t(i_bnd)*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
-                           !ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_den)*v_t(i_bnd)*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
-                           !IF (dim .EQ. 3) THEN
-                           !v(i_bnd,dim) = v(i_bnd,dim) - (normal_dir(1)*du(3,i_bnd,1) + normal_dir(2)*du(3,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) !magnitude of the tangential velocity in z direction
-                           !ulocal(i_bnd,n_mom(dim)) = ulocal(i_bnd,n_den)*v(i_bnd,dim)
-                           !END IF
-
-                           !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
-                           temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
-
-                           !!Correct wall density algebraically
-                           !Correct wall density algebraically by imposing drho/dn = 0
-                           ulocal(i_bnd,n_den) = ulocal(i_bnd,n_den) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2)) &
-                                       /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
-
-                           !Correct total energy algebraically
-                           ulocal(i_bnd,n_eng) = temp(i_bnd) * cv_in(Nspec) * F_compress * ulocal(i_bnd,n_den) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy
-
-                      END DO
-                   END DO
-                END DO
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
+               DO i=1,Nspecm
+                ulocal(iloc(1:nloc),n_spc(i))=ulocal(iloc(1:nloc),n_spc(i))-ulocal(iloc(1:nloc),n_spc(i))* &
+                (du(1,iloc(1:nloc),2))/(du_diag(iloc(1:nloc),2))/ulocal(iloc(1:nloc),n_den)
+              END DO
              END IF
-          END DO
-       END DO
+          END IF
+       END IF
+    END DO
 
-     END IF !inviscidTop
 
-    ELSE
-      CALL error('Dimension is invalid. It should be either 2D or 3D')
-    END IF
 
     !no projection for compressible flow
   END SUBROUTINE user_project
@@ -1343,15 +1234,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
   END SUBROUTINE  user_sgs_force
 
-  FUNCTION user_sound_speed (u, neq, nwlt)
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: nwlt, neq
-    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
-    REAL (pr), DIMENSION (nwlt) :: user_sound_speed,gam
-
-    user_sound_speed(:) = calc_speed_of_sound( u, nwlt, neq )
-
-  END FUNCTION user_sound_speed
 
   SUBROUTINE  user_pre_process
     USE variable_mapping
@@ -1606,6 +1488,34 @@ END SUBROUTINE user_initial_conditions
     u(:,n_den) = u(:,n_den) / rho_m
 
   END SUBROUTINE renormalize_density
+! Here is the model parameters
+  FUNCTION user_sound_speed (ulocal, ne_local,nlocal)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN)                    :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+    REAL (pr), DIMENSION(nlocal) :: user_sound_speed,gam
+   user_sound_speed(:) = 1.0_pr
+  END FUNCTION user_sound_speed
 
+  FUNCTION user_pressure (props, ulocal, nlocal, ne_local)
+   IMPLICIT NONE
+   INTEGER, INTENT(IN) :: nlocal, ne_local
+   REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal
+   REAL (pr), DIMENSION (nlocal) :: user_pressure,sound
+   REAL (pr), DIMENSION (nlocal,3) :: props !cp,R,nothing
+   sound=user_sound_speed (ulocal, ne_local,nlocal)
+   user_pressure(:) = 1.0_pr+sound**2*(ulocal(:,n_den)-1.0_pr)
+  END FUNCTION user_pressure
+
+  FUNCTION user_pressure_drhs (props, props_prev,ulocal,ulocal_prev,nlocal,ne_local )
+   IMPLICIT NONE
+   INTEGER, INTENT(IN) :: nlocal, ne_local
+   REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal,ulocal_prev
+   REAL (pr), DIMENSION (nlocal) :: user_pressure_drhs,sound,sound_prev
+   REAL (pr), DIMENSION (nlocal,3) :: props,props_prev !cp,R,nothing
+   sound=user_sound_speed (ulocal, ne_local,nlocal)
+   sound_prev=user_sound_speed (ulocal_prev, ne_local,nlocal)
+   user_pressure_drhs(:) = sound_prev**2*ulocal(:,n_den)+2.0_pr*ulocal_prev(:,n_den)*sound_prev*sound
+  END FUNCTION user_pressure_drhs
 
 END MODULE user_case
