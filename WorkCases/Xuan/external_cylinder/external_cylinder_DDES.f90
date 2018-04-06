@@ -749,8 +749,8 @@ CONTAINS
         ALLOCATE(rad(nxyz_j_mx(1)+1-prd(1)))
         ALLOCATE(theta_wake(nxyz_j_mx(1)+1-prd(1)))
 
-        DO i = 1, nxyz(1)+1-prd(1)
-          rad(i) = (R2-R1)/nxyz(1)*(i-1) + R1
+        DO i = 1, nxyz_j_mx(1)+1-prd(1)
+          rad(i) = (R2-R1)/nxyz_j_mx(1)*(i-1) + R1
         END DO
 
         IF(ALLOCATED(support)) DEALLOCATE(support); ALLOCATE(support(nxyz_j_mx(1)+1-prd(1)))
@@ -1405,7 +1405,7 @@ CONTAINS
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
-    REAL (pr) :: tmp1
+    REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
     REAL (pr) :: delta_min
 
     LOGICAL, SAVE :: header_flag = .TRUE.
@@ -1430,11 +1430,27 @@ CONTAINS
 
        CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
 
+       tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
+       tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
+       CALL parallel_global_sum( REALMINVAL = tmp1 )
+       CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+       IF (tmp1_old == tmp1) THEN
+         i = MINLOC( u(:,n_den), DIM=1)
+         PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+       END IF
+
+       IF (tmp2_old == tmp2) THEN
+         i = MAXLOC( u(:,n_den), DIM=1)
+         PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+       END IF
+
        IF(par_rank == 0) THEN 
-         CALL cpu_time(tmp1)
          PRINT *,'**********************************************************'
-         PRINT *,'>>>>>>> CPU time = ', tmp1
+         PRINT *, 'rho min ', tmp1, 'rho max ', tmp2
          PRINT *, 'delta_min    ', delta_min
+         CALL cpu_time(tmp1)
+         PRINT *,'>>>>>>> CPU time = ', tmp1
          PRINT *,'**********************************************************'
        END IF
 

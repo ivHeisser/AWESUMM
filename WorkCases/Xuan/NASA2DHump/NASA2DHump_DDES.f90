@@ -2488,10 +2488,6 @@ END SUBROUTINE user_initial_conditions
     END IF
        Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
 
-       IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
-          CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
-       END IF
-
        !DO j = 1, j_lev
        !   i_p_face(0) = 1
        !   DO i=1,dim
@@ -2520,6 +2516,11 @@ END SUBROUTINE user_initial_conditions
        !END DO
 
     END IF
+
+    IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
+       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+    END IF
+
 
     CALL compressible_additional_vars( t_local, flag )
     CALL compressible_cal_mean( t_local, flag )

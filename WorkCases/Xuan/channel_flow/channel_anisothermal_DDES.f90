@@ -1584,8 +1584,10 @@ END SUBROUTINE user_initial_conditions
        !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
        
        IF ( dynamic_gravity ) THEN
-          grav_coeff = grav_coeff + 0.05_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
-          grav_coeff = MIN(0.1_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+          !grav_coeff = grav_coeff + 0.05_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
+          !grav_coeff = MIN(0.1_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+          grav_coeff = grav_coeff + 0.05_pr*ABS(grav_coeff)*(Re_tau_target-Re_tau)/Re_tau_target
+          grav_coeff = MIN(0.1_pr,MAX(grav_coeff,-1.0e-02_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
 
           !grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
           !grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.06_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
@@ -1673,11 +1675,12 @@ END SUBROUTINE user_initial_conditions
        !Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
        !Re_tau     = SUM(Re_tau_hist    )/200.0_pr
 
-       IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
-          CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
-       END IF
-
     END IF
+
+    IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
+       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+    END IF
+
 
     CALL compressible_additional_vars( t_local, flag )
     CALL compressible_cal_mean( t_local, flag )

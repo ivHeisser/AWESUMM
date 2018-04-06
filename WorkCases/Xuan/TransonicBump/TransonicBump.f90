@@ -136,6 +136,9 @@ MODULE user_case
 
   INTEGER :: BL_regime ! boundary layer regime, 0: laminar 1: turbulent
   !INTEGER :: n_jacaux, n_djacaux
+
+  LOGICAL :: user_domain_size
+
 CONTAINS
 
   SUBROUTINE iteration(x, y, aux, f, df)
@@ -2017,6 +2020,9 @@ END SUBROUTINE user_initial_conditions
     BL_regime = 0
     call input_integer ('BL_regime',BL_regime,'default','BL_regime: 0 - laminar, 1 - turbulent. Used for calculating adiabatic temperature')
 
+    user_domain_size = .FALSE.
+    call input_logical ('user_domain_size',user_domain_size,'default', 'user_domain_size: T to define domain size from inside user_read_input' )
+
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
     END IF
@@ -2080,10 +2086,10 @@ END SUBROUTINE user_initial_conditions
 
      IF (transform_dir(1) .EQ. 1) THEN
      xyzlimits(1,1) = -2.0_pr*pi
-     xyzlimits(2,1) = -2.0_pr*pi
+     xyzlimits(2,1) = 2.0_pr*pi
      END IF
 
-     IF ( dim .EQ. 3 ) THEN
+     IF ( dim .EQ. 3 .AND. user_domain_size ) THEN
      xyzlimits(1,dim) = -0.375_pr*pi/12.0_pr
      xyzlimits(2,dim) =  0.375_pr*pi/12.0_pr
      END IF
@@ -2313,10 +2319,6 @@ END SUBROUTINE user_initial_conditions
     END IF
        Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
 
-       IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
-          CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
-       END IF
-
        !DO j = 1, j_lev
        !   i_p_face(0) = 1
        !   DO i=1,dim
@@ -2345,6 +2347,11 @@ END SUBROUTINE user_initial_conditions
        !END DO
 
     END IF
+
+    IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
+       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+    END IF
+
 
     CALL compressible_additional_vars( t_local, flag )
     CALL compressible_cal_mean( t_local, flag )

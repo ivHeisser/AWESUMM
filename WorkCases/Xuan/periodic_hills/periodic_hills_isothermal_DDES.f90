@@ -1223,6 +1223,11 @@ END SUBROUTINE user_initial_conditions
     LOGICAL :: test_forcewrite
     CHARACTER(LEN=2) :: curv_string
 
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: plane_avg      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: plane_ins      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_plane      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    INTEGER :: nx_plane, ny_plane, j, k, kx, ky
+
     ! Calculate the surface normal    
     x_phys(:,:) = user_mapping(x, nwlt, t )
 
@@ -1238,6 +1243,7 @@ END SUBROUTINE user_initial_conditions
 
       v_avg(:,1:dim) = v(:,1:dim)
       v_avg(:,dim+1) = u(:, n_var_cf)
+      v_avg(:,dim+2) = (u(:, n_temp)*u(:, n_den)*R_in(Nspec)-1.025_pr)*F_compress*2.0_pr !Cp
 
       IF ( saveReyAvgInt ) THEN
         DO idim = 1,dim
@@ -1248,6 +1254,12 @@ END SUBROUTINE user_initial_conditions
       IF ( saveReyAvgRANS .AND. saveCfyPlus ) THEN
         v_avg(:,dim+1) = u(:,n_var_cf_avg)
       END IF
+
+      IF (savetmp) THEN 
+      IF (saveReyAvgTmp) THEN
+        v_avg(:,dim+2) = (u(:,n_temp_avg)*u(:, n_den_avg)*R_in(Nspec)-1.025_pr)*F_compress*2.0_pr !Cp
+      END IF 
+      END IF 
 
       !
       !check control file <run name>.forcewrite in working directory,
@@ -1264,7 +1276,7 @@ END SUBROUTINE user_initial_conditions
         IF (par_rank .EQ. 0) THEN
           OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_'//curv_string//'.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
           WRITE( 431, '(1A, E20.12)') 'spanwise length=', force(1)
-          WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V   W  Cf'
+          WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V   W  Cf  Cp'
         END IF
         DO i_line = 1, n_additional_lines 
 
@@ -1285,9 +1297,9 @@ END SUBROUTINE user_initial_conditions
           END IF
           CALL parallel_vector_sum( REAL=coords_phys, LENGTH=dim )
 
-          CALL integrate_additional_line( avg_var(1:dim+1,i_line), v_avg(:,1:dim+1), i_line, nwlt, dim+1 ) 
+          CALL integrate_additional_line( avg_var(1:dim+2,i_line), v_avg(:,1:dim+2), i_line, nwlt, dim+2 ) 
           IF (par_rank .EQ. 0) THEN
-            WRITE( 431, '(I4,8(2X,E15.7))') i_line, xyz_lines(1:2,i_line), coords_phys(1:2), avg_var(1:dim+1,i_line)/force(1)
+            WRITE( 431, '(I4,9(2X,E15.7))') i_line, xyz_lines(1:2,i_line), coords_phys(1:2), avg_var(1:dim+2,i_line)/force(1)
           END IF
         END DO !i_line
         IF (par_rank .EQ. 0) THEN
@@ -1299,6 +1311,45 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
+    IF( dim .EQ. 3 .AND. additional_planes_active) THEN
+      IF(ALLOCATED(plane_avg)) DEALLOCATE(plane_avg)
+      IF(ALLOCATED(plane_ins)) DEALLOCATE(plane_ins)
+      IF(ALLOCATED(x_phys_plane)) DEALLOCATE(x_phys_plane)
+      CALL spanwiseavg_additional_plane( plane_avg, plane_ins, u(:, 1:n_var), nwlt, n_var, x_phys_plane, nx_plane, ny_plane )
+
+      IF (par_rank .EQ. 0) THEN
+
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)', ADVANCE='NO') 'VARIABLES = "X" "Y"'
+        DO i=1,n_var-1
+          WRITE(UNIT=431, FMT='(3A)', ADVANCE='NO') ' "', TRIM(u_variable_names(i)), '"'
+        END DO
+        WRITE(UNIT=431, FMT='(3A)', ADVANCE='YES') ' "', TRIM(u_variable_names(n_var)), '"'
+        WRITE(UNIT=431, FMT='(A)') 'ZONE '
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='NO') 'I = ', nx_plane
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='YES') 'J = ', ny_plane
+        WRITE(UNIT=431, FMT='(A)') 'ZONETYPE = Ordered, DATAPACKING = BLOCK'
+        WRITE(UNIT=431, FMT=*) ((( x_phys_plane(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,2)
+        WRITE(UNIT=431, FMT=*) ((( plane_avg(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,n_var)
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeINS.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)', ADVANCE='NO') 'VARIABLES = "X" "Y"'
+        DO i=1,n_var-1
+          WRITE(UNIT=431, FMT='(3A)', ADVANCE='NO') ' "', TRIM(u_variable_names(i)), '"'
+        END DO
+        WRITE(UNIT=431, FMT='(3A)', ADVANCE='YES') ' "', TRIM(u_variable_names(n_var)), '"'
+        WRITE(UNIT=431, FMT='(A)') 'ZONE '
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='NO') 'I = ', nx_plane
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='YES') 'J = ', ny_plane
+        WRITE(UNIT=431, FMT='(A)') 'ZONETYPE = Ordered, DATAPACKING = BLOCK'
+        WRITE(UNIT=431, FMT=*) ((( x_phys_plane(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,2)
+        WRITE(UNIT=431, FMT=*) ((( plane_ins(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,n_var)
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+      END IF
+
+    END IF
 
   END SUBROUTINE user_stats
 
@@ -1330,7 +1381,7 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
-    REAL (pr) :: dh_additional_lines
+    REAL (pr) :: dh_additional_lines, dh_additional_planes
 
     CALL compressible_read_input()
     CALL compressible_mean_read_input()
@@ -1460,6 +1511,21 @@ END SUBROUTINE user_initial_conditions
       ELSEIF (curv_id .EQ. 4)THEN
       ENDIF
 
+    END IF
+
+    IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
+      n_additional_planes = 40 
+      IF(par_rank .EQ. 0) PRINT *, 'MIN/MAX xyzlimits DIM ', dim, xyzlimits(1,dim), xyzlimits(2,dim)
+      dh_additional_planes = (xyzlimits(2,dim) - xyzlimits(1,dim))/n_additional_planes
+      IF (ALLOCATED(xyz_planes)) DEALLOCATE(xyz_planes)
+      IF (ALLOCATED(dir_planes)) DEALLOCATE(dir_planes)
+      ALLOCATE(xyz_planes(1:dim,1:n_additional_planes),dir_planes(1:n_additional_planes))
+      DO i=1,n_additional_planes
+        xyz_planes(dim, i) = (i-1)*dh_additional_planes + xyzlimits(1,dim)
+        dir_planes(i) = 3
+      END DO
+      xyz_planes(1,:) = 0.0_pr
+      xyz_planes(2,:) = 0.0_pr
     END IF
 
     !variable thresholding
@@ -2141,6 +2207,125 @@ END SUBROUTINE user_initial_conditions
 
 
   END SUBROUTINE user_post_process
+
+  ! Spanwise averge over X-Y plane only, output spanmwise averged plane field
+  SUBROUTINE spanwiseavg_additional_plane( result_out1, result_out2, integrand, nlocal, ne_local, x_phys_out, nx_plane, ny_plane ) 
+    USE parallel
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER,                               INTENT(IN)  :: nlocal, ne_local  ! Number of points and number of fields to integrate
+    REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)  :: integrand         ! Field to be integrated
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:),INTENT(OUT) :: x_phys_out      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:),INTENT(OUT) :: result_out1      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:),INTENT(OUT) :: result_out2      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars 
+
+    INTEGER :: i_plane 
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
+
+    INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_plane(1:dim), ii, jj, nx_plane, ny_plane
+    INTEGER :: j_plane_loc, proc
+    INTEGER :: dir_1, dir_2 
+    INTEGER :: inwlt(1)
+
+    LOGICAL :: header_flag
+
+    ! Only valid in 3 dimensions
+    IF( dim .GE. 3 .AND. additional_planes_active ) THEN
+
+      header_flag = .TRUE.
+
+      ! Calculate the surface normal    
+      x_phys(:,:) = user_mapping(x, nwlt, t )
+
+      j_plane_loc = MIN(j_additional_planes,j_lev)
+      step = MAX(1,2**(j_lev-j_plane_loc))
+
+      DO i_plane = 1, n_additional_planes
+
+        IF (header_flag) THEN
+
+          IF (dir_planes(i_plane) .NE. dim) CALL error( 'streamwiseavg_additional_plane should ONLY be called when dir_planes = 3' )
+
+          ! Determine in-plane directions
+          idim = 1
+          dir_1 = 0
+          dir_2 = 0
+          DO WHILE ( idim .LE. dim .AND. dir_1 .EQ. 0 ) 
+            IF( idim .NE. dir_planes(i_plane) ) dir_1 = idim
+            idim = idim + 1
+          END DO
+          DO WHILE ( idim .LE. dim .AND. dir_2 .EQ. 0 )
+            IF( idim .NE. dir_planes(i_plane) ) dir_2 = idim
+          END DO
+
+          !PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
+
+          nx_plane = nxyz(dir_1)/step+1-prd(dir_1)
+          ny_plane = nxyz(dir_2)/step+1-prd(dir_2)
+          IF (ALLOCATED(x_phys_out)) DEALLOCATE(x_phys_out)
+          ALLOCATE(x_phys_out(nx_plane, ny_plane,2))
+          IF (ALLOCATED(result_out1)) DEALLOCATE(result_out1)
+          IF (ALLOCATED(result_out2)) DEALLOCATE(result_out2)
+          ALLOCATE(result_out1(nx_plane, ny_plane,ne_local), result_out2(nx_plane, ny_plane,ne_local))
+          result_out1 = 0.0_pr
+          result_out2= 0.0_pr
+
+          IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
+          ALLOCATE(result_tmp(nx_plane, ny_plane,ne_local))
+
+          header_flag = .FALSE.
+
+        END IF !header_flag
+
+        result_tmp = 0.0_pr
+        x_phys_out = 0.0_pr
+
+        !---------- go through all points on the plane for  j <= j_plane ------------------
+        DO idim = 1, dim
+          ixyz_plane(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_planes(idim,i_plane)), DIM = 1  ) - 1 )*step
+        END DO
+
+        !IF (par_rank .EQ. 0) PRINT *, 'number of grid points on the aditional plane #', i_plane, ' nx ', nx_plane, ' ny ', ny_plane
+
+        jj = 0
+        ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
+        DO j=0,nxyz(dir_2)-prd(dir_2),STEP
+          jj = jj + 1
+          ii = 0
+          DO i=0,nxyz(dir_1)-prd(dir_1),STEP
+            ii = ii + 1
+            ixyz(dir_1) = i
+            ixyz(dir_2) = j
+
+            CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+            IF (proc.EQ.par_rank) THEN
+              CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+              DO idim=1,2
+                x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
+              END DO
+              DO ie = 1, ne_local
+                result_tmp(ii,jj,ie) = integrand(inwlt(1),ie)
+              END DO
+
+            END IF
+            CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:ne_local), LENGTH=ne_local)
+            CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:2), LENGTH=2)
+          END DO
+        END DO
+
+        result_out1 = result_out1 + result_tmp
+
+      END DO !i_plane
+
+      result_out1 = result_out1/REAL(n_additional_planes, pr)
+      result_out2 = result_tmp
+
+    END IF ! additional_planes_active
+
+  END SUBROUTINE spanwiseavg_additional_plane
 
   ! Area integration (physical space) across an additional_plane
   SUBROUTINE integrate_additional_plane( result_out, integrand, i_plane,  nlocal, ne_local ) 
