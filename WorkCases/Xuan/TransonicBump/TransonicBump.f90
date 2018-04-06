@@ -124,7 +124,7 @@ MODULE user_case
   REAL (pr), DIMENSION(:), ALLOCATABLE :: user_mu_turb   ! Eddy viscosity
   REAL (pr) :: user_pr_turb, user_sc_turb, user_van_driest, user_cs
 
-  LOGICAL :: init_rans
+  LOGICAL :: init_user
   !LOGICAL :: slipBC    
   LOGICAL :: adiabatic !adiabatic BC imposed in algebraic_BC
   LOGICAL :: viscousTop
@@ -444,18 +444,30 @@ CONTAINS
 !        u(:,n_var_W) = Kdiss_init+(80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
 !        IF(par_rank.EQ.0) PRINT *, IC_restart_mode,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
 !     END IF
-      !IF ( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. init_rans ) THEN
+      !IF ( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. init_user ) THEN
       !  u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-3.0_pr*distance(:)/delta_n))
       !  u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-3.0_pr*distance(:)/delta_n)
       !  IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
-      !ELSEIF ( sgsmodel == compressible_SA .AND. init_rans) THEN
+      !ELSEIF ( sgsmodel == compressible_SA .AND. init_user) THEN
 
-      !IF ( sgsmodel == compressible_SA .AND. init_rans) THEN
+      !IF ( sgsmodel == compressible_SA .AND. init_user) THEN
       !  IF (prd(1) .NE. 0) THEN
       !    u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-3.0_pr*distance(:)/delta_min))
       !    IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
       !  END IF
       !END IF
+
+      IF ( dim .EQ. 3 .AND. init_user) THEN
+       u(:,n_den)    = u(:,n_den_avg)
+       u(:,n_mom(1)) = u(:,n_mom_avg(1))
+       u(:,n_mom(2)) = u(:,n_mom_avg(2))
+       u(:,n_mom(dim)) = 0.0_pr
+       u(:,n_eng)      = 0.5_pr*SUM(u(:,n_mom_avg(1:dim))**2.0_pr, DIM=2)/u(:,n_den_avg) + cv_in(Nspec) * F_compress * u(:,n_prs_avg) / R_in(Nspec)
+       
+       IF ( sgsmodel == compressible_SA) THEN
+        u(:,n_var_MT) = u(:,n_var_MT_avg)
+       END IF
+      END IF 
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
      ! Quiescent field
@@ -1177,6 +1189,7 @@ END SUBROUTINE user_initial_conditions
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
 
+    IF(STG_flag) THEN 
     !tmp = 0.0_pr
     !!--Go through all Boundary points that are specified
     !i_p_face(0) = 1
@@ -1207,6 +1220,7 @@ END SUBROUTINE user_initial_conditions
       IF(par_rank .EQ. 0) PRINT *, 'dim = ', i
       CALL print_extrema(vec_fluc(:,i), nlocal, 'vec_fluc')
     END DO
+    END IF
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -1997,8 +2011,8 @@ END SUBROUTINE user_initial_conditions
     call input_integer_vector('I_clusterInX',I_clusterInX(1:2),2,'default','I_clusterInX: grid indecies of LE_point and SP_point are I3/I4*(# non-adaptive points in X) and I1/I2*(# non-adaptive points in X)')
     END IF
 
-    init_rans = .FALSE.
-    call input_logical ('init_rans',init_rans,'default', 'init_rans: T to initialize RANS variables fields' )
+    init_user = .FALSE.
+    call input_logical ('init_user',init_user,'default', 'init_user: T to initialize user defined variables fields' )
 
     !slipBC= .FALSE.
     !call input_logical ('slipBC',slipBC,'default', 'slipBC: T to use slip BC by correcting velocity components, F to use Neumann BC for all variables. (Particularly for the top wall.) All operations in algebraic BC subroutines.' )
