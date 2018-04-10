@@ -68,7 +68,7 @@ MODULE URANS_compressible
   !INTEGER :: n_var_rd_tmp
   INTEGER :: n_var_fd
 
-  REAL (pr), DIMENSION (:) , ALLOCATABLE :: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
+  !REAL (pr), DIMENSION (:) , ALLOCATABLE :: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: h_max   !max(delta_x, delta_y, delta_z). It is allocated and calcualted in the user_case module.
 
   ! Spalart-Allmaras based IDDES model

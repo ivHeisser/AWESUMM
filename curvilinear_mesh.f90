@@ -308,6 +308,8 @@ CONTAINS
        END IF
     END DO
 
+    curvilinear_coordgrad = du
+
     IF( dim .EQ. 3) THEN
       jacobian_det(:) =    du(1,:,1) * ( du(2,:,2) * du(3,:,3) - du(2,:,3) * du(3,:,2) ) &
                           - du(1,:,2) * ( du(2,:,1) * du(3,:,3) - du(2,:,3) * du(3,:,1) ) &

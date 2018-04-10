@@ -296,6 +296,8 @@ PROGRAM wavelet_transform
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
@@ -511,6 +513,8 @@ PROGRAM wavelet_transform
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
 !        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
@@ -616,6 +620,8 @@ PROGRAM wavelet_transform
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
 !        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
@@ -888,6 +894,8 @@ PROGRAM wavelet_transform
         IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
            IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
            ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+           IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+           ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
            CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
            !curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
            curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
@@ -1106,6 +1114,8 @@ PROGRAM wavelet_transform
   IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
      IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
      ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+     IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+     ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
      CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
      !curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
      curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
@@ -1566,6 +1576,8 @@ PROGRAM wavelet_transform
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
         !curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )

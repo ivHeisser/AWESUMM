@@ -67,6 +67,7 @@ MODULE equations_compressible
   LOGICAL, PRIVATE :: boundY, splitFBpress, stepsplit
   REAL (pr), PRIVATE :: visccfl, imexcfl
   LOGICAL, PRIVATE :: convcfl, bonusCFL
+  LOGICAL, PRIVATE :: hybridcfl
   
   INTEGER, PRIVATE :: kinevisc
 
@@ -94,6 +95,9 @@ MODULE equations_compressible
   INTEGER, PROTECTED :: vel_vect_scale = 0        ! Scale for the velocity vector, defaults to the main scale selection
 
   LOGICAL :: inviscidTop = .FALSE., adiabaticBtm = .FALSE.
+
+  REAL (pr), DIMENSION (:) , ALLOCATABLE :: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
+  REAL (pr), PRIVATE :: L_distw !length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.
 
 
   ! Function lists - All functions must be explicitly listed either public or
@@ -203,6 +207,8 @@ CONTAINS
     call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
     call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
+    hybridcfl = .FALSE.
+    call input_logical ('hybridcfl',hybridcfl,'default', 'hybridcfl: T to use hybrid CFL with wall-damping and directional anisotropy')
 
     !call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
@@ -259,6 +265,9 @@ CONTAINS
 
     call input_logical ('inviscidTop',inviscidTop,'default',         'inviscidTop: if T imposes zero viscous fluxes at the top wall. All operations in rhs and Drhs subroutines.')
     call input_logical ('adiabaticBtm',adiabaticBtm,'default',         'adiabaticBtm: if T imposes dT/dn = 0 at the bottom wall. All operations in rhs and Drhs subroutines.')
+
+    L_distw = 1.0_pr
+    call input_real    ('L_distw',L_distw,'default',         '   L_distw: length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.')
 
     ! Sanity checks
     fail = .FALSE.
@@ -2040,7 +2049,7 @@ CONTAINS
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-    INTEGER                    :: i
+    INTEGER                    :: i, idim, jdim, kdim
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl1, cfl_conv, cfl_acou
     REAL (pr), DIMENSION(nwlt,dim) :: v 
@@ -2048,7 +2057,8 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3, props4
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
-    REAL (pr), DIMENSION (nwlt) :: tmpArray
+    REAL (pr), DIMENSION (nwlt) :: tmpArray, tmpArray2
+    REAL (pr), DIMENSION(1,1:nwlt,1:dim) :: dun, du_dummy
     REAL (pr) :: maxMa
 
     use_default = .FALSE.
@@ -2105,6 +2115,47 @@ CONTAINS
        cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) ! bound per directions |a+b|<|a|+|b|
        !cfl1(:,i)      = SQRT( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
     END DO
+
+
+    !hybridcfl with wall damping and directional anisotropy
+    IF (hybridcfl) THEN
+
+      IF (.NOT. ALLOCATED(distw_t)) THEN
+
+        CALL error('Current hybridcfl is not valid unless the wall distance function (distw_t) is defined')
+
+      ELSE
+
+        CALL c_diff_fast (distw_t(1:nwlt), dun(1,1:nwlt,1:dim), du_dummy, j_lev, nwlt, HIGH_ORDER, 10, 1, 1, 1)
+
+        DO jdim = 1, dim
+
+          !NOTE that curvilinear_coordgrad is well-defined for both w/ and w/o curviliear mapping
+          DO i = 1, nwlt
+            v(i, jdim) = SUM( ulocal(i,n_mom(1:dim))*curvilinear_coordgrad(1:dim,i,jdim) )
+          END DO
+
+          tmpArray2(:) = 0.0_pr
+          DO idim = 1, dim
+            tmpArray(:) = 0.0_pr
+            DO kdim = 1, dim
+              IF (kdim == idim) THEN
+                tmpArray(:) = tmpArray(:) + (1.0_pr - dun(1,:,idim)*dun(1,:,kdim))*curvilinear_coordgrad(kdim,:,jdim)
+              ELSE 
+                tmpArray(:) = tmpArray(:) - dun(1,:,idim)*dun(1,:,kdim)*curvilinear_coordgrad(kdim,:,jdim)
+              END IF
+            END DO
+            tmpArray2(:) = tmpArray2(:) + tmpArray(:)**2
+          END DO
+
+          cfl1(:,jdim) = ( v(:,jdim) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos(:)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + EXP(-(distw_t(:)/L_distw)**3)*sos(:)*SQRT(tmpArray2(:)) ) &
+                         / SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1) * dt / h_arr(jdim,:)
+
+        END DO
+        
+      END IF !.NOT. ALLOCATED(distw_t)
+
+    END IF !hybridcfl
 
     CFLnonl = MAXVAL(cfl1(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
