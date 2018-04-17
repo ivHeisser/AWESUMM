@@ -597,6 +597,9 @@ CONTAINS
 
   IF ( use_freund_damping ) THEN 
     !freund_damping_active = .TRUE.
+    freund_damping_active(1,1,n_den) = .FALSE.
+    freund_damping_active(1,1,n_mom(1:dim)) = .FALSE.
+
     freund_damping_active(2,1,n_den) = .FALSE.
     freund_damping_active(2,1,n_mom(1:dim)) = .FALSE.
 
@@ -605,6 +608,7 @@ CONTAINS
 
     ! URANS variables
     IF ( sgsmodel == compressible_SA ) THEN
+      freund_damping_active(1,1,n_var_MT) = .FALSE.
       freund_damping_active(2,1,n_var_MT) = .FALSE.
       freund_damping_active(2,2,n_var_MT) = .FALSE.
     END IF
@@ -2791,7 +2795,8 @@ END SUBROUTINE user_initial_conditions
                              END IF
                              u_aux(i_field,n_mom(1)) = u_aux(i_field,n_den) * V1
                              u_aux(i_field,n_mom(2)) = u_aux(i_field,n_den) * V2 
-                             u_aux(i_field,n_eng)    = 0.5_pr*SUM(u_aux(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u_aux(i_field,n_den) &
+                             !u_aux(i_field,n_eng)    = 0.5_pr*SUM(u_aux(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u_aux(i_field,n_den) &
+                             u_aux(i_field,n_eng)    = 0.5_pr*SUM(u(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u(i_field,n_den) &
                                                   + cv_in(Nspec) * F_compress * tmp2 / R_in(Nspec)
                              IF( sgsmodel == compressible_SA ) THEN
                                u_aux(i_field,n_var_MT) = u_aux(i_field,n_den) * NUT
@@ -2812,8 +2817,8 @@ END SUBROUTINE user_initial_conditions
       freund_damping_target_varying = 0.0_pr 
 
       !inflow target fields
-      freund_damping_target_varying(1:nwlt,1,1,n_den)    = u_aux(1:nwlt,n_den)
-      freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
+      !freund_damping_target_varying(1:nwlt,1,1,n_den)    = u_aux(1:nwlt,n_den)
+      !freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
       freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u_aux(1:nwlt,n_eng)
       !outflow target fields
       freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
@@ -2829,7 +2834,7 @@ END SUBROUTINE user_initial_conditions
       !  freund_damping_target_varying(1:2,1:dim,n_var_W) = Kdiss_init
       !ELSEIF ( sgsmodel == compressible_SA ) THEN
       IF ( sgsmodel == compressible_SA ) THEN
-        freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
+        !freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
         !freund_damping_target_varying(1:nwlt,2,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
       END IF
 
