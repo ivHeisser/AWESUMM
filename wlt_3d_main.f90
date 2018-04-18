@@ -1221,8 +1221,8 @@ PROGRAM wavelet_transform
         cfl = cflmax
         dt_changed = .TRUE.
      ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
-!        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
-        dt = MIN(1.5_pr*dt, dt * cflmax/cfl)
+        dt = MIN(1.5_pr*dt, dt_original, dt * cflmax/cfl)
+!        dt = MIN(1.5_pr*dt, dt * cflmax/cfl)
         IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt 
         dt_changed = .FALSE.
         IF( dt < dt_original) dt_changed = .TRUE.

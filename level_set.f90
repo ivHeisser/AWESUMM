@@ -87,14 +87,14 @@ CONTAINS
     eta_frac=  0.0_pr !LS_CFL
 
     IF(par_rank == 0) then
-       print*,'!--Level Set Parameters'    
-       print*,'dx         =', MINVAL(h(:,:))    
-       print*,'j_lev      =', j_lev
-       print*,'LS_eps     =', LS_eps
-       print*,'eta_LS     =', dtau/eta_frac 
-       print*,'dtau       =', dtau 
-       print*,'pseudo CFL =', LS_CFL
-       print*,'!---'  
+!!$       print*,'!--Level Set Parameters'    
+!!$       print*,'dx         =', MINVAL(h(:,:))    
+!!$       print*,'j_lev      =', j_lev
+!!$       print*,'LS_eps     =', LS_eps
+!!$       print*,'eta_LS     =', dtau/eta_frac 
+!!$       print*,'dtau       =', dtau 
+!!$       print*,'pseudo CFL =', LS_CFL
+!!$       print*,'!---'  
     END IF
 
     u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
