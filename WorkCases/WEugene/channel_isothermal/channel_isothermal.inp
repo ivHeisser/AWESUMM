@@ -244,9 +244,9 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 #
 
 ########## CASE SETUP ##########
-grav_coeff  = 0.0044     #0.0044      # grav_coeff: coefficient for gravity forcing
+grav_coeff  = 0.0044      # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
-Nspec = 2                 # Nsp: number of species
+Nspec = 3                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T               # NS: T to include full Navier-Stokes viscous terms, F for Euler
@@ -258,7 +258,6 @@ imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic 
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
-use_user_state_eq = T     # use user's state equation
 ################################
 
 
@@ -273,12 +272,15 @@ Re_tau_target  = 1.0000000e+02          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
-Gr  = -1.0000000e+00          #  Fr: Froude Number
+Gr  = -1.0000000e+00         #  Gr: Grashof Number
 Ma  = 1.5000000e-00          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
 S1  = 0.3765990e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
+Eu  = 1.0                    #  Euler number
+Ec  = 1.0                    #  Eckert number
 
-gamm = 1.400e+00, 1.400e+00, 1.400e+00 #  gamm: specific heat ratio for each pure fluid
+spc_name = 1, 2, 3           #  id of species
+gamm = 1.00e+00, 1.400e+00, 1.400e+00 #  gamm: specific heat ratio for each pure fluid
 MW = 1.0e+00, 1.0e+00, 1.0e+00
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f

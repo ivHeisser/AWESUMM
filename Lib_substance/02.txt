@@ -1,0 +1,12 @@
+helium      !spc_name
+1           !spc_phase
+293         !T
+0.17846     !rho_in 
+0.004       !MW_in
+1.667       !gamm
+5190        !cp_in specific heat at constant pressure
+3120        !cv_in specific heat at constant volume
+1.96e-5     !mu_in dynamic viscosity
+0.152       !kk_in heat conductivity
+0.697e-4    !bD_in diffusion coefficient
+1004        !Cl sound velocity

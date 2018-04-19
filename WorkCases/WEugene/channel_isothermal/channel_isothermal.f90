@@ -36,7 +36,6 @@ MODULE user_case
   !
   ! case specific variables
   !
-  REAL (pr), PROTECTED :: Re, Pra, Sc, Fr, Ma
 
   REAL (pr), ALLOCATABLE, DIMENSION (:) :: Lxyz
   INTEGER :: n_var_pressure  ! start of pressure in u array
@@ -45,7 +44,7 @@ MODULE user_case
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: modczn
 
-  REAL (pr) :: grav_coeff
+
   LOGICAL :: dynamic_gravity
   REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
   REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                                                !spatio-temporal averaged values
@@ -202,6 +201,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: signal, d_signal
     REAL (pr), DIMENSION (ng,3) :: props
     REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
+    LOGICAL::use_default
     !REAL (pr), DIMENSION(2049) :: eigenfcn_real, eigenfcn_imag
     !REAL (pr), DIMENSION(nlocal) :: u_pert
     !INTEGER, DIMENSION(nlocal) :: iy_loc
@@ -240,7 +240,8 @@ CONTAINS
          props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp  Y_l*cp_in ! cp_in of whole mixture
          props(:,2) = props(:,2) + v(:,dim+1+l)*R_in(l) !R
       END DO
-      p(:) = user_pressure(props, u, nlocal, ne_local )
+      p(:) = user_pressure(use_default,props, u, nlocal, ne_local )
+
       DO idim = 1,dim
         u(:,n_mom(idim)) = u(:,n_mom(idim))/u(:,n_den)
       END DO
@@ -268,7 +269,7 @@ CONTAINS
       END DO
 
       p(:) = p(:)/(R_in(Nspec))/u(:,n_den) ! Calculate temperature ERIC: single species
-      u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * p(:)
+      u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * Eu * p(:)
 
     END IF
 
@@ -369,7 +370,7 @@ CONTAINS
      !Set Energy for constant temperature
      ! ERIC: different nondimensionalization
      !u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
-     u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * 1.0_pr
+     u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * Eu * 1.0_pr
      !Set species
      IF (Nspec>1)  THEN
        DO i=1,Nspecm
@@ -403,7 +404,7 @@ CONTAINS
                       u(iloc(1:nloc),ie)              =  0.0_pr  !no-slip
                    ELSE IF(ie == n_eng) THEN
                       !u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*cv_in(Nspec)*Tconst/Ma**2 !temperatures
-                      u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*cv_in(Nspec)*F_compress * 1.0_pr !temperatures
+                      u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*cv_in(Nspec)*Eu * 1.0_pr !temperatures
                    END IF
 
                  END IF
@@ -504,7 +505,7 @@ END SUBROUTINE user_initial_conditions
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*cv_in(Nspec) * Eu * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
                       Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)
@@ -832,13 +833,13 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities
 
-    CALL compressible_read_input()
+
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
-    call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
-    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
+    call input_real ('Eu',Eu,'stop',' Eu: Euler Number')
+    call input_real ('Ec',Ec,'stop',' Ec: Eckert Number')
+    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
@@ -861,7 +862,7 @@ END SUBROUTINE user_initial_conditions
 
 
 
-    call input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
+
     call input_logical ('dynamic_gravity',dynamic_gravity,'stop', 'dynamic_gravity: use dynamic volume forcing to maintain some bulk flow quantity' )
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp
@@ -875,29 +876,30 @@ END SUBROUTINE user_initial_conditions
        PRINT *, 'Using Re=', Re
     END IF
 
-    CALL set_F_compress( 1.0_pr/Ma**2 / gamm(1) )
-    ! Set properties
-    DO i = 1, Nspec
-       IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
-       ! All molecular weights set equal
-       !CALL set_thermo_props( 1.0_pr, 1.0_pr/MW_in(i) * gamm_loc(i)/(gamm_loc(i)-1.0_pr), gamm_loc(i), i )  ! To consistantly initialize derived thermo properties
-       CALL set_thermo_props( 1.0_pr/MW_in(i) * gamm(i)/(gamm(i)-1.0_pr), 1.0_pr/MW_in(i), i )  ! To consistantly initialize derived thermo properties
-    END DO
+    CALL compressible_read_input()
+
+    ! CALL set_Eu( 1.0_pr/Ma**2 / gamm(1) ) !
+    ! ! Set properties
+    ! DO i = 1, Nspec
+    !    IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
+    !    CALL set_thermo_props( 1.0_pr/MW_in(i) * gamm(i)/(gamm(i)-1.0_pr), 1.0_pr/MW_in(i), i )  ! To consistantly initialize derived thermo properties
+    !    IF (gamm(i).EQ.1.0_pr) CALL set_thermo_props( 10.0_pr, 0.0_pr, i )  ! To consistantly initialize derived thermo properties
+    ! END DO
 
     ! Intermediate quantities for calculating diffusivity
-    IF( ALLOCATED( YR ) ) DEALLOCATE( YR )
-    IF( ALLOCATED( gammR ) ) DEALLOCATE( gammR )
-    ALLOCATE( YR(1:Nspec), gammR(1:Nspec) )
-    YR(:) = MW_in(:) / SUM(MW_in(1:Nspec))
-    IF( Nspec .GT. 1 ) YR(Nspec) = 1.0_pr - SUM(YR(1:Nspecm)) ! higher accuracy
-    gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )
-    DO i = 1, Nspec
-       CALL set_dynamic_viscosity( 1.0_pr/Re, i )
-       CALL set_conductivity( 1.0_pr/Re/Pra*gammR(i)/(gammR(i)-1.0_pr), i )
-       CALL set_diffusivity( 1.0_pr/Re/Sc, i )
-    END DO
-    DEALLOCATE( YR )
-    DEALLOCATE( gammR )
+    ! IF( ALLOCATED( YR ) ) DEALLOCATE( YR )
+    ! IF( ALLOCATED( gammR ) ) DEALLOCATE( gammR )
+    ! ALLOCATE( YR(1:Nspec), gammR(1:Nspec) )
+    ! YR(:) = MW_in(:) / SUM(MW_in(1:Nspec))
+    ! IF( Nspec .GT. 1 ) YR(Nspec) = 1.0_pr - SUM(YR(1:Nspecm)) ! higher accuracy
+    ! gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )
+    ! DO i = 1, Nspec
+    !    CALL set_dynamic_viscosity( 1.0_pr/Re, i )
+    !    CALL set_conductivity( 1.0_pr/Re/Pra*gammR(i)/(gammR(i)-1.0_pr), i )
+    !    CALL set_diffusivity( 1.0_pr/Re/Sc, i )
+    ! END DO
+    ! DEALLOCATE( YR )
+    ! DEALLOCATE( gammR )
 
 
 
@@ -1489,33 +1491,47 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE renormalize_density
 ! Here is the model parameters
-  FUNCTION user_sound_speed (ulocal, ne_local,nlocal)
+  FUNCTION user_sound_speed (ulocal, ne_local,nlocal,use_default)
     IMPLICIT NONE
     INTEGER, INTENT(IN)                    :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
     REAL (pr), DIMENSION(nlocal) :: user_sound_speed,gam
-   user_sound_speed(:) = 1.0_pr
+    LOGICAL, INTENT(INOUT),OPTIONAL:: use_default
+    user_sound_speed = 0.0_pr
+    use_default=.FALSE.
+    user_sound_speed(:) = 1.0_pr/Ma
   END FUNCTION user_sound_speed
 
-  FUNCTION user_pressure (props, ulocal, nlocal, ne_local)
+  FUNCTION user_pressure (use_default,props, ulocal, nlocal, ne_local)
    IMPLICIT NONE
    INTEGER, INTENT(IN) :: nlocal, ne_local
    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal
    REAL (pr), DIMENSION (nlocal) :: user_pressure,sound
    REAL (pr), DIMENSION (nlocal,3) :: props !cp,R,nothing
-   sound=user_sound_speed (ulocal, ne_local,nlocal)
+   LOGICAL, INTENT(INOUT) :: use_default
+   user_pressure = 0.0_pr
+   use_default=.FALSE.
+   sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)
    user_pressure(:) = 1.0_pr+sound**2*(ulocal(:,n_den)-1.0_pr)
   END FUNCTION user_pressure
 
-  FUNCTION user_pressure_drhs (props, props_prev,ulocal,ulocal_prev,nlocal,ne_local )
+  FUNCTION user_pressure_drhs (use_default,props, props_prev,ulocal,ulocal_prev,nlocal,ne_local )
    IMPLICIT NONE
    INTEGER, INTENT(IN) :: nlocal, ne_local
    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal,ulocal_prev
    REAL (pr), DIMENSION (nlocal) :: user_pressure_drhs,sound,sound_prev
    REAL (pr), DIMENSION (nlocal,3) :: props,props_prev !cp,R,nothing
-   sound=user_sound_speed (ulocal, ne_local,nlocal)
-   sound_prev=user_sound_speed (ulocal_prev, ne_local,nlocal)
+   LOGICAL, INTENT(INOUT)  :: use_default
+   user_pressure_drhs = 0.0_pr
+   use_default=.FALSE.
+   sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)
+   sound_prev=user_sound_speed (ulocal_prev, ne_local,nlocal,use_default)
    user_pressure_drhs(:) = sound_prev**2*ulocal(:,n_den)+2.0_pr*ulocal_prev(:,n_den)*sound_prev*sound
+   !print *,'user_pressure_drhs_innn=',user_pressure_drhs
+   !print *, 'sound',sound
+   !print *, 'sound_prev',sound_prev
+   !print*, 'ulocal(:,n_den)=',ulocal(:,n_den)
+   !print*, 'ulocal_prev(:,n_den)=',ulocal_prev(:,n_den)
   END FUNCTION user_pressure_drhs
 
 END MODULE user_case

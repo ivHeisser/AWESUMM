@@ -1,0 +1,13 @@
+water       !spc_name
+0           !spc_phase
+293         !T
+998.2       !rho_in 
+0.01801     !MW_in
+1           !gamm
+4200        !cp_in specific heat at constant pressure
+4200        !cv_in specific heat at constant volume
+1.01e-2     !mu_in dynamic viscosity
+0.56        !kk_in heat conductivity
+2.0e-9      !bD_in diffusion coefficient
+1481        !Cl sound velocity
+1.0e+5      !p0
