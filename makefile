@@ -92,6 +92,8 @@ NMP_OBJ =
 NMP_OUT =
 MULTIPROC = 0
 
+
+
 #
 # Get data structure type compiling from command line arg
 #
@@ -228,6 +230,7 @@ EXEC2 = $(dir ${CASE})/n2m_${EXECTYPE}_$(basename $(notdir ${CASE}))$(DEBUG_STR)
 SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
 
 
+# ------------------------------------------------------------
 # Zoltan library (domain decomposition)
 ifeq ($(SUPPORT_ZOLTAN),YES)
 ifeq ($(MULTIPROC),1)
@@ -241,6 +244,13 @@ else
   ZOLTANINC=
   CC_ZOLTAN=
 endif
+
+
+# ------------------------------------------------------------
+# Material property library
+#MAT_PROP_LIB_PATH_ = $(shell pwd)/Lib_substance
+FPPFLAGS += -DMAT_PROP_LIB_PATH="'$(shell pwd)/Lib_substance/'"
+
 
 
 # Define list of all object files to be made

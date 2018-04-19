@@ -1,12 +1,12 @@
 air         !spc_name
 1           !spc_phase
 293         !T
-1.2047      !rho_in 
+1.2047      !rho_in
 0.0289      !MW_in
-1.4         !gamm
-1006        !cp_in specific heat at constant pressure
-717         !cv_in specific heat at constant volume
 17.2e-6     !mu_in dynamic viscosity
 0.25        !kk_in heat conductivity
 0.2e-4      !bD_in diffusion coefficient
 313         !Cl sound velocity
+1.4         !gamm
+1006        !cp_in specific heat at constant pressure
+717         !cv_in specific heat at constant volume
