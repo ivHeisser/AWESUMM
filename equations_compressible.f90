@@ -204,11 +204,11 @@ CONTAINS
     USE error_handling
     IMPLICIT NONE
     INTEGER :: i, j
-    CHARACTER(LEN=40) :: numstrng
+    CHARACTER(LEN=256) :: numstrng
     REAL(pr),ALLOCATABLE,DIMENSION(:)         :: Temp
     LOGICAL :: checkit
     LOGICAL :: fail
-    REAL    :: p0, c_0, c_g, c_l, rho_0, rho_l, rho_g, mu_0, kk_0, bD_0, cp_0
+    REAL(pr):: p0, c_0, c_g, c_l, rho_0, rho_l, rho_g, mu_0, kk_0, bD_0, cp_0
     IF (par_rank.EQ.0) THEN
        PRINT *, '*******************Compressible Equation Inputs*******************'
     END IF
@@ -254,7 +254,7 @@ CONTAINS
     C_sound_in = 1.0_pr
     ALLOCATE(spc_name  (1:Nspec))
     spc_name = 1
-    ALLOCATE(spc_phase (1:Nspec))
+    ALLOCATE(spc_phase (1:Nspec)) !1 gas 0, liquid
     spc_phase = 1
     ALLOCATE(spc_full_name(1:Nspec))
     ALLOCATE(Temp(1:Nspec))
@@ -264,38 +264,46 @@ CONTAINS
     !call input_real_vector ('MW',MW_in(1:Nspec),Nspec,'stop',' MW: Normalized molecular weight')
     call input_integer_vector('spc_name',spc_name(1:Nspec),Nspec,'stop',' species name')
 
-    IF ( par_rank .EQ. 0 ) THEN
-       DO i = 1,Nspec
-         PRINT*,"READing"
-         WRITE(numstrng,'(A,I2.2,A)') '../../../Lib_substance/',spc_name(i),'.txt'
-         PRINT*,numstrng
-         OPEN (1, FILE=numstrng, STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
-         PRINT*,"READing2"
-         READ(1,*) spc_full_name(i)
-         PRINT*,"READing3"
-         READ(1,*) spc_phase(i)
-         READ(1,*) Temp(i)
-         READ(1,*) rho_in(i)
-         READ(1,*) MW_in(i)
+     DO i = 1,Nspec
+       ! MAT_PROP_LIB_PATH is defined in the main Makefile
+       WRITE(numstrng,'(A,I2.2,A)') MAT_PROP_LIB_PATH, spc_name(i),'.txt'
+       PRINT*,'Reading files',numstrng
+       OPEN (1, FILE=numstrng, STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+       READ(1,*) spc_full_name(i)
+       READ(1,*) spc_phase(i)
+       READ(1,*) Temp(i)
+       READ(1,*) rho_in(i)
+       READ(1,*) MW_in(i)
+       READ(1,*) mu_in(i)
+       READ(1,*) kk_in(i)
+       READ(1,*) bD_in(i)
+       READ(1,*) C_sound_in(i)
+
+       IF (spc_phase(i) == 0) THEN
+         READ(1,*)  p0_in(i)
+         READ(1,*)  cp_in(i)
+         R_in(i)  = 0.0_pr
+         cv_in(i) = cp_in(i)
+         gamm(i)  = 1.0_pr
+       ELSE
          READ(1,*) gamm(i)
-         READ(1,*) cp_in(i)
-         READ(1,*) cv_in(i)
-         READ(1,*) mu_in(i)
-         READ(1,*) kk_in(i)
-         READ(1,*) bD_in(i)
-         READ(1,*) C_sound_in(i)
-         IF (spc_phase(i) == 0) READ(1,*) p0_in(i)
-         IF ( gamm(i) .LT. 1.0_pr ) CALL error('Gamma (heat capacity ratio) must be > 1 ')
-         IF ( MW_in(i) .LT. 0.0_pr ) CALL error('Molecular weight must be > 0')
-         R_in=1.0_pr/MW_in
-         !gas 1, liquid 0
-         IF (spc_phase(i) == 1 ) THEN
-           Ngas=Ngas+1
-         ELSE
-           Nliq=Nliq+1
-         END IF
-       END DO
-    END IF
+         R_in (i) = 8.31_pr/MW_in(i)
+         cv_in(i) = R_in(i)/(gamm(i)-1.0_pr)
+         cp_in(i) = gamm(i)*cv_in(i)
+         !READ(1,*) cp_in(i)
+         !READ(1,*) cv_in(i)
+       END IF
+       IF ( gamm(i)  .LT. 1.0_pr ) CALL error('Gamma (heat capacity ratio) must be > 1 ')
+       IF ( MW_in(i) .LT. 0.0_pr ) CALL error('Molecular weight must be > 0')
+
+       !gas 1, liquid 0
+       IF (spc_phase(i) == 1 ) THEN
+         Ngas=Ngas+1
+       ELSE
+         Nliq=Nliq+1
+       END IF
+     END DO
+
 
     !call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
     !call input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
@@ -2579,7 +2587,7 @@ CONTAINS
     spc_name  = spc_name_loc
     spc_phase = spc_phase_loc
     spc_full_name = spc_full_name_loc
-    PRINT*,"ORDER OF SPECIES",spc_full_name
+    PRINT*,"ORDER OF SPECIES:    ",spc_full_name
   END SUBROUTINE
 
 
