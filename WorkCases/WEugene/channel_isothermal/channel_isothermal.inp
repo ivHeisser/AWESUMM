@@ -266,22 +266,23 @@ dervFlux = 0
 kinevisc = 0
 
 ########## NONDIMENSIONALS ##########
-Re  = 1.0000000e+2          #  Re: Reynolds Number
+
 Rep  = -1.0000000e+02          #  Re: Reynolds Number
-Re_tau_target  = 1.0000000e+02          #  Re: Reynolds Number
-Pra = 0.7200000e+00          #  Pra: Prandtl Number
-Sc  = 1.0000000e+00          #  Sc: Schmidt Number
-Fr  = 1.0000000e+00          #  Fr: Froude Number
-Gr  = -1.0000000e+00         #  Gr: Grashof Number
-Ma  = 1.5000000e-00          #  Ma: Mach Number
-At  = 0.0000000e-00          #  At: Atwood Number
-S1  = 0.3765990e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
-Eu  = 1.0                    #  Euler number
-Ec  = 1.0                    #  Eckert number
+Re_tau_target  = 1.0000000e+02 #  Re: Reynolds Number
+S1  = 0.3765990e-00            #  S1: Sutherland constant S_1/T_0 for variable viscosity
+Fr  = 1.0000000e+00            #  Fr: Froude Number
+
+Re_g  = 1.0000000e+2           #  Re_gas: Reynolds Number of gases
+Ma_g  = 1.5000000e-00          #  Ma: Mach Number of
+Ec_g  = 1.0                    #  Eckert number
+
+Re_l  = 1.0000000e+2          #  Re_liquid: Reynolds Number of liquid
+Ma_l  = 1.5000000e-00          #  Ma: Mach Number of
+Eu_l  = 1.0                    #  Euler number
+Ec_l  = 1.0                    #  Eckert number
 
 spc_name = 1, 2, 3           #  id of species
-gamm = 1.00e+00, 1.400e+00, 1.400e+00 #  gamm: specific heat ratio for each pure fluid
-MW = 1.0e+00, 1.0e+00, 1.0e+00
+
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
