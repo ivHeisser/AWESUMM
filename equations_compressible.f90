@@ -63,7 +63,7 @@ MODULE equations_compressible
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, cv_in, R_in, MW_in, gamm,C_sound_in
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: bD_in, gr_in, rho_in, p0_in
   INTEGER,   ALLOCATABLE, DIMENSION(:), PROTECTED :: spc_name, spc_phase
-  REAL (pr) :: Re, Pra, Sc, Fr, Ma, Eu, Ec, heat_ratio_l, heat_ratio_g, dens_ratio_l, dens_ratio_g
+  REAL (pr) :: Re_l, Re_g, Pra_l, Pra_g, Sc_l, Sc_g, Fr, Ma_l, Ma_g, Eu_l, Eu_g, Ec_l, Ec_g, heat_ratio_l, heat_ratio_g, dens_ratio_l, dens_ratio_g
   REAL (pr), PROTECTED :: F_grav         ! Grav factor
   LOGICAL, PROTECTED   :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PROTECTED   :: NSdiag !=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
@@ -326,7 +326,13 @@ CONTAINS
       rho_l = rho_0
       rho_g = rho_in(1)
 
-      Eu = 1.0_pr/Ma**2/gamm(1)
+      Pr_g = mu_in(1)*cp_in(1)/kk_in(1)
+      Pr_l = mu_in(Ngas+1)*cp_in(Ngas+1)/kk_in(Ngas+1)
+
+      Sc_g = mu_in(1)/rho_in(1)/bD_in(1)
+      Sc_l = mu_in(Ngas+1)/rho_in(Ngas+1)/bD_in(Ngas+1)
+
+      Eu_g = 1.0_pr/Ma**2/gamm(1)
     ELSEIF (Nliq>0.AND.Ngas==0) THEN
       c_0 = cv_in(1)
       c_l = c_0
@@ -338,6 +344,11 @@ CONTAINS
       rho_0 = rho_in(1)
       rho_l = rho_0
       rho_g = rho_0
+      Pr_l = mu_in(1)*cp_in(1)/kk_in(1)
+      Sc_l = mu_in(1)/rho_in(1)/bD_in(1)
+      Pr_g = Pr_l
+      Sc_g = Sc_l
+      Eu_g = Eu_l
       !Euler number set out
     ELSEIF (Nliq==0.AND.Ngas>0) THEN
       c_0 = cv_in(1)
@@ -351,7 +362,13 @@ CONTAINS
       rho_l = rho_0
       rho_g = rho_0
 
-      Eu = 1.0_pr/Ma**2/gamm(1)
+      Pr_g = mu_in(1)*cp_in(1)/kk_in(1)
+      Sc_g = mu_in(1)/rho_in(1)/bD_in(1)
+      Pr_l = Pr_g
+      Sc_l = Sc_g
+
+      Eu_g = 1.0_pr/Ma**2/gamm(1)
+      Eu_l = Eu_g
     END IF
 
     heat_ratio_g = c_g/c_0                    !norming at first LIQUID component

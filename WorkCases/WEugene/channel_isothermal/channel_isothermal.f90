@@ -835,10 +835,15 @@ END SUBROUTINE user_initial_conditions
 
 
 
-    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    call input_real ('Eu',Eu,'stop',' Eu: Euler Number')
-    call input_real ('Ec',Ec,'stop',' Ec: Eckert Number')
+    call input_real ('Re_g',Re_g,'stop',' Re_g: Reynolds Number')
+    call input_real ('Ma_g',Ma_g,'stop',' Ma_g: Mach Number')
+    call input_real ('Ec_g',Ec_g,'stop',' Ec_g: Eckert Number')
+
+    call input_real ('Re_l',Re_l,'stop',' Re_l: Reynolds Number')
+    call input_real ('Ma_l',Ma_l,'stop',' Ma: Mach Number')
+    call input_real ('Eu_l',Eu_l,'stop',' Eu_l: Euler Number')
+    call input_real ('Ec_l',Ec_l,'stop',' Ec_l: Eckert Number')
+
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
