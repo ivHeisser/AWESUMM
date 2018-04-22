@@ -674,9 +674,9 @@ CONTAINS
     !REAL (pr), PARAMETER :: D_param = PI*(3.0_pr*PI - 2.*theta_0)*theta_0*(theta_0-theta_1)/( 2.0_pr*(PI-theta_0)**3)
 
     ! Radial stretching params
-    REAL (pr), PARAMETER :: s_wall = 20000.0_pr, &                ! Stretching factor for the wall region, Dr(i+1)/Dr(i) = s_wall^(1/nx)
+    REAL (pr), PARAMETER :: s_wall = 1000000.0_pr, & !20000.0_pr, &                ! Stretching factor for the wall region, Dr(i+1)/Dr(i) = s_wall^(1/nx)
                             s_wake = 1.01_pr, &                ! Stretching factor for the wake region
-                            psi_wall = 0.5_pr, &                ! fraction of the  computational domain in the 'wall' region for radial stretching
+                            psi_wall = 0.56_pr, & !0.5_pr, &                ! fraction of the  computational domain in the 'wall' region for radial stretching
                             radial_trans_param = 50.0_pr      ! Parameter controlling transition from wall to wake stretching 
     REAL(pr) ::             phi_wall                          ! fraction of azimuthal points in the 'envelope of the wake'
     REAL(pr) :: stretch_const, x_tmp, t_tmp, tmp1, tmp2, frac
