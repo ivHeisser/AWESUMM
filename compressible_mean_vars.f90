@@ -720,7 +720,7 @@ CONTAINS
 
        IF(startup_init .AND. IC_prev_scales .AND. IC_restart_mode > 0) THEN
          IF (par_rank.EQ.0) THEN
-            OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'scales.log', FORM='formatted', STATUS='OLD')
+            OPEN  (UNIT=430, FILE = TRIM(file_gen)//'scales.log', FORM='formatted', STATUS='OLD')
          DO ie=1,ne_local
             READ (430, FMT='(A,E12.5)')   u_variable_names_tmp(ie), scl(ie)
          END DO
@@ -755,7 +755,7 @@ CONTAINS
         ! save Time-Varying grav_coeff
         !
         IF (par_rank.EQ.0) THEN
-           OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'scales.log', FORM='formatted', STATUS='UNKNOWN')
+           OPEN  (UNIT=430, FILE = TRIM(file_gen)//'scales.log', FORM='formatted', STATUS='UNKNOWN')
         DO ie=1,ne_local
            WRITE (430, FMT='(A,E12.5)')   u_variable_names(ie), scl(ie)
         END DO
