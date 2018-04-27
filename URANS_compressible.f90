@@ -2507,7 +2507,7 @@ CONTAINS
           END DO
        END IF
 
-       d2u_diag_aux = d2u_diag
+       !d2u_diag_aux = d2u_diag
        !!Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
        !IF (adiabaticBtm) THEN
 
@@ -2552,8 +2552,8 @@ CONTAINS
     ! energy
     shift=(n_eng-1)*ng
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
-                                    !+ cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag(:,:),DIM=2)
-                                    + cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag_aux(:,:),DIM=2)
+                                    + cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag(:,:),DIM=2)
+                                    !+ cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag_aux(:,:),DIM=2)
 
     ! mu_til
     shift=(n_var_MT-1)*ng

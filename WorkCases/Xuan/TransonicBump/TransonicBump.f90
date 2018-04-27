@@ -705,7 +705,10 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                            Lu(denshift+i_bnd) = u(denshift+i_bnd)                                     !Dirichlet conditions
+                           Lu(velshift(1)+i_bnd) = u(velshift(1)+i_bnd)                               !Dirichlet conditions
+                           Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd)                               !Dirichlet conditions
                            IF (dim .EQ. 3) Lu(velshift(dim)+i_bnd) = u(velshift(dim)+i_bnd)           !Dirichlet conditions
+                           Lu(eshift+i_bnd) = u(eshift+i_bnd)                                         !Dirichlet conditions
                       END DO
                    END DO
                 END DO
@@ -874,7 +877,10 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                            Lu_diag(denshift+i_bnd) = 1.0_pr                                     !Dirichlet conditions
+                           Lu_diag(velshift(1)+i_bnd) = 1.0_pr                                  !Dirichlet conditions
+                           Lu_diag(velshift(2)+i_bnd) = 1.0_pr                                  !Dirichlet conditions
                            IF (dim .EQ. 3) Lu_diag(velshift(dim)+i_bnd) = 1.0_pr                !Dirichlet conditions
+                           Lu_diag(eshift+i_bnd) = 1.0_pr                                       !Dirichlet conditions
                       END DO
                    END DO
                 END DO
@@ -1114,8 +1120,13 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                           V1 = bnd_profileU(n_profileUV,2)
                            rhs(denshift+i_bnd) = bnd_profileP(n_profileUV,2)/R_in(Nspec)/bnd_profileT(n_profileUV,2)  !Dirichlet conditions
+                           rhs(velshift(1)+i_bnd) = rhs(denshift+i_bnd) * V1                                          !Dirichlet conditions
+                           rhs(velshift(2)+i_bnd) = 0.0_pr                                                            !Dirichlet conditions
                            IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                                          !Dirichlet conditions
+                           rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress *  bnd_profileP(n_profileUV,2) / R_in(Nspec) &
+                                            + 0.5_pr*rhs(denshift+i_bnd)*(V1**2)                                      !Dirichlet conditions
                       END DO
                    END DO
                 END DO
