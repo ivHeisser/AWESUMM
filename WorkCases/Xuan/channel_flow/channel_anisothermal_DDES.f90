@@ -1582,6 +1582,23 @@ END SUBROUTINE user_initial_conditions
        !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
        !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
        !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
+
+       !
+       !check control file <run name>.forcewrite in working directory,
+       !
+       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+       IF (t  >= twrite .OR. test_forcewrite ) THEN
+           !
+           ! save Time-Varying grav_coeff
+           !
+           IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
+              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
+              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
+              CLOSE (430)
+           END IF
+
+       END IF
        
        IF ( dynamic_gravity ) THEN
           !grav_coeff = grav_coeff + 0.05_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
@@ -1605,23 +1622,6 @@ END SUBROUTINE user_initial_conditions
   
        !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
        !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
-
-       !
-       !check control file <run name>.forcewrite in working directory,
-       !
-       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
-
-       IF (t  >= twrite .OR. test_forcewrite ) THEN
-           !
-           ! save Time-Varying grav_coeff
-           !
-           IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
-              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
-              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
-              CLOSE (430)
-           END IF
-
-       END IF
 
          tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
          tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
