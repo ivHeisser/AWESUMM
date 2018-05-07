@@ -231,7 +231,6 @@ PROGRAM wavelet_transform
   CALL pre_init_DB
   
 
-
   !********* Open _user_stats and _log files ************
   CALL open_single_file( 'user_stats', 'old' )
   CALL open_single_file( 'log',        'old' )
@@ -241,16 +240,17 @@ PROGRAM wavelet_transform
   !
   ! We either restart, take restart file as initial condition or do a clean fresh start.
   !
-  IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN !--Restart with
-     IF( IC_restart .AND. par_rank.EQ.0 .AND. verb_level.GT.0 ) THEN 
+  IF ( IC_restart_mode .GT. 0 ) THEN
+     IF( par_rank.EQ.0 .AND. verb_level.GT.0 ) THEN 
         PRINT *, '********************** RESTART ************************'
         PRINT *, 'Restarting from file:', TRIM(IC_filename)
         PRINT *, 'Next station number after restart will be: ', IC_restart_station
      END IF
      
-     flag = 0                     ! restart from IC
-     IF(IC_restart) flag = 1      ! pure restart
-
+     flag = 1                                      ! hard/soft restart
+     IF (IC_restart_mode .EQ. 3) flag = 0          ! restart with IC
+     
+     
      !
      ! Read in restart data
      ! data is read in field u(,)
@@ -271,7 +271,7 @@ PROGRAM wavelet_transform
 
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
           j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
-          (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
+          .TRUE. )
 
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
@@ -341,13 +341,13 @@ PROGRAM wavelet_transform
 
      !
      ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a restart
-     ! by looking at the logical flag IC_restart
+     ! by looking at the flag IC_restart_mode
      ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
      CALL user_post_process
-
+     
      IF(flag == 1 .AND. sgsmodel /= 0) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
@@ -481,6 +481,8 @@ PROGRAM wavelet_transform
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+	IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
@@ -545,7 +547,7 @@ PROGRAM wavelet_transform
         CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,flag) .AND. n_var_interpolate(:,flag)) )
         !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
      END IF
-
+     
   ELSE
      ALLOCATE ( scl(1:n_var), scl_global(1:n_var), STAT=io_status )
      CALL test_alloc( io_status, 'scl, scl_global in main', n_var*2 )
@@ -556,8 +558,10 @@ PROGRAM wavelet_transform
   CALL timer_stop(1)
   CALL timer_start(2)
 
-     
-  IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
+  
+
+  !--Fresh start (0) (possibly with a restart file as the IC (3))
+  IF ( (IC_restart_mode .EQ. 0) .OR. (IC_restart_mode .EQ. 3) ) THEN
   
      !CALL open_single_file( 'user_stats', 'replace' )
      !     OPEN  (13, FILE = TRIM(res_path)//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
@@ -570,8 +574,8 @@ PROGRAM wavelet_transform
      IF( .NOT. (IC_from_file .AND. IC_file_fmt == 0)  ) THEN
         CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
              j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz_a,&
-             (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)))
-     ENDIF
+             .FALSE. )
+     END IF
      !*****************************************************************
      !*        Adapt wavelet grid to initial conditions               *
      !*****************************************************************
@@ -582,6 +586,8 @@ PROGRAM wavelet_transform
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+	IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
@@ -677,7 +683,6 @@ PROGRAM wavelet_transform
         !   get filled in DG
         !
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
-
 
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
@@ -845,6 +850,8 @@ PROGRAM wavelet_transform
         IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
            IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
            ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+	   IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+           ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
            CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
            curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
         END IF 
@@ -1001,8 +1008,9 @@ PROGRAM wavelet_transform
   ! Ensure that the data array is zero for variables that were not adapted to in initial conditions section
   ! or in the case of restart we will zero out vars that will not be adapted to in main time integration loop
   !
+  ! hard (1) or soft (2) restart
   DO ie = 1,n_var
-     IF( IC_restart) THEN
+     IF ( (IC_restart_mode .EQ. 1) .OR. (IC_restart_mode .EQ. 2) ) THEN
         IF( .NOT. (n_var_interpolate(ie,1) .OR. n_var_adapt(ie,1)) ) u(:,ie) = 0.0_pr
      ELSE
         IF( .NOT. (n_var_interpolate(ie,0) .OR. n_var_adapt(ie,0)) ) u(:,ie) = 0.0_pr
@@ -1024,15 +1032,10 @@ PROGRAM wavelet_transform
   IF (par_rank.EQ.0) WRITE (6,'("Start Time Integration"/)')
   new_grid = .TRUE.
   
-  IF (IC_restart_mode .eq. 2) THEN 
-
-     CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
-
-     iwrite = iwrite + 1
-  END IF
+  
   
   !*********** Initial Conditions ************
-  IF(IC_restart) THEN
+  IF ( (IC_restart_mode .EQ. 1) .OR. (IC_restart_mode .EQ. 2) ) THEN
      twrite = t + dtwrite 
      first_loop_after_restart = .TRUE.
   ELSE
@@ -1059,6 +1062,8 @@ PROGRAM wavelet_transform
   IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
      IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
      ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+     IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+     ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
      CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
      curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
   END IF
@@ -1320,7 +1325,7 @@ PROGRAM wavelet_transform
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
            CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
-           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )
         ELSE
            CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
         END IF
@@ -1509,6 +1514,12 @@ PROGRAM wavelet_transform
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+
+	!! FOR hybrid CFL	
+	IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
+	!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
         CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 

@@ -1654,6 +1654,18 @@ CONTAINS
     ! so set for reading of all the files just in case
     IF (ANY(IC_mxyz(1:dim).NE.mxyz(1:dim)).OR.ANY(IC_prd(1:dim).NE.prd(1:dim))) RETURN
 
+    ! error check for developers
+    IF (.NOT. ALLOCATED(par_proc_tree) ) THEN
+       PRINT *, ' In parallel::parallel_set_files_to_read()', &
+            ' par_proc_tree() has not been allocated'
+       CALL parallel_finalize
+    END IF
+    IF (.NOT. ALLOCATED(IC_par_proc_tree) ) THEN
+       PRINT *, ' In parallel::parallel_set_files_to_read()', &
+            ' IC_par_proc_tree() has not been allocated'
+       CALL parallel_finalize
+    END IF
+    
 !!$    PRINT *, 'IC_par_proc_tree=',IC_par_proc_tree
 !!$    PRINT *, 'par_proc_tree   =',par_proc_tree
     
@@ -1722,11 +1734,7 @@ CONTAINS
           t_coord(1:dim) = INT(MOD(IC_i-1,IC_i_pt(1:dim))/IC_i_pt(0:dim-1))
           ! the correspondent current processor's tree coordinates
           i = 1+SUM( t_coord(1:dim)/2**(IC_j_tree_root-j_tree_root) *i_pt(0:dim-1) )
-
-          !PRINT*, 'i is: ', i
-          !PRINT*, 'IC_number_of_trees', IC_number_of_trees
-
-	  IF (par_rank .EQ. par_proc_tree(i)) THEN
+          IF (par_rank.EQ.par_proc_tree(i)) THEN
              fntr(IC_par_proc_tree(IC_i)+1) = .TRUE.
           END IF
        END DO

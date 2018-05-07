@@ -34,7 +34,7 @@ MODULE freundBC
     coeff_damping_vec, &    ! Damping coefficients (1/timescale) for min/max, direction, variable
     coeff_convect_vec       ! Convective coefficients (nondimensional velocity) for min/max, direction, variable
 
-  LOGICAL, PRIVATE :: damping_target_varying ! spatially varying damping target, T for internal flows. If F, uniform damping target and convective velocity for the far field of external flows
+  LOGICAL, PRIVATE :: damping_target_varying,wall_normal_damping ! spatially varying damping target, T for internal flows. If F, uniform damping target and convective velocity for the far field of external flows
 
 CONTAINS
 
@@ -49,6 +49,9 @@ CONTAINS
     call input_logical ('use_freund_convect',use_freund_convect,'stop', 'use_freund_convect: use Freund zone convection')
     damping_target_varying = .FALSE. 
     call input_logical ('damping_target_varying',damping_target_varying,'default', 'damping_target_varying: spatially varying damping target, T for internal flows. If F, uniform damping target and convective velocity for the far field of external flows')
+
+    wall_normal_damping = .FALSE. 
+    call input_logical ('wall_normal_damping',wall_normal_damping,'default', 'wall_normal_damping: IF YES, then it uses a damping function close to wall to damp the convection function')
    
     IF ( use_freund_damping .OR. use_freund_convect ) THEN
       call input_real_vector ('zone_thickness',zone_input(1:2*dim),2*dim,'stop',' zone_thickness: Freund zone thickness (xmin,xmax,ymin etc.) in computational domain')
@@ -245,8 +248,13 @@ CONTAINS
                 IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
                 IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
               ELSE
-                IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+		IF(.NOT. wall_normal_damping) THEN			
+	                IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
+	                IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+		ELSE !! THIS IS ONLY TO DAMP THE INFLOW CONVECTION CLOSE TO WALL
+	                IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - freund_damping_target_varying(1:nwlt,1,1,2)*coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
+	                IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + freund_damping_target_varying(1:nwlt,1,1,2)*coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+		END IF
               END IF
             END IF
          END DO
@@ -314,8 +322,13 @@ CONTAINS
                 IF( zone_thickness(1, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
                 IF( zone_thickness(1, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
               ELSE
-                IF( zone_thickness(1, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+		IF(.NOT. wall_normal_damping) THEN			
+	           IF( zone_thickness(1, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
+	           IF( zone_thickness(1, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+		ELSE
+		   IF( zone_thickness(1, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - freund_damping_target_varying(1:nwlt,1,1,2)*coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
+	           IF( zone_thickness(1, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + freund_damping_target_varying(1:nwlt,1,1,2)*coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+		END IF	
               END IF
             END IF
          END DO
@@ -383,8 +396,13 @@ CONTAINS
                 IF( zone_thickness(1, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(:,idim) ! Right pointing characteristic, inflow
                 IF( zone_thickness(1, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(:,idim) ! Left pointing characteristic, outflow
               ELSE
-                IF( zone_thickness(1, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(:,idim) ! Left pointing characteristic, outflow
+		IF(.NOT. wall_normal_damping) THEN
+                   IF( zone_thickness(1, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(:,idim) ! Right pointing characteristic, inflow
+                   IF( zone_thickness(1, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(:,idim) ! Left pointing characteristic, outflow
+		ELSE
+		   IF( zone_thickness(1, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - freund_damping_target_varying(1:nwlt,1,1,2)*coeff_convect_vec(1)*zone(:) * duB(:,idim) ! Right pointing characteristic, inflow
+                   IF( zone_thickness(1, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + freund_damping_target_varying(1:nwlt,1,1,2)*coeff_convect_vec(1)*zone(:) * duF(:,idim) ! Left pointing characteristic, outflow
+		END IF	
               END IF
             END IF
          END DO
@@ -439,7 +457,6 @@ CONTAINS
 
       CALL parallel_global_SUM(REALMAXVAL=freund_cal_cfl)
     END IF
-
 
 
   END FUNCTION freund_cal_cfl

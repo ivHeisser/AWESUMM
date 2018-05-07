@@ -91,7 +91,7 @@ CONTAINS
      
     END IF
 
-    IF ( ANY( prd(1:dim) .EQ. 1 ) ) THEN
+    IF (  ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
           DO i = 1, dim
              WRITE(Jij_str(i,j),'("J",I1,I1)') i,j
@@ -124,7 +124,7 @@ CONTAINS
 
       scaleCoeff(n_map(1:dim)) = coordinate_adapt_scale
 
-    END IF
+   END IF
 
     IF (ALLOCATED(Jij_map)) DEALLOCATE(Jij_map); ALLOCATE(Jij_map(dim,dim))
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
@@ -198,6 +198,7 @@ CONTAINS
 
     IF( .NOT. use_default .AND.ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        scl(n_map(1:dim)) =  scaleCoeff(n_map(1:dim))
+
        IF (par_rank.EQ.0) THEN
           WRITE(*,'("*********** CURVILINEAR MAPPING SCALES *******************")')
           DO ie=1,dim
@@ -219,7 +220,7 @@ CONTAINS
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO imap = 1, dim
           DO i =1, nwlt
-             transform_vector_to_comp(i,imap) = SUM(curvilinear_jacobian(1:dim,imap,i) * vector(i,1:dim) )
+             transform_vector_to_comp(i,imap) = SUM(curvilinear_jacobian(imap,1:dim,i) * vector(i,1:dim) )
           END DO
        END DO
     ELSE
@@ -279,10 +280,7 @@ CONTAINS
     CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
 
     DO j = 1, dim
-       IF( transform_dir(j) .EQ. 0 .AND. prd(j) .EQ. 0 ) THEN  ! account for non-transformed directions
-          du(1:dim,:,j) = 0.0_pr
-          du(j,:,j)  = 1.0_pr
-       ELSE IF( ( prd(j) .EQ. 1 ) .AND. periodized ) THEN! account for non-transformed periodic direction directions
+       IF( ( prd(j) .EQ. 1 ) .AND. periodized ) THEN! account for non-transformed periodic corrections
           DO i = 1, dim
              du(i,:,j) = du(i,:,j) + form_curvilinear_jacobian(i,j,:)
           END DO
@@ -302,6 +300,15 @@ CONTAINS
           END DO
        END IF
     END DO
+    ! overriding non-transfromed directions
+    DO j = 1, dim
+       IF( transform_dir(j) .EQ. 0 ) THEN  ! account for non-transformed directions, regardless of periodicity
+          du(j,:,1:dim) = 0.0_pr
+          du(j,:,j)  = 1.0_pr
+       END IF
+    END DO
+
+    curvilinear_coordgrad = du
 
     IF( dim .EQ. 3) THEN
       jacobian_det(:) =    du(1,:,1) * ( du(2,:,2) * du(3,:,3) - du(2,:,3) * du(3,:,2) ) &

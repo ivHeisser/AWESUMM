@@ -117,6 +117,13 @@ MODULE equations_compressible
   LOGICAL, PRIVATE   :: restart_ReyAvg = .FALSE., fluct_scales_vel = .FALSE. 
   
 
+  !! FOR HYBRID CFL calc.
+  ! Please add these two variables in the module declaration part
+  REAL (pr), DIMENSION (:) , ALLOCATABLE :: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
+  ! One can read the values of L_distw and hybridcfl from read_input
+  REAL (pr), PRIVATE :: L_distw = 4.0_pr!1.0_pr !length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.
+  LOGICAL, PRIVATE :: hybridcfl
+
 
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
@@ -224,6 +231,8 @@ CONTAINS
     call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
     call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
+    CALL input_logical ('hybridcfl',hybridcfl,'stop', 'hybridcfl: USE the hybrid formula for CFL')
+
 
     !call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
@@ -1850,34 +1859,34 @@ CONTAINS
        !
        ! Print out new scl
        !
-       DO ie=1,ne_local
+       !DO ie=1,ne_local
           !IF(l_n_var_adapt(ie)) THEN
           !this is done if one of the variable is exactly zero inorder not to adapt to the noise
-          IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
-          tmp = scl(ie)
+       !   IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
+       !   tmp = scl(ie)
           ! temporally filter scl
-          IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
-          scl_old(ie) = scl(ie)           !save scl for this time step
-          scl(ie) = scaleCoeff(ie) * scl(ie)
-          IF (par_rank.EQ.0 .AND. verb_level .GT. 0) THEN
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
-          END IF
+       !   IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+       !   scl_old(ie) = scl(ie)           !save scl for this time step
+       !   scl(ie) = scaleCoeff(ie) * scl(ie)
+       !   IF (par_rank.EQ.0 .AND. verb_level .GT. 0) THEN
+       !      WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+       !              ie, scl(ie), scaleCoeff(ie)
+       !      WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+       !   END IF
           !END IF
-       END DO
+       !END DO
        
        !scl_old = scl !save scl for this time step
-       startup_init = .FALSE.
+       !startup_init = .FALSE.
     END IF
     
-    IF (par_rank.EQ.0) THEN
-       WRITE(*,'("************************ SCALES **************************")')
-       DO ie=1,ne_local
-          WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(ie), scl(ie)
-       END DO
-       WRITE(*,'("**********************************************************")')
-    END IF
+    !IF (par_rank.EQ.0) THEN
+    !   WRITE(*,'("************************ SCALES **************************")')
+    !   DO ie=1,ne_local
+    !      WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(ie), scl(ie)
+    !   END DO
+    !   WRITE(*,'("**********************************************************")')
+    !END IF
   END SUBROUTINE compressible_scales
 
   SUBROUTINE compressible_cal_cfl (use_default, ulocal, cfl_out)
@@ -1891,16 +1900,20 @@ CONTAINS
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-    INTEGER                    :: i
+    INTEGER                    :: i,iidim,jdim,kdim
     REAL (pr)                  :: flor, npert, CFLtemp
-    REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
+    REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou,cfl1
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
-    REAL (pr), DIMENSION (nwlt) :: tmpArray
+    !REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr) :: maxMa
+
+    !! for Hybrid CFL calc.
+    REAL (pr), DIMENSION (nwlt) :: tmpArray, tmpArray2
+    REAL (pr), DIMENSION (1,nwlt,dim) :: dun,du_dummy
 
     use_default = .FALSE.
 
@@ -1957,7 +1970,56 @@ CONTAINS
        cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
        cfl_local(:,i) = sqrt( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
     END DO
-    CFLnonl = MAXVAL(cfl_local(:,:))
+
+   ! Please add these lines before calculate CFLnonl 
+
+   !hybridcfl with wall damping and directional anisotropy
+    IF (hybridcfl) THEN
+
+      IF (.NOT. ALLOCATED(distw_t)) THEN
+
+        CALL error('Current hybridcfl is not valid unless the wall distance function (distw_t) is defined')
+
+      ELSE
+
+        CALL c_diff_fast (distw_t(1:nwlt), dun(1,1:nwlt,1:dim), du_dummy, j_lev, nwlt, HIGH_ORDER, 10, 1, 1, 1)
+
+        DO jdim = 1, dim
+
+          !NOTE that curvilinear_coordgrad is well-defined for both w/ and w/o curviliear mapping
+          DO i = 1, nwlt
+            v(i, jdim) = SUM( ulocal(i,n_mom(1:dim))*curvilinear_coordgrad(1:dim,i,jdim) )
+          END DO
+
+          tmpArray2(:) = 0.0_pr
+          DO iidim = 1, dim
+            tmpArray(:) = 0.0_pr
+            DO kdim = 1, dim
+              IF (kdim == iidim) THEN
+                tmpArray(:) = tmpArray(:) + (1.0_pr - dun(1,:,iidim)*dun(1,:,kdim))*curvilinear_coordgrad(kdim,:,jdim)
+              ELSE
+                tmpArray(:) = tmpArray(:) - dun(1,:,iidim)*dun(1,:,kdim)*curvilinear_coordgrad(kdim,:,jdim)
+              END IF
+            END DO
+            tmpArray2(:) = tmpArray2(:) + tmpArray(:)**2
+          END DO
+
+          cfl1(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos(:)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + &
+                          EXP(-(distw_t(:)/L_distw)**3)*sos(:)*SQRT(tmpArray2(:)) ) / SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1) * dt / h_arr(jdim,:)
+
+        END DO
+
+      END IF !.NOT. ALLOCATED(distw_t)
+
+    END IF !hybridcfl
+
+    !! Replace hybrid cfl with nonlinear one
+    IF (hybridcfl) THEN
+    	CFLnonl = MAXVAL(cfl1(:,:))
+    ELSE
+    	CFLnonl = MAXVAL(cfl_local(:,:))
+    END IF
+
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))
     CALL parallel_global_sum(REALMAXVAL=CFLnonl)

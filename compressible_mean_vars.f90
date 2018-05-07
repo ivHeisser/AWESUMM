@@ -11,16 +11,20 @@ MODULE compressible_mean_vars
     n_prs_avg   = 0, &       ! Pressure Reynolds Average
     n_prs_flt_rms   = 0, &   ! Pressure Reynolds Fluctuation root mean square
     n_temp_avg   = 0, &      ! Temperature Reynolds Average
-    n_temp_flt_rms   = 0  ! Temperature Reynolds Fluctuation root mean square
+    n_temp_flt_rms   = 0, &  ! Temperature Reynolds Fluctuation root mean square
+    n_TKE_avg   = 0 ! Kinetic Eng average
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom_avg(:), &          ! Momentum vector Reynolds Average
     n_mom_flt(:), &          ! Momemtum vector Reynolds Fluctuation components
     n_spc_avg(:), &          ! Species mass fraction array
     n_spc_flt_rms(:), &      ! Species mass fraction array
-    n_stress_avg(:)          ! Reynolds stresses
+    n_stress_avg(:), &          ! Reynolds stresses
+    n_TKE_derv(:)          ! Reynolds stresses
 
   INTEGER, PRIVATE :: adaptmom_avg = 0, adaptden_avg = 0, adapteng_avg = 0, adaptspc_avg = 0, adaptprs_avg = 0, adapttmp_avg = 0
   INTEGER, PRIVATE :: adaptmom_flt = 0, adaptden_flt = 0, adapteng_flt = 0, adaptspc_flt = 0, adaptprs_flt = 0, adapttmp_flt = 0
+
+  
 
   REAL (pr), PRIVATE :: momScale_avg=1.0_pr, denScale_avg=1.0_pr, engScale_avg=1.0_pr, specScale_avg=1.0_pr, prsScale_avg=1.0_pr, tempScale_avg=1.0_pr
   REAL (pr), PRIVATE :: momScale_flt=1.0_pr, denScale_flt=1.0_pr, engScale_flt=1.0_pr, specScale_flt=1.0_pr, prsScale_flt=1.0_pr, tempScale_flt=1.0_pr
@@ -32,6 +36,12 @@ MODULE compressible_mean_vars
   LOGICAL, PROTECTED :: saveReyStrRsv = .FALSE.   ! Save resolved Reynolds stresses
   LOGICAL, PROTECTED :: saveReyStrMdl = .FALSE.   ! Save modeled Reynolds stresses (used in SGS and URANS modules)
   LOGICAL, PROTECTED :: saveReyAvgRANS = .FALSE.  ! Save Reynolds averaged URANS variables (used in URANS modules)
+
+  !! ADDED by MOHAMAD
+  LOGICAL, PROTECTED :: saveKEng = .FALSE.  ! Save Reynolds averaged URANS variables (used in URANS modules)
+
+  LOGICAL, PROTECTED :: mom_Avg_vary = 0
+  REAL (pr), PRIVATE :: mom_Avg_ScaleU = 1.0_pr, mom_Avg_ScaleV = 1.0_pr, mom_Avg_ScaleW = 1.0_pr
 
   REAL (pr), PROTECTED :: avg_timestart = 0.0_pr, avg_timescale
   LOGICAL, PROTECTED   :: restart_ReyAvg = .FALSE., exp_avg = .FALSE.
@@ -56,6 +66,16 @@ CONTAINS
     call input_logical ('saveReyStrRsv',saveReyStrRsv,'stop',         'saveReyStrRsv: if T adds and saves resolved Reynolds stresses                  ')
     call input_logical ('saveReyStrMdl',saveReyStrMdl,'default',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses                   ')
     call input_logical ('saveReyAvgRANS',saveReyAvgRANS,'default',      'saveReyAvgRANS: if T adds and saves Reynolds averaged URANS variables           ')
+
+    !!!!!!!!!!!!!!!!!!!! ADDED by Mohamad
+    call input_logical ('saveKEng',saveKEng,'stop',         'saveKEng: if T adds and saves Kinetic Energy Integrated vars')
+
+    call input_logical ('mom_Avg_vary',mom_AVG_vary,'stop',         'mom_AVG_vary: if uses different scales for Average momentum')
+    
+    call input_real    ('mom_Avg_ScaleU',mom_Avg_ScaleU,'default',       '   U Momentum Average Scale') 
+    call input_real    ('mom_Avg_ScaleV',mom_Avg_ScaleV,'default',       '   V Momentum Average Scale') 
+    call input_real    ('mom_Avg_ScaleW',mom_Avg_ScaleW,'default',       '   W Momentum Average Scale') 
+    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     call input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging') 
     call input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging') 
@@ -239,6 +259,21 @@ CONTAINS
       END IF
     END IF ! saveReyStrRsv
 
+
+    IF (saveKEng ) THEN
+      CALL register_var( 'KEng_AVG',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+
+      CALL register_var( 'KdervX_AVG',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+
+      IF( dim .GE. 2 ) THEN
+ 	CALL register_var( 'KdervY_AVG',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+ 	         exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+      END IF
+    END IF
+
+
   END SUBROUTINE compressible_setup_mean
 
   SUBROUTINE compressible_finalize_setup_mean
@@ -282,6 +317,13 @@ CONTAINS
     IF (adaptden_flt .GT. 0) scaleCoeff(n_den_flt_rms)    = denScale_flt
 
     IF (adaptmom_avg .GT. 0) scaleCoeff(n_mom_avg(1):n_mom_avg(dim))    = momScale_avg
+
+    IF (adaptmom_avg .GT. 0 .AND. mom_Avg_vary) THEN
+	  scaleCoeff(n_mom_avg(1))    = mom_Avg_ScaleU
+  	  IF (dim .GE. 2) scaleCoeff(n_mom_avg(2))      = mom_Avg_ScaleV
+	  IF (dim .GT. 2) scaleCoeff(n_mom_avg(dim))    = mom_Avg_ScaleW
+    END IF
+
     IF (adaptmom_flt .GT. 0) scaleCoeff(n_mom_flt(1):n_mom_flt(dim))    = momScale_flt
 
     IF (adapteng_avg .GT. 0) scaleCoeff(n_eng_avg)    = engScale_avg
@@ -316,6 +358,18 @@ CONTAINS
         n_stress_avg(6)  = get_index('ZZ_Stress_AVG') 
     END IF
 
+
+    ! Kinetic Energy added by MOHAMAD
+    n_TKE_avg = get_index('KEng_AVG')
+
+    IF (ALLOCATED(n_TKE_derv)) DEALLOCATE(n_TKE_derv)
+    ALLOCATE( n_TKE_derv(dim))
+    n_TKE_derv(1)      = get_index('KdervX_AVG') 
+    IF( dim .GE. 2 )THEN
+        n_TKE_derv(2)  = get_index('KdervY_AVG') 
+    END IF
+
+
   END SUBROUTINE compressible_finalize_setup_mean
 
   SUBROUTINE compressible_cal_mean( t_local, flag )
@@ -327,13 +381,18 @@ CONTAINS
     INTEGER :: i
     REAL (pr) :: relax_avg, dt_avg
     LOGICAL, SAVE :: first_call = .TRUE.
+    REAL (pr), DIMENSION (1,nwlt,dim) :: du, d2u
 
+    
     dt_avg = ABS( t_local - avg_timestart )
     IF (exp_avg) THEN
       relax_avg = dt / avg_timescale
     ELSE
       relax_avg = dt / (dt_avg + dt)
     END IF
+
+    IF (t_local .EQ. 0.0_pr) relax_avg = 1.0_pr
+    !PRINT*, 'relax_avg is: ', relax_avg
 
     ! Reynolds Averaged integrated variables
     IF (saveReyAvgInt ) THEN
@@ -389,7 +448,10 @@ CONTAINS
       IF (saveReyAvgFlt ) THEN
 
         ! Density FLT root mean square
-        u(:,n_den_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_den_flt_rms)**2 + ( relax_avg ) * (u(:,n_den) - u(:,n_den_avg))**2 )
+        !u(:,n_den_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_den_flt_rms)**2 + ( relax_avg ) * (u(:,n_den) - u(:,n_den_avg))**2 )
+
+         ! Density FLT
+         u(:,n_den_flt_rms) = u(:,n_den) - u(:,n_den_avg)
 
         ! Momentum FLT
         DO i = 1,dim
@@ -397,7 +459,9 @@ CONTAINS
         END DO
 
         ! Energy FLT root mean square
-        u(:,n_eng_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_eng_flt_rms)**2 + ( relax_avg ) * (u(:,n_eng) - u(:,n_eng_avg))**2 )
+        !u(:,n_eng_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_eng_flt_rms)**2 + ( relax_avg ) * (u(:,n_eng) - u(:,n_eng_avg))**2 )
+	 ! Energy FLT
+        u(:,n_eng_flt_rms) = u(:,n_eng) - u(:,n_eng_avg)
 
         ! Species FLT root mean square
         DO i=1,Nspecm
@@ -426,7 +490,8 @@ CONTAINS
 
       IF (saveReyAvgFlt ) THEN
         ! Pressure FLT mean square
-        u(:,n_prs_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_prs_flt_rms)**2 + ( relax_avg ) * (u(:,n_prs) - u(:,n_prs_avg))**2 )
+       !u(:,n_prs_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_prs_flt_rms)**2 + ( relax_avg ) * (u(:,n_prs) - u(:,n_prs_avg))**2 )
+        u(:,n_prs_flt_rms) = u(:,n_prs) - u(:,n_prs_avg)
       END IF ! saveReyAvgFlt
 
     END IF ! saveReyAvgPrs
@@ -450,7 +515,8 @@ CONTAINS
 
       IF (saveReyAvgFlt ) THEN
         ! Temperature FLT mean square
-        u(:,n_temp_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_temp_flt_rms)**2 + ( relax_avg ) * (u(:,n_temp) - u(:,n_temp_avg))**2 )
+        !u(:,n_temp_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_temp_flt_rms)**2 + ( relax_avg ) * (u(:,n_temp) - u(:,n_temp_avg))**2 )
+        u(:,n_temp_flt_rms) = u(:,n_temp) - u(:,n_temp_avg)
       END IF ! saveReyAvgFlt
       
     END IF ! saveReyAvgTmp
@@ -486,6 +552,22 @@ CONTAINS
       END IF
 
     END IF ! saveReyStrRsv
+
+
+    IF (saveKEng) THEN
+
+	  IF( dim .GE. 2 ) THEN
+ 	       u(:,n_TKE_avg) = 0.5_pr*(u(:,n_stress_avg(1)) + u(:,n_stress_avg(3)) &
+                                      - u(:,n_mom_avg(1))*u(:,n_mom_avg(1))/u(:,n_den_avg) &
+ 				      - u(:,n_mom_avg(2))*u(:,n_mom_avg(2))/u(:,n_den_avg))/u(:,n_den_avg)  
+
+          CALL c_diff_fast(u(:,n_TKE_avg), du(1,:,:), d2u(1,:,:), j_lev, nwlt, 1, 10, 1, 1, 1) ! du/dx
+	  u(:,n_TKE_derv(1)) = du(1,:,1)
+	  u(:,n_TKE_derv(2)) = du(1,:,2)
+	
+	  END IF
+
+    END IF
 
     first_call = .FALSE.
   END SUBROUTINE compressible_cal_mean
@@ -594,6 +676,8 @@ CONTAINS
       !
       ! Print out new scl
       !
+      !PRINT*, '************ NELOCAL ***********', ne_local
+
       DO ie=1,ne_local
          !IF(l_n_var_adapt(ie)) THEN
          !this is done if one of the variable is exactly zero inorder not to adapt to the noise

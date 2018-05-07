@@ -1114,7 +1114,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER,                               INTENT(IN)  :: i_line 
     REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)  :: integrand         ! Field to be integrated
     REAL (pr), DIMENSION(ne_local),        INTENT(OUT) :: result_out        ! Vector of results, reduced across all ranks
-
     REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
 
     INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_line(1:dim)
@@ -1138,7 +1137,6 @@ END SUBROUTINE user_initial_conditions
           du(idim,:,idim)  = 1.0_pr
         END IF
       END DO
-
 
       j_line_loc = MIN(j_additional_lines,j_lev)
       step = MAX(1,2**(j_lev-j_line_loc))
