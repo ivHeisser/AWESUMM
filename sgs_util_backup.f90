@@ -44,6 +44,7 @@ MODULE SGS_util
   INTEGER, PARAMETER:: compressible_KEPS  = sgsmodel_max + 1   !  k/epsilon model (KEPS)   NOT READY             
   INTEGER, PARAMETER:: compressible_KOME  = sgsmodel_max + 2   !  k/omega model (KOME)
   INTEGER, PARAMETER:: compressible_KOMET = sgsmodel_max + 3   !  k/tau model (KOMET)      NOT READY
+  INTEGER, PARAMETER:: compressible_SA = sgsmodel_max + 4   !  Spalart-Allmaras model
 
 
 
