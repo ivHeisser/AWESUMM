@@ -47,7 +47,7 @@ MODULE SGS_incompressible
   REAL (pr) :: total_neg_sgs_diss, backscatter_frac 
   REAL (pr) :: total_resolved_diss, total_sgs_diss
   REAL (pr) :: total_residual_diss, total_Leonard_diss     ! by Giuliano
-  REAL (pr) :: Mcoeff                                      ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps
+  !REAL (pr) :: Mcoeff                                      ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps
   LOGICAL   :: clip_nu_nut                                 ! if true clip nu + nu_t  in the sgs modeling
   LOGICAL   :: clip_Cs                                     ! if true clip  in the sgs modeling
   LOGICAL   :: Lijtraceless,Mijtraceless                   ! make Lij and Mij traceless in Dyn model

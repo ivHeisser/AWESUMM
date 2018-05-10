@@ -1,6 +1,6 @@
 ! compressible N-S equation in cylindrical coordinate system
 ! x_1, x_2 and x_3 correspond to stream-wise, radial and azimuthal directions, respectively.
-MODULE equations_compressible_cylindrical
+MODULE equations_compressible_cyl
 
   USE precision
   USE wlt_vars
@@ -15,7 +15,7 @@ MODULE equations_compressible_cylindrical
   USE pde
   USE sizes
   USE share_kry
-  USE vector_util_mod
+  USE vector_util_mod_cylindrical
   USE input_file_reader
   USE parallel
   USE error_handling
@@ -39,6 +39,8 @@ MODULE equations_compressible_cylindrical
     n_divu  = 0     ! Divergence of velocity 
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom(:), &     ! Momentum vector
+    n_mom_cts(:), & ! Cartesian Momentum vector
+    n_map_cts(:), & ! Cartesian Coordinates
     n_spc(:), &     ! Species mass fraction array
     n_son(:), &     ! Species fraction array ( rho * phi / rho )
     n_vel(:), &     ! Velocity
@@ -91,6 +93,7 @@ MODULE equations_compressible_cylindrical
   REAL (pr), PRIVATE :: divUScale=1.0_pr
   LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE.  !!!!
   LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
+  LOGICAL, PRIVATE :: saveCartesian 
 
   LOGICAL, PROTECTED :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.                   
   LOGICAL, PROTECTED :: savetmp = .FALSE.
@@ -112,9 +115,9 @@ MODULE equations_compressible_cylindrical
     compressible_cal_cfl,  &
     compressible_read_input, &
     compressible_scales, &
-    compressible_rhs, &
-    compressible_drhs, &
-    compressible_drhs_diag, &
+    compressible_rhs_cylindrical, &
+    compressible_drhs_cylindrical, &
+    compressible_drhs_diag_cylindrical, &
     compressible_additional_vars, &
     calc_speed_of_sound, &
     calc_temperature, &
@@ -271,6 +274,9 @@ CONTAINS
     L_distw = 1.0_pr
     call input_real    ('L_distw',L_distw,'default',         '   L_distw: length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.')
 
+    saveCartesian = .FALSE.
+    call input_logical ('saveCartesian',saveCartesian,'stop',       'saveCartesian: if T adds and saves Cartesian coordinates and Momemtum')
+
     ! Sanity checks
     fail = .FALSE.
     IF ( adaptden .LT. 0 .OR. adaptden .GT. 2 )     fail = .TRUE. 
@@ -347,9 +353,9 @@ CONTAINS
       tmp_adapt = (adaptmom .GT. 0) .AND. .NOT. adaptvelonly
       CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
+      CALL register_var( 'R_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+      CALL register_var( 'T_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Energy
@@ -387,9 +393,9 @@ CONTAINS
       IF ( adaptmom .GT. 0 .AND. adaptvelonly ) THEN 
         CALL register_var( 'X_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
-        IF( dim .GE. 2) CALL register_var( 'Y_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),&
+        CALL register_var( 'R_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),&
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
-        IF( dim .GE. 3) CALL register_var( 'Z_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
+        CALL register_var( 'T_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
       END IF
 
@@ -471,6 +477,18 @@ CONTAINS
             exact=(/.FALSE.,.FALSE./),   saved=saveDivU, req_restart=.FALSE. )
       END IF
 
+      ! Cartesian coordinates and Momentum
+      IF( saveCartesian   ) THEN
+        CALL register_var( 'YCoord_Cts  ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/saveCartesian,saveCartesian/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveCartesian, req_restart=.FALSE. )
+        CALL register_var( 'ZCoord_Cts  ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/saveCartesian,saveCartesian/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveCartesian, req_restart=.FALSE. )
+        CALL register_var( 'Y_Momentum  ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/saveCartesian,saveCartesian/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveCartesian, req_restart=.FALSE. )
+        CALL register_var( 'Z_Momentum  ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/saveCartesian,saveCartesian/), &
+            exact=(/.FALSE.,.FALSE./),   saved=saveCartesian, req_restart=.FALSE. )
+      END IF
+
    END SUBROUTINE  compressible_setup_pde
 
   
@@ -493,10 +511,10 @@ CONTAINS
       IF( Nspec .GT. 1 ) ALLOCATE(n_spc(Nspecm))  ! Only allocate species fields if the total number of species is greater than one
 
       ! Integrated Variables 
-      n_den                     = get_index('Density_rho') 
-      n_mom(1)                  = get_index('X_Momentum') 
-      IF( dim .GE. 2 )n_mom(2)  = get_index('Y_Momentum') 
-      IF( dim .GE. 3 )n_mom(3)  = get_index('Z_Momentum') 
+      n_den     = get_index('Density_rho') 
+      n_mom(1)  = get_index('X_Momentum') 
+      n_mom(2)  = get_index('R_Momentum') 
+      n_mom(3)  = get_index('T_Momentum') 
       n_eng = get_index('E_Total') 
       IF (Nspec>1) THEN
         DO i=1,Nspecm
@@ -523,8 +541,8 @@ CONTAINS
       IF (ALLOCATED(n_vel)) DEALLOCATE(n_vel)
       ALLOCATE (n_vel(dim))
       n_vel(1) = get_index('X_Velocity') 
-      IF(dim.GE.2) n_vel(2) = get_index('Y_Velocity') 
-      IF(dim.GE.3) n_vel(3) = get_index('Z_Velocity') 
+      n_vel(2) = get_index('R_Velocity') 
+      n_vel(3) = get_index('T_Velocity') 
       IF ( adaptvelonly ) THEN
          scaleCoeff(n_mom(1):n_mom(dim))            = 1.0 
          scaleCoeff(n_vel(1):n_vel(dim))            = momScale 
@@ -599,6 +617,16 @@ CONTAINS
       ! Divergence of velocity
       n_divu = get_index('VelDivergence') 
       IF (adaptDivU .GT. 0) scaleCoeff(n_divu)             = divUScale 
+
+      ! Cartesian coordinates and Momentum
+      IF (ALLOCATED(n_mom_cts)) DEALLOCATE(n_mom_cts)
+      ALLOCATE( n_mom_cts(2) )
+      n_mom_cts(1)                  = get_index('Y_Momentum') 
+      n_mom_cts(2)                  = get_index('Z_Momentum') 
+      IF (ALLOCATED(n_map_cts)) DEALLOCATE(n_map_cts)
+      ALLOCATE( n_map_cts(2) )
+      n_map_cts(1)                  = get_index('YCoord_Cts') 
+      n_map_cts(2)                  = get_index('ZCoord_Cts') 
 
       IF (par_rank.EQ.0) THEN
          PRINT *, '*******************Variable Names*******************'
@@ -788,7 +816,9 @@ CONTAINS
     REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
     REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S0_ij, tau_ij
     REAL (pr), DIMENSION (ng,dim) :: gradT
+    REAL (pr), DIMENSION (dim) :: Smod
     INTEGER, DIMENSION(dim,dim)             :: ij2k
+    INTEGER :: nS
 
     REAL (pr) :: floor
 
@@ -803,6 +833,7 @@ CONTAINS
     END IF 
     !===================================================================
         
+    nS = dim*(dim+1)/2
     floor = 1.0e-12_pr
 
     int_rhs = 0.0_pr
@@ -828,26 +859,18 @@ CONTAINS
         F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + F_compress * p(:) ! rho*u_i^2+p
         F(:,n_eng+jshift) = F(:,n_eng+jshift) + ( u_integrated(:,n_eng) + F_compress * p(:) )*v(:,j) ! (rho*e+p)*u_j
       END DO
-      IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-        F(:,n_mom(1)) = F(:,n_mom(1)) - F_compress * p(:)
-        F(:,n_eng)    = F(:,n_eng)    - F_compress * p(:)*v(:,1)
-      END IF
 
+      !source terms derived from the cylindrical system
       shift = (n_den-1)*ng   
       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,n_mom(2)) !rho*u_r
       shift = (n_mom(1)-1)*ng   
       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,n_mom(2))*v(:,1) !rho*u_r*u_x
       shift = (n_mom(2)-1)*ng   
-      int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,n_mom(2))*v(:,2) + u_integrated(:,n_mom(3))*v(:,3) !rho*u_r*u_r - rho*u_th*u_th
+      int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (u_integrated(:,n_mom(2))*v(:,2) - u_integrated(:,n_mom(3))*v(:,3)) !(rho*u_r*u_r - rho*u_th*u_th)
       shift = (n_mom(3)-1)*ng   
       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - 2.0_pr*u_integrated(:,n_mom(2))*v(:,3) !2*rho*u_r*u_th
       shift = (n_eng-1)*ng   
       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - ( u_integrated(:,n_eng) + F_compress * p(:) )*v(:,2) !(rho*e+p)*u_r
-      IF (GRAV) THEN
-        DO j=1,dim
-           int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,n_mom(j))*gr_in(Nspec*j)
-        END DO
-      END IF
     END IF
     !
     !-- Form right hand side of Navier-Stokes Equations
@@ -927,9 +950,8 @@ CONTAINS
          !CALL print_extrema(props(:,1),nwlt,'sutherland visc check in RHS')
        END IF 
 
-       !p(:) = du(1,:,1) + du(2,:,2) + v(:,2)/u(:,n_map(2)) + du(3,:,3)/u(:,n_map(2)) !reuse of a variable
-       ! laminar stresses tau_ij
-       CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+       ! laminar stresses
+       CALL Sij_velgrad_cylindrical( v(:,1:dim), du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
        DO idim = 1, nS
           tau_ij(:,idim) = 2.0_pr*props(:,1)*S0_ij(:,idim)
        END DO
@@ -945,8 +967,7 @@ CONTAINS
           END DO
        END DO
 
-       gradT(:,1:2) = du(dim+1,:,1:2)
-       gradT(:,3)   = du(dim+1,:,3)/u(:,n_map(2))
+       gradT(1:ng, 1:dim)   = grad_velgrad_cylindrical(du(dim+1,:,1:dim),ng) 
        DO j = 1, dim
           jshift=ne*(j-1)
           DO i = 1, dim
@@ -958,34 +979,46 @@ CONTAINS
           F(:,n_eng+jshift) =  F(:,n_eng+jshift) - F_compress * props(:,2)*gradT(:,j)  !q_j
        END DO
 
+       !source terms derived from the cylindrical system
        shift = (n_mom(1)-1)*ng   
        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + tau_ij(:,4) !tau_12
        shift = (n_mom(2)-1)*ng   
-       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + tau_ij(:,2) - tau_ij(:,3) !tau_22 - tau33
+       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + (tau_ij(:,2) - tau_ij(:,3)) !(tau_22 - tau33)
        shift = (n_mom(3)-1)*ng   
        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + 2.0_pr*tau_ij(:,6) !2*tau_23
        shift = (n_eng-1)*ng   
        DO i = 1, dim
-         int_rhs(shift+1:shift+ng) =  int_rhs(shift+1:shift+ng) + tau_ij(:, ij2k(i,2))*v(:,i)  ! tau_i2 * u_i
+         int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + tau_ij(:, ij2k(i,2))*v(:,i)  !tau_i2 * u_i
        END DO
-       int_rhs(shift+1:shift+ng) =  int_rhs(shift+1:shift+ng) + F_compress * props(:,2)*gradT(:,2)  !q_2
+       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + F_compress * props(:,2)*gradT(:,2)  !-q_2
     END IF
   END IF
+
+    !(source terms)/r
+    int_rhs(:) = int_rhs(:)/u(:,n_map(2)) 
 
     tempintd=ne*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
-    DO j = 1, dim
+    DO j = 1, 2
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
           int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
        END DO
-       IF (GRAV .AND. IMEXswitch .LE. 0) THEN
-          shift = (n_mom(j)-1)*ng
-          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(Nspec*j)*u_integrated(:,n_den)
-       END IF
     END DO
+    DO i = 1, dim+1+Nspec
+       shift=(i-1)*ng
+       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+ne*2,:,3)/u(:,n_map(2))  ! -dF_i3/dth/r
+    END DO
+
+    IF (IMEXswitch .LE. 0 .AND. GRAV) THEN
+      DO j=1,dim
+        shift = (n_mom(j)-1)*ng
+        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - gr_in(Nspec*j)*u_integrated(:,n_den)
+        int_rhs((n_eng-1)*ng+1:(n_eng-1)*ng+ng) = int_rhs((n_eng-1)*ng+1:(n_eng-1)*ng+ng) - u_integrated(:,n_mom(j))*gr_in(Nspec*j)
+      END DO
+    END IF
   END SUBROUTINE internal_rhs
 
   SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth )
@@ -1147,15 +1180,15 @@ CONTAINS
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
        IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
 
-          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-          DO idim = 1, dim
-            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-              dux(1:dim,:,idim) = 0.0_pr
-              dux(idim,:,1:dim) = 0.0_pr
-              dux(idim,:,idim)  = 1.0_pr
-            END IF
-          END DO
+          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          !DO idim = 1, dim
+          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          !    dux(1:dim,:,idim) = 0.0_pr
+          !    dux(idim,:,1:dim) = 0.0_pr
+          !    dux(idim,:,idim)  = 1.0_pr
+          !  END IF
+          !END DO
 
           DO j = 1, j_lev
              i_p_face(0) = 1
@@ -1172,8 +1205,8 @@ CONTAINS
 
                               normal_dir = 0.0_pr
                               tang_dir = 0.0_pr
-                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
-                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
                               normal_dir(1) = - tang_dir(2)
                               normal_dir(2) =   tang_dir(1)
                               du(dim+1,i_bnd,2) = -du(dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
@@ -1750,6 +1783,12 @@ CONTAINS
           IF( dt < dt_original) dt_changed = .TRUE.
        END IF
     END IF
+    IF (saveCartesian ) THEN
+       u(:,n_mom_cts(1)) = u(:,n_mom(2))*COS(u(:,n_map(3))) - u(:,n_mom(3))*SIN(u(:,n_map(3)))
+       u(:,n_mom_cts(2)) = u(:,n_mom(2))*SIN(u(:,n_map(3))) + u(:,n_mom(3))*COS(u(:,n_map(3)))
+       u(:,n_map_cts(1)) = u(:,n_map(2))*COS(u(:,n_map(3)))
+       u(:,n_map_cts(2)) = u(:,n_map(2))*SIN(u(:,n_map(3)))
+    END IF
 
 
     first_call = .FALSE.
@@ -1782,7 +1821,7 @@ CONTAINS
        tmp = 0.0_pr
        ! Calculate the magnitude vorticity
        IF( adaptMagVort .GT. 0  .OR. saveMagVort .OR. adaptComVort .GT. 0  .OR.  saveComVort ) THEN
-          CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
+          CALL cal_vort_cylindrical (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
           IF ( adaptMagVort .GT. 0  .OR. saveMagVort )  u(:,n_mvort) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
           IF ( adaptComVort .GT. 0  .OR. saveComVort )  THEN
              DO i=1,3
@@ -1799,7 +1838,7 @@ CONTAINS
        ! s(:,6) = s_23
        tmp = 0.0_pr
        IF( adaptNormS .GT. 0  .OR. saveNormS) THEN
-          CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), u(:,n_mods), .TRUE. )
+          CALL Sij_cylindrical( velvec ,nwlt, tmp(:,1:2*dim), u(:,n_mods), .TRUE. )
        END IF
        ! Calculate the magnitude of velocity
        IF( adaptMagVel .GT. 0  .OR. saveMagVel) THEN
@@ -1807,18 +1846,14 @@ CONTAINS
        END IF
        ! Calculate the Q-criterion 
        IF( saveQCrit ) THEN
-          CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
+          CALL cal_vort_cylindrical (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
           u(:,n_qcrit) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
-          CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), Smod, .TRUE. )
-          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) + Smod * Smod )
+          CALL Sij_cylindrical( velvec ,nwlt, tmp(:,1:2*dim), Smod, .TRUE. )
+          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) - Smod * Smod )
        END IF
        ! Calculate the Divergence of U 
        IF( adaptDivU .GT. 0  .OR. saveDivU) THEN
-          CALL c_diff_fast(velvec(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt,HIGH_ORDER, 10, dim, 1, dim)  !du/dx
-          u(:,n_divu) = du(1,:,1) 
-          DO i = 2,dim
-            u(:,n_divu) = du(i,:,i) 
-          END DO
+          u(:,n_divu) = div_cylindrical ( velvec, nwlt, j_lev, HIGH_ORDER) 
        END IF
     END IF
   END SUBROUTINE bonusvars_vel
@@ -2004,7 +2039,7 @@ CONTAINS
     INTEGER                    :: i, idim, jdim, kdim
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl1, cfl_conv, cfl_acou
-    REAL (pr), DIMENSION(nwlt,dim) :: v 
+    REAL (pr), DIMENSION(nwlt,dim) :: v, v_tmp, sos_tmp
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3, props4
@@ -2021,7 +2056,9 @@ CONTAINS
     CALL get_all_local_h (h_arr)
 
     ! Calculate contravarient of momentum vector to alighn with local computational coordinates
-    v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
+    v_tmp(:,1:2) =  ulocal(:,n_mom(1:2)) 
+    v_tmp(:,3)   =  ulocal(:,n_mom(3)) / u(:,n_map(2)) !Angular speed dtheta/dt 
+    v(:,1:dim) = transform_vector_to_comp( v_tmp(:,1:dim) )
  
     ! Calculating speed of sound ! ERIC: wrap this in a helper function 
     !gam(:) = cp_in(Nspec)
@@ -2051,19 +2088,21 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=maxMa)
 
     ! Transformed acoustic characteristics on the computational grid
+    sos_tmp(:,1) =  sos(:) 
+    sos_tmp(:,2) =  sos(:) 
+    sos_tmp(:,3) =  sos(:) / u(:,n_map(2)) !Angular speed dtheta/dt 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          cfl_acou(:,i) = ( sos_tmp(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
-          cfl_acou(:,i) = sos(:) * dt/h_arr(i,:)
+          cfl_acou(:,i) = sos_tmp(:,i) * dt/h_arr(i,:)
        END DO
     END IF
 
     DO i=1,dim
        cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       !cfl_acou(:,i) = (                                         sos(:) ) * dt/h_arr(i,:)
        cfl1(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) ! bound per directions |a+b|<|a|+|b|
        !cfl1(:,i)      = SQRT( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
     END DO
@@ -2084,7 +2123,7 @@ CONTAINS
 
           !NOTE that curvilinear_coordgrad is well-defined for both w/ and w/o curviliear mapping
           DO i = 1, nwlt
-            v(i, jdim) = SUM( ulocal(i,n_mom(1:dim))*curvilinear_coordgrad(1:dim,i,jdim) )
+            v(i, jdim) = SUM( v_tmp(i,1:dim)*curvilinear_coordgrad(1:dim,i,jdim) )
           END DO
 
           tmpArray2(:) = 0.0_pr
@@ -2100,7 +2139,7 @@ CONTAINS
             tmpArray2(:) = tmpArray2(:) + tmpArray(:)**2
           END DO
 
-          cfl1(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos(:)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + EXP(-(distw_t(:)/L_distw)**3)*sos(:)*SQRT(tmpArray2(:)) ) &
+          cfl1(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos_tmp(:,jdim)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + EXP(-(distw_t(:)/L_distw)**3)*sos_tmp(:,jdim)*SQRT(tmpArray2(:)) ) &
                          / SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1) * dt / h_arr(jdim,:)
 
         END DO
@@ -2560,4 +2599,4 @@ IF (a .EQ. 0) int2logical = .FALSE.
 END FUNCTION int2logical
 
 
-END MODULE equations_compressible_cylindrical
+END MODULE equations_compressible_cyl
