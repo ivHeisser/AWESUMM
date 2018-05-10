@@ -489,19 +489,19 @@ CONTAINS
         xx_phys=0.0_pr
 
         IF (par_rank .EQ. 0) THEN 
-           OPEN(537, FILE='solutions_2d.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
+           OPEN(537, FILE='solutions_2d.dat', STATUS='OLD', FORM='UNFORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
            IF (io /= 0) THEN
               print *, 'io = ', io
               CALL error( 'Error occurs when opening coords_2d.dat' ) 
            END IF
-           READ(537,*) nxyz0(1:2)
+           READ(537) nxyz0(1:2)
            print *, 'Reading 2D solutions ...'
            print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1 at j_mx: ', nxyz_j_mx(1:2)+1
            IF (nxyz0(1)/=(nxyz_j_mx(1)+1) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1)) &
                  CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
 
            DO ie = 1,n_integrated-1
-             READ(537,*)((xx_phys(i+(nxyz_j_mx(1)+1)*(j-1),ie),i=1,(nxyz_j_mx(1)+1)),j=1,(nxyz_j_mx(2)+1))
+             READ(537)((xx_phys(i+(nxyz_j_mx(1)+1)*(j-1),ie),i=1,(nxyz_j_mx(1)+1)),j=1,(nxyz_j_mx(2)+1))
            END DO
            CLOSE(537, STATUS='KEEP')
 
@@ -2118,8 +2118,8 @@ END SUBROUTINE user_initial_conditions
      END IF
 
      IF ( dim .EQ. 3 .AND. user_domain_size ) THEN
-     xyzlimits(1,dim) = -r0*pi/12.0_pr
-     xyzlimits(2,dim) =  r0*pi/12.0_pr
+     xyzlimits(1,dim) = -pi/12.0_pr
+     xyzlimits(2,dim) =  pi/12.0_pr
      END IF
 
     !variable thresholding
