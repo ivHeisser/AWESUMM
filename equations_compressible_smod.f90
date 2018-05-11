@@ -4,53 +4,58 @@ SUBMODULE (equations_compressible) equations_compressible_smod
   USE sizes
   USE pde
   USE variable_mapping
-USE user_case!, ONLY : user_pressure,user_pressure_drhs
+  USE user_case!, ONLY : user_pressure,user_pressure_drhs
 CONTAINS
-  MODULE FUNCTION calc_pressure(props, ulocal, nlocal, ne_local )
+  MODULE FUNCTION calc_pressure(props, VelT, AllY, ulocal, nlocal, ne_local )
     IMPLICIT NONE
     INTEGER, INTENT(IN)                    :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
     REAL (pr), DIMENSION(nlocal) :: calc_pressure
-    REAL (pr), DIMENSION (nlocal,2) :: props !cp,R,nothing
+    REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing
+    REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
+    REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
     LOGICAL:: use_default
     use_default=.TRUE.
     calc_pressure(:) =user_pressure(use_default,props, ulocal, nlocal, ne_local)
 
     IF(use_default) THEN
-      calc_pressure(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-          /(props(:,1)/props(:,2)-1.0_pr) / Eu  !pressure
+      calc_pressure =1.0_pr
+
+      ! calc_pressure(:) = VelT(:,dim+1)*ulocal(:,n_den)*props/ Eu  !pressure
+      calc_pressure(:) = NEWTON(calc_pressure,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, AllY, nlocal, ne_local, 0.001_pr)
+!NEWTON(calc_pressure, ChechFun, props, ulocal, VelT, AllY, nlocal, ne_local, 0.00001_pr)
     END IF
     !print *, calc_pressure
   END FUNCTION calc_pressure
 
-  MODULE FUNCTION calc_pressure_drhs(props, props_prev,ulocal,ulocal_prev,nlocal,ne_local )
+  MODULE FUNCTION calc_pressure_drhs(props, props_prev, VelT, VelT_prev, AllY, AllY_prev, ulocal, ulocal_prev, nlocal, ne_local)
     INTEGER, INTENT(IN) :: nlocal,ne_local
     REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
     REAL (pr), DIMENSION(nlocal) :: calc_pressure_drhs
-    REAL (pr), DIMENSION (nlocal,2) :: props,props_prev
+    REAL (pr), DIMENSION (nlocal) :: props,props_prev
+    REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
+    REAL (pr), DIMENSION (nlocal,Nspec) :: AllY, AllY_prev
     LOGICAL:: use_default
     use_default=.TRUE.
     calc_pressure_drhs(:) =user_pressure_drhs(use_default,props, props_prev,ulocal,ulocal_prev,nlocal,ne_local )
 
     IF(use_default) THEN
-      calc_pressure_drhs(:) = ( (ulocal_prev(:,n_eng)-0.5_pr*SUM(ulocal_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal_prev(:,n_den)) * (props_prev(:,1)*props(:,2)-props(:,1)*props_prev(:,2)) /  &
-           (props_prev(:,1)-props_prev(:,2))**2 +(ulocal(:,n_eng)+0.5_pr*SUM(ulocal_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal_prev(:,n_den)**2*ulocal(:,n_den)-SUM(ulocal_prev(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ &
-            ulocal_prev(:,n_den)) /  (props_prev(:,1)/props_prev(:,2)-1.0_pr) ) / Eu!pressure
+      calc_pressure_drhs(:) =0.0_pr
     END IF
     !print *, 'calc_pressure_drhs',calc_pressure_drhs
   END FUNCTION calc_pressure_drhs
 
-  MODULE FUNCTION calc_sound(ulocal, nlocal, ne_local,PROPS )
+  MODULE FUNCTION calc_sound(ulocal, PROPS)
     IMPLICIT NONE
-    INTEGER, INTENT(IN)                    :: nlocal, ne_local
-    INTEGER                                :: l
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION(nlocal) :: calc_sound,gam
-    REAL (pr), DIMENSION (nlocal,2) ,OPTIONAL,INTENT(IN):: PROPS !cp,R,nothing
-    REAL (pr), DIMENSION (nlocal,2) :: props_t !cp,R,nothing
+    REAL (pr), DIMENSION (nwlt) :: calc_sound,gam
+    REAL (pr), DIMENSION (nwlt,ne),         INTENT(IN):: ulocal
+    REAL (pr), DIMENSION (nwlt,2) ,OPTIONAL,INTENT(IN):: PROPS !cp,cv
+    REAL (pr), DIMENSION (nwlt,2) :: props_t !cp,cv
+    INTEGER                       :: l
     LOGICAL:: use_default
     use_default=.TRUE.
-    calc_sound(:) =user_sound_speed(ulocal, ne_local,nlocal,use_default)
+    calc_sound(:) = 1.0_pr
+    calc_sound(:) =user_sound_speed(ulocal, nwlt, ne, use_default)
     IF(use_default) THEN
       ! Calculating speed of sound
       ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
@@ -73,5 +78,6 @@ CONTAINS
     END IF
     !print *,'calc_sound', calc_sound
   END FUNCTION calc_sound
+
 
 END SUBMODULE equations_compressible_smod

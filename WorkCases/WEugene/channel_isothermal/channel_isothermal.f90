@@ -47,7 +47,7 @@ MODULE user_case
 
   LOGICAL :: dynamic_gravity
   REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
-  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                                                !spatio-temporal averaged values
+  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, Re, Ma                       !spatio-temporal averaged values
 
   INTEGER :: correct_thermo = -1
 
@@ -247,14 +247,14 @@ CONTAINS
       END DO
 
       IF ( correct_thermo .EQ. 1) THEN ! For Ma = 1.5 case
-        IF( ABS( Ma - 1.5_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
+        IF( ABS( Ma_g - 1.5_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
         u(:,n_den) = 4.8_pr * x_phys(:,2)* x_phys(:,2) - 7.2_pr * ABS(x_phys(:,2)) + 3.4_pr
         WHERE( ABS(x_phys(:,2)) .LT. 0.75_pr )
           u(:,n_den) = 0.7_pr
         END WHERE
 
       ELSE IF ( correct_thermo .EQ. 2 ) THEN ! For Ma = 3.0 case
-        IF( ABS( Ma - 3.0_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
+        IF( ABS( Ma_g - 3.0_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
 
         u(:,n_den) = 6.88888_pr * x_phys(:,2)* x_phys(:,2) - 9.6444444_pr * ABS(x_phys(:,2)) + 3.755555_pr
         WHERE( ABS(x_phys(:,2)) .LT. 0.7_pr )
@@ -833,8 +833,6 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities
 
-
-
     call input_real ('Re_g',Re_g,'stop',' Re_g: Reynolds Number')
     call input_real ('Ma_g',Ma_g,'stop',' Ma_g: Mach Number')
     call input_real ('Ec_g',Ec_g,'stop',' Ec_g: Eckert Number')
@@ -847,7 +845,8 @@ END SUBROUTINE user_initial_conditions
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
-
+    Re=Re_l
+    Ma=Ma_l
     !Correct thermo averages
     correct_thermo = -1
     call input_integer ('correct_thermo',correct_thermo,'default',' Correct thermodynamic average profiles: 0-none, 1-Ma=1.5, 2-Ma=3' )
@@ -878,7 +877,7 @@ END SUBROUTINE user_initial_conditions
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
 
     IF (par_rank.EQ.0) THEN
-       PRINT *, 'Using Re=', Re
+       PRINT *, 'Using Re_g=', Re_g, ", Re_l=", Re_l
     END IF
 
     CALL compressible_read_input()
@@ -909,7 +908,11 @@ END SUBROUTINE user_initial_conditions
 
 
     grav_coeff_hist = grav_coeff
-    Re_bulk_hist = Re
+    IF(Nliq>0) THEN
+      Re_bulk_hist = Re_l
+    ELSE
+      Re_bulk_hist = Re_g
+    END IF
     Re_tau_hist = Re_tau_target
 
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
@@ -1502,9 +1505,10 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
     REAL (pr), DIMENSION(nlocal) :: user_sound_speed,gam
     LOGICAL, INTENT(INOUT),OPTIONAL:: use_default
-    user_sound_speed = 0.0_pr
-    use_default=.FALSE.
-    user_sound_speed(:) = 1.0_pr/Ma
+    use_default=.TRUE.
+
+    user_sound_speed = 1.0_pr
+    ! user_sound_speed(:) = 1.0_pr/Ma
   END FUNCTION user_sound_speed
 
   FUNCTION user_pressure (use_default,props, ulocal, nlocal, ne_local)
@@ -1512,12 +1516,13 @@ END SUBROUTINE user_initial_conditions
    INTEGER, INTENT(IN) :: nlocal, ne_local
    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal
    REAL (pr), DIMENSION (nlocal) :: user_pressure,sound
-   REAL (pr), DIMENSION (nlocal,3) :: props !cp,R,nothing
+   REAL (pr), DIMENSION (nlocal) :: props !cp,cv
    LOGICAL, INTENT(INOUT) :: use_default
+   use_default=.TRUE.
+
    user_pressure = 0.0_pr
-   use_default=.FALSE.
-   sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)
-   user_pressure(:) = 1.0_pr+sound**2*(ulocal(:,n_den)-1.0_pr)
+   ! sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)
+   ! user_pressure(:) = 1.0_pr+sound**2*(ulocal(:,n_den)-1.0_pr)
   END FUNCTION user_pressure
 
   FUNCTION user_pressure_drhs (use_default,props, props_prev,ulocal,ulocal_prev,nlocal,ne_local )
@@ -1525,18 +1530,15 @@ END SUBROUTINE user_initial_conditions
    INTEGER, INTENT(IN) :: nlocal, ne_local
    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal,ulocal_prev
    REAL (pr), DIMENSION (nlocal) :: user_pressure_drhs,sound,sound_prev
-   REAL (pr), DIMENSION (nlocal,3) :: props,props_prev !cp,R,nothing
+   REAL (pr), DIMENSION (nlocal) :: props,props_prev !cp,cv
    LOGICAL, INTENT(INOUT)  :: use_default
+   use_default=.TRUE.
+
    user_pressure_drhs = 0.0_pr
-   use_default=.FALSE.
-   sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)
-   sound_prev=user_sound_speed (ulocal_prev, ne_local,nlocal,use_default)
-   user_pressure_drhs(:) = sound_prev**2*ulocal(:,n_den)+2.0_pr*ulocal_prev(:,n_den)*sound_prev*sound
-   !print *,'user_pressure_drhs_innn=',user_pressure_drhs
-   !print *, 'sound',sound
-   !print *, 'sound_prev',sound_prev
-   !print*, 'ulocal(:,n_den)=',ulocal(:,n_den)
-   !print*, 'ulocal_prev(:,n_den)=',ulocal_prev(:,n_den)
+   ! sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)
+   ! sound_prev=user_sound_speed (ulocal_prev, ne_local,nlocal,use_default)
+   ! user_pressure_drhs(:) = sound_prev**2*ulocal(:,n_den)+2.0_pr*ulocal_prev(:,n_den)*sound_prev*sound
+
   END FUNCTION user_pressure_drhs
 
 END MODULE user_case

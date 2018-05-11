@@ -1,11 +1,12 @@
 water       !spc_name
 0           !spc_phase
-293         !T
-998.2       !rho_in
-0.01801     !MW_in
-1.01e-2     !mu_in dynamic viscosity
-0.56        !kk_in heat conductivity
-2.0e-9      !bD_in diffusion coefficient
-1481        !Cl sound velocity
-1.0e+5      !p0
-4200        !cp_in=cv_in specific heat
+293         !T      [K]
+1.0e+5      !p0                           [Pa]
+0.01801     !MW_in  [kg/mol]
+1.01e-2     !mu_in dynamic viscosity      [Pa s]
+0.56        !kk_in heat conductivity      [W/(K m)]
+2.0e-9      !bD_in diffusion coefficient  [m^2/s]
+998.2       !rho_in                       [kg/m^3]
+1481        !Cl sound velocity            [m/s]
+4200        !cp_in=cv_in specific heat    [J/(kg K)]
+207.0e-6    !alpha_v coefficient of volume expansion [1/K]
