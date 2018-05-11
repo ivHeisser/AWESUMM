@@ -32,6 +32,7 @@ results
 *.out
 *.o
 *.mod
+*.smod
 *.i
 *.i90
 *.log
