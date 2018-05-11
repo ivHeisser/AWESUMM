@@ -403,29 +403,29 @@ CONTAINS
     !   props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
     !END IF
 
-    !IF (header_flag) THEN
-    !  IF (prd(1) .EQ. 0) THEN
-    !  CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileU, 'profiles_RANS_U')
-    !  CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
-    !  CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
-    !  CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
-    !  IF (sgsmodel == compressible_SA) THEN
-    !    CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileNUTB,'profiles_RANS_nu_t')
-    !    ALLOCATE(bnd_profileNUT(n_profileUV, 2))
-    !    bnd_profileNUT(1,1) = 0.0_pr 
-    !    bnd_profileNUT(1,2) = 0.0_pr 
-    !    DO i=2, n_profileUV
-    !      props_loc = mu_in(Nspec)/(bnd_profileP(i,2)/R_in(Nspec)/bnd_profileT(i,2))
-    !      IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-    !        props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
-    !      END IF
-    !      bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
-    !      CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
-    !    END DO
-    !  END IF
-    !  END IF
-    !  header_flag = .FALSE.
-    !END IF
+    IF (header_flag) THEN
+      IF (prd(1) .EQ. 0) THEN
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileU, 'profiles_RANS_U')
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
+      IF (sgsmodel == compressible_SA) THEN
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileNUTB,'profiles_RANS_nu_t')
+        ALLOCATE(bnd_profileNUT(n_profileUV, 2))
+        bnd_profileNUT(1,1) = 0.0_pr 
+        bnd_profileNUT(1,2) = 0.0_pr 
+        DO i=2, n_profileUV
+          props_loc = mu_in(Nspec)/(bnd_profileP(i,2)/R_in(Nspec)/bnd_profileT(i,2))
+          IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+            props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
+          END IF
+          bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
+          CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
+        END DO
+      END IF
+      END IF
+      header_flag = .FALSE.
+    END IF
 
     x_phys(:,:) = user_mapping(x, nlocal, t )
     DO idim = 1,dim
@@ -483,6 +483,8 @@ CONTAINS
       END IF 
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
+     IF (init_user) THEN
+
      IF (init_flag) THEN
         nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
         ALLOCATE(xx_phys((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1),n_integrated-1))
@@ -510,7 +512,7 @@ CONTAINS
           CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1)),ie), LENGTH = (nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1) )
         END DO
         init_flag = .FALSE.
-     END IF
+     END IF !init_flag
 
      DO proc = par_rank, par_rank !0, par_size-1
         DO j = 1, j_mx
@@ -548,6 +550,59 @@ CONTAINS
         END DO
      END DO
 
+     ELSE ! init_user
+
+     ! Quiescent field
+
+     !Set Density
+     u(:,n_den)              = 1.0_pr 
+
+     !Set Background Momentum
+     DO i=1,dim
+        u(:,n_mom(i)) = 0.0_pr
+     END DO
+
+     ! Uniform velocity profile
+     !u(:,n_mom(1)) = 1.0_pr !background flow
+     !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
+
+     !zone(1:nlocal) = calc_boundary_support( 1, 1, nlocal )
+     !Inflow profiles
+     IF (dim .GE. 2) THEN
+      IF (prd(1) .EQ. 0) THEN
+
+         !!SANITY CHECKS
+         !IF(par_rank .EQ. 0) PRINT *,'ERROR! Fresh start for the 2D hump case is invalid for non-periodic BC since the initial condition is unknown.'
+         !STOP
+
+         DO j = 1, j_lev
+            DO wlt_type = MIN(j-1,1),2**dim-1
+               DO face_type = 0, 3**dim - 1
+                  DO j_df = j, j_lev
+                     DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                        i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                              imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
+                              tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileT, distance(i_field)) 
+                              tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distance(i_field)) 
+                              u(i_field,n_den) = tmp2/R_in(Nspec)/tmp1
+                              u(i_field,n_eng) = 0.5_pr*SUM(u(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u(i_field,n_den) + cv_in(Nspec) * F_compress * tmp2 / R_in(Nspec)
+                              IF ( sgsmodel == compressible_SA ) &
+                              u(i_field,n_var_MT) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field)) 
+                        
+                     END DO
+                  END DO
+               END DO
+            END DO
+         END DO
+      END IF !prd
+     ELSE 
+       CALL error('Dimension is invalid. It should be either 2D or 3D')
+     END IF
+
+     END IF ! init_user
+
+
      idim = dim + 2
      !IF ( sgsmodel > sgsmodel_max ) idim = idim + 2
      !IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
@@ -584,6 +639,34 @@ CONTAINS
         u(:, n_var_fe) = 0.0_pr
         u(:, n_var_fd_tilde) = 0.0_pr
      END IF
+
+     !introduce no-slip boundary conditions so that the code will adapt on IC's if
+     !necessary
+     DO ie = 1, ne_local
+        !--Go through all Boundary points that are specified
+        i_p_face(0) = 1
+        DO i=1,dim
+           i_p_face(i) = i_p_face(i-1)*3
+        END DO
+        DO face_type = 0, 3**dim - 1
+           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+              IF(nloc > 0 ) THEN 
+                 IF( face(2) == -1  ) THEN  !lower wall
+                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                      u(iloc(1:nloc),ie)              =  0.0_pr  !no-slip
+                   !ELSE IF(ie == n_eng) THEN
+                   !   u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*cv_in(Nspec) * F_compress * 1.0_pr !temperatures
+                   ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
+                      u(iloc(1:nloc),ie)              =  0.0_pr  !no-slip
+                   END IF
+
+                 END IF
+              END IF
+           END IF
+        END DO
+     END DO
 
   END IF ! IC_restart_mode
 
@@ -1387,10 +1470,6 @@ END SUBROUTINE user_initial_conditions
 
     user_mapping(:,1:dim) = xlocal(:,1:dim)
 
-    IF(  dim .GE. 3 .AND. transform_dir(dim) .NE. 0  )   THEN
-       CALL error( 'Incorrect transform directions for NASA 2D hump case.  Check transform_dir()' )
-    END IF
-
     ! Set up to normalize against 
     !R1 = MINVAL( x(:,1) )
     !R2 = MAXVAL( x(:,1) )
@@ -1413,7 +1492,7 @@ END SUBROUTINE user_initial_conditions
       nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
       tmp_int = nxyz_j_mx(1)*I_clusterInX(1)/I_clusterInX(2) !5/8 !1/2 !dividing point for mesh clustering in x direction, i.e. located at 5/8 (user defined) of the total points in non-adapitve index
       R7 = (R2 - R1)/real(nxyz_j_mx(1),pr)*real((tmp_int),pr) + R1
-      R8 = SP_point !0.7_pr !dividing point's x-coordinate in physical domain, i.e. around the separation region (x=0.7, user defined) of the hump
+      R8 = SP_point !0.7_pr !dividing point's x-coordinate in physical domain, i.e. around the separation region (x=0.7, user defined) of the bump
       END IF
       header_flag = .FALSE.
     END IF
@@ -2376,8 +2455,11 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
-    IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
-       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+    
+    IF (IC_restart_mode > 0 ) THEN !in the case of restart
+      IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
+         CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+      END IF
     END IF
 
 

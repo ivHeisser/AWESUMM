@@ -787,6 +787,7 @@ CONTAINS
   SUBROUTINE internal_rhs (int_rhs,u_integrated, meth )
     USE curvilinear 
     USE curvilinear_mesh 
+    USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
@@ -820,7 +821,7 @@ CONTAINS
     INTEGER, DIMENSION(dim,dim)             :: ij2k
     INTEGER :: nS
 
-    REAL (pr) :: floor
+    REAL (pr) :: floor, tmp1
 
     ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -995,7 +996,17 @@ CONTAINS
   END IF
 
     !(source terms)/r
-    int_rhs(:) = int_rhs(:)/u(:,n_map(2)) 
+    DO i = 1, dim+1+Nspec
+       shift=(i-1)*ng
+       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)/u(1:ng,n_map(2))
+    END DO
+
+    !DO i = 1, n_integrated
+    !   shift=(i-1)*ng
+    !   tmp1 = SUM(int_rhs(shift+1:shift+ng))
+    !   CALL parallel_global_sum( REAL=tmp1 )
+    !   IF(par_rank .EQ. 0) PRINT *, 'sum rhs source', i, tmp1
+    !END DO
 
     tempintd=ne*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
@@ -1784,10 +1795,14 @@ CONTAINS
        END IF
     END IF
     IF (saveCartesian ) THEN
-       u(:,n_mom_cts(1)) = u(:,n_mom(2))*COS(u(:,n_map(3))) - u(:,n_mom(3))*SIN(u(:,n_map(3)))
-       u(:,n_mom_cts(2)) = u(:,n_mom(2))*SIN(u(:,n_map(3))) + u(:,n_mom(3))*COS(u(:,n_map(3)))
-       u(:,n_map_cts(1)) = u(:,n_map(2))*COS(u(:,n_map(3)))
-       u(:,n_map_cts(2)) = u(:,n_map(2))*SIN(u(:,n_map(3)))
+       !x(:,3) is used instead of u(:,n_map(3)) because the latter the periodic
+       !coordinate perturbations if the transform_dir is active in this direction,
+       !i.e. transform_dir(3) = 1. It does so for full visualization in the
+       !periodic direction.
+       u(:,n_mom_cts(1)) = u(:,n_mom(2))*COS(x(:,3)) - u(:,n_mom(3))*SIN(x(:,3))
+       u(:,n_mom_cts(2)) = u(:,n_mom(2))*SIN(x(:,3)) + u(:,n_mom(3))*COS(x(:,3))
+       u(:,n_map_cts(1)) = u(:,n_map(2))*COS(x(:,3))
+       u(:,n_map_cts(2)) = u(:,n_map(2))*SIN(x(:,3))
     END IF
 
 

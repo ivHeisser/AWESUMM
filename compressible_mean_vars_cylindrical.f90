@@ -165,9 +165,9 @@ CONTAINS
       tmp_adapt = (adaptmom_avg .GT. 0) .AND. .NOT. adaptvelonly
       CALL register_var( 'X_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
+      IF( dim .GE. 2 ) CALL register_var( 'R_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+      IF( dim .GE. 3 ) CALL register_var( 'T_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
       ! Energy AVG
@@ -199,9 +199,9 @@ CONTAINS
         tmp2_adapt= (adaptmom_flt_sclcoeff_Spatial .GT. 0) .AND. .NOT. adaptvelonly
         CALL register_var( 'X_Momentum_FLT  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
-        IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_FLT  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
+        IF( dim .GE. 2 ) CALL register_var( 'R_Momentum_FLT  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
-        IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_FLT  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+        IF( dim .GE. 3 ) CALL register_var( 'T_Momentum_FLT  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
 
         ! Energy FLT root mean square
@@ -304,11 +304,11 @@ CONTAINS
     n_den_avg                     = get_index('Density_rho_AVG') 
     n_den_flt_rms                 = get_index('Density_rho_FLT_MS') 
     n_mom_avg(1)                  = get_index('X_Momentum_AVG') 
-    IF( dim .GE. 2 )n_mom_avg(2)  = get_index('Y_Momentum_AVG') 
-    IF( dim .GE. 3 )n_mom_avg(3)  = get_index('Z_Momentum_AVG') 
+    IF( dim .GE. 2 )n_mom_avg(2)  = get_index('R_Momentum_AVG') 
+    IF( dim .GE. 3 )n_mom_avg(3)  = get_index('T_Momentum_AVG') 
     n_mom_flt(1)                  = get_index('X_Momentum_FLT') 
-    IF( dim .GE. 2 )n_mom_flt(2)  = get_index('Y_Momentum_FLT') 
-    IF( dim .GE. 3 )n_mom_flt(3)  = get_index('Z_Momentum_FLT') 
+    IF( dim .GE. 2 )n_mom_flt(2)  = get_index('R_Momentum_FLT') 
+    IF( dim .GE. 3 )n_mom_flt(3)  = get_index('T_Momentum_FLT') 
     n_eng_avg = get_index('E_Total_AVG') 
     n_eng_flt_rms = get_index('E_Total_FLT_MS') 
     IF (Nspec>1) THEN

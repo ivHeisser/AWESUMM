@@ -684,7 +684,10 @@ CONTAINS
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) - u_integrated(:,n_var_MT )*v(:,2) + 1.0_pr/C2_RANS*( props(:) + u_integrated(:,n_var_MT) )*gradNut(:,2)
 
     !(source terms)/r
-    inc_rhs(:) = inc_rhs(:)/u(:,n_map(2)) 
+    DO i = 1, dim+1+Nspec
+       shift=(i-1)*ng
+       inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng)/u(1:ng,n_map(2))
+    END DO
 
     ! spatial derivatives of fluxes components
     tempintd = ne*dim

@@ -134,8 +134,8 @@ CONTAINS
                IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet except corner points
 
                  pos_vec(iloc(1:nloc),1) = ke_min/kn(i_mod)*(u(iloc(1:nloc),n_map(1)) - 1.0_pr*t)
-                 pos_vec(iloc(1:nloc),2) = u(iloc(1:nloc),n_map(2))*COS(u(iloc(1:nloc),n_map(3)))
-                 pos_vec(iloc(1:nloc),3) = u(iloc(1:nloc),n_map(2))*SIN(u(iloc(1:nloc),n_map(3)))
+                 pos_vec(iloc(1:nloc),2) = u(iloc(1:nloc),n_map(2))*COS(x(iloc(1:nloc),3))
+                 pos_vec(iloc(1:nloc),3) = u(iloc(1:nloc),n_map(2))*SIN(x(iloc(1:nloc),3))
                  f_eta(iloc(1:nloc)) = EXP(-(12.0_pr*kn(i_mod)*l_eta(iloc(1:nloc))/2.0_pr/pi)**2)
                  WHERE( 0.9*2.0_pr*pi/l_cut(iloc(1:nloc)) < kn(i_mod) )
                    f_cut(iloc(1:nloc)) = EXP(-(4.0_pr*(kn(i_mod) - 0.9*2.0_pr*pi/l_cut(iloc(1:nloc)))*l_cut(iloc(1:nloc))/2.0_pr/pi)**3)
