@@ -340,13 +340,14 @@ CONTAINS
     USE variable_mapping
     USE penalization
     USE parallel 
+    USE db_tree
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
-    INTEGER :: i, j, idim, l, ie, ii, k, i_field, imin
+    INTEGER :: i, j, idim, l, ie, ii, k, i_field, imin, io, proc
     INTEGER :: iseedsize, jx, jy, jz, sprt
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -374,6 +375,16 @@ CONTAINS
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
     REAL (pr) :: R3, R4
     REAL (pr) :: floor, props_loc
+
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: xx_phys ! 2D external coords w/ number of grid points equals to nxyz(1:2) at j_mx. 
+    INTEGER, SAVE :: nxyz_j_mx(1:2)
+    INTEGER :: nxyz0(1:2), ixyz(dim), step, inwlt(1)
+
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
+#endif
 
     REAL (pr) :: volume_total 
        volume_total = SUM(dA)
@@ -470,6 +481,75 @@ CONTAINS
       END IF 
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
+     IF (init_user) THEN
+
+     IF (init_flag) THEN
+        nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
+        ALLOCATE(xx_phys((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1),n_integrated-1))
+        xx_phys=0.0_pr
+
+        IF (par_rank .EQ. 0) THEN 
+           OPEN(537, FILE='solutions_2d.dat', STATUS='OLD', FORM='UNFORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
+           IF (io /= 0) THEN
+              print *, 'io = ', io
+              CALL error( 'Error occurs when opening coords_2d.dat' ) 
+           END IF
+           READ(537) nxyz0(1:2)
+           print *, 'Reading 2D solutions ...'
+           print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1 at j_mx: ', nxyz_j_mx(1:2)+1
+           IF (nxyz0(1)/=(nxyz_j_mx(1)+1) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1)) &
+                 CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
+
+           DO ie = 1,n_integrated-1
+             READ(537)((xx_phys(i+(nxyz_j_mx(1)+1)*(j-1),ie),i=1,(nxyz_j_mx(1)+1)),j=1,(nxyz_j_mx(2)+1))
+           END DO
+           CLOSE(537, STATUS='KEEP')
+
+        END IF
+        DO ie = 1,n_integrated-1
+          CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1)),ie), LENGTH = (nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1) )
+        END DO
+        init_flag = .FALSE.
+     END IF !init_flag
+
+     DO proc = par_rank, par_rank !0, par_size-1
+        DO j = 1, j_mx
+           DO face_type = 0, 3**dim - 1
+              DO wlt_type = MIN(j-1,1),2**dim-1
+                 CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                 IF(ii > 0) THEN
+
+                    DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                       CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),2:3) 
+                       u(i,n_mom(3))   = 0.0_pr 
+                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),4) 
+                       u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),5) 
+                       CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                       c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                       i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),2:3) 
+                       u(i,n_mom(3))   = 0.0_pr 
+                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),4) 
+                       u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),5) 
+                       CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                    END DO
+
+                 END IF
+              END DO
+           END DO
+        END DO
+     END DO
+
+     ELSE ! init_user
+
      ! Quiescent field
 
      !Set Density
@@ -523,6 +603,8 @@ CONTAINS
      ELSE 
        CALL error('Dimension is invalid. It should be either 2D or 3D')
      END IF
+
+     END IF ! init_user
  
      !Done above
      !!Set Energy 
@@ -1389,10 +1471,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: tmp_int 
 
     user_mapping(:,1:dim) = xlocal(:,1:dim)
-
-    IF(  dim .GE. 3 .AND. transform_dir(dim) .NE. 0  )   THEN
-       CALL error( 'Incorrect transform directions for NASA 2D hump case.  Check transform_dir()' )
-    END IF
 
     ! Set up to normalize against 
     !R1 = MINVAL( x(:,1) )
