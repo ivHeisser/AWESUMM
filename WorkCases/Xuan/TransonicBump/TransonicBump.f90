@@ -2455,10 +2455,11 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
-    IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
-       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+    IF (IC_restart_mode > 0) THEN
+      IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
+         CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+      END IF
     END IF
-
 
     CALL compressible_additional_vars( t_local, flag )
     CALL compressible_cal_mean( t_local, flag )
