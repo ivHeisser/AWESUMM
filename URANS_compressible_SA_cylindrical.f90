@@ -14,7 +14,7 @@ MODULE URANS_compressible_SA_cyl
   USE vector_util_mod_cylindrical
   USE spectra_module
   USE SGS_util 
-  USE equations_compressible_cyl
+  USE equations_comp_cyl
   USE compressible_mean_vars_cyl
   USE curvilinear
   USE curvilinear_mesh !physical coordinates
@@ -456,7 +456,7 @@ CONTAINS
        STOP
     END IF 
     IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_compressible_cylindrical module is ONLY valid for dim = 3'
+       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
        STOP
     END IF 
     IF(MAXVAL(ABS(int_rhs(n_eng*ng+1:ne*ng))) > 0.0_pr) THEN

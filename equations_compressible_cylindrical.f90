@@ -1,6 +1,6 @@
 ! compressible N-S equation in cylindrical coordinate system
 ! x_1, x_2 and x_3 correspond to stream-wise, radial and azimuthal directions, respectively.
-MODULE equations_compressible_cyl
+MODULE equations_comp_cyl
 
   USE precision
   USE wlt_vars
@@ -817,24 +817,24 @@ CONTAINS
     REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
     REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S0_ij, tau_ij
     REAL (pr), DIMENSION (ng,dim) :: gradT
-    REAL (pr), DIMENSION (dim) :: Smod
+    REAL (pr), DIMENSION (ng) :: Smod
     INTEGER, DIMENSION(dim,dim)             :: ij2k
-    INTEGER :: nS
+    INTEGER :: nStress
 
     REAL (pr) :: floor, tmp1
 
     ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_compressible_cylindrical module is not set up for multiple species, requires modification'
+       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is not set up for multiple species, requires modification'
        STOP
     END IF 
     IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_compressible_cylindrical module is ONLY valid for dim = 3'
+       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
        STOP
     END IF 
     !===================================================================
-        
-    nS = dim*(dim+1)/2
+
+    nStress = dim*(dim+1)/2
     floor = 1.0e-12_pr
 
     int_rhs = 0.0_pr
@@ -953,11 +953,11 @@ CONTAINS
 
        ! laminar stresses
        CALL Sij_velgrad_cylindrical( v(:,1:dim), du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
-       DO idim = 1, nS
+       DO idim = 1, nStress
           tau_ij(:,idim) = 2.0_pr*props(:,1)*S0_ij(:,idim)
        END DO
 
-       ! mapping from (i,j) to 1:nS
+       ! mapping from (i,j) to 1:nStress
        k = dim
        DO i = 1, dim
           ij2k(i,i) = i 
@@ -1908,7 +1908,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr), DIMENSION (1:ne_local) :: mean
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
-    REAL (pr) :: floor, tmp,tmpmax,tmpmin,tmpsum
+    REAL (pr) :: floor, tmp,tmpmax,tmpmin,tmpsum, sumdA_cyl
     INTEGER :: i, ie, ie_index, tmpint
 
     !
@@ -1942,9 +1942,11 @@ CONTAINS
              mean(ie)= tmpsum/REAL(tmpint,pr)
           ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
              !tmpsum=SUM( u_loc(1:nlocal,ie_index)*dA )
-             tmpsum=SUM( u_loc(1:nlocal,ie)*dA )
+             tmpsum=SUM( u_loc(1:nlocal,ie)*dA*u(:,n_map(2)) )
              CALL parallel_global_sum(REAL=tmpsum)
-             mean(ie)= tmpsum/ sumdA_global 
+             sumdA_cyl = SUM(dA*u(:,n_map(2)))
+             CALL parallel_global_sum (REAL=sumdA_cyl)
+             mean(ie)= tmpsum/ sumdA_cyl
           END IF
           !END IF
        END DO
@@ -1970,10 +1972,12 @@ CONTAINS
              !scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2*dA )
              !Xuan -
              !scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2*dA )
-             scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA )
+             scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA*u(:,n_map(2)) )
              !Xuan end
              CALL parallel_global_sum(REAL=scl(ie))
-             scl(ie)=SQRT(scl(ie)/sumdA_global)
+             sumdA_cyl = SUM(dA*u(:,n_map(2)))
+             CALL parallel_global_sum (REAL=sumdA_cyl)
+             scl(ie)=SQRT(scl(ie)/sumdA_cyl)
           ELSE
              PRINT *, 'Error in Scales(), Unknown Scale_Meth type: ', Scale_Meth
              PRINT *, 'Known Scale_Meth types: 1 = Linf scale, 2 = L2 scale '
@@ -2305,6 +2309,8 @@ CONTAINS
     USE field
     IMPLICIT NONE
     CALL compressible_pre_process
+
+    CALL print_extrema(u(:,n_temp), nwlt, 'temp')
   END SUBROUTINE compressible_post_process
 
   ! Helper function to calculate the speed of sound
@@ -2614,4 +2620,4 @@ IF (a .EQ. 0) int2logical = .FALSE.
 END FUNCTION int2logical
 
 
-END MODULE equations_compressible_cyl
+END MODULE equations_comp_cyl

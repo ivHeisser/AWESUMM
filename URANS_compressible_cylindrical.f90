@@ -14,7 +14,7 @@ MODULE URANS_compressible_cyl
   USE vector_util_mod_cylindrical
   USE spectra_module
   USE SGS_util 
-  USE equations_compressible_cyl
+  USE equations_comp_cyl
   USE compressible_mean_vars_cyl
   USE curvilinear
   USE curvilinear_mesh !physical coordinates
@@ -246,7 +246,7 @@ CONTAINS
    !CHARACTER (LEN=256)  :: file_out
     INTEGER              :: outputfileUNIT
     INTEGER              :: count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask
-    REAL (pr)            :: ttke, tmp1
+    REAL (pr)            :: ttke, tmp1, sumdA_cyl
     LOGICAL , SAVE       :: start = .TRUE.
 
     
@@ -264,7 +264,9 @@ CONTAINS
        !
        ! volume-averaged resolved kinetic energy
        !
-       ttke = 0.5_pr * SUM( dA(:)*SUM(u_in(:,1:dim)**2,DIM=2) ) /sumdA_global
+       sumdA_cyl = SUM(dA*u(:,n_map(2)))
+       CALL parallel_global_sum (REAL=sumdA_cyl)
+       ttke = 0.5_pr * SUM( u(:,n_map(2))*dA(:)*SUM(u_in(:,1:dim)**2,DIM=2) ) /sumdA_cyl
        CALL parallel_global_sum( REAL=ttke )
  
        !

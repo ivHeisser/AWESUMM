@@ -46,7 +46,7 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver_cyl
-  USE equations_compressible_cyl
+  USE equations_comp_cyl
   USE freundBC 
   USE URANS_compressible_cyl
   USE URANS_compressible_SA_cyl
@@ -389,7 +389,7 @@ CONTAINS
 #endif
 
     REAL (pr) :: volume_total 
-       volume_total = SUM(dA)
+       volume_total = SUM(dA*u(:,n_map(2)))
        CALL parallel_global_sum(REAL    = volume_total               )   
        IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
 
@@ -487,7 +487,7 @@ CONTAINS
 
      IF (init_flag) THEN
         nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
-        ALLOCATE(xx_phys((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1),n_integrated-1))
+        ALLOCATE(xx_phys((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)),n_integrated-1))
         xx_phys=0.0_pr
 
         IF (par_rank .EQ. 0) THEN 
@@ -498,18 +498,18 @@ CONTAINS
            END IF
            READ(537) nxyz0(1:2)
            print *, 'Reading 2D solutions ...'
-           print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1 at j_mx: ', nxyz_j_mx(1:2)+1
-           IF (nxyz0(1)/=(nxyz_j_mx(1)+1) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1)) &
+           print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1-prd(1:2) at j_mx: ', nxyz_j_mx(1:2)+1-prd(1:2)
+           IF (nxyz0(1)/=(nxyz_j_mx(1)+1-prd(1)) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1-prd(2))) &
                  CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
 
            DO ie = 1,n_integrated-1
-             READ(537)((xx_phys(i+(nxyz_j_mx(1)+1)*(j-1),ie),i=1,(nxyz_j_mx(1)+1)),j=1,(nxyz_j_mx(2)+1))
+             READ(537)((xx_phys(i+(nxyz_j_mx(1)+1-prd(1))*(j-1),ie),i=1,(nxyz_j_mx(1)+1-prd(1))),j=1,(nxyz_j_mx(2)+1-prd(2)))
            END DO
            CLOSE(537, STATUS='KEEP')
 
         END IF
         DO ie = 1,n_integrated-1
-          CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1)),ie), LENGTH = (nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1) )
+          CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2))),ie), LENGTH = (nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)) )
         END DO
         init_flag = .FALSE.
      END IF !init_flag
@@ -525,21 +525,21 @@ CONTAINS
 #ifdef TREE_NODE_POINTER_STYLE_C
                        CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
-                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),1) !ixyz are in j_mx units!
-                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),2:3) 
+                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
                        u(i,n_mom(3))   = 0.0_pr 
-                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),4) 
-                       u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),5) 
+                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+                       IF ( sgsmodel == compressible_SA ) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
                        CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                        c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
                        i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
-                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),1) !ixyz are in j_mx units!
-                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),2:3) 
+                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
                        u(i,n_mom(3))   = 0.0_pr 
-                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),4) 
-                       u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),5) 
+                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+                       IF ( sgsmodel == compressible_SA ) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
                        CALL DB_get_next_type_level_node (c_pointer)
 #endif
                     END DO
@@ -2238,7 +2238,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: a_total, rho_wav, rho_m, volume_total, vel_bulk
     REAL (pr), DIMENSION(2) :: tau_wall
     INTEGER,   DIMENSION(2) :: pts_total
-    REAL (pr), DIMENSION(nwlt,dim) :: v
+    !REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
 
     REAL (pr) ::  mom_inav, rho_inav
@@ -2294,9 +2294,9 @@ END SUBROUTINE user_initial_conditions
     CALL cpu_time(tmp1)
     IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
-    DO i = 1,dim
-       v(:,i) = u(:,n_mom(i))/u(:,n_den)
-    END DO
+    !DO i = 1,dim
+    !   v(:,i) = u(:,n_mom(i))/u(:,n_den)
+    !END DO
     !CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
     !s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
 
@@ -2313,11 +2313,9 @@ END SUBROUTINE user_initial_conditions
        IF( par_rank == 0 ) PRINT *, 'delta_min = ', delta_min
 
        !Bulk averaged values
-       rho_m        = SUM(u(:,n_den)*dA)
-       volume_total = SUM(dA)
-       !vel_bulk     = SUM(SQRT(SUM( u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den)**2.0_pr)*dA)
-       !vel_bulk     =  SUM(u(:,n_mom(1))/u(:,n_den)*dA) 
-       vel_bulk     =  SUM(u(:,n_mom(1))*dA) !bulk momemtum i.e. bulk mass flux
+       rho_m        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
+       volume_total = SUM(dA*u(:,n_map(2)))
+       vel_bulk     =  SUM(u(:,n_mom(1))*dA*u(:,n_map(2))) !bulk momemtum i.e. bulk mass flux
    
        !PRINT *, 'summing on proc', par_rank
        !sum across processors

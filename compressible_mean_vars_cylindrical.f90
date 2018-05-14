@@ -1,7 +1,7 @@
 MODULE compressible_mean_vars_cyl
 
   USE precision
-  USE equations_compressible_cyl
+  USE equations_comp_cyl
 
   INTEGER,              PROTECTED :: &
     n_den_avg   = 0, &       ! Density Reynolds Average

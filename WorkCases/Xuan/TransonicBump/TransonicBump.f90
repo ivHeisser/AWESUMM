@@ -1865,7 +1865,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     !REAL (pr), DIMENSION(1:dim) :: force 
     
-    INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane
+    INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane, ii
     INTEGER :: j_line_loc, proc, inwlt(1)
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys
@@ -1878,45 +1878,48 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nwlt,1:dim+5)               :: v_add
     REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: s_ij, tau_ij
 
-    LOGICAL :: test_forcewrite
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_out                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
 
     IF( additional_lines_active ) THEN
 
-    v_add = 0.0_pr
-    DO idim = 1,dim
-      v_add(:,idim) = u(:,n_mom(idim))/u(:,n_den)
-    END DO
-    ! Calculate the normal pressure at each point
-    p(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) 
-    ! pressure coefficient
-    v_add(:,dim+1) = (p(:) - 1.0_pr) * F_compress * 2.0_pr
-    ! modeled Reynolds stresses
-    CALL Sij( v_add, nwlt, s_ij, mu_loc, .TRUE.)
-    DO i = 1,dim*(dim+1)/2
-      tau_ij(:,i) = 2.0_pr * u(:,n_var_MTB) * s_ij(:,i)
-    END DO
-    v_add(:,dim+2) = tau_ij(:,dim+1)/u(:,n_den) !modeled u'v'
-    
-    IF ( saveReyAvgInt ) THEN
-      DO idim = 1,dim
-        v_add(:,idim) = u(:,n_mom_avg(idim))/u(:,n_den_avg)
-      END DO
-      ! pressure
-      v_add(:,dim+1) = (u(:,n_eng_avg)-0.5_pr*SUM(u(:,n_mom_avg(1):n_mom_avg(dim))*u(:,n_mom_avg(1):n_mom_avg(dim)),DIM=2)/u(:,n_den_avg)) &
-                      /(cp_in(Nspec)/R_in(Nspec)-1.0_pr) / F_compress
-      p(:) = v_add(:,dim+1)
-      ! pressure coefficient
-      v_add(:,dim+1) = (p(:) - 1.0_pr) * F_compress * 2.0_pr
-      ! modeled Reynolds stresses
-      CALL Sij( v_add(:,1:dim), nwlt, s_ij, mu_loc, .TRUE.)
-      IF (saveReyAvgRANS) THEN
-      DO i = 1,dim*(dim+1)/2
-        tau_ij(:,i) = 2.0_pr * u(:,n_var_MTB_avg) * s_ij(:,i)
-      END DO
-      END IF
-      v_add(:,dim+2) = tau_ij(:,dim+1)/u(:,n_den_avg) !modeled u'v'
-    END IF
-    CALL print_extrema(v_add(1:nwlt,dim+1),nwlt,'Cp')
+    x_phys(:,:) = user_mapping(x, nwlt, t )
+
+    !v_add = 0.0_pr
+    !DO idim = 1,dim
+    !  v_add(:,idim) = u(:,n_mom(idim))/u(:,n_den)
+    !END DO
+    !! Calculate the normal pressure at each point
+    !p(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) 
+    !! pressure coefficient
+    !v_add(:,dim+1) = (p(:) - 1.0_pr) * F_compress * 2.0_pr
+    !! modeled Reynolds stresses
+    !CALL Sij( v_add, nwlt, s_ij, mu_loc, .TRUE.)
+    !DO i = 1,dim*(dim+1)/2
+    !  tau_ij(:,i) = 2.0_pr * u(:,n_var_MTB) * s_ij(:,i)
+    !END DO
+    !v_add(:,dim+2) = tau_ij(:,dim+1)/u(:,n_den) !modeled u'v'
+    !
+    !IF ( saveReyAvgInt ) THEN
+    !  DO idim = 1,dim
+    !    v_add(:,idim) = u(:,n_mom_avg(idim))/u(:,n_den_avg)
+    !  END DO
+    !  ! pressure
+    !  v_add(:,dim+1) = (u(:,n_eng_avg)-0.5_pr*SUM(u(:,n_mom_avg(1):n_mom_avg(dim))*u(:,n_mom_avg(1):n_mom_avg(dim)),DIM=2)/u(:,n_den_avg)) &
+    !                  /(cp_in(Nspec)/R_in(Nspec)-1.0_pr) / F_compress
+    !  p(:) = v_add(:,dim+1)
+    !  ! pressure coefficient
+    !  v_add(:,dim+1) = (p(:) - 1.0_pr) * F_compress * 2.0_pr
+    !  ! modeled Reynolds stresses
+    !  CALL Sij( v_add(:,1:dim), nwlt, s_ij, mu_loc, .TRUE.)
+    !  IF (saveReyAvgRANS) THEN
+    !  DO i = 1,dim*(dim+1)/2
+    !    tau_ij(:,i) = 2.0_pr * u(:,n_var_MTB_avg) * s_ij(:,i)
+    !  END DO
+    !  END IF
+    !  v_add(:,dim+2) = tau_ij(:,dim+1)/u(:,n_den_avg) !modeled u'v'
+    !END IF
+    !CALL print_extrema(v_add(1:nwlt,dim+1),nwlt,'Cp')
 
     ! 2D case with no need of span-wise average
     IF( dim .EQ. 2 ) THEN
@@ -1924,104 +1927,61 @@ END SUBROUTINE user_initial_conditions
       j_line_loc = MIN(j_additional_lines,j_lev)
       step = MAX(1,2**(j_lev-j_line_loc))
 
-      nx_plane = nxyz(1)/step/4+1-prd(1)
+      nx_plane = nxyz(1)/step+1-prd(1)
       ny_plane = nxyz(2)/step+1-prd(2)
-      IF (ALLOCATED(profiles_x)) DEALLOCATE(profiles_x)
-      ALLOCATE(profiles_x(nx_plane,n_var+2))
-      IF (ALLOCATED(profiles_y)) DEALLOCATE(profiles_y)
-      ALLOCATE(profiles_y(ny_plane,n_var+2))
+      IF (ALLOCATED(x_phys_out)) DEALLOCATE(x_phys_out)
+      ALLOCATE(x_phys_out(nx_plane, ny_plane,dim))
+      IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
+      ALLOCATE(result_tmp(nx_plane, ny_plane,n_integrated))
 
-      !
-      !check control file <run name>.forcewrite in working directory,
-      !
-      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+      x_phys_out = 0.0_pr
+      result_tmp = 0.0_pr
 
-      IF (t  >= twrite .OR. test_forcewrite ) THEN
+      jj = 0
+      DO j=0,nxyz(2)-prd(2),STEP
+        jj = jj + 1
+        ii = 0
+        DO i=0,nxyz(1)-prd(1),STEP
+          ii = ii + 1
+          ixyz(1) = i
+          ixyz(2) = j
 
-        DO i_line = 1, n_additional_lines
+          CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+          IF (proc.EQ.par_rank) THEN
+            CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
 
-          !---------- go through all points on the line for  j <= j_line ------------------
-          DO idim = 1, dim
-            ixyz_line(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_lines(idim,i_line)), DIM = 1  ) - 1 )*step
-          END DO
-
-          jj = 0
-          ixyz(1:dim) = ixyz_line(1:dim)
-          IF (i_line .LT. n_additional_lines) THEN
-            profiles_y = 0.0_pr
-            DO j=0,nxyz(2)-prd(2),STEP
-              jj = jj + 1
-              ixyz(2) = j
-
-              CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
-              IF (proc.EQ.par_rank) THEN
-                CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
-
-                DO ie = 1, n_var
-                  profiles_y(jj,ie) = u(inwlt(1),ie)
-                END DO
-                profiles_y(jj,n_var+1) = v_add(inwlt(1),dim+1)
-                profiles_y(jj,n_var+2) = v_add(inwlt(1),dim+2)
-
-              END IF
-              CALL parallel_vector_sum( REAL=profiles_y(jj,1:n_var+2), LENGTH=n_var+2)
-            END DO
-          ELSE 
-            profiles_x = 0.0_pr
-            DO j=0,nxyz(1)-prd(1),STEP*4
-              jj = jj + 1
-              ixyz(1) = j
-
-              CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
-              IF (proc.EQ.par_rank) THEN
-                CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
-
-                DO ie = 1, n_var
-                  profiles_x(jj,ie) = u(inwlt(1),ie)
-                END DO
-                profiles_x(jj,n_var+1) = v_add(inwlt(1),dim+1)
-                profiles_x(jj,n_var+2) = v_add(inwlt(1),dim+2)
-
-              END IF
-              CALL parallel_vector_sum( REAL=profiles_x(jj,1:n_var+2), LENGTH=n_var+2)
-            END DO
-          END IF !i_line .LT. n_additional_lines
-
-          !
-          ! save profiles for i_line
-          !
-          IF (par_rank .EQ. 0) THEN
-            WRITE(it_string,'(I4.4)') iwrite
-            WRITE(i_line_string,'(I2.2)') i_line
-
-            OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_'//i_line_string//'.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
-            DO i = 1,n_var
-               WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='NO') u_variable_names(i) 
-            END DO
-            WRITE( UNIT=431, ADVANCE='YES', FMT='(1A)') " Cp      u'v' "
-
-            IF (i_line .LT. n_additional_lines) THEN
-              DO i = 1,ny_plane
-                DO j = 1,n_var+1
-                   WRITE( UNIT=431, ADVANCE='NO', FMT='(2X, E20.12)') profiles_y(i,j) 
-                END DO
-                WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') profiles_y(i,n_var+2)
+            DO idim = 1, dim
+                x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
               END DO
-            ELSE
-              DO i = 1,nx_plane
-                DO j = 1,n_var+1
-                   WRITE( UNIT=431, ADVANCE='NO', FMT='(2X, E20.12)') profiles_x(i,j) 
-                END DO
-                WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') profiles_x(i,n_var+2)
-              END DO
-            END IF !i_line .LT. n_additional_lines
 
-            CLOSE(UNIT=431, STATUS= 'KEEP')
-          END IF !par_rank .EQ. 0
+            DO ie = 1, n_integrated
+              result_tmp(ii,jj,ie) = u(inwlt(1),ie)
+            END DO
 
-        END DO !i_line
+          END IF
+          CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:dim), LENGTH=dim)
+          CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_integrated), LENGTH=n_integrated)
+        END DO
+      END DO
 
-      END IF ! t >= twrite
+      IF (par_rank .EQ. 0) THEN 
+         OPEN(536, FILE='xy_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+         OPEN(537, FILE='solutions_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+
+         WRITE(536) nx_plane, ny_plane
+         WRITE(537) nx_plane, ny_plane
+
+         DO idim = 1,dim
+           WRITE(536)((x_phys_out(i,j,idim),i=1,nx_plane),j=1,ny_plane)
+         END DO
+         DO ie = 1,n_integrated
+           WRITE(537)((result_tmp(i,j,ie),i=1,nx_plane),j=1,ny_plane)
+         END DO
+
+         CLOSE(536, STATUS='KEEP')
+         CLOSE(537, STATUS='KEEP')
+
+      END IF
 
     END IF !dim .EQ. 2 
 
