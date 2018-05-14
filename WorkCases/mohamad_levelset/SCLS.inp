@@ -66,7 +66,7 @@ j_mn_init = 6             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 6             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 6             	#  J_MN
-J_MX = 6          	#  J_MX
+J_MX = 10          	#  J_MX
 j_mn_init = 6           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
@@ -197,7 +197,7 @@ T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
 
-test_no   = 1      # 1= Circle, 2= Zalesak, 3= Vortex
+test_no   = 2      # 1= Circle, 2= Zalesak, 3= Vortex
 myT       = 3.4 	   # Vortex test time period
 area_plot = T      # area_plot: T to calculate area
                    # area_txt = 'Circ_noLS'  # save plot text file name
