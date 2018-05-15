@@ -703,7 +703,7 @@ CONTAINS
     END DO
     DO i = 1, ne
        shift = (i-1)*ng
-       inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(i+ne*2,:,3)/u(:,n_map(2))  ! dF_i3/dth/r
+       inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(i+ne*2,:,3)/u(:,n_map(2))  ! dF_i3/d(th)/r
     END DO
 
     ! source terms for the one model equation

@@ -1020,7 +1020,7 @@ CONTAINS
     END DO
     DO i = 1, dim+1+Nspec
        shift=(i-1)*ng
-       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+ne*2,:,3)/u(:,n_map(2))  ! -dF_i3/dth/r
+       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+ne*2,:,3)/u(:,n_map(2))  ! -dF_i3/d(th)/r
     END DO
 
     IF (IMEXswitch .LE. 0 .AND. GRAV) THEN
@@ -2058,7 +2058,7 @@ CONTAINS
     INTEGER                    :: i, idim, jdim, kdim
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl1, cfl_conv, cfl_acou
-    REAL (pr), DIMENSION(nwlt,dim) :: v, v_tmp, sos_tmp
+    REAL (pr), DIMENSION(nwlt,dim) :: v, v_tmp, sos_vec
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3, props4
@@ -2076,7 +2076,7 @@ CONTAINS
 
     ! Calculate contravarient of momentum vector to alighn with local computational coordinates
     v_tmp(:,1:2) =  ulocal(:,n_mom(1:2)) 
-    v_tmp(:,3)   =  ulocal(:,n_mom(3)) / u(:,n_map(2)) !Angular speed dtheta/dt 
+    v_tmp(:,3)   =  ulocal(:,n_mom(3)) / u(:,n_map(2)) !Angular speed d(theta)/dt 
     v(:,1:dim) = transform_vector_to_comp( v_tmp(:,1:dim) )
  
     ! Calculating speed of sound ! ERIC: wrap this in a helper function 
@@ -2107,16 +2107,16 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=maxMa)
 
     ! Transformed acoustic characteristics on the computational grid
-    sos_tmp(:,1) =  sos(:) 
-    sos_tmp(:,2) =  sos(:) 
-    sos_tmp(:,3) =  sos(:) / u(:,n_map(2)) !Angular speed dtheta/dt 
+    sos_vec(:,1) =  sos(:) 
+    sos_vec(:,2) =  sos(:) 
+    sos_vec(:,3) =  sos(:) / u(:,n_map(2)) !Angular speed d(theta)/dt 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = ( sos_tmp(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          cfl_acou(:,i) = ( sos_vec(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
-          cfl_acou(:,i) = sos_tmp(:,i) * dt/h_arr(i,:)
+          cfl_acou(:,i) = sos_vec(:,i) * dt/h_arr(i,:)
        END DO
     END IF
 
@@ -2158,7 +2158,7 @@ CONTAINS
             tmpArray2(:) = tmpArray2(:) + tmpArray(:)**2
           END DO
 
-          cfl1(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos_tmp(:,jdim)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + EXP(-(distw_t(:)/L_distw)**3)*sos_tmp(:,jdim)*SQRT(tmpArray2(:)) ) &
+          cfl1(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos_vec(:,jdim)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + EXP(-(distw_t(:)/L_distw)**3)*sos_vec(:,jdim)*SQRT(tmpArray2(:)) ) &
                          / SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1) * dt / h_arr(jdim,:)
 
         END DO

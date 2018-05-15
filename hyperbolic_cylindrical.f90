@@ -389,13 +389,20 @@ CONTAINS
     INTEGER :: adj_type 
     REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
     REAL (pr) :: tmp1
-    REAL (pr), DIMENSION(nlocal,dim) :: v
+    REAL (pr), DIMENSION(nlocal,dim) :: v, v_tmp, c_vec
     REAL (pr), DIMENSION(nlocal) :: c_comp
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (nlocal,dim) :: phiTemp
     LOGICAL :: tmpl
     ! Get coefficients for maxima locations
+
+    ! ============= SANITY CHECKS =======================================
+    IF(dim .NE. 3) THEN
+       IF (par_rank.EQ.0) PRINT*,'ERROR: the hyperbolic_cylindrical module is ONLY valid for dim = 3'
+       STOP
+    END IF 
+    !===================================================================
 
     CALL get_all_local_h (h_arr)
     DO i=1,dim
@@ -439,11 +446,14 @@ CONTAINS
           vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
        END DO
        
-       c_comp = c
+       c_vec(:,1) =  c(:) 
+       c_vec(:,2) =  c(:) 
+       c_vec(:,3) =  c(:) / u(:,n_map(2)) !Angular speed d(theta)/dt 
+       c_comp(:) = MAXVAL(c_vec(:,1:dim), DIM=2)
        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic 
           c_comp = 0.0_pr   ! Temporary usage
           DO i=1,dim
-             c_comp = MAX( c_comp, c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+             c_comp = MAX( c_comp, c_vec(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
           END DO
        END IF
        !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
@@ -455,14 +465,16 @@ CONTAINS
           visc = c_comp*vMask_loc
        ELSE
           visc = 0.0_pr
+          v_tmp(:,1:2) =  u(:,n_var_mom_hyper(1:2)) 
+          v_tmp(:,3)   =  u(:,n_var_mom_hyper(3)) / u(:,n_map(2)) !Angular speed d(theta)/dt 
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-             v(:,1:dim) = transform_vector_to_comp( u(:,n_var_mom_hyper(1:dim)) )         ! Find contravarient momentum vector
+             v(:,1:dim) = transform_vector_to_comp( v_tmp(:,1:dim) )         ! Find contravarient momentum vector
              DO i=1,dim
-                visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+                visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) + c_vec(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
              END DO
           ELSE
              DO i=1,dim
-                visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)) + c )  
+                visc = MAX( visc, ABS(v_tmp(:,i)/u(:,n_var_den_hyper)) + c_vec(:,i) )  
              END DO
           END IF
           !visc = MAX(visc+c_comp, tmp1*vMask_loc)*vMask_loc

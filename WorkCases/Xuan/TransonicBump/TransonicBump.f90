@@ -378,7 +378,7 @@ CONTAINS
 
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: xx_phys ! 2D external coords w/ number of grid points equals to nxyz(1:2) at j_mx. 
     INTEGER, SAVE :: nxyz_j_mx(1:2)
-    INTEGER :: nxyz0(1:2), ixyz(dim), step, inwlt(1)
+    INTEGER :: nxyz0(1:2), ixyz(dim), step, inwlt(1), n_int_soln
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -483,9 +483,15 @@ CONTAINS
 
      IF (init_user) THEN
 
+     IF (dim .EQ. 3) THEN
+       n_int_soln = n_integrated - 1
+     ELSE IF (dim .EQ. 2) THEN
+       n_int_soln = n_integrated
+     END IF
+
      IF (init_flag) THEN
         nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
-        ALLOCATE(xx_phys((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1),n_integrated-1))
+        ALLOCATE(xx_phys((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1),n_int_soln))
         xx_phys=0.0_pr
 
         IF (par_rank .EQ. 0) THEN 
@@ -500,13 +506,13 @@ CONTAINS
            IF (nxyz0(1)/=(nxyz_j_mx(1)+1) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1)) &
                  CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
 
-           DO ie = 1,n_integrated-1
+           DO ie = 1,n_int_soln
              READ(537)((xx_phys(i+(nxyz_j_mx(1)+1)*(j-1),ie),i=1,(nxyz_j_mx(1)+1)),j=1,(nxyz_j_mx(2)+1))
            END DO
            CLOSE(537, STATUS='KEEP')
 
         END IF
-        DO ie = 1,n_integrated-1
+        DO ie = 1,n_int_soln
           CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1)),ie), LENGTH = (nxyz_j_mx(1)+1)*(nxyz_j_mx(2)+1) )
         END DO
         init_flag = .FALSE.
@@ -525,7 +531,7 @@ CONTAINS
                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                        u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),1) !ixyz are in j_mx units!
                        u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),2:3) 
-                       u(i,n_mom(3))   = 0.0_pr 
+                       IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
                        u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),4) 
                        u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),5) 
                        CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
@@ -535,7 +541,7 @@ CONTAINS
                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                        u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),1) !ixyz are in j_mx units!
                        u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),2:3) 
-                       u(i,n_mom(3))   = 0.0_pr 
+                       IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
                        u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),4) 
                        u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1)*(ixyz(2)),5) 
                        CALL DB_get_next_type_level_node (c_pointer)
