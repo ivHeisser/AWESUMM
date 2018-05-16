@@ -1416,7 +1416,7 @@ PROGRAM wavelet_transform
            WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  iwrite-1
            WRITE (UNIT_SEQUENTIAL_RUN, FMT='(3A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
                                                      'This is the last station number (iwrite) which was saved for file_gen=',TRIM(file_gen),&
-                                                     ' on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
+                                                     ' on ',DATE_TIME(2),slash,DATE_TIME(3),slash,DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
                                                      ' at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
            CLOSE (UNIT_SEQUENTIAL_RUN)
         END IF

@@ -41,9 +41,12 @@ MODULE io_3D_vars
   
   INTEGER, POINTER :: IC_mxyz_global(:), IC_prd_global(:)
 
-  CHARACTER(LEN=6) ,PARAMETER :: FILE_NUM_FMT = '(i4.4)'  ! format for making file number (some_case.XXXX.res)
-  INTEGER   ,PARAMETER :: FILE_NUM_LEN = 4       ! number of digits in saves file #, (MATCH FMT above!)
-  
+  CHARACTER(LEN=6) ,PARAMETER :: FILE_NUM_FMT = '(i4.4)'       ! format for making file number (some_case.XXXX.res)
+  INTEGER   ,PARAMETER :: FILE_NUM_LEN = 4                     ! number of digits in saves file #, (MATCH FMT above!)
+  CHARACTER(LEN=4) ,PARAMETER :: IT_STRING_PLACEHOLDER = '####'
+  CHARACTER*1, PARAMETER :: slash = '/'
+
+
   !                                                        ! file units and names:
   INTEGER, PARAMETER :: UNIT_USER_STATS             = 11   ! ..._user_stats
   INTEGER, PARAMETER :: UNIT_LOG                    = 12   ! ..._log

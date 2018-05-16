@@ -117,7 +117,7 @@ CONTAINS
           CALL DATE_AND_TIME( DATE_TIME_ZONE(1), DATE_TIME_ZONE(2), DATE_TIME_ZONE(3), DATE_TIME )
           WRITE (UNIT_LOG, FMT='(A, I6, 2A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
                                                     '% Run on ', par_size, ' CPUs', &
-                                                    '     on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
+                                                    '     on ',DATE_TIME(2),slash,DATE_TIME(3),slash,DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
                                                     '     at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
           
           ! new log file for a (0) new run
@@ -3726,15 +3726,15 @@ CONTAINS
     call input_string ('file_gen',file_gen,'stop', '  base file name')
         
     ! set the directory to write results into,
-    ! remove spaces around and add '/'
+    ! remove spaces around and add slash (/ as defined in io_3D_vars)
 #ifdef USE_USER_CLI
-    res_path = './'
+    res_path = '.'//slash
 #else
-    res_path = 'results/'
+    res_path = 'results'//slash
 #endif
     call input_string ('results_dir',res_path,'default')
     res_path = TRIM(ADJUSTL(res_path))
-    IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. '/') res_path = TRIM(ADJUSTL(res_path))//'/'
+    IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. slash) res_path = TRIM(ADJUSTL(res_path))//slash
     
     
     ! create the directory to write results into
@@ -3855,7 +3855,7 @@ CONTAINS
                     // char(ichar('0') + mod(tmp_int/10,10))   &
                     // char(ichar('0') + mod(tmp_int,10)) 
           
-          IF ( allow_subdir_timestep ) res_path_timestep =  TRIM(res_path)//'/'//TRIM(ADJUSTL(tmp_str))//'/'
+          IF ( allow_subdir_timestep ) res_path_timestep =  TRIM(res_path)//slash//TRIM(ADJUSTL(tmp_str))//slash
           
           IF (par_size.GT.1) THEN
              IC_filename = TRIM(res_path_timestep)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'
@@ -4833,7 +4833,7 @@ CONTAINS
             '   or increase parameter FLEN of io_3d_vars module and recompile.')
     ELSE
        IF ( allow_subdir_timestep ) THEN
-          file_wlt = TRIM(res_path) // '####' // '/' // TRIM(file_gen)
+          file_wlt = TRIM(res_path) // IT_STRING_PLACEHOLDER // slash // TRIM(file_gen)
        ELSE
           file_wlt = TRIM(res_path)//TRIM(file_gen)
        END IF
@@ -5083,7 +5083,7 @@ CONTAINS
     CHARACTER (LEN=4) :: it_string_local
     LOGICAL, INTENT(IN), OPTIONAL :: SUBDIR
     LOGICAL :: do_subdir
-    INTEGER :: pos                           ! '####' position
+    INTEGER :: pos                           ! '####' position (IT_STRING_PLACEHOLDER)
     CHARACTER (LEN=LEN(filename)) :: tmp_str
 
     do_subdir = .FALSE.
@@ -5102,8 +5102,8 @@ CONTAINS
     ! create subdirectory XXXX for a timestep
     ! and adjust the subdirectory name in filename ####
     IF (do_subdir) THEN
-       CALL directory_create( TRIM(res_path)//'/'//it_string_local )
-       pos = INDEX(file_out,'####',BACK=.TRUE.)
+       CALL directory_create( TRIM(res_path)//slash//it_string_local )
+       pos = INDEX(file_out,IT_STRING_PLACEHOLDER,BACK=.TRUE.)
        tmp_str = file_out
        file_out = TRIM( tmp_str(1:pos-1) //it_string_local// tmp_str(pos+IT_STRING_LEN:LEN(tmp_str)) )
     END IF
@@ -5125,7 +5125,7 @@ CONTAINS
     CHARACTER (LEN=4) :: it_string_local
     LOGICAL, INTENT(IN), OPTIONAL :: SUBDIR
     LOGICAL :: do_subdir
-    INTEGER :: pos                           ! '####' position
+    INTEGER :: pos                           ! '####' position (IT_STRING_PLACEHOLDER)
     CHARACTER (LEN=LEN(filename)) :: tmp_str
 
     do_subdir = .FALSE.
@@ -5135,7 +5135,7 @@ CONTAINS
     file_out = filename
     
     ! iteration addition for a .res file
-    WRITE(it_string_local,'(I4.4)') it
+    WRITE(it_string_local,FILE_NUM_FMT) it
     IF ( LEN_TRIM( TRIM(ADJUSTL(filename))//it_string_local//'.com.res') &
          .LE. LEN(filename) ) THEN
        file_out = TRIM(ADJUSTL(filename))//it_string_local//'.com.res'
@@ -5144,8 +5144,8 @@ CONTAINS
     ! create subdirectory XXXX for a timestep
     ! and adjust the subdirectory name in filename ####
     IF (do_subdir) THEN
-       CALL directory_create( TRIM(res_path)//'/'//it_string_local )
-       pos = INDEX(file_out,'####',BACK=.TRUE.)
+       CALL directory_create( TRIM(res_path)//slash//it_string_local )
+       pos = INDEX(file_out,IT_STRING_PLACEHOLDER,BACK=.TRUE.)
        tmp_str = file_out
        file_out = TRIM( tmp_str(1:pos-1) //it_string_local// tmp_str(pos+IT_STRING_LEN:LEN(tmp_str)) )
     END IF
