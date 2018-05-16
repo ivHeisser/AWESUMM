@@ -60,10 +60,12 @@ MODULE io_3D_vars
   CHARACTER (LEN=FLEN)  ::  file_gen, &  ! base of most of the output files, .inp parameter
        file_wlt, &                       ! base of .res filename as defined in io_3d.f90
        res_path, &                       ! results path (default './results')
+       res_path_timestep, &              ! path to store timestep file ... 0000.res (default './results')
        file_name, &
        file_geom
 
-  CHARACTER (LEN=4)   ::  it_string !string version of current iteration
+  INTEGER, PARAMETER :: IT_STRING_LEN = 4
+  CHARACTER (LEN=IT_STRING_LEN)   ::  it_string !string version of current iteration
   LOGICAL :: datafile_formatted ! set formated vs unformattred writes.
   INTEGER ,PARAMETER :: hdr_buf_len = 1024 !length of ascii solution file header
 

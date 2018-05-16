@@ -41,11 +41,16 @@ MODULE io_3D
        allocate_u,                    &  ! allocate u for multiple .res files
        allocate_indx_DB,              &  ! allocate indx_DB for multiple .res files
        rearrange_indx_DB_iu,          &  ! set correct iwlt index in indx_DB and u for multiple .res files
-       io_verb_flag                      ! transfer verb_flag into 0,1,2 for I/O subroutines
+       io_verb_flag,                  &  ! transfer verb_flag into 0,1,2 for I/O subroutines
+       directory_create                  ! create directory (may be system dependent)
   
   LOGICAL, PRIVATE, PARAMETER :: ok_to_pause = .FALSE.   ! turn on/off pauses inside io_3D module
 
   CHARACTER (LEN=u_variable_name_len), PRIVATE ::  tmp_name_str  ! Temporary storage for variables
+
+  ! Flag to write each timestep into a separate subdirectory.
+  ! System dependent. Use with caution.
+  LOGICAL, PRIVATE :: allow_subdir_timestep
 
   INTEGER, PRIVATE :: i_default                          ! default INTEGER for RES_READ/WRITE
   REAL(pr), PRIVATE :: r_default                         ! default REAL for RES_READ/WRITE
@@ -457,8 +462,9 @@ CONTAINS
        CALL clean_write (nlocal*ieq, u(1:nlocal,1:ieq), 1.0e-12_pr)
     END IF
     !============== GENERAL SECTION END ===========================================================
-
-
+    
+    
+    
     IF (( dot_res_file_version.EQ.5 ) .AND. ( par_size.GT.1 )) THEN
        !------------------------
        ! v5 - 09/01/2011 .res endian independent format
@@ -524,7 +530,8 @@ CONTAINS
        res_file_out = TRIM(name)
     ELSE
        ! add "XXXX.res" to the generic filename file_wlt (global)
-       CALL open_file_aux (file_wlt, it_local, res_file_out)
+       ! put the file into a separate subdirectory XXXX/ (if .inp parameter results_dir_timestep=T)
+       CALL open_file_aux (file_wlt, it_local, res_file_out, SUBDIR=allow_subdir_timestep)
     END IF
     
     
@@ -785,7 +792,7 @@ CONTAINS
        res_file_out = TRIM(name)
     ELSE
        ! add "XXXX.res" to the generic filename file_wlt (global)
-       CALL open_file_aux_common (file_wlt, it_local, res_file_out)
+       CALL open_file_aux_common (file_wlt, it_local, res_file_out, SUBDIR=allow_subdir_timestep)
     END IF
     
     
@@ -959,7 +966,7 @@ CONTAINS
        res_file_out = TRIM(name)
     ELSE
        ! add "XXXX.res" to the generic filename file_wlt (global)
-       CALL open_file_aux (file_wlt, it_local, res_file_out)
+       CALL open_file_aux (file_wlt, it_local, res_file_out, SUBDIR=allow_subdir_timestep)
     END IF
     
     
@@ -3729,12 +3736,23 @@ CONTAINS
     res_path = TRIM(ADJUSTL(res_path))
     IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. '/') res_path = TRIM(ADJUSTL(res_path))//'/'
     
+    
     ! create the directory to write results into
     ! (system dependent, use with caution)
     !  we may need to use preprocessor here if Fortran's SYSTEM is not supported
     allow_dir_creation = .FALSE.
     call input_logical ('results_dir_create',allow_dir_creation,'default')
-    IF (allow_dir_creation) CALL SYSTEM('mkdir -p '//TRIM(res_path))
+    IF (allow_dir_creation) CALL directory_create( TRIM(res_path), RANK_ZERO_ONLY=.TRUE. )
+    
+    
+    
+    ! allow creation of subdirectories for each timestep .res files
+    ! (system dependent, use with caution)
+    allow_subdir_timestep = .FALSE.
+    call input_logical ('results_dir_timestep',allow_subdir_timestep,'default')
+    
+    ! set the directory to write each timestep into (default - the same)
+    res_path_timestep = TRIM(ADJUSTL(res_path))
     
     
     call input_integer ('dimension',dim,'stop', &
@@ -3837,11 +3855,12 @@ CONTAINS
                     // char(ichar('0') + mod(tmp_int/10,10))   &
                     // char(ichar('0') + mod(tmp_int,10)) 
           
-
+          IF ( allow_subdir_timestep ) res_path_timestep =  TRIM(res_path)//'/'//TRIM(ADJUSTL(tmp_str))//'/'
+          
           IF (par_size.GT.1) THEN
-             IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'
+             IC_filename = TRIM(res_path_timestep)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'
           ELSE
-             IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.res'
+             IC_filename = TRIM(res_path_timestep)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.res'
           END IF
        END SELECT
     END IF
@@ -4753,7 +4772,7 @@ CONTAINS
     USE share_kry
     USE pde
     USE input_file_reader
-    USE io_3d_vars            ! file_name_log
+    USE io_3d_vars            ! file_name_log, IT_STRING_LEN
     USE debug_vars            ! error
     USE parallel              ! par_rank
     IMPLICIT NONE
@@ -4807,13 +4826,17 @@ CONTAINS
 
     
     !******** INFO FOR SAVING FILES ***********
-    IF ( LEN(TRIM(res_path)//TRIM(file_gen)) + LEN(it_string) + LEN(par_rank_str) .GT. LEN(file_wlt) ) THEN
+    IF ( LEN(TRIM(res_path)//TRIM(file_gen)) + 2*IT_STRING_LEN+1 + LEN(par_rank_str) .GT. LEN(file_wlt) ) THEN
        CALL error ( &
             '   Filename '//TRIM(res_path)//TRIM(file_gen)//' ... might be too long', &
             '   Try decreasing the length of file_gen in your input (.inp) file', &
             '   or increase parameter FLEN of io_3d_vars module and recompile.')
     ELSE
-       file_wlt  = TRIM(res_path)//TRIM(file_gen)
+       IF ( allow_subdir_timestep ) THEN
+          file_wlt = TRIM(res_path) // '####' // '/' // TRIM(file_gen)
+       ELSE
+          file_wlt = TRIM(res_path)//TRIM(file_gen)
+       END IF
     END IF
 
 
@@ -5051,23 +5074,40 @@ CONTAINS
   ! check if filename had no blanks at the end; add "XXXX.res" to the generic filename
   ! (NOTE, LEN(filename).EQ.LEN(file_out), therefore if open_file called with a constant
   ! parameter, i.e. open_file('something', ...), this subroutine does nothing
-  SUBROUTINE open_file_aux (filename, it, file_out)
+  SUBROUTINE open_file_aux (filename, it, file_out, SUBDIR)
     USE parallel
+    USE io_3d_vars            ! res_path
     CHARACTER (LEN=*), INTENT (IN) :: filename
     INTEGER, INTENT (IN) :: it
     CHARACTER (LEN=LEN(filename)), INTENT (OUT) :: file_out
-    CHARACTER (LEN=4) :: it_string
+    CHARACTER (LEN=4) :: it_string_local
+    LOGICAL, INTENT(IN), OPTIONAL :: SUBDIR
+    LOGICAL :: do_subdir
+    INTEGER :: pos                           ! '####' position
+    CHARACTER (LEN=LEN(filename)) :: tmp_str
+
+    do_subdir = .FALSE.
+    IF(PRESENT(SUBDIR)) do_subdir = SUBDIR
     
     ! default behavior if called open_file('something', ...)
     file_out = filename
     
     ! iteration addition for a .res file
-    WRITE(it_string,'(I4.4)') it
-    IF ( LEN_TRIM( TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res') &
+    WRITE(it_string_local,'(I4.4)') it
+    IF ( LEN_TRIM( TRIM(ADJUSTL(filename))//it_string_local//TRIM(par_rank_str)//'.res') &
          .LE. LEN(filename) ) THEN
-       file_out = TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res'
+       file_out = TRIM(ADJUSTL(filename))//it_string_local//TRIM(par_rank_str)//'.res'
     END IF
-
+    
+    ! create subdirectory XXXX for a timestep
+    ! and adjust the subdirectory name in filename ####
+    IF (do_subdir) THEN
+       CALL directory_create( TRIM(res_path)//'/'//it_string_local )
+       pos = INDEX(file_out,'####',BACK=.TRUE.)
+       tmp_str = file_out
+       file_out = TRIM( tmp_str(1:pos-1) //it_string_local// tmp_str(pos+IT_STRING_LEN:LEN(tmp_str)) )
+    END IF
+    
   END SUBROUTINE open_file_aux
 
 
@@ -5076,23 +5116,40 @@ CONTAINS
   ! check if filename had no blanks at the end; add "XXXX.res" to the generic filename
   ! (NOTE, LEN(filename).EQ.LEN(file_out), therefore if open_file called with a constant
   ! parameter, i.e. open_file('something', ...), this subroutine does nothing
-  SUBROUTINE open_file_aux_common (filename, it, file_out)
+  SUBROUTINE open_file_aux_common (filename, it, file_out, SUBDIR)
     USE parallel
+    USE io_3d_vars            ! res_path
     CHARACTER (LEN=*), INTENT (IN) :: filename
     INTEGER, INTENT (IN) :: it
     CHARACTER (LEN=LEN(filename)), INTENT (OUT) :: file_out
-    CHARACTER (LEN=4) :: it_string
+    CHARACTER (LEN=4) :: it_string_local
+    LOGICAL, INTENT(IN), OPTIONAL :: SUBDIR
+    LOGICAL :: do_subdir
+    INTEGER :: pos                           ! '####' position
+    CHARACTER (LEN=LEN(filename)) :: tmp_str
+
+    do_subdir = .FALSE.
+    IF(PRESENT(SUBDIR)) do_subdir = SUBDIR
     
     ! default behavior if called open_file('something', ...)
     file_out = filename
     
     ! iteration addition for a .res file
-    WRITE(it_string,'(I4.4)') it
-    IF ( LEN_TRIM( TRIM(ADJUSTL(filename))//it_string//'.com.res') &
+    WRITE(it_string_local,'(I4.4)') it
+    IF ( LEN_TRIM( TRIM(ADJUSTL(filename))//it_string_local//'.com.res') &
          .LE. LEN(filename) ) THEN
-       file_out = TRIM(ADJUSTL(filename))//it_string//'.com.res'
+       file_out = TRIM(ADJUSTL(filename))//it_string_local//'.com.res'
     END IF
-
+    
+    ! create subdirectory XXXX for a timestep
+    ! and adjust the subdirectory name in filename ####
+    IF (do_subdir) THEN
+       CALL directory_create( TRIM(res_path)//'/'//it_string_local )
+       pos = INDEX(file_out,'####',BACK=.TRUE.)
+       tmp_str = file_out
+       file_out = TRIM( tmp_str(1:pos-1) //it_string_local// tmp_str(pos+IT_STRING_LEN:LEN(tmp_str)) )
+    END IF
+    
   END SUBROUTINE open_file_aux_common
   
   !--------------------------------------------------------------------------------------------
@@ -5921,5 +5978,45 @@ CONTAINS
 
   END SUBROUTINE read_solution_free
   
+  
+  !--------------------------------------------------------------------------------------------
+  ! create directory (may be system and/or compiler dependent)
+  SUBROUTINE directory_create ( dirname, RANK_ZERO_ONLY )
+    USE parallel                      ! par_rank
+#ifdef IFORT
+    USE IFPORT                        ! ifort SYSTEM call
+#endif
+    CHARACTER (LEN=*), INTENT(IN) :: dirname            ! directory to create
+    LOGICAL, INTENT(IN), OPTIONAL :: RANK_ZERO_ONLY     ! run on 0 proc only
+    LOGICAL                       :: do_rank_zero_only
+    INTEGER                       :: ierr               ! SYSTEM call status / sync flag
+    
+    do_rank_zero_only = .FALSE.
+    IF (PRESENT(RANK_ZERO_ONLY)) do_rank_zero_only = RANK_ZERO_ONLY
+    
+    ierr = 0
+    IF (do_rank_zero_only) THEN
+       IF (par_rank .EQ. 0) THEN
+#ifdef IFORT
+          ierr =  SYSTEM('mkdir -p '//TRIM(dirname))  ! Intel fortran
+#else
+          CALL SYSTEM('mkdir -p '//TRIM(dirname))     ! PGI fortran
+#endif
+       END IF
+       ! make procs to wait for proc #0
+       CALL parallel_broadcast_int( ierr )
 
+    ELSE
+       
+#ifdef IFORT
+       ierr =  SYSTEM('mkdir -p '//TRIM(dirname))  ! Intel fortran
+#else
+       CALL SYSTEM('mkdir -p '//TRIM(dirname))     ! PGI fortran
+#endif 
+       
+    END IF
+    
+  END SUBROUTINE directory_create
+  
+  
 END MODULE io_3D

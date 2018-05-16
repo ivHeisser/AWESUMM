@@ -34,9 +34,15 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 			E.g., set \verb|results_dir = '/tmp/123'| to write .res, .log, and other files into
 			the directory \verb|/tmp/123|
 
+\item[results\_dir\_timestep] LOGICAL; DEFAULT=F; Write each timestep into a separate subdirectory.
+      Fortran's SYSTEM() call is used here to execute 'mkdir -p' command.
+      It may be system dependent and/or not supported by user's Fortran version
+      (e.g. add -DIFORT for ifort compiler). Use with caution.
+
 \item[results\_dir\_create]	LOGICAL; DEFAULT=F; Create the directory to write results into.
 			Fortran's SYSTEM() call is used here to execute 'mkdir -p results\_dir' command.
-			It may be system dependent and/or not supported by user's Fortran version.
+			It may be system dependent and/or not supported by user's Fortran version
+      (e.g. add -DIFORT for ifort compiler).
 			Use with caution. Use with double caution in a parallel mode.
 
 \item[dimension]	INTEGER; Spatial dimension of the problem, $dim$. Currently, db\_tree supports
