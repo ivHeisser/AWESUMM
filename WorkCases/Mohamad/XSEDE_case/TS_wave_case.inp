@@ -1,4 +1,4 @@
-#------------------------------------------------------------------#
+#-----------------------------------------------------------------#
 # General input file format                                        #
 #                                                                  #
 # comments start with # till the end of the line                   #
@@ -16,6 +16,7 @@
 #  F i l e      I n f o r m a t i o n
 #
 file_gen = 'TS_wave_LBL_450Hz_test.'
+results_dir = '/home/mohamad/projects/wlt_git/WorkCases/Mohamad/XSEDE_case/results_2'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -37,7 +38,7 @@ J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 
-M_vector = 250,42,0	#  Mx, etc
+M_vector = 170,42,0	#  Mx, etc
 periodic = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 coordinate_adapt_scale = 0.1 #0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
@@ -131,7 +132,7 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.95000000e-00 	#  cflmax
+cflmax = 1.95000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -143,9 +144,9 @@ IC_restart_mode     = 0     # 0-new run; 1-hard restart; 2-soft restart; 3-resta
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 46      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 1      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/NEW_scaling_correct_pressure.0046.p0.res'
+IC_filename = 'results/TS_wave_LBL_450Hz_test.0001.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -459,7 +460,7 @@ damping_target_varying = T # Use varying zone for damping
 coeff_damping_vec = 0.1,4.0 # Coef for varying damping 
 coeff_convect_vec = 5.0,5.0 # Coef vector for convect
 
-zone_thickness =  -2.0, 400.0, 0.0, 50.0, 0.0, 0.0
+zone_thickness =  -2.0, 400.0, 0.0, 30.0, 0.0, 0.0
 #########################################
 tvInflow = F
 inflow_perturbed = F

@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'TS_wave_LBL_450Hz_test_hybridcfl.'
+file_gen = 'TS_wave_LBL_450Hz_test_hybridcfl2.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -37,7 +37,7 @@ J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 
-M_vector = 18,40,0	#  Mx, etc
+M_vector = 36,40,0	#  Mx, etc
 periodic = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 coordinate_adapt_scale = 0.1 #0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
@@ -124,14 +124,14 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 time_integration_method = 2  # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
 
 t_begin = 0.0000e+00   	#  tbeg
-t_end = 4.00000e+00	#  tend    
-dt = 3.00000e-03        #  dt
-dtmax = 1.0000000e-02 	#  dtmax
+t_end = 4.00000e+02	#  tend    
+dt = 1.00000e-03        #  dt
+dtmax = 1.0000000e-03 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 0.5000000e-00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.9500000e-00 	#  cflmax
+cflmax = 3.9500000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -179,7 +179,7 @@ domain_imbalance_tol = 0.1,0.85,0.95
 #
 debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, only set T for debug purposes 
 debug_level               = 0      #  debug
-verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+verb_level                = 1      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
 debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
 GMRESflag                 = F      #  GMRESflag
@@ -458,7 +458,7 @@ use_freund_convect = T    # use_freund_convect: use Freund zone convection
 damping_target_varying = T # Use varying zone for damping
 
 coeff_damping_vec = 0.1,4.0 # Coef for varying damping 
-coeff_convect_vec = 4.5,5.0 # Coef vector for convect
+coeff_convect_vec = 3.4,5.0 # Coef vector for convect
 
 zone_thickness =  -4.0, 20.0, 0.0, 10.0, 0.0, 0.0
 #########################################

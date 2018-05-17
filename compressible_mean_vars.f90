@@ -360,15 +360,16 @@ CONTAINS
 
 
     ! Kinetic Energy added by MOHAMAD
-    n_TKE_avg = get_index('KEng_AVG')
+    IF (saveKEng ) THEN
+       n_TKE_avg = get_index('KEng_AVG')
 
-    IF (ALLOCATED(n_TKE_derv)) DEALLOCATE(n_TKE_derv)
-    ALLOCATE( n_TKE_derv(dim))
-    n_TKE_derv(1)      = get_index('KdervX_AVG') 
-    IF( dim .GE. 2 )THEN
-        n_TKE_derv(2)  = get_index('KdervY_AVG') 
+       IF (ALLOCATED(n_TKE_derv)) DEALLOCATE(n_TKE_derv)
+       ALLOCATE( n_TKE_derv(dim))
+       n_TKE_derv(1)      = get_index('KdervX_AVG') 
+       IF( dim .GE. 2 )THEN
+          n_TKE_derv(2)  = get_index('KdervY_AVG') 
+       END IF
     END IF
-
 
   END SUBROUTINE compressible_finalize_setup_mean
 
