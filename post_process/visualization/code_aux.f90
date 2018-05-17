@@ -910,6 +910,9 @@ CONTAINS
        WRITE (*,'("  -g                     output wavelet level as an additional variable")')
        WRITE (*,'("  -d                     output domain number as an additional variable")')
        WRITE (*,'("  -s                     search each timestep in a separate subdirectory")')
+       WRITE (*,'("                         (write the correspondent output files into these subdirectories)")')
+       WRITE (*,'("  -S                     search each timestep in a separate subdirectory,")')
+       WRITE (*,'("                         (write the correspondent output files into one directory)")')
 !!$       WRITE (*,'("  -m <method>            REQUIRED FOR PARALLEL EXECUTION, ignored in serial: ")')
 !!$       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
 !!$       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
@@ -964,7 +967,7 @@ CONTAINS
        WRITE (*,'("    into ./results/ directory for each of the input file from the directory ./results/")')
        WRITE (*,'("    (in.0000.p0.res, in.0005.p0.res, in.0000.p1.res, in.0005.p1.res) ")')
        WRITE (*,'("Several timesteps:")')
-       WRITE (*,'("    -s will search each timestep file(s) in a separate subdirectory, which name is the tumestep number")')
+       WRITE (*,'("    -s or -S will search each timestep file(s) in a separate subdirectory, which name is the tumestep number")')
        WRITE (*,'(" ")')
        WRITE (*,'("Warning:")')
        WRITE (*,'("    In a parallel run of res2vis, make sure that the number of processors is equal")')
@@ -1047,7 +1050,7 @@ CONTAINS
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
        ADD_DOMAIN, DO_APPEND, io_verb_level, debug_level, PRESERVE_DECOMPOSITION, &
-       rand_domain_limit, ENSGHT_OUTPUT, RE_PARTITION, DO_TIMESTEP_SUBDIR)
+       rand_domain_limit, ENSGHT_OUTPUT, RE_PARTITION, DO_TIMESTEP_SUBDIR, DO_OUTPUT_SUBDIR)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB         ! getarg()
@@ -1055,7 +1058,8 @@ CONTAINS
     USE parallel      ! par_rank_str
     LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_TIMESTEP, &
          TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION, ENSGHT_OUTPUT, RE_PARTITION, DO_TIMESTEP_SUBDIR
+         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION, ENSGHT_OUTPUT, RE_PARTITION, &
+         DO_TIMESTEP_SUBDIR, DO_OUTPUT_SUBDIR
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level, io_verb_level, debug_level, rand_domain_limit
@@ -1091,6 +1095,7 @@ CONTAINS
     rand_domain_limit = 0             ! no maximum => no randomization of domain numbers
     RE_PARTITION = .FALSE.            ! re-partition a parallel domain 
     DO_TIMESTEP_SUBDIR = .FALSE.      ! all timesteps .res files are in the same directory
+    DO_OUTPUT_SUBDIR = .FALSE.        ! output files are in the same directory
     ! default values -------
 
 #ifdef MULTIPROC
@@ -1119,7 +1124,10 @@ CONTAINS
              IF ( tmp(j:j).EQ.'g' ) ADD_LEVEL = .TRUE.
              IF ( tmp(j:j).EQ.'d' ) ADD_DOMAIN = .TRUE.
              IF ( tmp(j:j).EQ.'P' ) PRESERVE_DECOMPOSITION = .TRUE.
-             IF ( tmp(j:j).EQ.'s' ) DO_TIMESTEP_SUBDIR = .TRUE.
+             IF ( ( tmp(j:j).EQ.'s' ) .OR. &
+                  ( tmp(j:j).EQ.'S' ) ) &
+                  DO_TIMESTEP_SUBDIR = .TRUE.
+             IF ( tmp(j:j).EQ.'s' ) DO_OUTPUT_SUBDIR = .TRUE.
 #ifdef MULTIPROC
              IF ( tmp(j:j).EQ.'m' ) THEN
                 domain_meth_set = .TRUE. 
