@@ -57,7 +57,8 @@ PROGRAM res2vis
        DO_APPEND, &                                     ! read all relevant .res files and append the data
        PRESERVE_DECOMPOSITION, &                        ! preserve domain data even if read at single processor
        RE_PARTITION, &                                  ! re-partition the domain
-       DO_TIMESTEP_SUBDIR                               ! search each timestep file(s) in a separate subdirectory
+       DO_TIMESTEP_SUBDIR, &                            ! search each timestep file(s) in a separate subdirectory
+       DO_OUTPUT_SUBDIR                                 ! write output files into separate subdirectories
   
   INTEGER :: RAND_DOMAIN_LIMIT, &                       ! max of random domain numbers (for better visualization)  
        itmp, &                                          ! temporal variable
@@ -86,7 +87,7 @@ PROGRAM res2vis
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
           ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT, ENSGHT_OUTPUT, &
-          RE_PARTITION, DO_TIMESTEP_SUBDIR)
+          RE_PARTITION, DO_TIMESTEP_SUBDIR, DO_OUTPUT_SUBDIR)
   END IF
   
   
@@ -137,7 +138,7 @@ PROGRAM res2vis
         IF (DO_TIMESTEP_SUBDIR) THEN
            ! 1. locate the position of /XXXX/ subdirectory
            ! 2. amend it for the current timestep
-           ! 3. remove subdir for the output files
+           ! 3. remove subdir for the output files (if necessary)
            f_sub_name = TRIM(input_file_name)
            IF (station_num .EQ. begin_station_num) &
                 f_sub_pos = INDEX( f_sub_name(1:INDEX(f_sub_name,slash,BACK=.TRUE.)), file_num_str, BACK=.TRUE. )
@@ -146,10 +147,13 @@ PROGRAM res2vis
                 //file_num_str//TRIM( input_file_name(f_sub_pos+IT_STRING_LEN:LEN(input_file_name)) ) &
                 //file_num_str//TRIM(par_name)//'.res' )
            
-           
-           tmp = TRIM( TRIM( input_file_name(1:f_sub_pos-1) ) &
-                //     TRIM( input_file_name(f_sub_pos+1+IT_STRING_LEN:LEN(input_file_name)) ) &
-                //file_num_str//TRIM(par_rank_str) )
+           IF (DO_OUTPUT_SUBDIR) THEN
+              tmp = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_rank_str) )
+           ELSE
+              tmp = TRIM( TRIM( input_file_name(1:f_sub_pos-1) ) &
+                   //     TRIM( input_file_name(f_sub_pos+1+IT_STRING_LEN:LEN(input_file_name)) ) &
+                   //file_num_str//TRIM(par_rank_str) )
+           END IF
            
         ELSE
            IC_filename = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_name)//'.res' )
