@@ -16,16 +16,18 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
     LOGICAL:: use_default
     use_default=.TRUE.
-    calc_pressure(:) =user_pressure(use_default,props, ulocal, nlocal, ne_local)
+    calc_pressure(:) = user_pressure(use_default,props, ulocal, nlocal, ne_local)
 
     IF(use_default) THEN
-      calc_pressure =1.0_pr
-
+      calc_pressure = pressure_prev
+       ! print*,calc_pressure
       ! calc_pressure(:) = VelT(:,dim+1)*ulocal(:,n_den)*props/ Eu  !pressure
-      calc_pressure(:) = NEWTON(calc_pressure,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, AllY, nlocal, ne_local, 0.001_pr)
+      calc_pressure(:) = 1.0_pr!NEWTON(calc_pressure,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, AllY, nlocal, ne_local, tol_EOS)
+      ! calc_pressure(:) = IterativeMethod(calc_pressure,FPressure_Linear_Liquid_For_Iterative, props, ulocal, VelT, AllY, nlocal, ne_local, tol_EOS)
 !NEWTON(calc_pressure, ChechFun, props, ulocal, VelT, AllY, nlocal, ne_local, 0.00001_pr)
     END IF
-    !print *, calc_pressure
+    ! print *, 'res_pressure',calc_pressure
+    ! print *, 'end res_pressure'
   END FUNCTION calc_pressure
 
   MODULE FUNCTION calc_pressure_drhs(props, props_prev, VelT, VelT_prev, AllY, AllY_prev, ulocal, ulocal_prev, nlocal, ne_local)
