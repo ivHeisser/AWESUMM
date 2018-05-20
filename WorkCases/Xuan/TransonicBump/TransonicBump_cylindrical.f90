@@ -143,6 +143,9 @@ MODULE user_case
 
 CONTAINS
 
+  ! iteratively solve for nu_tilde 
+  ! using eddy visc. nu_t (or mu_t) and molecular visc. nu (or mu)
+  ! x: nu_tilde (or mu_tilde), y: nu_t (or mu_t), aux: nu (or mu)
   SUBROUTINE iteration(x, y, aux, f, df)
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: y
@@ -162,7 +165,7 @@ CONTAINS
       END FUNCTION df
     END INTERFACE
 
-    tol = 1.0e-10_pr
+    tol = 1.0e-07_pr
     floor = 1.0e-64_pr
     maxit = 1000
 
@@ -511,6 +514,7 @@ CONTAINS
         DO ie = 1,n_integrated-1
           CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2))),ie), LENGTH = (nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)) )
         END DO
+
         init_flag = .FALSE.
      END IF !init_flag
 
@@ -529,7 +533,8 @@ CONTAINS
                        u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
                        u(i,n_mom(3))   = 0.0_pr 
                        u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
-                       IF ( sgsmodel == compressible_SA ) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       !IF ( sgsmodel == compressible_SA ) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       IF ( sgsmodel == compressible_SA ) u(i,n_var_MTB)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
                        CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                        c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -539,7 +544,8 @@ CONTAINS
                        u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
                        u(i,n_mom(3))   = 0.0_pr 
                        u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
-                       IF ( sgsmodel == compressible_SA ) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       !IF ( sgsmodel == compressible_SA ) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       IF ( sgsmodel == compressible_SA ) u(i,n_var_MTB)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
                        CALL DB_get_next_type_level_node (c_pointer)
 #endif
                     END DO
@@ -549,6 +555,44 @@ CONTAINS
            END DO
         END DO
      END DO
+
+      IF ( sgsmodel == compressible_SA ) THEN
+        temp(:) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress
+        ! constant viscosity
+        props(:) = mu_in(Nspec)  ! Nspec=1
+        ! variable viscosity
+        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
+           props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+        END IF
+        DO j = 1, j_lev
+           i_p_face(0) = 1
+           DO i=1,dim
+              i_p_face(i) = i_p_face(i-1)*3
+           END DO
+           DO face_type = 0, 3**dim - 1
+              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+              IF( face(2) .EQ. -1  ) THEN  ! solid wall
+                 DO wlt_type = MIN(j-1,1),2**dim-1
+                    DO j_df = j, j_lev
+                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                          i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                          u(i,n_var_MT) = 0.0_pr
+                       END DO
+                    END DO
+                 END DO
+              ELSE                                                         !other locations
+                 DO wlt_type = MIN(j-1,1),2**dim-1
+                    DO j_df = j, j_lev
+                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                          i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                          CALL iteration(u(i,n_var_MT), u(i,n_var_MTB), props(i), func, dfunc)
+                       END DO
+                    END DO
+                 END DO
+              END IF
+           END DO
+        END DO
+      END IF
 
      ELSE ! init_user
 

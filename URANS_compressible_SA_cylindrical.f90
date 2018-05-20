@@ -650,7 +650,6 @@ CONTAINS
 
     ! fluxes components
     F(:,:) = 0.0_pr
-    inc_rhs(:) = 0.0_pr
     DO j = 1, dim
        jshift = ne*(j-1)
 
@@ -667,6 +666,7 @@ CONTAINS
        F(:,n_var_MT+jshift) =-u_integrated(:,n_var_MT )*v(:,j) + 1.0_pr/C2_RANS*( props(:) + u_integrated(:,n_var_MT) )*gradNut(:,j)
     END DO
 
+    inc_rhs(:) = 0.0_pr
     !source terms derived from the cylindrical system
     shift = (n_mom(1)-1)*ng   
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + tau_ij(:,4) !tau_12
@@ -684,7 +684,7 @@ CONTAINS
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) - u_integrated(:,n_var_MT )*v(:,2) + 1.0_pr/C2_RANS*( props(:) + u_integrated(:,n_var_MT) )*gradNut(:,2)
 
     !(source terms)/r
-    DO i = 1, dim+1+Nspec
+    DO i = 1, ne
        shift=(i-1)*ng
        inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng)/u(1:ng,n_map(2))
     END DO
@@ -729,7 +729,8 @@ CONTAINS
 
     REAL (pr), DIMENSION (ng*ne) :: inc_Drhs                        ! incremental Drhs
     REAL (pr), DIMENSION (2*ne*dim,ng,dim) :: du, d2u               ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation
-    REAL (pr), DIMENSION (ng,2*ne*dim) :: F                         ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation                                                
+    !REAL (pr), DIMENSION (ng,2*ne*dim) :: F                         ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation                                                
+    REAL (pr), DIMENSION (ng,ne*dim) :: F                         ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation                                                
     REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, tau_ij !, S_ij, ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng,2*(dim+3)) :: v                        ! 1...dim+3)       - previous, dim+3+1...2(dim+3)          - perturbation
 
@@ -742,7 +743,7 @@ CONTAINS
 
     REAL (pr)                               :: C_w1, floor, tmp1, C_DES = 0.65_pr, f_w_star = 0.424_pr
 
-    INTEGER :: i, j, k, idim, shift, tempintd, jshift, vshift, Fshift
+    INTEGER :: i, j, k, idim, shift, tempintd, jshift, vshift!, Fshift
     INTEGER :: dimp1, dimp2, dimp3, nS
     INTEGER, DIMENSION(dim,dim) :: ij2k
 
@@ -760,6 +761,8 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
     REAL (pr), DIMENSION (dim, ng, dim) :: dux
     REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
+
+    REAL (pr), DIMENSION (ng,2*dim)   :: gradT, gradRho, gradNut ! 1...dim)   - previous, dim+1...2(dim)  - perturbation
 
      ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -781,7 +784,7 @@ CONTAINS
     nS = dim*(dim+1)/2               ! velocity gradient
 
     vshift = dimp3
-    Fshift = ne*dim
+    !Fshift = ne*dim
 
     ! velocity vector components
     DO i = 1, dim
@@ -816,27 +819,32 @@ CONTAINS
     CALL c_diff_fast(v(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  ! du(i,:,j)=dv_i/dx_j
 
     ! strain rate
-!    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS), Smod(:,1), .FALSE.)    !S_ij
     CALL Sij_velgrad_cylindrical( v(:,1:dim), du(1:dim,:,1:dim), ng, S0_ij(:,1:nS), Smod(:,1), .TRUE.)    !S0_ij
 
-!    CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S_ij(:,nS+1:2*nS), Smod(:,2), .FALSE.)    !S'_ij
-    CALL Sij_velgrad_cylindrical( v(:,1:dim), du(vshift+1:vshift+dim,:,1:dim), ng, S0_ij(:,nS+1:2*nS), Smod(:,2), .TRUE.)    !S0'_ij
+    CALL Sij_velgrad_cylindrical( v(:,vshift+1:vshift+dim), du(vshift+1:vshift+dim,:,1:dim), ng, S0_ij(:,nS+1:2*nS), Smod(:,2), .TRUE.)    !S0'_ij
 
+    ! no need below
 !    Smod(:,2) = 2.0_pr*(SUM(S0_ij(:,1:dim)*S0_ij(:,nS+1:nS+dim), DIM=2) + 2.0_pr*SUM(S0_ij(:,dim+1:nS)*S0_ij(:,nS+dim+1:2*nS), DIM=2))/Smod(:,1) ! |S0|' = 2*S0_ij*S0'_ij/sqrt(2*S0_ij*S0_ij)
 
     CALL cal_magvort_velgrad_cylindrical( v(:,1:dim), du(1:dim,:,1:dim), Wmod(:,1), ng )            ! |W| magnitude of rotation-rate or vorticity
-    CALL cal_magvort_velgrad_cylindrical( v(:,1:dim), du(vshift+1:vshift+dim,:,1:dim), Wmod(:,2), ng )            ! |W|' magnitude of rotation-rate or vorticity
+    CALL cal_magvort_velgrad_cylindrical( v(:,vshift+1:vshift+dim), du(vshift+1:vshift+dim,:,1:dim), Wmod(:,2), ng )            ! |W|' magnitude of rotation-rate or vorticity
 
+    gradT(1:ng, 1:dim)   = grad_velgrad_cylindrical(du(dimp1,:,1:dim),ng) 
+    gradRho(1:ng, 1:dim) = grad_velgrad_cylindrical(du(dimp2,:,1:dim),ng)
+    gradNut(1:ng, 1:dim) = grad_velgrad_cylindrical(du(dimp3,:,1:dim),ng)
+    gradT(1:ng, dim+1:2*dim)   = grad_velgrad_cylindrical(du(vshift+dimp1,:,1:dim),ng) 
+    gradRho(1:ng, dim+1:2*dim) = grad_velgrad_cylindrical(du(vshift+dimp2,:,1:dim),ng)
+    gradNut(1:ng, dim+1:2*dim) = grad_velgrad_cylindrical(du(vshift+dimp3,:,1:dim),ng)
     ! cross1 term for mu_til equation
-    cross1(:,1) = SUM(du(dimp3,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
-    cross1(:,2) = C1_RANS/C2_RANS*(u_p(:,n_den)*cross1(:,1)+2.0_pr*u_prev(:,n_den)*SUM(du(vshift+dimp3,:,1:dim)*du(dimp3,:,1:dim), DIM=2))
+    cross1(:,1) = SUM(gradNut(:,1:dim)*gradNut(:,1:dim),DIM=2)
+    cross1(:,2) = C1_RANS/C2_RANS*(u_p(:,n_den)*cross1(:,1)+2.0_pr*u_prev(:,n_den)*SUM(gradNut(:,dim+1:2*dim)*gradNut(:,1:dim), DIM=2))
     cross1(:,1) = C1_RANS/C2_RANS*cross1(:,1)*u_prev(:,n_den)
 
     !cross2 term for mu_til equation
-    cross2(:,1) = SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim), DIM=2)
+    cross2(:,1) = SUM(gradRho(:,1:dim)*gradNut(:,1:dim), DIM=2)
     cross2(:,2) = 1.0_pr/(u_prev(:,n_den)*C2_RANS) &
         *( (props(:) + u_p(:,n_var_MT) - (props_prev(:)+u_prev(:,n_var_MT))*u_p(:,n_den)/u_prev(:,n_den))*cross2(:,1) &
-        + (props_prev(:) + u_prev(:,n_var_MT))*(SUM(du(vshift+dimp2,:,1:dim)*du(dimp3,:,1:dim), DIM=2) + SUM(du(dimp2,:,1:dim)*du(vshift+dimp3,:,1:dim), DIM=2)) )
+        + (props_prev(:) + u_prev(:,n_var_MT))*(SUM(gradRho(:,dim+1:2*dim)*gradNut(:,1:dim), DIM=2) + SUM(gradRho(:,1:dim)*gradNut(:,dim+1:2*dim), DIM=2)) )
     cross2(:,1) = ( props_prev(:) + u_prev(:,n_var_MT))/(u_prev(:,n_den)*C2_RANS)*cross2(:,1)
 
     ! chi, distw, fv1, fv2, S_hat, rfunc, gfunc, fw,  ft2, mu_t
@@ -863,6 +871,11 @@ CONTAINS
        IF (.NOT. user_DDES) THEN
          distw_p = 0.0_pr
        ELSE 
+
+         DO idim = 1, dim
+           du(idim,:,1:dim) = grad_velgrad_cylindrical(du(idim,:,1:dim),ng)
+           du(vshift+idim,:,1:dim) = grad_velgrad_cylindrical(du(vshift+idim,:,1:dim),ng)
+         END DO
 
          gradUsqr = 0.0_pr
          DO idim = 1, dim
@@ -976,11 +989,11 @@ CONTAINS
                               normal_dir = 0.0_pr
                               tang_dir = 0.0_pr
                               tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
-                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dr/dxi
                               normal_dir(1) = - tang_dir(2)
                               normal_dir(2) =   tang_dir(1)
-                              du(dimp1,i_bnd,2) = -du(dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
-                              du(vshift+dimp1,i_bnd,2) = -du(vshift+dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
+                              du(dimp1,i_bnd,2) = -du(dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+nr*dT/dr=0
+                              du(vshift+dimp1,i_bnd,2) = -du(vshift+dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+nr*dT'/dr=0
 
                          END DO
                       END DO
@@ -1015,60 +1028,88 @@ CONTAINS
     F(:,:) = 0.0_pr
     DO j = 1, dim
        jshift=ne*(j-1)
-       !
-       !fluxes at previous time step
-       !
-       DO i = 1, dim
-          F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j))  ! rho*tau_ij 
-       END DO
-       !F(:,n_eng  +jshift) =  cp_in(Nspec)*mu_t(:,1)/C9_RANS*F_compress*du(dimp1,:,j)
-       DO i = 1, dim
-          F(:,n_eng+jshift) = F(:,n_eng+jshift) + v(:,i) * tau_ij(:,ij2k(i,j))  !u_i*rho*tau_ij 
-       END DO
-       F(:,n_eng+jshift)   = F(:,n_eng+jshift) + cp_in(Nspec)*mu_t(:,1)/C9_RANS*F_compress*du(dimp1,:,j)  ! F_compress*Cp*mu_t/Pr_t*dT/dx_j
-       F(:,n_var_MT+jshift) = -u_prev(:,n_var_MT)*v(:,j)  + 1.0_pr/C2_RANS*( props_prev(:) + u_prev(:,n_var_MT) ) * du(dimp3,:,j)
+       !!$ !No need to calculate previous fluxes for the S-A model
+       !!$ !fluxes at previous time step
+       !!$ !
+       !!$ DO i = 1, dim
+       !!$    F(:,n_mom(i)+jshift) = tau_ij(:,ij2k(i,j))  ! rho*tau_ij 
+       !!$ END DO
+       !!$ !F(:,n_eng  +jshift) =  cp_in(Nspec)*mu_t(:,1)/C9_RANS*F_compress*du(dimp1,:,j)
+       !!$ DO i = 1, dim
+       !!$    F(:,n_eng+jshift) = F(:,n_eng+jshift) + v(:,i) * tau_ij(:,ij2k(i,j))  !u_i*rho*tau_ij 
+       !!$ END DO
+       !!$ F(:,n_eng+jshift)   = F(:,n_eng+jshift) + cp_in(Nspec)*mu_t(:,1)/C9_RANS*F_compress*du(dimp1,:,j)  ! F_compress*Cp*mu_t/Pr_t*dT/dx_j
+       !!$ F(:,n_var_MT+jshift) = -u_prev(:,n_var_MT)*v(:,j)  + 1.0_pr/C2_RANS*( props_prev(:) + u_prev(:,n_var_MT) ) * du(dimp3,:,j)
        !
        ! perturbation of fluxes
        !
        DO i = 1, dim
-          F(:,Fshift+n_mom(i)+jshift) = tau_ij(:,nS+ij2k(i,j))  ! (rho*tau_ij)' 
+          F(:,n_mom(i)+jshift) = tau_ij(:,nS+ij2k(i,j))  ! (rho*tau_ij)' 
        END DO
-       !F(:,Fshift+n_eng+jshift) = cp_in(Nspec)/C9_RANS*F_compress*(mu_t(:,2)*du(dimp1,:,j)+mu_t(:,1)*du(vshift+dimp1,:,j)) ! F*(Cp mu_t/Pr_t*dT/dx_j)'
        DO i = 1, dim
-          F(:,Fshift+n_eng+jshift) = F(:,Fshift+n_eng+jshift) + v(:,vshift+i) * tau_ij(:,ij2k(i,j)) + v(:,i) * tau_ij(:,nS+ij2k(i,j))  !(u_i*rho*tau_ij)'
+          F(:,n_eng+jshift) = F(:,n_eng+jshift) + v(:,vshift+i) * tau_ij(:,ij2k(i,j)) + v(:,i) * tau_ij(:,nS+ij2k(i,j))  !(u_i*rho*tau_ij)'
        END DO
-       F(:,Fshift+n_eng+jshift) = F(:,Fshift+n_eng+jshift) + cp_in(Nspec)/C9_RANS*F_compress*(mu_t(:,2)*du(dimp1,:,j)+mu_t(:,1)*du(vshift+dimp1,:,j)) ! F*(Cp mu_t/Pr_t*dT/dx_j)'
+       F(:,n_eng+jshift) = F(:,n_eng+jshift) + cp_in(Nspec)/C9_RANS*F_compress*(mu_t(:,2)*gradT(:,j)+mu_t(:,1)*gradT(:,dim+j)) ! F*(Cp mu_t/Pr_t*dT/dx_j)'
 
-       F(:,Fshift+n_var_MT+jshift)  = -u_p(:,n_var_MT)*v(:,j)-u_prev(:,n_var_MT)*v(:,vshift+j)  &
-        + 1.0_pr/C2_RANS*( props(:) + u_p(:,n_var_MT)*du(dimp3,:,j) + (props_prev(:) + u_prev(:,n_var_MT))*du(vshift+dimp3,:,j) )
+       F(:,n_var_MT+jshift)  = -u_p(:,n_var_MT)*v(:,j)-u_prev(:,n_var_MT)*v(:,vshift+j)  &
+        + 1.0_pr/C2_RANS*( props(:) + u_p(:,n_var_MT)*gradNut(:,j) + (props_prev(:) + u_prev(:,n_var_MT))*gradNut(:,dim+j) )
     END DO
 
-    tempintd=2*ne*dim
+    inc_Drhs(:) = 0
+    !source terms derived from the cylindrical system
+    shift = (n_mom(1)-1)*ng   
+    inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + tau_ij(:,nS+4) !tau_12
+    shift = (n_mom(2)-1)*ng   
+    inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + (tau_ij(:,nS+2) - tau_ij(:,nS+3)) !(tau_22 - tau33)
+    shift = (n_mom(3)-1)*ng   
+    inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + 2.0_pr*tau_ij(:,nS+6) !2*tau_23
+    shift = (n_eng-1)*ng   
+    DO i = 1, dim
+      inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + v(:,vshift+i) * tau_ij(:,ij2k(i,2)) + v(:,i) * tau_ij(:,nS+ij2k(i,2))  !u_i*rho*tau_i2
+    END DO
+    inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + cp_in(Nspec)/C9_RANS*F_compress*(mu_t(:,2)*gradT(:,2)+mu_t(:,1)*gradT(:,dim+2))  !-q_2
+
+    shift = (n_var_MT-1)*ng   
+    inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) -u_p(:,n_var_MT)*v(:,2)-u_prev(:,n_var_MT)*v(:,vshift+2)  &
+        + 1.0_pr/C2_RANS*( props(:) + u_p(:,n_var_MT)*gradNut(:,2) + (props_prev(:) + u_prev(:,n_var_MT))*gradNut(:,dim+2) )
+
+    !(source terms)/r
+    DO i = 1, ne
+       shift=(i-1)*ng
+       inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng)/u(1:ng,n_map(2))
+    END DO
+
+    !tempintd=2*ne*dim
+    tempintd=ne*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
-    inc_Drhs(:) = 0
-    DO j = 1, dim
-       jshift=ne*(j-1)
-       DO i = 1, ne
-          shift=(i-1)*ng
-          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(i+jshift,:,j)        ! dF_ij/dx_j previous
-       END DO
-    END DO
+    !!$ inc_Drhs(:) = 0
+    !!$ DO j = 1, dim
+    !!$    jshift=ne*(j-1)
+    !!$    DO i = 1, ne
+    !!$       shift=(i-1)*ng
+    !!$       inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(i+jshift,:,j)        ! dF_ij/dx_j previous
+    !!$    END DO
+    !!$ END DO
 
-    !jshift=(n_eng-1)*ng
-    !DO i = 1, dim
-    !   shift=(n_mom(i)-1)*ng
-    !   int_Drhs(jshift+1:jshift+ng) = int_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,vshift+i)    ! u'_i d(rho tau_ij)/dx_j 
-    !END DO
+    !!$ jshift=(n_eng-1)*ng
+    !!$ DO i = 1, dim
+    !!$    shift=(n_mom(i)-1)*ng
+    !!$    int_Drhs(jshift+1:jshift+ng) = int_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,vshift+i)    ! u'_i d(rho tau_ij)/dx_j 
+    !!$ END DO
 
     ! adding the divergence of fluxes perturbation
-    inc_Drhs(:) = 0
-    DO j = 1, dim
+    !inc_Drhs(:) = 0
+    DO j = 1, 2
        jshift=ne*(j-1)
        DO i = 1, ne
           shift=(i-1)*ng
-          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(Fshift+i+jshift,:,j)        ! dF_ij/dx_j preturbation
+          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(i+jshift,:,j)        ! dF_ij/dx_j preturbation
        END DO
+    END DO
+    DO i = 1, ne
+       shift=(i-1)*ng
+       inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(i+2*ne,:,3)/u(:,n_map(2))        ! dF_ij/dx_j preturbation
     END DO
 
     !! temperature
@@ -1370,9 +1411,9 @@ CONTAINS
     END IF
 
     CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
-    du(1,:,1:dim) = grad_velgrad_cylindrical(du(1,:,1:dim),nlocal)
-    du(2,:,1:dim) = grad_velgrad_cylindrical(du(2,:,1:dim),nlocal)
-    du(3,:,1:dim) = grad_velgrad_cylindrical(du(3,:,1:dim),nlocal)
+    DO idim = 1, dim
+      du(idim,:,1:dim) = grad_velgrad_cylindrical(du(idim,:,1:dim),nlocal)
+    END DO
     gradUsqr = 0.0_pr
     DO idim = 1, dim
       DO i = 1,dim
@@ -1511,9 +1552,9 @@ CONTAINS
     END IF
 
     CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
-    du(1,:,1:dim) = grad_velgrad_cylindrical(du(1,:,1:dim),nlocal)
-    du(2,:,1:dim) = grad_velgrad_cylindrical(du(2,:,1:dim),nlocal)
-    du(3,:,1:dim) = grad_velgrad_cylindrical(du(3,:,1:dim),nlocal)
+    DO idim = 1, dim
+      du(idim,:,1:dim) = grad_velgrad_cylindrical(du(idim,:,1:dim),nlocal)
+    END DO
     gradUsqr = 0.0_pr
     DO idim = 1, dim
       DO i = 1,dim
