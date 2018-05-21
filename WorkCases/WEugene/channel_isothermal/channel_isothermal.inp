@@ -285,7 +285,7 @@ Ma_l  = 1.5000000e-00          #  Ma: Mach Number of
 Eu_l  = 1.0                    #  Euler number
 Ec_l  = 1.0                    #  Eckert number
 
-spc_name = 1, 2, 3           #  id of species
+spc_name = 1, 2, 4           #  id of species
 
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f

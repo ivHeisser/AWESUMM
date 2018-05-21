@@ -529,7 +529,7 @@ PROGRAM wavelet_transform
               DEALLOCATE(penal)
               ALLOCATE ( penal(1:nwlt), STAT=io_status )
               CALL test_alloc( io_status, 'penal in main', nwlt )
-		   END IF
+		       END IF
         ELSE
            ALLOCATE ( penal(1:nwlt), STAT=io_status )
            CALL test_alloc( io_status, 'penal in main', nwlt )
@@ -622,7 +622,7 @@ PROGRAM wavelet_transform
 
      new_grid = .TRUE. !tmp
      j_mx_adj = j_mx !tmp
-
+     IC_loop = .TRUE.
      INITIAL_CONDITIONS_LOOP: DO WHILE (new_grid .AND. iter <= j_lev+2 .AND. iter /= -1)
 
         iter = iter+1
@@ -682,27 +682,28 @@ PROGRAM wavelet_transform
            END IF
            penal = user_chi(nwlt,t)
         END IF
-
+        print*, 'user_pre_process ',nwlt,SHAPE(u)
         CALL user_pre_process
         !
         ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
         !   get filled in DG
         !
+        print*, 'user_initial_conditions'
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
 
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
-
+        print*, 'user_post_process'
         CALL user_post_process
         !
         ! CAll case specific statistics routine
         ! Last arg 0 for adapting to IC then 1 for main integration loop
         !
         !CALL resolved_stats(u, j_mn, 0)
-
+        print*, 'user_stats'
         ! what about the scales no model or cvs cases.. we still want the run time stats..
         IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
         CALL user_stats(u, j_mn, 0)
-
+        print*,'----'
         !
         ! Check Exact Solution if it exists before adapting grid. This will always show zero in the case
         ! where the IC is defined by the same analytical equations as the exact solution
@@ -725,6 +726,7 @@ PROGRAM wavelet_transform
         !
 
         IF( n_var_additional > 0 ) CALL user_additional_vars(t, 0 )
+
         IF( hypermodel /= 0 ) THEN
   	       !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
 		   !      there is no mutual use of hyperbolic and user_case modules
@@ -952,13 +954,13 @@ PROGRAM wavelet_transform
            iter = 1
            j_mx_adj = j_mx
         END IF
-
+        print*,'==end INITIAL_CONDITIONS_LOOP'
         IF( BTEST(debug_level,0) ) PAUSE
 
         IF(IC_SINGLE_LOOP) EXIT INITIAL_CONDITIONS_LOOP
 
      END DO INITIAL_CONDITIONS_LOOP
-
+     IC_loop = .FALSE.
 #ifdef OLEG_CONV
      !OLEG: convergence test
      CALL user_stats(u, j_mn, -1) ! final user defined staistics output
