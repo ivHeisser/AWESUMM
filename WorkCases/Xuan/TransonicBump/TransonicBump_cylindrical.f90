@@ -140,6 +140,7 @@ MODULE user_case
   !INTEGER :: n_jacaux, n_djacaux
 
   LOGICAL :: user_domain_size
+  LOGICAL :: freestreamTop
 
 CONTAINS
 
@@ -802,7 +803,7 @@ END SUBROUTINE user_initial_conditions
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
-     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. inviscidTop) THEN
+     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. (inviscidTop .OR. freestreamTop)) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
           DO i=1,dim
@@ -892,10 +893,10 @@ END SUBROUTINE user_initial_conditions
                    END IF
                 ELSE IF( face(2) == 1  ) THEN  ! upper wall
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                      IF (.NOT. inviscidTop) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       ! For multi species implementation, will need to average for cv
-                      IF (.NOT. inviscidTop) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    !ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
@@ -974,7 +975,7 @@ END SUBROUTINE user_initial_conditions
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
-     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. inviscidTop) THEN
+     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. (inviscidTop .OR. freestreamTop)) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
           DO i=1,dim
@@ -1062,9 +1063,9 @@ END SUBROUTINE user_initial_conditions
                    END IF
                 ELSE IF( face(2) == 1  ) THEN  ! upper wall
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
-                      IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    !ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
@@ -1219,7 +1220,7 @@ END SUBROUTINE user_initial_conditions
     vec_fluc = 0.0_pr
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
-     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. inviscidTop) THEN
+     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. (inviscidTop .OR. freestreamTop)) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
           DO i=1,dim
@@ -1401,22 +1402,22 @@ END SUBROUTINE user_initial_conditions
                    END IF
                 ELSE IF( face(2) == 1  ) THEN  ! upper wall
                    IF(ie == n_mom(1)) THEN
-                      IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
-                      IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    !ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
-                   !   IF (.NOT. inviscidTop) THEN
+                   !   IF (.NOT. (inviscidTop .OR. freestreamTop)) THEN
                    !     rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                    !   ELSE 
                    !     rhs(shift+iloc(1:nloc)) = Ksgs_init                    ! freestream level
                    !   END IF
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
                    !ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
-                   !   IF (.NOT. inviscidTop) THEN
+                   !   IF (.NOT. (inviscidTop .OR. freestreamTop)) THEN
                    !     rhs(shift+iloc(1:nloc)) = C_delta_n*mu_in(Nspec)/(delta_n**2)      ! wall level (delta_n, orig by input)
                    !     ! variable viscosity
                    !     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
@@ -1429,7 +1430,7 @@ END SUBROUTINE user_initial_conditions
                    !     rhs(shift+iloc(1:nloc)) = Kdiss_init      ! freestream level
                    !   END IF
                    ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
-                      IF (.NOT. inviscidTop) THEN
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) THEN
                         rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                       ELSE
                         rhs(shift+iloc(1:nloc)) = mutil_init !u(iloc(1:nloc),n_den) * bnd_profileNUT(n_profileUV,2)*EXP(-1.0_pr*(distw_t(iloc(1:nloc))-R2)/R2)                    ! freestream level
@@ -2173,6 +2174,9 @@ END SUBROUTINE user_initial_conditions
 
     user_domain_size = .FALSE.
     call input_logical ('user_domain_size',user_domain_size,'default', 'user_domain_size: T to define domain size from inside user_read_input' )
+
+    freestreamTop = .FALSE.
+    call input_logical ('freestreamTop',freestreamTop,'default', 'freestreamTop: T to use freestreamTop boundary condition with Freund zone' )
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
