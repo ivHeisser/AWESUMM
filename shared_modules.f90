@@ -24,7 +24,7 @@ MODULE util_vars
   REAL (pr), DIMENSION (:), ALLOCATABLE :: dA
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: dA_level
   REAL (pr) :: sumdA, sumdA_global ! sumdA = sum(dA) calculated in weigths routine (current processor/ global)
-  REAL (pr) :: sumdA_computational, sumdA_computational_global ! the area integral of the computational space 
+  REAL (pr) :: sumdA_computational, sumdA_computational_global ! the area integral of the computational space
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: x ! NOTE: this should be replaced with a routine that returns x(1:nwlt,1:dim) if needed locally to a routine
 END MODULE util_vars
 
@@ -41,7 +41,7 @@ MODULE pde
   USE precision
   PUBLIC
   !--Time integration variables
-  
+
   INTEGER   :: iwrite ! file number for saved soln file
   INTEGER   :: time_integration_method ! time integgration method to use (defined below)
   ! Supported time integration methods
@@ -59,7 +59,7 @@ MODULE pde
   LOGICAL   :: imask_obstacle ! TRUE - there is an obstacle defined
   LOGICAL   :: stationary_obstacle ! TRUE - if obstacle does not move and does not deform in time
   REAL (pr) :: Dpenal_factor
-  LOGICAL   :: read_geometry  ! TRUE - the geometry is defined by geometry file defined in 
+  LOGICAL   :: read_geometry  ! TRUE - the geometry is defined by geometry file defined in
   INTEGER   :: it
   REAL (pr) :: tol1, tol2
   REAL (pr) :: tol3 ! used to set tolerance for time step
@@ -69,17 +69,17 @@ MODULE pde
   REAL (pr) :: tolp
   REAL (pr) :: dtmax !maximum time step
   REAL (pr) :: dtmin !minimum time step
-  REAL (pr), DIMENSION (:), POINTER :: scl_global  !vector of scales 
+  REAL (pr), DIMENSION (:), POINTER :: scl_global  !vector of scales
   REAL (pr), DIMENSION (:), ALLOCATABLE :: Umn !mean quantities, used in scales or equation
 
-  REAL (pr), DIMENSION (:,:), POINTER :: u_old 
+  REAL (pr), DIMENSION (:,:), POINTER :: u_old
 
-  ! These are indices that map the locations of variables at each time step 
+  ! These are indices that map the locations of variables at each time step
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
 
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly ! wavelet transform family for each variable
 
-  INTEGER   ::  Scale_Meth !1- Linf, 2-L2 vector, 3 - L2 in physical space 
+  INTEGER   ::  Scale_Meth !1- Linf, 2-L2 vector, 3 - L2 in physical space
   INTEGER   ::  Weights_Meth ! # Weights_Meth, 0: dA=area/nwlt, 1: normal
 
   INTEGER :: sgsmodel ! 0=no model, 1=fixed parameter smagorinski
@@ -91,18 +91,18 @@ MODULE pde
 
   ! Spatial Adaptive Epsilon
   LOGICAL                  :: do_Adp_Eps_Spatial         ! Perform  Spatial Adaptation  for  Epsilon
-  INTEGER                  :: n_var_Epsilon              ! Start Index of Epsilon (defined as an Additional Variable)  in u array 
+  INTEGER                  :: n_var_Epsilon              ! Start Index of Epsilon (defined as an Additional Variable)  in u array
 
   REAL (pr), ALLOCATABLE   :: eps_in_SpatialSpace(:)     ! A Global Array for  eps_in_SpatialSpace(:)  [ NOTE :: This is in addition to  u(:,n_var_Epsilon) ]
 
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_eps   ! Logical map into Variables in u(,) used in 
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_eps   ! Logical map into Variables in u(,) used in
                                                             ! wavelet adaptation
                                                             ! using  spatial-variable-thresholding  to determine new adaptive grid
 
   ! Spatial Adaptive Epsilon   Evolution
   LOGICAL                  :: do_Adp_Eps_Spatial_Evol    ! Perform  Spatial Adaptation  for  Epsilon   Usinf An Evolution Equation
-  INTEGER                  :: n_var_EpsilonEvol          ! Start Index of Epsilon (defined as an Integrated Variable)  in u array 
-
+  INTEGER                  :: n_var_EpsilonEvol          ! Start Index of Epsilon (defined as an Integrated Variable)  in u array
+  LOGICAL                  :: IC_loop                    ! A flag which shows is it INITIAL_CONDITIONS_LOOP(TRUE) or INTEGRA_LOOP (FALSE)
 END MODULE pde
 
 
@@ -113,7 +113,7 @@ MODULE penalization
   REAL (pr), DIMENSION (:), ALLOCATABLE :: penal !penalization function
   !INTEGER :: ndist=0
   !LOGICAL :: interpolate_dist, use_dist
-  !REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization 
+  !REAL (pr), DIMENSION (:), ALLOCATABLE :: dist  !distance function used with penalization
   !REAL (pr), DIMENSION (:, :), ALLOCATABLE :: norm, u_target
   REAL (pr), DIMENSION (:, :), ALLOCATABLE :: u_target
   INTEGER, DIMENSION(:), ALLOCATABLE :: penal_color
@@ -126,12 +126,12 @@ MODULE share_consts
   REAL (pr) :: pi
 END MODULE share_consts
 
-! kry_l   is the linear Krylov dimension kry_l is normally taken quite large (e.g. 15 or 20).  
-! kry_m   is the Krylov dimension used to solve the nonlinear part of the propagator.  
-!         Edwards et al. found empirically that small dimensions (e.g. kry_m=2) are optimal, 
+! kry_l   is the linear Krylov dimension kry_l is normally taken quite large (e.g. 15 or 20).
+! kry_m   is the Krylov dimension used to solve the nonlinear part of the propagator.
+!         Edwards et al. found empirically that small dimensions (e.g. kry_m=2) are optimal,
 !         but that could depend on the type on nonlinear operator.
-! j_it    is the number of functional iterations used to solve (3.30) in Edwards et al.  
-!         Again, they find j_it = 2 is optimal.  One could also test for convergence 
+! j_it    is the number of functional iterations used to solve (3.30) in Edwards et al.
+!         Again, they find j_it = 2 is optimal.  One could also test for convergence
 !         (i.e. iterating until the error is less than tolerance).
 ! n_grid  is number of points used to evaluate time integral of nonlinear part.
 MODULE share_kry
@@ -143,7 +143,7 @@ MODULE share_kry
   INTEGER :: n, ng, ne
   REAL (pr) :: tol
   REAL (pr), DIMENSION (:), ALLOCATABLE :: u_prev_timestep ! velocity at previous time step
-  REAL (pr), DIMENSION (:), ALLOCATABLE :: u_for_BCs 
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: u_for_BCs
   REAL (pr) :: t_adapt  ! up to this time the delta t is non-adaptive
   INTEGER :: IMEXswitch = 0 ! during IMEX, this switch will represent IM (=1) or EX (=-1)
   INTEGER :: RKtype, IMEXtype, imsteps, exsteps
@@ -164,7 +164,7 @@ MODULE pde_unused
   REAL (pr) ::  omega,phi,A,S,t00
 
   INTEGER, PARAMETER :: inl = 0, ivis = 1 !--Nonlinear and viscous term forms
-  INTEGER   :: p0 = 1, p1 = 2             !--Time level counters for obstacle integration 
+  INTEGER   :: p0 = 1, p1 = 2             !--Time level counters for obstacle integration
   REAL (pr) :: rho, Uinf
   REAL (pr), DIMENSION (1:3) :: Uo, Xo
   REAL (pr), DIMENSION (:), ALLOCATABLE :: beta
@@ -182,7 +182,7 @@ MODULE pde_unused
   REAL (pr) :: Pforce(1:3)  ! pressure forcing term
   REAL (pr) :: dtmax !maximum time step
   REAL (pr) :: dtmin !minimum time step
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt       ! Logical map into Variables in u(,) used in 
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt       ! Logical map into Variables in u(,) used in
                                                             ! wavelet adaptation
                                                             ! thresholding to determine new adaptive grid
 
@@ -198,8 +198,8 @@ MODULE pde_unused
 
   LOGICAL, DIMENSION(:), ALLOCATABLE ::  n_var_req_restart  ! Logical map into Variables in u(,)
                                                             ! that are required for a restart from a result file
-														  
-  ! These are indices that map the locations of variables at each time step 
+
+  ! These are indices that map the locations of variables at each time step
   INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_index
 
   INTEGER   ::  Scale_Meth !1- Linf, 2-L2
@@ -207,7 +207,7 @@ MODULE pde_unused
 !  INTEGER ,PARAMETER :: u_variable_name_len = 32
 !  CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names
 !  CHARACTER (LEN=u_variable_name_len) ::  tmp_name_str
-!  CHARACTER (LEN=10)  u_variable_names_fmt 
+!  CHARACTER (LEN=10)  u_variable_names_fmt
 
 END MODULE pde_unused
 
@@ -234,10 +234,10 @@ CONTAINS
 
     LOGICAL :: a
     INTEGER :: logical2int
-    
+
     logical2int = a
     logical2int = -1*abs(logical2int)
-    
+
   END FUNCTION logical2int
 
 END MODULE shared_functions

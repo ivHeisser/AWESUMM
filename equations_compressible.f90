@@ -71,7 +71,6 @@ MODULE equations_compressible
   LOGICAL, PROTECTED   :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PROTECTED   :: NSdiag !=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PROTECTED   :: GRAV !=.TRUE. ! if GRAV=.TRUE. - include gravit
-  LOGICAL, SAVE        :: IC_loop=.TRUE.
 
   CHARACTER(LEN=20),ALLOCATABLE,DIMENSION(:), PROTECTED:: spc_full_name
   INTEGER              :: case_component
@@ -126,36 +125,30 @@ MODULE equations_compressible
 
 INTERFACE
      ! Helper function to calculate the pressure from integrated variables
-     MODULE FUNCTION calc_pressure(props, VelT, AllY, ulocal, nlocal, ne_local)
-      IMPLICIT NONE
-      INTEGER, INTENT(IN)                    :: nlocal, ne_local
-      REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-      REAL (pr), DIMENSION(nlocal) :: calc_pressure
-      REAL (pr), DIMENSION (nlocal) :: props
-      REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
-      REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
-      !LOGICAL , INTENT(INOUT) :: use_default
-    END FUNCTION calc_pressure
+     MODULE FUNCTION calc_pressure (props, VelT, AllY, ulocal, nlocal, ne_local ) RESULT(pressure)
+       IMPLICIT NONE
+       INTEGER, INTENT(IN)                    :: nlocal, ne_local
+       REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+       REAL (pr)  :: pressure (nlocal)
+       REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing
+       REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
+       REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
+    END FUNCTION
+       MODULE FUNCTION calc_pressure_drhs (props, props_prev, VelT, VelT_prev, AllY, AllY_prev, ulocal, ulocal_prev, nlocal, ne_local) RESULT(pressure_p)
+         INTEGER, INTENT(IN) :: nlocal,ne_local
+         REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
+         REAL (pr), DIMENSION(nlocal) :: pressure_p
+         REAL (pr), DIMENSION (nlocal) :: props,props_prev
+         REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
+         REAL (pr), DIMENSION (nlocal,Nspec) :: AllY, AllY_prev
+    END FUNCTION
 
-    MODULE FUNCTION calc_pressure_drhs(props, props_prev, VelT, VelT_prev, AllY, AllY_prev, ulocal, ulocal_prev, nlocal, ne_local)
-          INTEGER, INTENT(IN) :: nlocal,ne_local
-          REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
-          REAL (pr), DIMENSION(nlocal) :: calc_pressure_drhs
-          REAL (pr), DIMENSION (nlocal) :: props, props_prev
-          REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
-          REAL (pr), DIMENSION (nlocal,Nspec) :: AllY, AllY_prev
-          !LOGICAL , INTENT(INOUT) :: use_default
-    END FUNCTION calc_pressure_drhs
-
-    MODULE FUNCTION calc_sound(ulocal, PROPS)
+    MODULE FUNCTION calc_sound (ulocal, PROPS) RESULT(sound)
       IMPLICIT NONE
-      REAL (pr), DIMENSION (nwlt) :: calc_sound,gam
+      REAL (pr), DIMENSION (nwlt) :: sound
       REAL (pr), DIMENSION (nwlt,ne),         INTENT(IN):: ulocal
       REAL (pr), DIMENSION (nwlt,2) ,OPTIONAL,INTENT(IN):: PROPS !cp,cv
-      REAL (pr), DIMENSION (nwlt,2) :: props_t !cp,cv
-      INTEGER                       :: l
-      LOGICAL:: use_default
-    END FUNCTION calc_sound
+    END FUNCTION
 END INTERFACE
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
@@ -1105,8 +1098,8 @@ CONTAINS
 
     ! p(:) = pressure_prev
 
-    ! pressure_prev = press_prev
-    p(:) = pressure_prev ! calc_pressure(props(:,1), v(:,1:dim+1), YAll, u_integrated, ng, ne)
+    pressure_prev = press_prev
+    p(:) =  calc_pressure(props(:,1), v(:,1:dim+1), YAll, u_integrated, ng, ne)
     ! DO i=1,ng
     !   print*, i,'p',p(i),'',press_prev(i)
     ! END DO
@@ -1348,7 +1341,7 @@ CONTAINS
     v_prev(:,dim+1) = (u_prev(:,n_eng)-0.5_pr*SUM(v_prev(:,1:dim)**2,DIM=2)*u_prev(:,n_den))/ (u_prev(:,n_den)* props_prev(:,2)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
     v_prev(:,vshift+dim+1) = (u_p(:,n_eng)-0.5_pr*SUM(v_prev(:,1:dim)**2,DIM=2)*u_p(:,n_den)-SUM(v_prev(:,1:dim)*v_prev(:,vshift+1:vshift+dim),DIM=2)*u_prev(:,n_den))/ (u_prev(:,n_den)* props_prev(:,2)) & !Temperature' =(E_tot'-0.5rho' v^2-rhovv')/(rho cv_m)-(E_tot-0.5rho v^2)(rho'cv+rho cv')/(rho cv)^2
                 -(u_prev(:,n_eng)-0.5_pr*SUM(v_prev(:,1:dim)**2,DIM=2)*u_prev(:,n_den))*(u_p(:,n_den)* props_prev(:,2)+u_prev(:,n_den)* props(:,2))/ (u_prev(:,n_den)* props_prev(:,2))**2
-    p_prev(:)  = pressure_prev!calc_pressure     (props_prev(:,1), v_prev(:,1:dim+1), YAll_prev, u_prev,ng,ne)
+    p_prev(:)  = calc_pressure     (props_prev(:,1), v_prev(:,1:dim+1), YAll_prev, u_prev,ng,ne)
     p(:)       = calc_pressure_drhs(props     (:,1), props_prev(:,1), v_prev(:,vshift+1:vshift+dim+1), v_prev(:,1:dim+1), YAll, YAll_prev, u_p, u_prev, ng, ne)
 
 !    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN
@@ -2252,20 +2245,18 @@ CONTAINS
     END IF
 
     IF (IC_loop.EQ..FALSE.) THEN
-      DO i = 1, dim
-         VelTemp(:,i) = u(:,n_mom(i)) / u(:,n_den) ! u_i
-      END DO
-      CALL fraction_avg1_YAll( cv_m, cv_in, YAll, u ) !cv_m and YAll calculating
-      CALL fraction_avg1_Ngas_only( R_m, R_in, YAll)
-
-      VelTemp(:,dim+1) = (u(:,n_eng)-0.5_pr*SUM(VelTemp(:,1:dim)**2,DIM=2)*u(:,n_den))/ (u(:,n_den)* cv_m(:)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
+      ! DO i = 1, dim
+      !    VelTemp(:,i) = u(:,n_mom(i)) / u(:,n_den) ! u_i
+      ! END DO
+      ! CALL fraction_avg1_YAll( cv_m, cv_in, YAll, u ) !cv_m and YAll calculating
+      ! CALL fraction_avg1_Ngas_only( R_m, R_in, YAll)
+      !
+      ! VelTemp(:,dim+1) = (u(:,n_eng)-0.5_pr*SUM(VelTemp(:,1:dim)**2,DIM=2)*u(:,n_den))/ (u(:,n_den)* cv_m(:)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
 
 
       pressure_prev = u(:,n_prs)  !after interpolation of old pressure????equal1
-      u(:,n_prs) = calc_pressure(R_m, VelTemp, YAll, u, nwlt, ne)
-      pressure_prev = u(:,n_prs)                                      !????equal2
-    ELSE
-      pressure_prev = 1.0_pr
+      ! u(:,n_prs) = calc_pressure(R_m, VelTemp, YAll, u, nwlt, ne)
+      ! pressure_prev = u(:,n_prs)                                      !????equal2
     END IF
   END SUBROUTINE compressible_pre_process
 
@@ -2613,10 +2604,10 @@ CONTAINS
     PRINT*,"ORDER OF SPECIES:    ",spc_full_name
   END SUBROUTINE
 
-  FUNCTION FPressure_Linear_Liquid_For_Iterative(X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local)
+  FUNCTION FPressure_Linear_Liquid_For_Iterative(X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local) RESULT(F)
     IMPLICIT NONE
     INTEGER       :: ne_local, nlocal
-    REAL (pr)     :: FPressure_Linear_Liquid_For_Iterative, X1, inv_rho_liq, inv_rho_liqm
+    REAL (pr)     :: F, X1, inv_rho_liq, inv_rho_liqm
     INTEGER       :: l, ind
     REAL (pr), DIMENSION (Nspec)  :: Bt
     REAL (pr), DIMENSION (nlocal) :: props !R
@@ -2624,7 +2615,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim+1   ),    INTENT(IN):: VelTemp
     REAL (pr), DIMENSION (nlocal,Nspec   ),    INTENT(IN):: YAll
 
-    FPressure_Linear_Liquid_For_Iterative = 0.0_pr
+    F = 0.0_pr
     inv_rho_liq = 0.0_pr
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
@@ -2635,18 +2626,18 @@ CONTAINS
     END IF
 
     IF (case_component.NE.2) THEN
-      FPressure_Linear_Liquid_For_Iterative = F_heat*VelTemp(ind,dim+1)*props(ind)/(dens_ratio_l/ulocal(ind,n_den) - inv_rho_liq)
+      F = F_heat*VelTemp(ind,dim+1)*props(ind)/(dens_ratio_l/ulocal(ind,n_den) - inv_rho_liq)
     ELSE
-      FPressure_Linear_Liquid_For_Iterative = (C_sound_in(Nspec)**2/F_hydra)*(YAll(ind,Nspec)+inv_rho_liqm-(dens_ratio_l/ulocal(ind,n_den))*(rho_in(Nspec)+F_hydra*(1.0_pr/C_sound_in(Nspec))**2*(X1-1.0_pr) &
+      F = (C_sound_in(Nspec)**2/F_hydra)*(YAll(ind,Nspec)+inv_rho_liqm-(dens_ratio_l/ulocal(ind,n_den))*(rho_in(Nspec)+F_hydra*(1.0_pr/C_sound_in(Nspec))**2*(X1-1.0_pr) &
                 -F_alpha*rho_in(Nspec)*alpha_v_in(Nspec)*(VelTemp(ind,dim+1)-1)) )
     END IF
 
   END FUNCTION FPressure_Linear_Liquid_For_Iterative
 
-  FUNCTION FPressure_Linear_Liquid(X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local)
+  FUNCTION FPressure_Linear_Liquid(X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local) RESULT(F)
     IMPLICIT NONE
     INTEGER       :: ne_local, nlocal
-    REAL (pr)     :: FPressure_Linear_Liquid, X1
+    REAL (pr)     :: F, X1
     INTEGER       :: l, ind
     REAL (pr), DIMENSION (Nspec)  :: Bt
     REAL (pr), DIMENSION (nlocal) :: props !R
@@ -2654,82 +2645,83 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim+1   ),    INTENT(IN):: VelTemp
     REAL (pr), DIMENSION (nlocal,Nspec   ),    INTENT(IN):: YAll
 
-    FPressure_Linear_Liquid = 0.0_pr
+    F = 0.0_pr
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
-        FPressure_Linear_Liquid = FPressure_Linear_Liquid + YAll(ind,l)/(rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
+        F = F + YAll(ind,l)/(rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
                   -F_alpha*rho_in(l)*alpha_v_in(l)*(VelTemp(ind,dim+1)-1))
       END DO
     END IF
     IF (case_component.NE.2) THEN
-      FPressure_Linear_Liquid = FPressure_Linear_Liquid + F_heat*VelTemp(ind,dim+1)*props(ind)/X1
+      F = F + F_heat*VelTemp(ind,dim+1)*props(ind)/X1
     END IF
-    FPressure_Linear_Liquid = FPressure_Linear_Liquid -dens_ratio_l/ulocal(ind,n_den)
+    F = F -dens_ratio_l/ulocal(ind,n_den)
 
   END FUNCTION FPressure_Linear_Liquid
 
-  FUNCTION dFPressure_Linear_Liquid(X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local)
+  FUNCTION dFPressure_Linear_Liquid(X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local) RESULT(dF)
     IMPLICIT NONE
     INTEGER       :: ne_local, nlocal
-    REAL (pr)     :: dFPressure_Linear_Liquid, X1
+    REAL (pr)     :: dF, X1
     INTEGER       :: l, ind
     REAL (pr), DIMENSION (Nspec)  :: Bt
     REAL (pr), DIMENSION (nlocal) :: props !R
     REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
     REAL (pr), DIMENSION (nlocal,dim+1   ),    INTENT(IN):: VelTemp
     REAL (pr), DIMENSION (nlocal,Nspec   ),    INTENT(IN):: YAll
-    dFPressure_Linear_Liquid = 0.0_pr
+    dF = 0.0_pr
 
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
-        dFPressure_Linear_Liquid = dFPressure_Linear_Liquid - YAll(ind,l)/(rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
+        dF = dF - YAll(ind,l)/(rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
                   -F_alpha*rho_in(l)*alpha_v_in(l)*(VelTemp(ind,dim+1)-1))**2*F_hydra/C_sound_in(l)**2
       END DO
     END IF
     IF (case_component.NE.2) THEN
-      dFPressure_Linear_Liquid = dFPressure_Linear_Liquid - F_heat*VelTemp(ind,dim+1)*props(ind)/X1**2
+      dF = dF - F_heat*VelTemp(ind,dim+1)*props(ind)/X1**2
     END IF
 
   END FUNCTION dFPressure_Linear_Liquid
 
 
-  FUNCTION IterativeMethod(X, Fun, props, ulocal, VelTemp, YAll, nlocal, ne_local, eps)
+  FUNCTION IterativeMethod(X_guess, Fun, props, ulocal, VelTemp, YAll, nlocal, ne_local, eps) RESULT(X_new)
     IMPLICIT NONE
     INTEGER   :: i,ne_local, nlocal,iter
-    REAL (pr) :: eps
-    REAL (pr),DIMENSION(nlocal) :: X
-    REAL (pr),DIMENSION(nlocal)  :: Xo, IterativeMethod !,Fun,dFun
+    REAL (pr) :: eps, X_old
+    REAL (pr), DIMENSION (nlocal) :: X_guess, X_new
     REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing
     REAL (pr), DIMENSION (nlocal,dim+1) :: VelTemp
     REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
 
     INTERFACE
-        FUNCTION Fun(X1, ind, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-          USE wlt_vars
-          USE precision
-          IMPLICIT NONE
-          INTEGER :: Nspec
-          COMMON/dims/Nspec
-          INTEGER    :: ne_local, nlocal, ind
-          REAL (pr)  :: Fun,X1
-          REAL (pr), DIMENSION (nlocal) :: props !R
-          REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-          REAL (pr), DIMENSION (nlocal,dim+1), INTENT(IN):: VelTemp
-          REAL (pr), DIMENSION (nlocal,Nspec), INTENT(IN):: YAll
+      FUNCTION Fun (X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local) RESULT(F)
+        USE wlt_vars
+        USE precision
+        IMPLICIT NONE
+        INTEGER :: Nspec
+        COMMON/dims/Nspec
+        INTEGER       :: ne_local, nlocal, ind
+        REAL (pr)     :: F, X1
+        REAL (pr), DIMENSION (nlocal) :: props !R
+        REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
+        REAL (pr), DIMENSION (nlocal,dim+1   ),    INTENT(IN):: VelTemp
+        REAL (pr), DIMENSION (nlocal,Nspec   ),    INTENT(IN):: YAll
         END FUNCTION Fun
     END INTERFACE
 
     print*,'X=',X
     print*,'end X, nlocal=',nlocal
+
       DO i = 1, nlocal
-        iter = 1
-        DO
+        iter = 0
+        X_old = X_guess(i)
+        X_new(i) = Fun(X_old, i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+        DO WHILE(ABS(X_new(i) - X_old)>tol_EOS)
+          X_old = X_new(i)
           !print*, 'prVTY:',props(i), VelTemp(i,:),YAll(i,:)
-          IterativeMethod(i) = Fun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+          X_new(i) = Fun(X_old, i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
           iter = iter + 1
-          IF (ABS(IterativeMethod(i)-X(i))<eps) EXIT
-          X(i) = IterativeMethod(i)
           ! print*, i, iter, X(i), IterativeMethod(i)
         END DO
 
@@ -2759,7 +2751,7 @@ CONTAINS
     CHARACTER(LEN=8):: numstrng
     REAL (pr) :: exp_avg
     LOGICAL, SAVE:: first_CALL=.TRUE.
-    IC_loop = flag
+
     ! Reynolds averaged vars
     ! Integarated
     IF (saveReyAvgInt ) THEN
@@ -2799,7 +2791,7 @@ CONTAINS
     CALL fraction_avg1_YAll( d2u(1,:,2), cv_in, YAll, u ) !cv_m and YAll calculating
     CALL fraction_avg1_Ngas_only( d2u(1,:,1), R_in, YAll)
     VelTemp(:,dim+1) = (u(:,n_eng)-0.5_pr*SUM(VelTemp(:,1:dim)**2,DIM=2)*u(:,n_den))/ (u(:,n_den)* d2u(1,:,2)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
-    u(:,n_prs) = calc_pressure(d2u(1,:,1), VelTemp, YAll, u, nwlt, ne)  !new pressure value
+    IF (IC_loop.EQ..FALSE.)  u(:,n_prs) = calc_pressure(d2u(1,:,1), VelTemp, YAll, u, nwlt, ne)  !new pressure value
     print*,'minY=',MINVAL(YAll),'maxY',MAXVAL(YAll), nwlt
 
     IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = VelTemp(:,dim+1)
@@ -2889,63 +2881,60 @@ CONTAINS
     first_CALL = .FALSE.
   END SUBROUTINE compressible_additional_vars
 
-  FUNCTION NEWTON(X, Fun, dFun, props, ulocal, VelTemp, YAll, nlocal, ne_local, eps)
+  FUNCTION NEWTON(X_guess, Fun, dFun, props, ulocal, VelTemp, YAll, nlocal, ne_local, eps) RESULT(X_new)
     IMPLICIT NONE
     INTEGER   :: i,ne_local, nlocal,iter
-    REAL (pr) :: eps
-    REAL (pr),DIMENSION(nlocal), INTENT(INOUT)  :: X
-    REAL (pr),DIMENSION(nlocal)  :: Xo, NEWTON !,Fun,dFun
+    REAL (pr) :: eps, Fun_val
+    REAL (pr),DIMENSION(nlocal), INTENT(IN)  :: X_guess
+    REAL (pr),DIMENSION(nlocal)  :: Xo, X_new !,Fun,dFun
     REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing
     REAL (pr), DIMENSION (nlocal,dim+1) :: VelTemp
     REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
 
     INTERFACE
-        FUNCTION Fun(X1, ind, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-          USE wlt_vars
-          USE precision
-          IMPLICIT NONE
-          INTEGER :: Nspec
-          COMMON/dims/Nspec
-          INTEGER    :: ne_local, nlocal, ind
-          REAL (pr)  :: Fun,X1
-          REAL (pr), DIMENSION (nlocal) :: props !R
-          REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-          REAL (pr), DIMENSION (nlocal,dim+1), INTENT(IN):: VelTemp
-          REAL (pr), DIMENSION (nlocal,Nspec), INTENT(IN):: YAll
+
+      FUNCTION Fun (X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local) RESULT(F)
+        USE wlt_vars
+        USE precision
+        IMPLICIT NONE
+        INTEGER :: Nspec
+        COMMON/dims/Nspec
+        INTEGER       :: ne_local, nlocal, ind
+        REAL (pr)     :: F, X1
+        REAL (pr), DIMENSION (nlocal) :: props !R
+        REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
+        REAL (pr), DIMENSION (nlocal,dim+1   ),    INTENT(IN):: VelTemp
+        REAL (pr), DIMENSION (nlocal,Nspec   ),    INTENT(IN):: YAll
         END FUNCTION Fun
-        FUNCTION dFun(X1, ind, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+        FUNCTION dFun(X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local) RESULT(F)
           USE wlt_vars
           USE precision
           IMPLICIT NONE
           INTEGER :: Nspec
           COMMON/dims/Nspec
-          INTEGER   :: ne_local, nlocal, ind
-          REAL (pr) :: dFun,X1
+          INTEGER       :: ne_local, nlocal, ind
+          REAL (pr)     :: F, X1
           REAL (pr), DIMENSION (nlocal) :: props !R
           REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-          REAL (pr), DIMENSION (nlocal,dim+1), INTENT(IN):: VelTemp
-          REAL (pr), DIMENSION (nlocal,Nspec), INTENT(IN):: YAll
+          REAL (pr), DIMENSION (nlocal,dim+1   ),    INTENT(IN):: VelTemp
+          REAL (pr), DIMENSION (nlocal,Nspec   ),    INTENT(IN):: YAll
         END FUNCTION dFun
     END INTERFACE
-    DO i = 1, nlocal
-     print*,'X=',X(i), 'i=',i, nlocal
-   END DO
-     print*,'end X'
-
+   !  DO i = 1, nlocal
+   !   print*,'X=',X(i), 'i=',i, nlocal
+   ! END DO
+   !   print*,'end X'
+     X_new=X_guess
       DO i = 1, nlocal
-        iter = 1
-        DO
-          NEWTON(i) = X(i) - Fun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)/dFun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-          print*, 'prVTY:',props(i), VelTemp(i,:),YAll(i,:)
-          Print*, "newton,X",NEWTON(i),X(i), " iter=",iter, ", i=", i, ", x=",NEWTON(i),' f=',Fun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local),' df=',dFun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-          IF (ABS(NEWTON(i)-X(i))<eps) EXIT
-          X(i) = NEWTON(i)
+        iter = 0
+        Fun_val=Fun(X_new(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+        DO WHILE(ABS(Fun_val)>tol_EOS.AND.iter<max_iter_EOS)
+          X_new(i) = X_new(i) - Fun_val/dFun(X_new(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+          ! print*, 'prVTY:',props(i), VelTemp(i,:),YAll(i,:)
+          ! Print*, "newton,X",NEWTON(i),X(i), " iter=",iter, ", i=", i, ", x=",NEWTON(i),' f=',Fun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local),' df=',dFun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+          Fun_val= Fun(X_new(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
           iter = iter + 1
-          IF (iter>max_iter_EOS) THEN
-            Print*, "iter>max_iter!!! Bad initial point"
-            EXIT
-          END IF
         END DO
 
       END DO
