@@ -18,7 +18,7 @@ CGNSLIBDIR = /usr/lib
 CGNSINC    = /usr/include
 
 # MPI library (standard compilation)
-#MPIINC   =  -I/usr/include/mpich/
+MPIINC   =  -I/usr/local/include/
 #MPILIB   =  -pthread -L/usr/lib/mpich/lib -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
 MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
@@ -29,9 +29,9 @@ ZOLTANINC= -I/usr/include/trilinos/
 
 
 ############################
-FC      =   ifort #ifort 
-FC77    =   ifort #$(FC)
-CC      =   icc  #icc:w
+FC      =   mpif90 #ifort #ifort 
+FC77    =   mpif90 #ifort #$(FC)
+CC      =   mpicc  #icc  #icc:w
 LINK    =   $(FC)
 LINKLIB =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
