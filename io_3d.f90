@@ -465,8 +465,9 @@ CONTAINS
     
     
     
-    IF (( dot_res_file_version.EQ.5 ) .AND. ( par_size.GT.1 )) THEN
+    IF (( (dot_res_file_version.EQ.5).OR.(dot_res_file_version.EQ.7) ) .AND. ( par_size.GT.1 )) THEN
        !------------------------
+       ! v7 - 05/20/2018
        ! v5 - 09/01/2011 .res endian independent format
        ! this is the recommended format for parallel
        IF (par_rank .EQ. 0 ) &
@@ -474,6 +475,7 @@ CONTAINS
        CALL save_solution_aux_2      ( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
     ELSE
        !------------------------
+       ! v6 - 05/20/2018
        ! v4 - 09/01/2011 .res endian independent format
        ! this is the recommended format
        ! for sequential or single processor run
@@ -571,7 +573,7 @@ CONTAINS
     ! set integer and real types for RES_WRITE
     CALL set_default_types( it_2, rt_2 )
 
-    version_string = 'VERSION=4 @'                                                                                !AR 3/30/2011! added by AR   
+    version_string = 'VERSION=6 @'                                                                                !AR 3/30/2011! added by AR   
 
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
     version_len_4 = num_4                                                                                         !AR 3/30/2011! added by AR   
@@ -652,13 +654,19 @@ CONTAINS
        PRINT *, 't =',t
        PRINT *, 'dt=',dt
     END IF
-
-
+    
+    
+    ! res_save_coef=T - save wavelet coefficients in .res file
+    num_4 = 0; IF (res_save_coeff) num_4 = 1
+    CALL RES_WRITE( it_2, num_4, 1_4 )
+    
+    
+    
     DO i = 1,dim
        num_4 = nxyz(i) + 1                            ! xx(0:nxyz(i),1:dim)
        CALL RES_WRITE( rt_2, xx(0,i), num_4 )         ! ...
     END DO
-
+    
     DO j = 1, j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
@@ -830,7 +838,7 @@ CONTAINS
     !              for old parallel run and .p*.res              are saved for each station   but
     ! VERSION=5 is for parallel run     and  .com.res & .p*.res  are saved for each station
     !
-    version_string = 'VERSION=5 @'                                                                            
+    version_string = 'VERSION=7 @'                                                                            
 
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
     version_len_4 = num_4      
@@ -913,6 +921,11 @@ CONTAINS
     END IF
 
 
+    ! res_save_coef=T - save wavelet coefficients in .res file
+    num_4 = 0; IF (res_save_coeff) num_4 = 1
+    CALL RES_WRITE( it_2, num_4, 1_4 )
+    
+    
 
     CALL close_res_file( res_file_out )
 
@@ -1013,7 +1026,7 @@ CONTAINS
     !              for old parallel run and .p*.res              are saved for each station   but
     ! VERSION=5 is for parallel run     and  .com.res & .p*.res  are saved for each station
     !
-    version_string = 'VERSION=5 @'                                                                          
+    version_string = 'VERSION=7 @'                                                                          
 
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
     version_len_4 = num_4                                                                              
@@ -1254,9 +1267,9 @@ CONTAINS
     
     ierr = 0
        
-    IF (IC_RES_VERSION .EQ. 5) THEN
+    IF ((IC_RES_VERSION .EQ. 5).OR.(IC_RES_VERSION .EQ. 7)) THEN
        !
-       ! read common .res file v5 with PART_READ=2 (read all the file, similar to PART_READ=0)
+       ! read common .res file v5 or v7 with PART_READ=2 (read all the file, similar to PART_READ=0)
        !
        CALL read_solution_aux_2common( scl, &
             TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' ), &
@@ -1264,7 +1277,7 @@ CONTAINS
             IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
     ELSE
        !
-       ! read .res file v4 with PART_READ=2 to mimics read_solution_aux_2common behaviour
+       ! read .res file v4 or v6 with PART_READ=2 to mimics read_solution_aux_2common behaviour
        !
        CALL read_solution_aux_1( scl, &
             filename, &
@@ -1368,7 +1381,7 @@ CONTAINS
                   IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' &
                   )
              
-             IF ( IC_RES_VERSION .EQ. 5 ) THEN
+             IF (( IC_RES_VERSION .EQ. 5 ).OR.( IC_RES_VERSION .EQ. 7 )) THEN
              !!!!IF ( IC_COMMONFILE ) THEN
                 CALL read_solution_aux_2( scl, &
                   TRIM( IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' ), &
@@ -1383,7 +1396,7 @@ CONTAINS
              
           ELSE                ! <<---------------------------------- single file mode
              IF (verb_level_local.GE.2) WRITE (*,'("reading at ",I5,": ", A)') par_rank, TRIM(filename)
-             IF ( IC_RES_VERSION .EQ. 5 ) THEN
+             IF (( IC_RES_VERSION .EQ. 5 ).OR.( IC_RES_VERSION .EQ. 7 )) THEN
              !!!!IF ( IC_COMMONFILE ) THEN
                 CALL read_solution_aux_2( scl, &
                   filename, &
@@ -1599,7 +1612,8 @@ CONTAINS
        
     ELSE IF (version_string(1:version_len_4) .EQ. 'VERSION=2 @' .OR. & 
              version_string(1:version_len_4) .EQ. 'VERSION=3 @' .OR. &
-             version_string(1:version_len_4) .EQ. 'VERSION=4 @') THEN
+             version_string(1:version_len_4) .EQ. 'VERSION=4 @' .OR. &
+             version_string(1:version_len_4) .EQ. 'VERSION=6 @' ) THEN
        ! file has been written after the addition of NtoM transform to the main code
        ! (for old files of 'VERSION=1 @' use the standalone NtoMonP tool)
        CALL RES_READ( it_2, IC_par_size, 1_4 )                          ! par_size of .res file
@@ -1616,17 +1630,18 @@ CONTAINS
        
        CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
        !OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
-          IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
-             IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
-          END IF
-          IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) THEN
-             ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
-             CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
-          END IF
-       IF (version_string(1:version_len_4) .EQ. 'VERSION=4 @') THEN
+       IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
+          IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
+       END IF
+       IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) THEN
+          ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
+          CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
+       END IF
+       IF (version_string(1:version_len_4) .EQ. 'VERSION=4 @' .OR. &
+           version_string(1:version_len_4) .EQ. 'VERSION=6 @' ) THEN
           CALL RES_READ( it_2, IC_Nwlt_per_Tree, num_4 )                   ! ...
        END IF
-!OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
+       !OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
        num_4 = dim
        CALL RES_READ( it_2, mxyz_tmp, num_4 )               ! IC_mxyz - may be different in .res and .inp
        CALL RES_READ( it_2, prd_tmp, num_4 )                ! IC_prd  - ...
@@ -1928,7 +1943,18 @@ CONTAINS
        END IF
     END IF
     dt = MIN(dt, dt_original)
-
+    
+    
+    !
+    ! res_save_coef=T - save wavelet coefficients in .res file
+    !
+    res_save_coeff = .FALSE.
+    IF (version_string(1:version_len_4) .EQ. 'VERSION=6 @') &
+         CALL RES_READ( it_2, num_4, 1_4 )
+    IF ( num_4.EQ.1 ) res_save_coeff = .TRUE.
+    
+    
+    
     ! mimic read_solution_aux_2common behaviour
     ! Make  n_var_rst_file, card_n_var_save, save_vort  global  in order to use them in  SUBROUTINE read_solution_aux_2(...)
     len_uvars__aux_2__global        = len_uvars
@@ -2049,7 +2075,9 @@ CONTAINS
                       CALL RES_READ( 'i4', ixyz_INTEGER4(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
                       indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz = ixyz_INTEGER4(1:len_tmp)             !added by SR on 04/06/2011
                       IF( ALLOCATED(ixyz_INTEGER4) ) DEALLOCATE(ixyz_INTEGER4)                             !added by SR on 04/06/2011
-                   ELSE IF ( (version_string(1:version_len_4) .EQ. 'VERSION=3 @') .OR. (version_string(1:version_len_4) .EQ. 'VERSION=4 @') )   THEN                     !added by SR on 04/06/2011
+                   ELSE IF ( (version_string(1:version_len_4) .EQ. 'VERSION=3 @') .OR. &
+                             (version_string(1:version_len_4) .EQ. 'VERSION=4 @') .OR. &
+                             (version_string(1:version_len_4) .EQ. 'VERSION=6 @') )   THEN                 !added by SR on 04/06/2011
                       IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
                       ALLOCATE( ixyz_INTEGER8(len_tmp), STAT=alloc_stat )                                  !added by SR on 04/06/2011
                       CALL RES_READ( 'i8', ixyz_INTEGER8(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
@@ -2474,7 +2502,8 @@ CONTAINS
     END IF
     
     ! read number of processors
-    IF (version_string(1:version_len_4) .EQ. 'VERSION=5 @') THEN
+    IF ( (version_string(1:version_len_4) .EQ. 'VERSION=5 @') .OR. &
+         (version_string(1:version_len_4) .EQ. 'VERSION=7 @') ) THEN
        ! 
        ! VERSION=5 is the first parallel version which saves the common information in a separate file called .com.res
        ! VERSION=4 and VERSION=5 are the same in terms of the information which are saved; however,
@@ -2848,9 +2877,20 @@ CONTAINS
           END IF
        END IF
     END IF
-    dt = MIN(dt, dt_original)
-      
-
+    dt = MIN(dt, dt_original)      
+    
+    
+    !
+    ! res_save_coef=T - save wavelet coefficients in .res file
+    !
+    res_save_coeff = .FALSE.
+    IF ( (par_rank.EQ.0) .AND. (version_string(1:version_len_4) .EQ. 'VERSION=7 @') ) &
+         CALL RES_READ( it_2, num_4, 1_4 )
+    CALL parallel_broadcast_int (num_4)
+    IF ( num_4.EQ.1 ) res_save_coeff = .TRUE.
+    
+    
+    
     ! Make  n_var_rst_file, card_n_var_save, save_vort  global  in order to use them in  SUBROUTINE read_solution_aux_2(...)
     len_uvars__aux_2__global        = len_uvars
     n_var_rst_file__aux_2__global   = n_var_rst_file
@@ -3436,7 +3476,11 @@ CONTAINS
              CASE ('VERSION=4 @')    
                 IC_RES_VERSION = 4
              CASE ('VERSION=5 @')    
-                IC_RES_VERSION = 5
+                IC_RES_VERSION = 5 
+             CASE ('VERSION=6 @')      
+                IC_RES_VERSION = 6
+             CASE ('VERSION=7 @')    
+                IC_RES_VERSION = 7
              CASE DEFAULT        ! something else
                 ierr = 2
           END SELECT
@@ -3511,7 +3555,7 @@ CONTAINS
     ! read .res file version 
     CALL read_solution_version( filename )
 
-    IF (IC_RES_VERSION .EQ. 5) THEN
+    IF ((IC_RES_VERSION .EQ. 5).OR.(IC_RES_VERSION .EQ. 7)) THEN
        ! read common file only at processor 0 and broadcast
        CALL read_solution_aux_2common( &
             scl, &
@@ -4748,13 +4792,24 @@ CONTAINS
     ! In short, in a parallel run v4 stores partition info at each processor's .res file
     ! while v5 stores partition info into a separate .com file.
     ! In a sequential run v4 and v5 .res files are identical.
+    ! v6 and v7 can store coefficients or function values
     dot_res_file_version = 5
     call input_integer ( 'dot_res_file_version',dot_res_file_version,'default')
     IF ( (dot_res_file_version.NE.4).AND.(dot_res_file_version.NE.5) ) dot_res_file_version = 5
     
     
+    ! Function or wavelet coefficient (TRUE - default) are stored in .res file
+    res_save_coeff = .TRUE.
+    call input_logical ('res_save_coeff', res_save_coeff, 'default')
+    ! the parameter to be stored in ,res file, therefore
+    ! .res file versions are 6 and 7
+    IF ( (dot_res_file_version.EQ.4).OR.(dot_res_file_version.EQ.5) ) &
+         dot_res_file_version = dot_res_file_version + 2
+    
+    
+    
   END SUBROUTINE read_input
-
+  
   
   !--------------------------------------------------------------------------------------------
   !

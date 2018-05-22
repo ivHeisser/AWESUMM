@@ -128,6 +128,11 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 
 				Nevertheless, the code should be able to read any version of .res file.
 
+\item[res\_save\_coeff] LOGICAL; DEFAULT=T. Set to FALSE to write function
+values in .res file instead of wavelet coefficients. Since that parameter is
+also stored in .res file, version 6 and 7 of .res file are introduced similarly
+to versions 4 and 5.
+
 
 %==========================================================================================================
 \end{description}\subsection{Parallel domain decomposition parameters:}\begin{description}

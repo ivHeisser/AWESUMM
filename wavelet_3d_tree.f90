@@ -106,7 +106,7 @@ CONTAINS
   !
   SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, old2new, &
        nwlt_in, nwlt_out, j_lev_in, j_lev_out, wlt_fmly, flag, &
-       do_update_db_from_u_mask, do_update_u_from_db_mask)
+       do_update_db_from_u_mask, do_update_u_from_db_mask, SKIP_TRANSFORM)
     USE precision
     USE sizes
     USE pde
@@ -121,16 +121,19 @@ CONTAINS
     LOGICAL, INTENT(IN) :: mask(1:ie) , mask2(1:ie)! transform elements in u whose position in mask is .TRUE.
     LOGICAL, INTENT(IN) :: use_second_mask, old2new
     LOGICAL, INTENT(IN) :: do_update_db_from_u_mask, do_update_u_from_db_mask
+    LOGICAL, INTENT(IN), OPTIONAL :: SKIP_TRANSFORM
     REAL (pr), DIMENSION (1:nwlt_in,ie), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nwlt_out,ie), INTENT (INOUT) :: u_out
     REAL (pr), DIMENSION (1:nwlt_out,ie) :: u_tmp
     INTEGER :: i
-    LOGICAL :: var_mask(n_var)
+    LOGICAL :: var_mask(n_var), do_skip_transform
 
     !
     ! defaults to 
     ! do_update_db_from_u_mask = .true. , do_update_u_from_db_mask = .true.
-
+    do_skip_transform = .FALSE.
+    IF (PRESENT(SKIP_TRANSFORM)) do_skip_transform = SKIP_TRANSFORM
+    
     IF(.NOT.ALLOCATED(i_var_trns_mask)) ALLOCATE(i_var_trns_mask(n_var))
     n_var_trns_mask = 0
     DO i = 1,ie
@@ -142,22 +145,25 @@ CONTAINS
     IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,i_var_trns_mask(1:n_var_trns_mask)), nwlt_in, 1, n_var_trns_mask, j_lev_in)
     
     
+    IF (.NOT.do_skip_transform) THEN
 #ifdef MULTIPROC
-    !var_mask = .FALSE. ! only n_var_trns_mask entries are used in request_known_list() anyway
-    var_mask(1:n_var_trns_mask) = .TRUE.
-    ! request the required nodes from lists already created in init_DB or adapt_grid
-    ! (provide the mask which variables are required)
-    CALL request_known_list (var_mask, n_var_trns_mask, list_sig, j_mx)
+       !var_mask = .FALSE. ! only n_var_trns_mask entries are used in request_known_list() anyway
+       var_mask(1:n_var_trns_mask) = .TRUE.
+       ! request the required nodes from lists already created in init_DB or adapt_grid
+       ! (provide the mask which variables are required)
+       CALL request_known_list (var_mask, n_var_trns_mask, list_sig, j_mx)
 !!$    CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
 #endif
-
-    
-    ! make the transform inside the DB, using type-level list of DB,
-    ! then copy the transform result into U_TMP from the DB
-    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns_mask), nwlt_out, 1, n_var_trns_mask, j_lev_out, wlt_fmly, NORMAL, flag)
-    DO i=1,n_var_trns_mask
-       u_out(:,i_var_trns_mask(i)) = u_tmp(:,i)
-    END DO
+       
+       
+       ! make the transform inside the DB, using type-level list of DB,
+       ! then copy the transform result into U_TMP from the DB
+       CALL wlt_trns_DB (u_tmp(:,1:n_var_trns_mask), nwlt_out, 1, n_var_trns_mask, j_lev_out, wlt_fmly, NORMAL, flag)
+       
+       DO i=1,n_var_trns_mask
+          u_out(:,i_var_trns_mask(i)) = u_tmp(:,i)
+       END DO
+    END IF ! (.NOT.do_skip_transform)
 
     
   END SUBROUTINE c_wlt_trns_mask

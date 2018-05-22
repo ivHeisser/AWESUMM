@@ -38,6 +38,8 @@ MODULE io_3D_vars
   INTEGER   :: IC_file_fmt            ! Format of restart file
   INTEGER   :: IC_restart_station     ! Station # to use when restarting from a restart file
   INTEGER   :: j_IC                   ! Limits resolution of IC
+
+  LOGICAL :: res_save_coeff           ! Function or wavelet coefficient (TRUE - default) are stored in .res file
   
   INTEGER, POINTER :: IC_mxyz_global(:), IC_prd_global(:)
 
