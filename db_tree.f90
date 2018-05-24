@@ -79,7 +79,7 @@ MODULE db_tree
        nvarI_jD   = 2    ! derivative level
   INTEGER, PARAMETER, PRIVATE :: NvecI_DB   = 2    ! # of integer positions per node in tree-structure
   INTEGER, PRIVATE ::            NvecR_DB          !NvecR_DB - # of real(pr) variables per node in tree-structure
-
+  INTEGER*8, PRIVATE :: i_INTEGER8 ! integer used for INTEGER*8 indexing (global index)    
   !????????????????????????????
   INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC:: indx
   !????????????????????????????
@@ -1556,8 +1556,7 @@ CONTAINS
   ! adj_type(-1)     - is always set to be conservative (no distiction) 
   ! j_in             -
   ! j_out            -
-  ! j_mn             -
-  ! j_mx             -
+  ! j_mn             -  ! j_mx             -
   !
   ! in_adapt_grid = .FALSE. <--> add adjacent (as id_msk) to id_msk of sig_list
 
@@ -1581,8 +1580,6 @@ CONTAINS
          pos_set, &                                         ! set 'adjacent' as pos_set
          i_p_cube(0:dim), ixyz_cube(1:dim)                  ! to set zone around the current processor's adj.
     
-    INTEGER*8              :: i_p(0:dim) 
-
     do_in_adapt_grid = .TRUE.
     IF (PRESENT(in_adapt_grid)) do_in_adapt_grid = in_adapt_grid
     
@@ -1656,8 +1653,8 @@ CONTAINS
                                DO i =1, dim
                                   i_p(i) = i_p(i-1)*i_p(i)
                                END DO
-                               DO i = 1,i_p(dim)
-                                  ixyz1_DB = i_l + INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step_adj
+                               DO i_INTEGER8 = 1,i_p(dim)
+                                  ixyz1_DB = i_l + INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step_adj
                                   ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                                   CALL set_id (ixyz1_DB, j_mx, pos_set, beg_list)
 !!$                                  write (*,'( "add pt:", 3I4)') ixyz1_DB
@@ -1726,16 +1723,16 @@ CONTAINS
 #endif
        
        ! all the points are added at j_mn level as adjacent
-       DO i = 1,i_p(dim)
-          ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+       DO i_INTEGER8 = 1,i_p(dim)
+          ixyz_DB = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
           CALL set_id (ixyz_DB, j_mx, pos_set, beg_list) 
        END DO
        
 #ifdef MULTIPROC
     ELSE IF (interpolation_adj.EQ.0) THEN
        ! add the point itself only
-       DO i = 1,i_p(dim)
-          ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+       DO i_INTEGER8 = 1,i_p(dim)
+          ixyz_DB = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
           CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)  
           IF (cproc.EQ.par_rank) CALL set_id (ixyz_DB, j_mx, pos_set, beg_list) 
        END DO
@@ -1748,8 +1745,8 @@ CONTAINS
           i_p_cube(i) = i_p_cube(i-1)*i_p_cube(i)
        END DO
        
-       DO i = 1,i_p(dim)
-          ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+       DO i_INTEGER8 = 1,i_p(dim)
+          ixyz_DB = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
           CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)
           IF (cproc.EQ.par_rank) THEN
              DO ii = 1,i_p_cube(dim)
@@ -1787,7 +1784,7 @@ CONTAINS
     INTEGER :: inum,j,step,step_adj, proc_l_, proc_h_, cproc, &
          wlt_type, face_type, i, ii, kk, ixyz(dim), idim,   &
          id, proc, size_node, num, num_recv, &
-         pos_try, pos_set, i_p(0:dim), dimval(1:dim)                            
+         pos_try, pos_set, i_ps(0:dim), dimval(1:dim)                            
 
     do_in_adapt_grid = .TRUE.
     IF (PRESENT(in_adapt_grid)) do_in_adapt_grid = in_adapt_grid
@@ -1804,9 +1801,9 @@ CONTAINS
        pos_try = pos_msk; pos_set = pos_msk
     END IF
  
-    i_p(0) = 1
+    i_ps(0) = 1
     DO ii=1,dim
-       i_p(ii) = i_p(ii-1)*2
+       i_ps(ii) = i_ps(ii-1)*2
     END DO
 
     inum = 0
@@ -1824,7 +1821,7 @@ CONTAINS
                          inum = inum + 1
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          DO i = 1, 2**dim - 1
-                            dimval = INT(MOD(i,i_p(1:dim))/i_p(0:dim-1))
+                            dimval = INT(MOD(i,i_ps(1:dim))/i_ps(0:dim-1))
                             IF (SUM(dimval(1:dim)*(1-dosymmloc(1:dim))) .EQ. 0) THEN
                                ixyz1_DB(:) = dimval(:)*MOD(nxyz_DB(:)-ixyz_DB(:),nxyz_DB(:)-prd_DB(:)+1) + (1-dimval(:))*ixyz_DB(:)
                                CALL set_id (ixyz1_DB, j_mx, pos_set, beg_list) 
@@ -1863,8 +1860,6 @@ CONTAINS
          n_BNDzone, s(0:1), i_l(dim), i_h(dim), jxyz(1:dim), face(1:dim), wlt(1:dim), ZERO(1:dim), &
          ixyz(1:dim), ixyz1(1:dim), nxyz_out(1:dim), &
          i_p_cube(0:dim), ierr, face_type, wlt_type, proc  
-
-    INTEGER*8              :: i_p(0:dim) 
 
     LOGICAL :: check, check1(1:dim)
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
@@ -2051,8 +2046,8 @@ CONTAINS
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
-    DO i = 1,i_p(dim)
-       ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+    DO i_INTEGER8 = 1,i_p(dim)
+       ixyz = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
         CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
        ixyz = ixyz / 2**(j_mx-j_out)
        IF (proc.EQ.par_rank) THEN
@@ -2109,8 +2104,8 @@ CONTAINS
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
-    DO i = 1,i_p(dim)
-       ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+    DO i_INTEGER8 = 1,i_p(dim)
+       ixyz = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
        ixyz(dir_plane) = ixyz_plane(dir_plane)
        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
        IF (proc.EQ.par_rank) THEN
@@ -2150,9 +2145,9 @@ CONTAINS
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
-    DO i = 1,i_p(dim)
+    DO i_INTEGER8 = 1,i_p(dim)
        ixyz = ixyz_line
-       ixyz(dir_line) = INT(MOD(i-1,i_p(dir_line))/i_p(dir_line-1))*step
+       ixyz(dir_line) = INT(MOD(i_INTEGER8-1,i_p(dir_line))/i_p(dir_line-1))*step
        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
        IF (proc.EQ.par_rank) THEN
           CALL set_id(ixyz,j_mx,pos_adj,end_list)
@@ -2271,8 +2266,8 @@ CONTAINS
                          DO i =1, dim
                             i_p(i) = i_p(i-1)*i_p(i)
                          END DO
-                         DO i = 1,i_p(dim)
-                            ixyz1_DB = i_l + INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step2
+                         DO i_INTEGER8 = 1,i_p(dim)
+                            ixyz1_DB = i_l + INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step2
                             ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                             CALL set_id (ixyz1_DB, j_mx, pos_h, end_list)
                             !CALL DB_get_proc_by_coordinates (ixyz1_DB, j_mx, nproc)
@@ -2622,7 +2617,6 @@ CONTAINS
     REAL(pr) :: tmp_r(5)
     LOGICAL :: lchk, do_clean
     
-    INTEGER*8              :: i_p(0:dim)  
     INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index  
     INTEGER*8, POINTER     :: nodebuffer_recv(:)                               
    
@@ -4326,9 +4320,6 @@ CONTAINS
          kk, size_node_to_recv, size_node_to_recv_gho, list, &
          num_gho, num_gho_which_are_sig, i
          
-    INTEGER*8            :: i_p(0:dim) 
-
-    
 #ifdef MULTIPROC
     
     IF (.NOT.ALLOCATED(procbuffer_to_recv) ) THEN

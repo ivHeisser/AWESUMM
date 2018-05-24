@@ -2232,9 +2232,6 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: COMPUTE_new_grid             ! do set output new_grid value
     LOGICAL :: lchk
     INTEGER :: i,ii,ih,j,k,l,meth,nD,wlt_fmly,trnsf_type                                                    
-    INTEGER*8 :: ii_64b                                                                                              
-                              ! This  extra ii_64b  is defined because ii is not just used for  indx_DB()%p()%ixyz   
-                              !                     but it is used for CALL DB_get_initial_type_level_node as well   
     INTEGER :: ix,ix_l,ix_h,ixpm,ix_even,ix_odd
     INTEGER :: iy,iy_l,iy_h
     INTEGER :: iz,iz_l,iz_h
@@ -2298,8 +2295,7 @@ CONTAINS
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i             ! nwlt index of the node
-                      ii_64b = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz     ! 1D coordinate of the node
-                      ixyz(1:dim) = INT(MOD(ii_64b-1,i_p(1:dim))/i_p(0:dim-1))                             
+                      ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))                             
                       CALL DB_get_proc_by_coordinates (ixyz, j_lev, cproc)
                       IF (cproc.EQ.par_rank) THEN
                          count = count + 1
