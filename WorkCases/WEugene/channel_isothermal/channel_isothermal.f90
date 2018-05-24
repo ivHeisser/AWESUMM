@@ -291,7 +291,7 @@ CONTAINS
         u(:,n_mom(i)) = 0.0_pr
      END DO
     !Velocity along channel
-     u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
+     ! u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
 
      u(:,n_prs) = 1.0_pr
      u(:,n_temp)= 1.0_pr
@@ -384,13 +384,13 @@ CONTAINS
      !u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
 
 
-     DO i = 1,dim + 2 + Nspecm ! Density, Momentum(dim), Energy, Species = rho_i*fi_i
-        tmp1 = MINVAL(u(:,i))
-        tmp2 = MAXVAL(u(:,i))
-        CALL parallel_global_sum( REALMINVAL=tmp1 )
-        CALL parallel_global_sum( REALMAXVAL=tmp2 )
-        IF(par_rank .EQ. 0) PRINT *, 'Initialize var', i, tmp1,tmp2
-     END DO
+     ! DO i = 1,dim + 2 + Nspecm ! Density, Momentum(dim), Energy, Species = rho_i*fi_i
+     !    tmp1 = MINVAL(u(:,i))
+     !    tmp2 = MAXVAL(u(:,i))
+     !    CALL parallel_global_sum( REALMINVAL=tmp1 )
+     !    CALL parallel_global_sum( REALMAXVAL=tmp2 )
+     !    IF(par_rank .EQ. 0) PRINT *, 'Initialize var', i, tmp1,tmp2
+     ! END DO
 
      !introduce boundary conditions so that the code will adapt on IC's if
      !necessary
@@ -541,7 +541,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
-    REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev, d2u
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du_prev, d2u
     INTEGER, PARAMETER :: methprev=1
     INTEGER, DIMENSION(nwlt,0:3**dim-1) :: iloc
     INTEGER, DIMENSION(0:3**dim-1) :: inloc
@@ -559,19 +559,19 @@ END SUBROUTINE user_initial_conditions
 
     !if Neuman BC are used, need to call
     CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
+    CALL c_diff_fast (u_prev_timestep, du_prev, d2u, jlev, nlocal, meth, 10, ne_local, n_den, n_den)
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
     END DO
-
     DO face_type = 0, 3**dim - 1
       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+
       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
          CALL get_all_indices_by_face (face_type, jlev, inloc(face_type), iloc(:,face_type))
       END IF
     END DO
-
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
 
@@ -585,7 +585,7 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)!Neumann conditions
+                      Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)-du_prev(n_den,iloc(1:inloc(face_type),face_type),2)/u_prev_timestep(denshift+iloc(1:inloc(face_type),face_type))!Neumann conditions
                    END IF
                 END IF
              END IF
@@ -680,7 +680,7 @@ END SUBROUTINE user_initial_conditions
     user_mapping(:,1:dim) = xlocal(:,1:dim)
     ! channel boundary layer stretching
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN
-       user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
+       user_mapping(:,:) = channel_tanh( xlocal, nlocal, mesh_cluster_param, 2 )
     END IF
 
     IF( transform_dir(1) .NE. 0 &
@@ -1275,7 +1275,6 @@ END SUBROUTINE user_initial_conditions
     LOGICAL, SAVE :: filter_field_flag = .TRUE.
 
     CALL compressible_pre_process()
-    print*,'user_pre_process...'
 
 !    IF(add_noise .AND. t<dt) THEN  ! only call during initial run to avoid wiping out solution
 !    !IF(add_noise) THEN  ! only call during initial run to avoid wiping out solution
@@ -1296,7 +1295,6 @@ END SUBROUTINE user_initial_conditions
 
 
     !IF(par_rank ==0) PRINT *, 'user_pre_process'
-    print*,'filter_field',filter_field
     IF ( filter_field .AND. filter_field_flag ) THEN
        IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
        rho_m_before        = SUM(u(:,n_den)*dA)
@@ -1551,7 +1549,7 @@ END SUBROUTINE user_initial_conditions
    REAL (pr), DIMENSION (nlocal) :: user_pressure_drhs,sound,sound_prev
    REAL (pr), DIMENSION (nlocal) :: props,props_prev !cp,cv
    LOGICAL, INTENT(INOUT)  :: use_default
-   use_default=.TRUE.
+   use_default=.FALSE.
 
    user_pressure_drhs = 0.0_pr
    ! sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)

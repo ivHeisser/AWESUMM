@@ -57,7 +57,7 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 #
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
 eps_run  = 1.0000000e-3  	#  EPS used in run
-eps_adapt_steps = 5             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -139,7 +139,7 @@ t_end = 4.00000e+02	#  tend
 dt =   1.00000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-4	#  dtwrite 1.0000000e-02
+dtwrite = 1.0000000e-0	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 2.0000000e-00 	#  cflmax
@@ -250,11 +250,11 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 ########## CASE SETUP ##########
 grav_coeff  = 0.0044      # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
-Nspec = 3                 # Nsp: number of species
+Nspec = 2                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T               # NS: T to include full Navier-Stokes viscous terms, F for Euler
-GRAV = T                  # GRAV: T to include body force terms, F to ingore them
+GRAV = F                  # GRAV: T to include body force terms, F to ingore them
 viscmodel = 0             # viscmodel: 0 - const, 1-sutherland
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 visccfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
@@ -285,7 +285,7 @@ Ma_l  = 1.5000000e-00          #  Ma: Mach Number of
 Eu_l  = 1.0                    #  Euler number
 Ec_l  = 1.0                    #  Eckert number
 
-spc_name = 1, 2, 4           #  id of species
+spc_name = 1, 2, 3           #  id of species
 
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f

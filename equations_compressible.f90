@@ -134,13 +134,13 @@ INTERFACE
        REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
        REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
     END FUNCTION
-       MODULE FUNCTION calc_pressure_drhs (props, props_prev, VelT, VelT_prev, AllY, AllY_prev, ulocal, ulocal_prev, nlocal, ne_local) RESULT(pressure_p)
-         INTEGER, INTENT(IN) :: nlocal,ne_local
-         REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
-         REAL (pr), DIMENSION(nlocal) :: pressure_p
+       MODULE FUNCTION calc_pressure_drhs (props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local) RESULT(pressure_p)
+         INTEGER, INTENT(IN) :: nlocal, ne_local
+         REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
+         REAL (pr), DIMENSION (nlocal) :: pressure_p
          REAL (pr), DIMENSION (nlocal) :: props,props_prev
          REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
-         REAL (pr), DIMENSION (nlocal,Nspec) :: AllY, AllY_prev
+         REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, YAll_prev
     END FUNCTION
 
     MODULE FUNCTION calc_sound (ulocal, PROPS) RESULT(sound)
@@ -287,7 +287,7 @@ CONTAINS
        READ(1,*) bD_in (i)
 
 
-       IF (spc_phase(i) == 0) THEN !liquid
+       IF (spc_phase(i).EQ.0) THEN !liquid
          READ(1,*) rho_in(i)
          READ(1,*) C_sound_in(i)
          READ(1,*)  cp_in(i)
@@ -1184,7 +1184,7 @@ CONTAINS
           DO i = 1, dim
              F(:,n_eng+jshift) =  F(:,n_eng+jshift) - props(:,1)*( dv(i,:,j)+dv(j,:,i) )*v(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
           END DO
-          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) - Eu * props(:,2)*dv(dim+1,:,j) * d2u(2,:,j)
+          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) -  props(:,2)*dv(dim+1,:,j) * d2u(2,:,j)
                                                                                   !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           IF (Nspec>1) THEN
              DO l=1,Nspecm
@@ -1241,7 +1241,7 @@ CONTAINS
        DO i = 2, dim
           F(:,i-1) = props(:,1)*( du(i,:,1)+du(1,:,i) )  !2*mu*S_ij/Re
        END DO
-       F(:,dim) = Eu * props(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
+       F(:,dim) =  props(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
        IF (Nspec>1) THEN
           DO l=1,Nspecm
              F(:,dim+l) =  u_integrated(:,n_den)*props(:,3)*du(dim+1+l,:,1)
@@ -1304,35 +1304,34 @@ CONTAINS
 
     int_Drhs = 0.0_pr
     vshift = dim+Nspec
-
     DO i = 1, dim
        v_prev(:,i) = u_prev(:,n_mom(i)) / u_prev(:,n_den) ! u_i
        v_prev(:,vshift+i) = u_p(:,n_mom(i)) / u_prev(:,n_den) -  u_prev(:,n_mom(i)) * u_p(:,n_den)/ u_prev(:,n_den)**2! u_i'
     END DO
-    !
-    ! DO l=1,Nspecm
-    !    v_prev(:,dim+1+l) = u_prev(:,n_spc(l))/u_prev(:,n_den)
-    !    v_prev(:,vshift+dim+1+l) = u_p(:,n_spc(l))/u_prev(:,n_den) - u_prev(:,n_spc(l))*u_p(:,n_den)/u_prev(:,n_den)**2
-    !    YAll_prev(:,l) = v_prev(:,dim+1+l)
-    !    YAll     (:,l) = v_prev(:,vshift+dim+1+l)
-    ! END DO
-    !
-    ! IF (Nspec>1) THEN
-    !   YAll_prev(:,Nspec) = 1.0_pr-SUM(v_prev(:,       dim+2:       dim+Nspec),DIM=2)  !Y0_Nspec
-    !   YAll(:,Nspec)      =       -SUM(v_prev(:,vshift+dim+2:vshift+dim+Nspec),DIM=2)  !Y'_Nspec
-    ! ELSE
-    !   YAll_prev(:,Nspec) = 1.0_pr
-    !   YAll(:,Nspec) = 0.0_pr
-    ! END IF
+
+    DO l=1,Nspecm
+       ! v_prev(:,dim+1+l) = u_prev(:,n_spc(l))/u_prev(:,n_den)
+       v_prev(:,vshift+dim+1+l) = u_p(:,n_spc(l))/u_prev(:,n_den) - u_prev(:,n_spc(l))*u_p(:,n_den)/u_prev(:,n_den)**2
+       ! YAll_prev(:,l) = v_prev(:,dim+1+l)
+       YAll     (:,l) = v_prev(:,vshift+dim+1+l)
+    END DO
+
+    IF (Nspec>1) THEN
+      ! YAll_prev(:,Nspec) = 1.0_pr-SUM(v_prev(:,       dim+2:       dim+Nspec),DIM=2)  !Y0_Nspec
+      YAll(:,Nspec)      =       -SUM(v_prev(:,vshift+dim+2:vshift+dim+Nspec),DIM=2)  !Y'_Nspec
+    ELSE
+      ! YAll_prev(:,Nspec) = 1.0_pr
+      YAll(:,Nspec) = 0.0_pr
+    END IF
 
     CALL fraction_avg1_YAll(props_prev(:,2), cv_in, YAll_prev, u_prev)
     CALL fraction_avg1_Ngas_only( props_prev(:,1), R_in, YAll_prev )
     v_prev(:,dim+2:dim+Nspec) = YAll_prev(:,1:Nspecm)
 
-    CALL fraction_avg1_YAll(props(:,2), cv_in, YAll, u_p)
+    CALL fraction_avg1(props(:,2), cv_in, YAll)
     CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
-    v_prev(:,vshift+dim+2:vshift+dim+Nspec) = YAll(:,1:Nspecm)
-    YAll(:,Nspec) = YAll(:,Nspec) - 1.0_pr
+
+
     ! CALL fraction_avg1_Ngas_only( props_prev(:,1), R_in, YAll_prev )
     ! CALL fraction_avg1( props_prev(:,2), cv_in, YAll_prev )
     ! CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
@@ -1440,7 +1439,7 @@ CONTAINS
           DO i = 1, dim
              F(:,n_eng+jshift) =  F(:,n_eng+jshift) - props_prev(:,1)*( du(vshift+i,:,j)+du(vshift+j,:,i) )*v_prev(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
           END DO
-          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:)*v_prev(:,j) * d2u(j,:,j) - Eu * props_prev(:,2)*du(vshift+dim+1,:,j) * d2u(2,:,j)
+          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:)*v_prev(:,j) * d2u(j,:,j) -  props_prev(:,2)*du(vshift+dim+1,:,j) * d2u(2,:,j)
                                                                                              !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           IF (Nspec>1) THEN
              DO l=1,Nspecm
@@ -1466,7 +1465,7 @@ CONTAINS
           DO i = 1, dim
              F(:,n_eng+jshift) =  F(:,n_eng+jshift) - ( du(i,:,j)+du(j,:,i) )*(v_prev(:,i)*props(:,1)+v_prev(:,vshift+i)*props_prev(:,1)) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
           END DO
-          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*p_prev(:)*(v_prev(:,j)*props(:,1)+v_prev(:,vshift+j)*props_prev(:,1)) * d2u(j,:,j) - Eu * props(:,2)*du(dim+1,:,j) * d2u(2,:,j)
+          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*p_prev(:)*(v_prev(:,j)*props(:,1)+v_prev(:,vshift+j)*props_prev(:,1)) * d2u(j,:,j) -  props(:,2)*du(dim+1,:,j) * d2u(2,:,j)
                                                                                              !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           IF (Nspec>1) THEN
              DO l=1,Nspecm
@@ -1520,7 +1519,7 @@ CONTAINS
        DO i = 2, dim
           F(:,i-1) = props_prev(:,1)*( du(vshift+i,:,1)+du(vshift+1,:,i) )  !2*mu*S_ij/Re
        END DO
-       F(:,dim) = Eu * props_prev(:,2)*du(vshift+dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
+       F(:,dim) =  props_prev(:,2)*du(vshift+dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
        IF (Nspec>1) THEN
           DO l=1,Nspecm
              F(:,dim+l) =  u_prev(:,n_den)*props_prev(:,3)*du(vshift+dim+1+l,:,1)
@@ -1530,7 +1529,7 @@ CONTAINS
        DO i = 2, dim
           F(:,i-1) = F(:,i-1) + props(:,1)*( du(i,:,1)+du(1,:,i) )  !2*mu*S_ij/Re
        END DO
-       F(:,dim) = F(:,dim) + Eu * props(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
+       F(:,dim) = F(:,dim) +  props(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
        IF (Nspec>1) THEN
           DO l=1,Nspecm
              F(:,dim+l) = F(:,dim+l) + (u_prev(:,n_den)*props(:,3)+u_p(:,n_den)*props_prev(:,3))*du(dim+1+l,:,1)
@@ -1544,7 +1543,7 @@ CONTAINS
        DO i = 2, dim
           F(:,i-1+ne) = props_prev(:,1)*( du(i,:,1)+du(1,:,i) )  !2*mu*S_ij/Re
        END DO
-       F(:,dim+ne) = Eu * props_prev(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
+       F(:,dim+ne) =  props_prev(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
 
        tempintd = 2*vshift
        CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)
@@ -1579,7 +1578,8 @@ CONTAINS
           END DO
        END IF
     END IF
-    !print *,'drhs___________________________',int_Drhs
+    print *,'drhs___________________________',int_Drhs
+
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth)
@@ -1603,7 +1603,7 @@ CONTAINS
     props_prev(:,:)=0.0_pr
     DO l=1,Nspec
        props_prev(:,1) = props_prev(:,1) + v_prev(:,l)*cp_in(l)  !cp0
-       props_prev(:,2) = props_prev(:,2) + v_prev(:,l)*cv_in(l)   !cv0
+       props_prev(:,2) = props_prev(:,2) + v_prev(:,l)*cv_in(l)  !cv0
        props_prev(:,4) = props_prev(:,4) + v_prev(:,l)*mu_in(l)  !mu0
        props_prev(:,5) = props_prev(:,5) + v_prev(:,l)*kk_in(l)  !kk0
        props_prev(:,6) = props_prev(:,6) + v_prev(:,l)*bD_in(l)  !bD0
@@ -1636,7 +1636,7 @@ CONTAINS
     F(:,:,:) = 0.0_pr
   IF (IMEXswitch .LE. 0) THEN
     DO j = 1, dim
-       ! (rho*u_i*u_j)' = (rho*u_i)'* (rho*u_j)/rho + (rho*u_i)*(rho*u_j)'/rho - rho'*u_i*u_j
+       ! (rho*u_i*u_j)' = (rho*u_i)'* (rho*u_j)/rho + (rho*u_i)*(rho*u_j)'/rho + rho'*u_i*u_j
        F(:,n_mom(j),j) = F(:,n_mom(j),j) + u_prev(:,n_mom(j))/u_prev(:,n_den) ! (rho*u_j)/rho* { (rho*u_j)' }
        DO i = 1, dim
           F(:,n_mom(i),j) = F(:,n_mom(i),j) + u_prev(:,n_mom(j))/u_prev(:,n_den) ! { (rho*u_i)' } * (rho*u_j)/rho
@@ -1714,6 +1714,7 @@ CONTAINS
           END DO
        END IF
     END IF
+    print*,'int_diag',int_diag
   END SUBROUTINE internal_Drhs_diag
 
   SUBROUTINE compressible_rhs (comp_rhs, u_integrated, press_prev, meth)
@@ -2784,7 +2785,7 @@ CONTAINS
       END DO
     END IF !saveReyAvgInt
 !===============================================================================
-
+    YAll = 0.0_pr
     DO i = 1, dim
        VelTemp(:,i) = u(:,n_mom(i)) / u(:,n_den) ! u_i
     END DO
@@ -2792,7 +2793,7 @@ CONTAINS
     CALL fraction_avg1_Ngas_only( d2u(1,:,1), R_in, YAll)
     VelTemp(:,dim+1) = (u(:,n_eng)-0.5_pr*SUM(VelTemp(:,1:dim)**2,DIM=2)*u(:,n_den))/ (u(:,n_den)* d2u(1,:,2)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
     IF (IC_loop.EQ..FALSE.)  u(:,n_prs) = calc_pressure(d2u(1,:,1), VelTemp, YAll, u, nwlt, ne)  !new pressure value
-    print*,'minY=',MINVAL(YAll),'maxY',MAXVAL(YAll), nwlt
+    ! print*,'minY=',MINVAL(YAll),'maxY',MAXVAL(YAll), nwlt
 
     IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = VelTemp(:,dim+1)
 
@@ -2881,10 +2882,10 @@ CONTAINS
     first_CALL = .FALSE.
   END SUBROUTINE compressible_additional_vars
 
-  FUNCTION NEWTON(X_guess, Fun, dFun, props, ulocal, VelTemp, YAll, nlocal, ne_local, eps) RESULT(X_new)
+  FUNCTION NEWTON(X_guess, Fun, dFun, props, ulocal, VelTemp, YAll, nlocal, ne_local) RESULT(X_new)
     IMPLICIT NONE
     INTEGER   :: i,ne_local, nlocal,iter
-    REAL (pr) :: eps, Fun_val
+    REAL (pr) :: Fun_val
     REAL (pr),DIMENSION(nlocal), INTENT(IN)  :: X_guess
     REAL (pr),DIMENSION(nlocal)  :: Xo, X_new !,Fun,dFun
     REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing

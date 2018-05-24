@@ -60,7 +60,7 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 #
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
 eps_run  = 1.0000000e-3  	#  EPS used in run
-eps_adapt_steps = 5             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -131,14 +131,18 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
 time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
-RKtype = 1
-t_begin = 0.0000e+00   	#  tbeg
+RKtype = 1                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
+IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD
+                            # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
+                            # A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
+                            # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
+t_begin = 0.0   	#  tbeg
 t_end = 4.00000e+02	#  tend
 #dt = 1.666666e-04      #  dt
-dt = 1.00000e-03      #  dt
+dt =  1.00000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-03	#  dtwrite 1.0000000e-02
+dtwrite = 1.0000000e-04	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 2.0000000e-00 	#  cflmax
@@ -253,8 +257,8 @@ Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
-GRAV = T                  # GRAV: T to include body force terms, F to ingore the
-viscmodel = 0
+GRAV = T                  # GRAV: T to include body force terms, F to ingore them
+viscmodel = 0             # viscmodel: 0 - const, 1-sutherland
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 visccfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
@@ -375,7 +379,7 @@ buff_thick = 0.1
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
 
-    saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
+    saveReyAvgInt = F          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
       avg_timestart = 25.0     #   avg_timescale: moving average time window start
       restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
       fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation

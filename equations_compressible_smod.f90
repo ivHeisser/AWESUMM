@@ -20,26 +20,42 @@ CONTAINS
     pressure(:) = user_pressure(use_default,props, ulocal, nlocal, ne_local)
 
     IF(use_default) THEN
-      pressure(:) = NEWTON(pressure_prev,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, AllY, nlocal, ne_local, tol_EOS)
+      pressure(:) = NEWTON(pressure_prev,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, AllY, nlocal, ne_local)
       ! calc_pressure(:) = IterativeMethod(calc_pressure,FPressure_Linear_Liquid_For_Iterative, props, ulocal, VelT, AllY, nlocal, ne_local, tol_EOS)
     END IF
     ! print *, 'res_pressure',calc_pressure
     ! print *, 'end res_pressure'
   END FUNCTION
 
-  MODULE FUNCTION calc_pressure_drhs (props, props_prev, VelT, VelT_prev, AllY, AllY_prev, ulocal, ulocal_prev, nlocal, ne_local) RESULT(pressure_p)
-    INTEGER, INTENT(IN) :: nlocal,ne_local
-    REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
-    REAL (pr), DIMENSION(nlocal) :: pressure_p
+  MODULE FUNCTION calc_pressure_drhs (props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local) RESULT(pressure_p)
+    INTEGER, INTENT(IN) :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
+    REAL (pr), DIMENSION (nlocal) :: pressure_p
     REAL (pr), DIMENSION (nlocal) :: props,props_prev
     REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
-    REAL (pr), DIMENSION (nlocal,Nspec) :: AllY, AllY_prev
+    REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, YAll_prev
+    REAL (pr), DIMENSION (nlocal,Nliq ) :: rho_liq
+    REAL (pr), DIMENSION (nlocal)       ::  Numerator, Denominator
+    INTEGER                             :: l
     LOGICAL:: use_default
     use_default=.TRUE.
     pressure_p(:) = user_pressure_drhs(use_default,props, props_prev,ulocal,ulocal_prev,nlocal,ne_local )
-
+    ! print*,"props",props, "props_prev",props_prev,"VelT", VelT,"VelT_prev", VelT_prev,"YAll", YAll, "YAll_prev",YAll_prev, "ulocalden",ulocal(:,n_den), "ulocal_prev",ulocal_prev(:,n_den),'nlocal', nlocal,'ne_local', ne_local
     IF(use_default) THEN
-      pressure_p(:) = 0.0_pr
+      DO l=Ngas+1, Nspec
+        rho_liq(:,l-Ngas) = rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(pressure_prev(:)-1.0_pr) &
+                      -F_alpha*rho_in(l)*alpha_v_in(l)*(VelT_prev(:,dim+1)-1)
+      END DO
+      Numerator = SUM(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)),DIM=2) &
+        - F_alpha*MATMUL(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),alpha_v_in(Ngas+1:Nspec)*rho_in(Ngas+1:Nspec))*VelT(:,dim+1) &
+        + F_heat*(VelT(:,dim+1)*props_prev(:)+VelT_prev(:,dim+1)*props(:))/pressure_prev(:) &
+        - dens_ratio_l*ulocal(:,n_den)/ulocal_prev(:,n_den)**2
+      Denominator = F_heat*VelT_prev(:,dim+1)*props_prev/pressure_prev**2 &
+        - F_hydra*MATMUL(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),1.0_pr/C_sound_in(Ngas+1:Nspec)**2)
+      pressure_p = Numerator/Denominator
+      pressure_p =0.0_pr
+      ! print*, 'Numerator',Numerator,'Denominator',Denominator
+      print*,'pressure_p',pressure_p
     END IF
   END FUNCTION
 
