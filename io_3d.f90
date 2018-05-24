@@ -1481,7 +1481,7 @@ CONTAINS
     CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string       ! I/O version in .res file
 
-    INTEGER*8 :: ii                                          !AR 2/22/2011! added by AR
+    INTEGER*8 :: i_INTEGER8                                          !AR 2/22/2011! added by AR
     INTEGER*4, ALLOCATABLE :: ixyz_INTEGER4(:)             !AR 2/27/2011! added by AR
     INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)             !AR 2/27/2011! added by AR
 
@@ -2054,11 +2054,11 @@ CONTAINS
                       CALL parallel_finalize; STOP                                                         !added by SR on 04/06/2011 
                    END IF
 
-                   ii = indx_DB_ptr%p(1+len_old)%ixyz
+                   i_INTEGER8 = indx_DB_ptr%p(1+len_old)%ixyz
 
 !AR 2/24/2011!  The following 6 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
-    WRITE (*,'(A, A, A, I, A, I2, A, I2, A, I6, A, I6)')  'RES_READ    it_2=', it_2, '  ii=', ii, '   KIND(ii)=',KIND(ii), '   KIND(indx_DB_ptr%p()%ixyz)=', KIND(indx_DB_ptr%p(len_old+len_tmp)%ixyz), '     num_4=', num_4, '   len_tmp=', len_tmp
+    WRITE (*,'(A, A, A, I, A, I2, A, I2, A, I6, A, I6)')  'RES_READ    it_2=', it_2, '  i_INTEGER8=', i_INTEGER8, '   KIND(i_INTEGER8)=',KIND(i_INTEGER8), '   KIND(indx_DB_ptr%p()%ixyz)=', KIND(indx_DB_ptr%p(len_old+len_tmp)%ixyz), '     num_4=', num_4, '   len_tmp=', len_tmp
 #endif
 
                 END IF
@@ -2368,7 +2368,7 @@ CONTAINS
     CHARACTER (LEN=2)                     :: it_2, rt_2                             ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string                         ! I/O version in .res file
 
-    INTEGER*8 :: ii                                       
+    INTEGER*8 :: i_INTEGER8                                     
     INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)            
 
     INTEGER   :: n_wlt_fmly_tmp, j_mn_read, j_mx_read,    &
@@ -2928,7 +2928,7 @@ CONTAINS
     CHARACTER (LEN=2)                     :: it_2, rt_2                             ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string                         ! I/O version in .res file
 
-    INTEGER*8 :: ii                                       
+    INTEGER*8 :: i_INTEGER8                                      
     INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)            
 
     INTEGER   :: n_wlt_fmly_tmp, j_mn_read, j_mx_read,    &
@@ -3112,10 +3112,10 @@ CONTAINS
 #else
                    CALL RES_READ( 'i8', indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz, num_4 )                              
 #endif
-                   ii = indx_DB_ptr%p(1+len_old)%ixyz
+                   i_INTEGER8 = indx_DB_ptr%p(1+len_old)%ixyz
 
 #ifdef INTEGER8_DEBUG_AR
-    WRITE (*,'(A, A, A, I, A, I2, A, I2, A, I6, A, I6)')  'RES_READ    it_2=', it_2, '  ii=', ii, '   KIND(ii)=',KIND(ii), '   KIND(indx_DB_ptr%p()%ixyz)=', KIND(indx_DB_ptr%p(len_old+len_tmp)%ixyz), '     num_4=', num_4, '   len_tmp=', len_tmp
+    WRITE (*,'(A, A, A, I, A, I2, A, I2, A, I6, A, I6)')  'RES_READ    it_2=', it_2, '  i_INTEGER8=', i_INTEGER8, '   KIND(i_INTEGER8)=',KIND(i_INTEGER8), '   KIND(indx_DB_ptr%p()%ixyz)=', KIND(indx_DB_ptr%p(len_old+len_tmp)%ixyz), '     num_4=', num_4, '   len_tmp=', len_tmp
 #endif
                 END IF
                 

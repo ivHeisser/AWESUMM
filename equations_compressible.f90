@@ -1660,7 +1660,7 @@ CONTAINS
           CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
           u(:,n_qcrit) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
           CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), Smod, .TRUE. )
-          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) + Smod * Smod )
+          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) - Smod * Smod )
        END IF
        ! Calculate the Divergence of U 
        IF( adaptDivU .GT. 0  .OR. saveDivU) THEN

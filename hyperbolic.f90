@@ -670,7 +670,8 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal) :: u_tmp
     INTEGER :: i,ii,j,k
 
-    INTEGER, DIMENSION (0:dim) :: i_p, i_p_nxyz
+    INTEGER, DIMENSION (0:dim) :: i_p
+    INTEGER*8, DIMENSION (0:dim) :: i_p_nxyz
     INTEGER, DIMENSION (1:dim) :: ixyz,lxyz, ixyz_l, ixyz_h
     INTEGER :: j_df, wlt_type, face_type, step, jj
 !!$    INTEGER, DIMENSION(:), ALLOCATABLE :: i_nbhd
@@ -749,8 +750,7 @@ CONTAINS
                 DO j_df = j, j_in
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                      ixyz(1:dim) = INT(MOD(ii-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
+                      ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
                       ! check if point on the boundary
                       ixyz_l=0; ixyz_h=0
                       ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-step)
@@ -811,12 +811,6 @@ CONTAINS
        i_p_face(i) = i_p_face(i-1)*3
     END DO
 
-    CALL get_all_local_h (h_arr)
-    DO i=1,dim
-       hhx(i)=MINVAL(h_arr(i,:))
-       CALL parallel_global_sum( REALMINVAL=hhx(i) )
-    END DO
-
     IF (hyper_mode == 1) THEN
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
        CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
@@ -838,7 +832,12 @@ CONTAINS
              END DO
           END IF
        END DO
-    ELSE ! Non-conservative formulation
+    ELSE ! Non-conservative formulation: visc -> visc * h(i)
+       CALL get_all_local_h (h_arr)
+       DO idim=1,dim
+          hhx(idim)=MINVAL(h_arr(idim,:))
+          CALL parallel_global_sum( REALMINVAL=hhx(idim) )
+       END DO
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
        CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), &
             d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
@@ -851,7 +850,7 @@ CONTAINS
                    shift=(ieq-1)*ng
                    DO idim=1,dim
                       rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
-                                                0.5_pr*visc(iloc(1:nloc))*d2u(ieq,iloc(1:nloc),idim)
+                                                0.5_pr*hhx(idim)*visc(iloc(1:nloc))*d2u(ieq,iloc(1:nloc),idim)
                    END DO
                 END IF
              END DO
@@ -866,10 +865,13 @@ CONTAINS
     REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
     REAL (pr), DIMENSION (ng,dim) :: du_back, du_for, d2u
     INTEGER :: shift
+    REAL (pr), DIMENSION(dim,ng) :: h_arr
+    REAL (pr), DIMENSION(dim) :: hhx
+    
 
     IF (hyper_mode == 1) THEN
-       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10) 
-       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10) 
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10, FORCE_RECTILINEAR=.TRUE. ) 
+       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10, FORCE_RECTILINEAR=.TRUE. ) 
 
        DO ieq=1,n_integrated
           IF(n_var_hyper_active(ieq)) THEN
@@ -882,14 +884,20 @@ CONTAINS
           END IF
        END DO
     ELSE ! Non-conservative formulation
-       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01) 
+       CALL get_all_local_h (h_arr)
+       DO idim=1,dim
+          hhx(idim)=MINVAL(h_arr(idim,:))
+          CALL parallel_global_sum( REALMINVAL=hhx(idim) )
+       END DO
+      
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01, FORCE_RECTILINEAR=.TRUE. ) 
 
        DO ieq=1,n_integrated
           IF(n_var_hyper_active(ieq)) THEN
              DO idim=1,dim
                 shift=(ieq-1)*ng
                 rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-                     + 0.5_pr*visc(1:ng)*d2u(1:ng,idim)
+                     + 0.5_pr*hhx(idim)*visc(1:ng)*d2u(1:ng,idim)
              END DO
           END IF
        END DO
