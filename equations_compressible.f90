@@ -318,6 +318,7 @@ CONTAINS
        ELSE
          Nliq=Nliq+1
        END IF
+       CLOSE(1)
      END DO
 
 
