@@ -4,7 +4,10 @@ MODULE curvilinear
   USE user_case_db
   PUBLIC
   REAL (pr), DIMENSION (:,:,:), ALLOCATABLE ::  curvilinear_jacobian
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE   ::  x_coord
   INTEGER, DIMENSION ( max_dim )            ::  transform_dir
+  INTEGER, PARAMETER :: MESH_STRETCHING_PHYS = 0, & ! caclulates d x_i/d xi_j
+                        MESH_STRETCHING_COMP = 1    ! caclulates d xi_j/d x_i (Jacobian)
 
   PUBLIC :: calc_jacobian_determinant
 

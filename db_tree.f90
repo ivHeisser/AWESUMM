@@ -80,9 +80,7 @@ MODULE db_tree
   INTEGER, PARAMETER, PRIVATE :: NvecI_DB   = 2    ! # of integer positions per node in tree-structure
   INTEGER, PRIVATE ::            NvecR_DB          !NvecR_DB - # of real(pr) variables per node in tree-structure
   INTEGER*8, PRIVATE :: i_INTEGER8 ! integer used for INTEGER*8 indexing (global index)    
-  !????????????????????????????
   INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC:: indx
-  !????????????????????????????
 !!$  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
   LOGICAL :: first_call_of_DBIB = .TRUE.
 
@@ -1217,8 +1215,6 @@ CONTAINS
     
     scl_leps(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps                ! Spatial Adaptive Epsilon
 
-
-
     proc_l_ = 0
     proc_h_ = par_size-1
     IF (PRESENT(proc_l)) proc_l_ = proc_l
@@ -1229,14 +1225,8 @@ CONTAINS
     inum2 = 0
     !j_lev = MAX(1,j_mn-1) !OLEG: change
     IF (do_in_adapt_grid) j_lev=1
-    
-
-
-
-
 
     IF ( Adp_Eps_Spatial ) THEN  
-
 
        IF   ( .NOT. ANY(var_adapt_eps) ) THEN     ! ANY should be changed, I think we need a loop over each element of var_adapt_eps(..)
           IF (par_rank.EQ.0) PRINT *,' At the moment, Spatial Variable Thresholding can only be applied to all variables '
@@ -1374,11 +1364,7 @@ CONTAINS
 
     END IF     !  IF ( do_in_adapt_grid ) THEN    
 
-
-
     ELSE       !  IF ( Adp_Eps_Spatial ) THEN
-
-
 
     IF (do_in_adapt_grid ) THEN
 
@@ -1450,9 +1436,7 @@ CONTAINS
        END DO
     END DO
 
-
     ELSE       !  IF ( do_in_adapt_grid ) THEN    
-
 
     DO proc = proc_l_, proc_h_
        DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
@@ -1494,20 +1478,11 @@ CONTAINS
 
     END IF     !  IF ( Adp_Eps_Spatial ) THEN
 
-
-
-
-
-
-
-
-    
     IF (.NOT.do_in_adapt_grid) RETURN
     
 #ifdef MULTIPROC
     CALL parallel_global_sum (INTEGERMAXVAL=j_lev)
 #endif
-
 
     j_lev = MAX( j_mn, MIN (j_lev+1, j_mx, j_mx_adj) )
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN

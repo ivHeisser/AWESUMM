@@ -14,7 +14,8 @@ MODULE curvilinear_mesh
        curv_mesh_finalize_setup, &
        curv_mesh_read_input, &
        curv_mesh_scales, &
-       transform_vector_to_comp, & 
+       transform_vector_to_comp, &
+       calc_mesh_stretching, &
        form_curvilinear_jacobian,  &
        form_linear_jacobian,  &
        computational_dA,  &
@@ -229,6 +230,49 @@ CONTAINS
 
   END FUNCTION transform_vector_to_comp
 
+  ! Calculate velocity in curvilinear space and mesh sthretching
+  ! estimate_type : 0 - in physical space, 1 - in computational space
+  SUBROUTINE calc_mesh_stretching( vector_comp, stretch, vector, estimate_type )
+    USE precision
+    USE wlt_vars!, ONLY: dim 
+    USE wlt_trns_mod 
+    USE parallel 
+    USE curvilinear
+    USE error_handling 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT (IN)    :: vector
+    REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT (INOUT) :: vector_comp, stretch
+    INTEGER, INTENT(IN) :: estimate_type
+    INTEGER :: i, imap
+    REAL (pr), DIMENSION(1:dim,1:nwlt,1:dim) :: du, du_dummy
+
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+       IF(estimate_type .EQ. 1) THEN
+          DO imap = 1, dim
+             DO i =1, nwlt
+                vector_comp(i,imap) = SUM(curvilinear_jacobian(imap,1:dim,i) * vector(i,1:dim) )
+             END DO
+             stretch(:,imap) = SQRT( SUM(curvilinear_jacobian(imap,1:dim,:)**2, DIM=1 ) )
+          END DO
+       ELSE
+          CALL c_diff_fast (x_coord(1:nwlt, 1:dim), du(1:dim,1:nwlt,1:dim), du_dummy, j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          DO imap = 1, dim
+             DO i =1, nwlt
+                vector_comp(i,imap) = SUM(du(1:dim,i,imap) * vector(i,1:dim) )
+             END DO
+             stretch(:,imap) = 1.0_pr / SQRT( SUM(du(1:dim,:,imap)**2, DIM=1 ) )
+          END DO
+          vector_comp(:,:) = vector_comp(:,:) * stretch(:,:)**2
+       END IF
+    ELSE
+       vector_comp(1:nwlt,1:dim) = vector(1:nwlt,1:dim)
+       stretch(1:nwlt,1:dim) = 1.0_pr
+    END IF
+
+  END SUBROUTINE calc_mesh_stretching
+
+
+  
   ! Calculates the inverse transform jacobian tensor [ d xi_i/d x_j ] for the user_case specified coordinate mapping 
   ! OUTPUT: curvilinear_jacobian(i,j,1:nwlt) for d xi_i/d x_j
   FUNCTION form_curvilinear_jacobian( x_comp, nlocal, t_local, periodized, mapping_function)
