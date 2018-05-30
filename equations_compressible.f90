@@ -473,9 +473,9 @@ CONTAINS
 
     ! Variables control
 
-    CALL input_integer ('adaptden',adaptden,'stop',         'adapt on density: 0 - off, 1 - const scale, 2 - dynamic scale')
+    CALL input_integer ('adaptden',adaptden,'stop',         '   adapt on density: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('denScale',denScale,'stop',         '   denScale: scale/coefficient for density')
-    CALL input_integer ('adaptmom',adaptmom,'stop',         'adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale')
+    CALL input_integer ('adaptmom',adaptmom,'stop',         '   adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('momScale',momScale,'stop',         '   momScale: scale/coefficient for momentum')
     vel_vect_scale = Scale_Meth
     CALL input_integer ('vel_vect_scale',vel_vect_scale,'default',         '   vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)')
@@ -1099,7 +1099,7 @@ CONTAINS
 
     ! p(:) = pressure_prev
 
-    pressure_prev = press_prev
+    ! pressure_prev = press_prev   !???????????????????????????
     p(:) =  calc_pressure(props(:,1), v(:,1:dim+1), YAll, u_integrated, ng, ne)
     ! DO i=1,ng
     !   print*, i,'p',p(i),'',press_prev(i)
@@ -1302,6 +1302,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng) :: p, p_prev
     REAL (pr), DIMENSION (ng,3) :: props, props_prev
     REAL (pr), DIMENSION (ng,Nspec):: YAll,YAll_prev
+    ! CALL PRINT_MINMAX_ARRAY_2D(u_prev, "u_prev:")
+    ! CALL PRINT_MINMAX_ARRAY_2D(u_p, "u_p:")
 
     int_Drhs = 0.0_pr
     vshift = dim+Nspec
@@ -1315,6 +1317,11 @@ CONTAINS
        v_prev(:,vshift+dim+1+l) = u_p(:,n_spc(l))/u_prev(:,n_den) - u_prev(:,n_spc(l))*u_p(:,n_den)/u_prev(:,n_den)**2
        ! YAll_prev(:,l) = v_prev(:,dim+1+l)
        YAll     (:,l) = v_prev(:,vshift+dim+1+l)
+       ! print*,'Yall l=',l,YAll     (:,l)
+       ! print*,'n_den l=',l,u_prev(:,n_den)
+       ! print*,'T1 l=',l,u_p(:,n_spc(l))/u_prev(:,n_den)
+       ! print*,'spc l=',l,u_p(:,n_spc(l))
+       ! print*,'T2 l=',l,u_prev(:,n_spc(l))*u_p(:,n_den)/u_prev(:,n_den)**2
     END DO
 
     IF (Nspec>1) THEN
@@ -1331,8 +1338,9 @@ CONTAINS
 
     CALL fraction_avg1(props(:,2), cv_in, YAll)
     CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
-
-
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll, "YAll:",Nspec)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2), "props1-2:",2)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props_prev(:,1:2), "props_prev1-2:",2)
     ! CALL fraction_avg1_Ngas_only( props_prev(:,1), R_in, YAll_prev )
     ! CALL fraction_avg1( props_prev(:,2), cv_in, YAll_prev )
     ! CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
@@ -1343,7 +1351,12 @@ CONTAINS
                 -(u_prev(:,n_eng)-0.5_pr*SUM(v_prev(:,1:dim)**2,DIM=2)*u_prev(:,n_den))*(u_p(:,n_den)* props_prev(:,2)+u_prev(:,n_den)* props(:,2))/ (u_prev(:,n_den)* props_prev(:,2))**2
     p_prev(:)  = calc_pressure     (props_prev(:,1), v_prev(:,1:dim+1), YAll_prev, u_prev,ng,ne)
     p(:)       = calc_pressure_drhs(props     (:,1), props_prev(:,1), v_prev(:,vshift+1:vshift+dim+1), v_prev(:,1:dim+1), YAll, YAll_prev, u_p, u_prev, ng, ne)
-
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(v_prev, "v_prev+dist",(dim+Nspec)*2)
+    CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
+    CALL PRINT_MINMAX_ARRAY(p, "p")
+    ! print*, 'dT',v_prev(:,vshift+dim+1)
+    ! print *, 'All v_prev',v_prev
+    CALL PRINT_MINMAX_ARRAY(v_prev(:,vshift+dim+1), "T;")
 !    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN
 !       du(1,:,1) = p(:)
 !       du(1,:,2) = p_prev(:)
@@ -1371,6 +1384,7 @@ CONTAINS
        END DO
        F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + Eu * p(:) ! (rho*u_i^2)'+p'
        F(:,n_eng+jshift) = F(:,n_eng+jshift) + (u_p(:,n_eng) + Eu * p(:))*v_prev(:,j) + (u_prev(:,n_eng) + Eu * p_prev(:))*v_prev(:,vshift+j)  ! ((e+p)*u_j)'
+       PRINT*, 'eng_EU=',j,MAXVAL(F(:,n_eng+jshift)),MINVAL(F(:,n_eng+jshift))
        DO l=1,Nspecm
           F(:,n_spc(l)+jshift) = F(:,n_spc(l)+jshift) + v_prev(:,vshift+dim+1+l)*u_prev(:,n_mom(j))+v_prev(:,dim+1+l)*u_p(:,n_mom(j))
        END DO
@@ -1380,16 +1394,21 @@ CONTAINS
        F(:,n_eng)    = F(:,n_eng)    - Eu * ( p_prev(:)*v_prev(:,vshift+1) - p(:)*v_prev(:,1) )
     END IF
   END IF
+
     !
     !-- Form right hand side of Navier-Stokes Equations
     !
     IF(NS .AND. IMEXswitch .GE. 0) THEN
        tempintd = 2*vshift
        CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
+       PRINT*,'MAXVAL(du)',MAXVAL(du),'MINVAL(du)',MINVAL(du),'ne=',ne
+       CALL PRINT_MINMAX_ARRAY(du(vshift+dim+1,:,1), "dT'/dx")
+       CALL PRINT_MINMAX_ARRAY(du(vshift+dim+1,:,2), "dT'/dy")
 
        CALL fraction_avg3( props_prev, mu_in, kk_in, bD_in, YAll_prev )
        CALL fraction_avg3( props,      mu_in, kk_in, bD_in, YAll)
-
+       CALL PRINT_MINMAX_ARRAY_2D_ANY(props_prev, "full mu kk D:",3)
+       CALL PRINT_MINMAX_ARRAY_2D_ANY(props, "dist mu kk D:",3)
        ! props_prev(:,1) = p_prev(:)*mu_in(Nspec)  !mu0_Nspec
        ! props_prev(:,2) = p_prev(:)*kk_in(Nspec)  !kk0_Nspec
        ! props_prev(:,3) = p_prev(:)*bD_in(Nspec)  !bD0_Nspec
@@ -1431,6 +1450,7 @@ CONTAINS
        ELSE
           d2u(:,:,:) = 1.0_pr
        END IF
+       CALL PRINT_MINMAX_ARRAY_2D_ANY(F, "F1",ne*dim)
        DO j = 1, dim
           jshift=ne*(j-1)
           DO i = 1, dim
@@ -1441,7 +1461,11 @@ CONTAINS
              F(:,n_eng+jshift) =  F(:,n_eng+jshift) - props_prev(:,1)*( du(vshift+i,:,j)+du(vshift+j,:,i) )*v_prev(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
           END DO
           F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:)*v_prev(:,j) * d2u(j,:,j) -  props_prev(:,2)*du(vshift+dim+1,:,j) * d2u(2,:,j)
-                                                                                             !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+                                                                                 !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          CALL PRINT_MINMAX_ARRAY(props_prev(:,1), "props_prev(:,1)")                                                                        !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          CALL PRINT_MINMAX_ARRAY(p(:), "div v")                                                                        !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          CALL PRINT_MINMAX_ARRAY(du(vshift+dim+1,:,j), "dT'/dx")
+          CALL PRINT_MINMAX_ARRAY(F(:,n_eng+jshift), "eng_kk")                                                                   !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           IF (Nspec>1) THEN
              DO l=1,Nspecm
                 F(:,n_eng+jshift) =  F(:,n_eng+jshift) - u_prev(:,n_den)*cp_in(l)*v_prev(:,dim+1)*props_prev(:,3)*du(vshift+dim+1+l,:,j) * d2u(2,:,j)
@@ -1452,7 +1476,7 @@ CONTAINS
              END DO
           END IF
        END DO
-
+       CALL PRINT_MINMAX_ARRAY_2D_ANY(F, "F2",ne*dim)
        p_prev(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
           p_prev(:) = p_prev(:) + du(i,:,i) !du0_i/dx_i
@@ -1467,7 +1491,7 @@ CONTAINS
              F(:,n_eng+jshift) =  F(:,n_eng+jshift) - ( du(i,:,j)+du(j,:,i) )*(v_prev(:,i)*props(:,1)+v_prev(:,vshift+i)*props_prev(:,1)) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
           END DO
           F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*p_prev(:)*(v_prev(:,j)*props(:,1)+v_prev(:,vshift+j)*props_prev(:,1)) * d2u(j,:,j) -  props(:,2)*du(dim+1,:,j) * d2u(2,:,j)
-                                                                                             !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          PRINT*, 'eng_mu=',j,MAXVAL(F(:,n_eng+jshift))                                                                                      !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           IF (Nspec>1) THEN
              DO l=1,Nspecm
                 F(:,n_eng+jshift) =  F(:,n_eng+jshift) - cp_in(l)*du(dim+1+l,:,j) * &
@@ -1479,41 +1503,53 @@ CONTAINS
                 F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - (u_p(:,n_den)*props_prev(:,3)+u_prev(:,n_den)*props(:,3))*du(dim+1+l,:,j) * d2u(2,:,j)
              END DO
           END IF
+          PRINT*, 'eng_spc=',j,MAXVAL(F(:,n_eng+jshift))
        END DO
     END IF
-    IF (GRAV .AND. IMEXswitch .LE. 0) THEN
-      shift = (n_eng-1)*ng
-      DO j=1,dim
-         IF (Nspec>1) THEN
-            DO l=1,Nspecm
-               int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-(v_prev(:,dim+1+l)*u_p(:,n_mom(j))+v_prev(:,vshift+dim+1+l)*u_prev(:,n_mom(j)))*gr_in(l+Nspec*(j-1))
-            END DO
-            int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (YAll_prev(:,Nspec)*u_p(:,n_mom(j))+YAll(:,Nspec)*u_prev(:,n_mom(j)) )*gr_in(Nspec*j)
-         ELSE
-            int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - u_p(:,n_mom(j)) * gr_in(Nspec*j)
-         END IF
-      END DO
-    END IF
+    ! IF (GRAV .AND. IMEXswitch .LE. 0) THEN
+    !   shift = (n_eng-1)*ng
+    !   DO j=1,dim
+    !      IF (Nspec>1) THEN
+    !         DO l=1,Nspecm
+    !            int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-(v_prev(:,dim+1+l)*u_p(:,n_mom(j))+v_prev(:,vshift+dim+1+l)*u_prev(:,n_mom(j)))*gr_in(l+Nspec*(j-1))
+    !         END DO
+    !         int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (YAll_prev(:,Nspec)*u_p(:,n_mom(j))+YAll(:,Nspec)*u_prev(:,n_mom(j)) )*gr_in(Nspec*j)
+    !      ELSE
+    !         int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - u_p(:,n_mom(j)) * gr_in(Nspec*j)
+    !      END IF
+    !   END DO
+    ! END IF
     tempintd=ne*dim
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(F, "F",ne*dim)
+    ! PRINT*,F
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+    ! PRINT*,du(1:tempintd,:,:)
+
     DO j = 1, dim
        jshift=ne*(j-1)
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
           int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
        END DO
-       IF (GRAV .AND. IMEXswitch .LE. 0) THEN
-          shift = (n_mom(j)-1)*ng
-          IF (Nspec>1) THEN
-             DO l=1,Nspecm
-                int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_p(:,n_spc(l))
-             END DO
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(Nspec*j)*(u_p(:,n_den)-SUM(u_p(:,n_spc(1):n_spc(Nspecm)),DIM=2))
-          ELSE
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(Nspec*j) * u_p(:,n_den)
-          END IF
-       END IF
+
+       ! IF (GRAV .AND. IMEXswitch .LE. 0) THEN
+       !    shift = (n_mom(j)-1)*ng
+       !    IF (Nspec>1) THEN
+       !       DO l=1,Nspecm
+       !          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_p(:,n_spc(l))
+       !       END DO
+       !       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(Nspec*j)*(u_p(:,n_den)-SUM(u_p(:,n_spc(1):n_spc(Nspecm)),DIM=2))
+       !    ELSE
+       !       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(Nspec*j) * u_p(:,n_den)
+       !    END IF
+       ! END IF
     END DO
+    ! DO i = 1, ne
+    !   shift=(i-1)*ng
+    !   PRINT*,'int_Drhs idim=',i,int_Drhs(shift+1:shift+ng)
+    ! END DO
+    PRINT*,'nwlt=',nwlt
+    CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "-int_Drhs..",ne*ng)
     IF (NS .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
        tempintd = 2*vshift
        CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
@@ -1579,8 +1615,8 @@ CONTAINS
           END DO
        END IF
     END IF
-    print *,'drhs___________________________',int_Drhs
-
+    ! print *,'drhs___________________________',int_Drhs
+    CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "int_Drhs:",ne*ng)
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth)
@@ -1715,7 +1751,8 @@ CONTAINS
           END DO
        END IF
     END IF
-    print*,'int_diag',int_diag
+    ! print*,'int_diag',int_diag
+    ! CALL PRINT_MINMAX_ARRAY_2D(int_diag)
   END SUBROUTINE internal_Drhs_diag
 
   SUBROUTINE compressible_rhs (comp_rhs, u_integrated, press_prev, meth)
@@ -2449,11 +2486,10 @@ CONTAINS
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION (Nspec), INTENT (IN) :: qty_in1
+    REAL (pr), DIMENSION (nwlt,ne   ), INTENT (IN) :: ulocal
     REAL (pr), DIMENSION (nwlt),INTENT(INOUT) :: avg
     REAL (pr), DIMENSION (nwlt,Nspec), INTENT (INOUT) :: YAll
-    REAL (pr), DIMENSION (nwlt,ne   ), INTENT (IN) :: ulocal
     INTEGER :: l
-
     DO l = 1,Nspecm
        YAll(:,l) = ulocal(:,n_spc(l))/ulocal(:,n_den) !Y_l = rho_i f_i/rho_whole
     END DO
@@ -2472,9 +2508,9 @@ CONTAINS
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION (Nspec), INTENT (IN) :: qty_in1
+    REAL (pr), DIMENSION (nlocal*ne_local   ), INTENT (IN) :: ulocal
     REAL (pr), DIMENSION (nlocal),INTENT(INOUT) :: avg
     REAL (pr), DIMENSION (nlocal,Nspec), INTENT (INOUT) :: YAll
-    REAL (pr), DIMENSION (nlocal*ne_local   ), INTENT (IN) :: ulocal
     INTEGER :: l, nlocal, ne_local
     INTEGER :: spc_shift(Nspecm), denshift
     spc_shift = nlocal*(n_spc(1:Nspecm)-1)
@@ -3117,4 +3153,86 @@ CONTAINS
       Density_liquid = 0.0_pr
     END IF
   END FUNCTION Density_liquid
+
+
+  SUBROUTINE PRINT_MINMAX_ARRAY(A,S)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt):: A
+    REAL (pr):: MinA, MaxA
+    CHARACTER(LEN=*), INTENT(IN):: S
+    INTEGER:: i
+    MinA = MINVAL(A)
+    MaxA = MAXVAL(A)
+    PRINT*, S
+    PRINT*, MinA, MaxA
+    DO i = 1,nwlt
+      IF (ISNAN(A(i)).OR.A(i).EQ.A(i)+1) THEN
+        PRINT*,'NAN i=',i, A(i)
+        STOP
+      END IF
+    END DO
+  END SUBROUTINE PRINT_MINMAX_ARRAY
+
+  SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY(A,S,nrows)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nrows):: A
+    REAL (pr):: MinA, MaxA
+    CHARACTER(LEN=*), INTENT(IN):: S
+    INTEGER:: nrows, i, j, shift
+
+    PRINT*, S
+    DO i = 1, INT(nrows/nwlt)
+      shift = (i-1)*nwlt
+      MinA = MINVAL(A(shift+1:shift+nwlt))
+      MaxA = MAXVAL(A(shift+1:shift+nwlt))
+      PRINT*, i, MinA, MaxA
+      DO j = 1,nwlt
+        IF (ISNAN(A(j*i)).OR.A(i*j).EQ.A(i*j)+1) THEN
+          PRINT*,'NAN column=',i,' row', j ,A(j*i)
+          STOP
+        END IF
+      END DO
+    END DO
+  END SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY
+
+  SUBROUTINE PRINT_MINMAX_ARRAY_2D(A,S)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,ne):: A
+    REAL (pr):: MinA, MaxA
+    CHARACTER(LEN=*), INTENT(IN):: S
+    INTEGER ::i,j
+
+    DO i =1,ne
+      MinA = MINVAL(A(:,i))
+      MaxA = MAXVAL(A(:,i))
+      PRINT*, S
+      PRINT*, i, MinA, MaxA
+      DO j = 1,nwlt
+        IF (ISNAN(A(j,i)).OR.A(j,i).EQ.A(j,i)+1) THEN
+          PRINT*,'NAN j=',j, A(j,i)
+          STOP
+        END IF
+      END DO
+    END DO
+  END SUBROUTINE PRINT_MINMAX_ARRAY_2D
+
+  SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY(A,S,ncolumn)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,ncolumn):: A
+    REAL (pr):: MinA, MaxA
+    CHARACTER(LEN=*), INTENT(IN):: S
+    INTEGER ::i, j, ncolumn
+    PRINT*, S
+    DO i =1,ncolumn
+      MinA = MINVAL(A(:,i))
+      MaxA = MAXVAL(A(:,i))
+      PRINT*, i, MinA, MaxA
+      DO j = 1,nwlt
+        IF (ISNAN(A(j,i)).OR.A(j,i).EQ.A(j,i)+1) THEN
+          PRINT*,'NAN j=',j, A(j,i)
+          STOP
+        END IF
+      END DO
+    END DO
+  END SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY
 END MODULE equations_compressible
