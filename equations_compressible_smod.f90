@@ -20,6 +20,7 @@ CONTAINS
     pressure(:) = user_pressure(use_default,props, ulocal, nlocal, ne_local)
 
     IF(use_default) THEN
+      CALL PRINT_MINMAX_ARRAY(pressure_prev, "pressure_prev")
       pressure(:) = NEWTON(pressure_prev,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, AllY, nlocal, ne_local)
       ! calc_pressure(:) = IterativeMethod(calc_pressure,FPressure_Linear_Liquid_For_Iterative, props, ulocal, VelT, AllY, nlocal, ne_local, tol_EOS)
     END IF

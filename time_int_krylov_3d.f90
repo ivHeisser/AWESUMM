@@ -10,7 +10,7 @@ MODULE kry_mod
   IMPLICIT NONE
 CONTAINS
 
-!--************************************************************************ 
+!--************************************************************************
 !--Begin Krylov time step subroutines
 !--************************************************************************
 SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
@@ -18,11 +18,11 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   USE parallel
   USE variable_mapping
   IMPLICIT NONE
-  
+
   INTEGER, INTENT (IN) :: nwlt_in
   REAL (pr) :: ddt, t_local
   REAL (pr), DIMENSION (nwlt_in*n_integrated), INTENT(INOUT) :: u  !1D flat version of integrated variables without BC
-  REAL (pr), DIMENSION (nwlt_in), INTENT (INOUT) :: p   
+  REAL (pr), DIMENSION (nwlt_in), INTENT (INOUT) :: p
 
   INTEGER                                      :: j, j_p, m, nttl
   REAL (pr)                                    :: err, mod_cj, mod_rhs_U, mod_Ub
@@ -31,9 +31,9 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   REAL (pr), DIMENSION (nwlt_in*n_integrated, n_grid)          :: R_taup, u_err, u_tau
   REAL (pr), DIMENSION (nwlt_in*n_integrated, kry_l)           :: v
   REAL (pr), DIMENSION (nwlt_in*n_integrated, j_it)            :: c_j
-  REAL (pr), DIMENSION (kry_l, kry_l)          :: hess 
+  REAL (pr), DIMENSION (kry_l, kry_l)          :: hess
   REAL (pr), DIMENSION (nwlt_in*n_integrated, kry_m, j_it)     :: v_m
-  REAL (pr), DIMENSION (kry_m, kry_m, j_it)    :: h_m 
+  REAL (pr), DIMENSION (kry_m, kry_m, j_it)    :: h_m
   INTEGER, PARAMETER :: meth = 1
   LOGICAL                                      :: ireturn
   LOGICAL, PARAMETER                           :: l2=.TRUE.
@@ -42,7 +42,7 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
 
   told = t_local
   nttl = nwlt_in*n_integrated
-  
+
   IF (ALLOCATED(u_prev_timestep)) DEALLOCATE(u_prev_timestep)
   ALLOCATE (u_prev_timestep(1:nttl),STAT=alloc_stat)
   CALL test_alloc( alloc_stat, 'u_prev_timestep in kry_time_step',nttl )
@@ -55,46 +55,45 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
   mod_Ub = DOT_PRODUCT (u_prev_timestep, u_prev_timestep)
   CALL parallel_global_sum( REAL=mod_Ub )
   mod_Ub = SQRT (mod_Ub)
-  
-  
+
   !--Generate orthonormal basis for Krylov subspace v and approximate operator h
   rhs_U = Kry_rhs (u_prev_timestep,p)
+
   !rhs of the equation
   mod_rhs_U = DOT_PRODUCT (rhs_U, rhs_U)
   CALL parallel_global_sum( REAL=mod_rhs_U )
   mod_rhs_U = SQRT (mod_rhs_U)
-  
+
   !routine arnoldi calls Drhs()
-  CALL arnoldi (kry_l, rhs_U, mod_rhs_U, v, hess)  
-  
-  m = 1	
-  ireturn = .TRUE.			
+  CALL arnoldi (kry_l, rhs_U, mod_rhs_U, v, hess)
+
+  m = 1
+  ireturn = .TRUE.
   DO WHILE (ireturn)
      !--Chebychev grid
      DO j_p = 1, n_grid
         tau_p(j_p) = 0.5_pr  * ddt * ( 1.0_pr - COS ( j_p * pi / n_grid ))
-        
+
         !--Linear solution at each grid point
         u_tau(:,j_p) = MATMUL (v, MATMUL (exp_mat (hess, tau_p(j_p), 1), u_vec (kry_l, mod_rhs_U)))
         u_err(:,j_p) = MATMUL (v, MATMUL (exp_mat (hess, tau_p(j_p), 2), u_vec (kry_l, mod_rhs_U)))
 
-        !--Remainder term	
+        !--Remainder term
         !   note: routine rmd_t calls Drhs()
-        R_taup(:,j_p) = rmd_t (u_tau(:,j_p))
+        R_taup(:,j_p) = rmd_t (u_tau(:,j_p),p)
      END DO
 
      !--Obtain the coefficients C_j
      CALL least_square (n, n_grid, j_it, tau_p, R_taup, c_j)
 
      !--Form krylov subspace for each polynomial
-
      DO j = 1, j_it
         mod_cj = DOT_PRODUCT (c_j(:,j), c_j(:,j))
         CALL parallel_global_sum( REAL=mod_cj )
         mod_cj = SQRT (mod_cj)
         CALL arnoldi (kry_m, c_j(:,j), mod_cj, v_m(:,:,j), h_m(:,:,j))
      END DO
-     
+
      !--Calcul de la somme non lineaire pour chaque point de la grille
      DO j_p = 1, n_grid
         zsum     = u_tau(:, j_p)
@@ -109,12 +108,9 @@ SUBROUTINE kry_time_step (u, p,  nwlt_in, ddt, t_local)
            zsum     =	zsum     + u_aux1
            zsum_err =	zsum_err + u_aux2
         END DO
-
         !--Final form for u at each grid-point
         u_tau(:,j_p) = zsum
      END DO
-
-
 
      !--Estimate l2 or linf error
      IF (l2) THEN
@@ -197,8 +193,8 @@ FUNCTION exp_mat (hess, ddt, flag)
   CALL zgetrf (kry_l, kry_l, evec_inv, kry_l, ipvt, info)
   CALL zgetri (kry_l, evec_inv, kry_l, ipvt, work1, lwork, info)
 
-  !--Calculate exponential matrix   
-  IF (flag == 1) exp_mat = REAL (MATMUL (evec, MATMUL (diag_mat (kry_l, (EXP (ddt * eval) - 1.0_pr) / eval), evec_inv)), pr)  
+  !--Calculate exponential matrix
+  IF (flag == 1) exp_mat = REAL (MATMUL (evec, MATMUL (diag_mat (kry_l, (EXP (ddt * eval) - 1.0_pr) / eval), evec_inv)), pr)
   IF (flag == 2) exp_mat = REAL (MATMUL (evec, MATMUL (diag_mat (kry_l,  EXP (ddt * eval)), evec_inv)), pr)
 END FUNCTION exp_mat
 
@@ -210,22 +206,22 @@ SUBROUTINE arnoldi (kry, u, mod_u, v, hess)
   REAL (pr), INTENT (IN) :: mod_u
   REAL (pr), DIMENSION (n) :: Av_j, w
   REAL (pr), DIMENSION (n), INTENT (IN) :: u
-  REAL (pr), DIMENSION (n, kry), INTENT (OUT) :: v 
+  REAL (pr), DIMENSION (n, kry), INTENT (OUT) :: v
   REAL (pr), DIMENSION (kry, kry), INTENT (OUT) :: hess
 
 
-	  	
+
   hess = 0.0_pr
   w    = 0.0_pr
   v    = 0.0_pr
-  v(:,1) = u / mod_u 
+  v(:,1) = u / mod_u
   DO j = 1, kry
-     Av_j = RESHAPE( Kry_Drhs(v(:,j), u_prev_timestep, 1), (/n/) ) 
+     Av_j = RESHAPE( Kry_Drhs(v(:,j), u_prev_timestep, 1), (/n/) )
      w = Av_j
      DO i = 1, j
         hess (i,j) = DOT_PRODUCT (v(:,i), Av_j)
         CALL parallel_global_sum( REAL=hess(i,j) )
-        w = w - v(:,i) * hess(i,j) 
+        w = w - v(:,i) * hess(i,j)
      END DO
      IF (j < kry) THEN
         hess (j+1,j) = DOT_PRODUCT (w, w)
@@ -313,7 +309,7 @@ FUNCTION integ (hess, j, ddt, flag)
       evec(:,i)   = CMPLX (vr(:,i),  vr(:,i+1))
       evec(:,i+1) = CMPLX (vr(:,i), -vr(:,i+1))
     END IF
-  END DO	  
+  END DO
 
   DO i = 1, kry_m
      CALL integral (stok(i), eval(i), j, ddt)
@@ -323,18 +319,17 @@ FUNCTION integ (hess, j, ddt, flag)
   CALL zgetrf (kry_m, kry_m, evec_inv, kry_m, ipvt, info)
   CALL zgetri (kry_m, evec_inv, kry_m, ipvt, work1, lwork, info)
 
-  !--Calculate exponential matrix 
-  IF (flag == 1) integ = REAL (MATMUL (evec, MATMUL (diag_mat (kry_m, stok), evec_inv)), pr)  
+  !--Calculate exponential matrix
+  IF (flag == 1) integ = REAL (MATMUL (evec, MATMUL (diag_mat (kry_m, stok), evec_inv)), pr)
   IF (flag == 2) integ = REAL (MATMUL (evec, MATMUL (diag_mat (kry_m, eval*stok), evec_inv)), pr)
 END FUNCTION integ
 
-FUNCTION rmd_t (u)
+FUNCTION rmd_t (u,p)
   IMPLICIT NONE
   REAL (pr), DIMENSION (n), INTENT (IN) :: u
   REAL (pr), DIMENSION (n)              :: rmd_t
-  REAL (pr)                             :: p(1) ! empty pressrue array for compatibility calling Kry_rhs()
+  REAL (pr), DIMENSION (n)              :: p
 
-  
   rmd_t =  Kry_rhs(u + u_prev_timestep,p) - (Kry_rhs(u_prev_timestep,p) + Kry_Drhs(u, u_prev_timestep, 1))
 END FUNCTION rmd_t
 
@@ -357,24 +352,25 @@ FUNCTION u_vec (m, val)
   INTEGER, INTENT (IN) :: m
   REAL (pr), INTENT (IN) :: val
   REAL (pr), DIMENSION (m) :: u_vec
-	
+
   u_vec (1) = val
   u_vec (2:m) = 0.0_pr
 END FUNCTION u_vec
 
 FUNCTION Kry_rhs (Uvec,scalar)
   IMPLICIT NONE
-  REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec 
+  REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec
   REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
   REAL (pr), DIMENSION (n) :: Kry_rhs
   REAL (pr), DIMENSION (n) :: Uvec_aux
   INTEGER, PARAMETER :: meth=1
-  
+
   !create Uvec_aux that satisfy boundary conditions
   Uvec_aux = Uvec
   IF(MINVAL(ABS(prd(1:dim))) == 0) THEN
      CALL project_BC (Uvec_aux, meth, .FALSE.)
   END IF
+
   Kry_rhs = user_rhs (Uvec_aux,scalar)
 
   !setting Kry_rhs=0 at locations of user_algebraic_BC
@@ -386,18 +382,31 @@ END FUNCTION Kry_rhs
 
 FUNCTION Kry_Drhs (Uvec, Uvec_prev, meth)
   IMPLICIT NONE
-  REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec, Uvec_prev 
-  REAL (pr), DIMENSION (n) :: Uvec_aux, Uvec_prev_aux 
+  REAL (pr), DIMENSION (n), INTENT(IN) :: Uvec, Uvec_prev
+  REAL (pr), DIMENSION (n) :: Uvec_aux, Uvec_prev_aux
   INTEGER, INTENT(IN) :: meth
   REAL (pr), DIMENSION (n) :: Kry_Drhs
-  
+  INTEGER :: i
+
   !create Uvec_aux & Uvec_prev_aux that satisfy boundary conditions
   Uvec_prev_aux = Uvec_prev
   Uvec_aux = Uvec
+  ! DO i = 1,n
+  !   IF (ISNAN(Uvec_aux(i)).OR.Uvec_aux(i).EQ.Uvec_aux(i)+1) THEN
+  !     PRINT*,'Kry_drhs: Uvec....  NAN i=',i, Uvec_aux(i)
+  !     STOP
+  !   END IF
+  ! END DO
   IF(MINVAL(ABS(prd(1:dim))) == 0) THEN
-     CALL project_BC (Uvec_Prev_aux, meth, .FALSE.) 
+     CALL project_BC (Uvec_Prev_aux, meth, .FALSE.)
      CALL project_BC (Uvec_aux, meth, .TRUE.)  !perturbation, thus homogeneous
   END IF
+  ! DO i = 1,n
+  !   IF (ISNAN(Uvec_aux(i)).OR.Uvec_aux(i).EQ.Uvec_aux(i)+1) THEN
+  !     PRINT*,'Kry_drhs:UVEC_aux NAN i=',i, Uvec_aux(i)
+  !     STOP
+  !   END IF
+  ! END DO
   Kry_Drhs = user_Drhs (Uvec_aux, Uvec_prev_aux, meth)
 
   !setting Kry_Drhs=0 at locations of user_algebraic_BC
@@ -405,7 +414,7 @@ FUNCTION Kry_Drhs (Uvec, Uvec_prev, meth)
   CALL user_algebraic_BC_diag (Uvec_aux, nwlt, ne, j_lev, meth)
   WHERE ( Uvec_aux /= 0.0_pr ) Kry_Drhs = 0.0_pr
 
-  
+
 END FUNCTION Kry_drhs
 
 SUBROUTINE project_BC (Uvec, meth, homogeneous)
@@ -415,13 +424,13 @@ SUBROUTINE project_BC (Uvec, meth, homogeneous)
   INTEGER, INTENT(IN) :: meth
   LOGICAL, INTENT(IN) :: homogeneous
   REAL (pr), DIMENSION (n) :: rhs, rhs_aux
-  REAL (pr), DIMENSION (nwlt_bnd*ne):: Uvec_bnd, Lkry_bnd_rhs 
+  REAL (pr), DIMENSION (nwlt_bnd*ne):: Uvec_bnd, Lkry_bnd_rhs
   INTEGER :: ie, shift, shift_bnd
   INTEGER, PARAMETER :: project_BC_iter_meth = 0
   INTEGER, DIMENSION (n_integrated) :: clip
-
+  INTEGER:: i
   clip = 0
-  rhs = 0.0_pr  
+  rhs = 0.0_pr
   IF(.NOT.homogeneous) CALL user_algebraic_BC_rhs (rhs, ne, ng, j_lev)
   rhs_aux = 0.0_pr
   CALL user_algebraic_BC (rhs_aux, Uvec, ng, ne, j_lev, meth)
@@ -434,14 +443,20 @@ SUBROUTINE project_BC (Uvec, meth, homogeneous)
   IF(project_BC_iter_meth == 0) THEN !assumes that diagonal term is correct and there is no coupling
      Uvec_bnd = Lkry_bnd_rhs/Lkry_bnd_diag(j_lev, nwlt_bnd, ne, meth)
   ELSE
-     CALL BiCGSTAB (j_lev, nwlt_bnd, ne, 1000, meth, clip, tol1, Uvec_bnd, Lkry_bnd_rhs, Lkry_bnd, Lkry_bnd_diag, SCL=scl_global(1:ne)) 
+     CALL BiCGSTAB (j_lev, nwlt_bnd, ne, 1000, meth, clip, tol1, Uvec_bnd, Lkry_bnd_rhs, Lkry_bnd, Lkry_bnd_diag, SCL=scl_global(1:ne))
   END IF
+  ! DO i = 1,nwlt_bnd*ne
+  !   IF (ISNAN(Uvec_bnd(i)).OR.Uvec_bnd(i).EQ.Uvec_bnd(i)+1) THEN
+  !     PRINT*,'project_BC:Uvec_bnd NAN i=',i, Uvec_bnd(i),project_BC_iter_meth
+  !     STOP
+  !   END IF
+  ! END DO
   DO ie = 1, ne
      shift_bnd = nwlt_bnd*(ie-1)
      shift = nwlt*(ie-1)
      Uvec(nwlt_intrnl+1:nwlt,ie)  = Uvec(nwlt_intrnl+1:nwlt,ie) + Uvec_bnd(shift_bnd+1:shift_bnd+nwlt_bnd) !add incriment
   END DO
-  
+
 END SUBROUTINE project_BC
 
 FUNCTION Lkry_bnd (jlev, Uvec, nlocal_bnd, ne_local, meth)
@@ -458,7 +473,7 @@ FUNCTION Lkry_bnd (jlev, Uvec, nlocal_bnd, ne_local, meth)
      shift_bnd = nlocal_bnd*(ie-1)
      shift = nwlt*(ie-1)
      Uvec_aux(shift+nwlt_intrnl+1:shift+nwlt) = Uvec(shift_bnd+1:shift_bnd+nlocal_bnd)
-     Lkry_aux(shift+nwlt_intrnl+1:shift+nwlt) = Uvec_aux(shift+nwlt_intrnl+1:shift+nwlt) 
+     Lkry_aux(shift+nwlt_intrnl+1:shift+nwlt) = Uvec_aux(shift+nwlt_intrnl+1:shift+nwlt)
   END DO
   !--Set operator on boundaries
   CALL user_algebraic_BC (Lkry_aux, Uvec_aux, nwlt, ne_local, j_lev, meth)
@@ -467,7 +482,7 @@ FUNCTION Lkry_bnd (jlev, Uvec, nlocal_bnd, ne_local, meth)
      shift = nwlt*(ie-1)
      Lkry_bnd(shift_bnd+1:shift_bnd+nlocal_bnd) = Lkry_aux(shift+nwlt_intrnl+1:shift+nwlt)
   END DO
-  
+
 END FUNCTION Lkry_bnd
 
 FUNCTION Lkry_bnd_diag (jlev, nlocal_bnd, ne_local, meth)
@@ -476,7 +491,7 @@ FUNCTION Lkry_bnd_diag (jlev, nlocal_bnd, ne_local, meth)
   REAL (pr), DIMENSION (nlocal_bnd*ne_local) :: Lkry_bnd_diag
   REAL (pr), DIMENSION (nwlt*ne_local) :: Lkry_diag_aux
   INTEGER :: nlocal_intrnl, ie, shift, shift_bnd
-  
+
   ! jlev is assumed to be j_lev
   DO ie = 1, ne_local
      shift = nwlt*(ie-1)
@@ -489,7 +504,7 @@ FUNCTION Lkry_bnd_diag (jlev, nlocal_bnd, ne_local, meth)
      shift = nwlt*(ie-1)
      Lkry_bnd_diag(shift_bnd+1:shift_bnd+nlocal_bnd) = Lkry_diag_aux(shift+nwlt_intrnl+1:shift+nwlt)
   END DO
-  
+
 END FUNCTION Lkry_bnd_diag
 
 

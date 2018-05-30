@@ -298,7 +298,7 @@ CONTAINS
      IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
      IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
 
-     fi(:,1) = 1.0_pr+EXP( -((x(:,1)-0.0_pr)**2+(x(:,2)-0.0_pr)**2)/0.25_pr )
+     fi(:,1) = 1.0_pr+EXP( -((x(:,1)-0.0_pr)**2+(x(:,2)-0.0_pr)**2)/0.002_pr )
      DO i=2,Nspec
        fi(:,i) = 1.0_pr
      END DO
@@ -496,6 +496,7 @@ END SUBROUTINE user_initial_conditions
 
     !if Neuman BC are used, need to call
     CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, n_spc(1), n_spc(Nspecm))
+
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -512,10 +513,10 @@ END SUBROUTINE user_initial_conditions
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
-                      CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u, nlocal, ne_local)
+                      CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local) !???c_vm???
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u(denshift+iloc(1:nloc))
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
                    END IF
                 END IF
              END IF
@@ -690,16 +691,15 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_mapping
 
-  FUNCTION user_rhs (u_integrated,pressure_prev)
+  FUNCTION user_rhs (u_integrated,press_prev)
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC
-    REAL (pr), DIMENSION (ng), INTENT(IN) :: pressure_prev
+    REAL (pr), DIMENSION (ng), INTENT(IN) :: press_prev
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
 
     !REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
-
-    CALL compressible_rhs ( user_rhs, u_integrated, pressure_prev, meth)
+    CALL compressible_rhs ( user_rhs, u_integrated, press_prev, meth)
 
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
