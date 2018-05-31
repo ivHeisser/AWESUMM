@@ -24,14 +24,14 @@ file_gen = 'channel_isothermal.'
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min =  -1,-0.05,-2.09	#  XMIN, YMIN, ZMIN, etc
-coord_max =  1, 0.05, 2.09	#  XMAX, YMAX, ZMAX, etc
+coord_min = -6, -1,-2.09	#  XMIN, YMIN, ZMIN, etc
+coord_max =  6, 1, 2.09	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
+j_lev_init = 5          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 1         	#  J_MN
-J_MX = 4            	#  J_MX
+J_MX = 7            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -137,7 +137,7 @@ t_end = 4.00000e+02	#  tend
 dt =   1.00000e-02      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-4	#  dtwrite 1.0000000e-02
+dtwrite = 1.0000000e-3	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 2.0000000e-00 	#  cflmax
@@ -248,7 +248,7 @@ ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filte
 ########## CASE SETUP ##########
 grav_coeff  = 0.0044      # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
-Nspec = 3                 # Nsp: number of species
+Nspec = 2                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
 NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
 NSdiag  = T               # NS: T to include full Navier-Stokes viscous terms, F for Euler
@@ -274,7 +274,7 @@ Re_tau_target  = 1.0000000e+02 #  Re: Reynolds Number
 S1  = 0.3765990e-00            #  S1: Sutherland constant S_1/T_0 for variable viscosity
 Fr  = 1.0000000e+00            #  Fr: Froude Number
 
-Re_g  = 1.0000000e+2           #  Re_gas: Reynolds Number of gases
+Re_g  = 1.0000000e+4           #  Re_gas: Reynolds Number of gases
 Ma_g  = 1.5000000e-00          #  Ma: Mach Number of
 Ec_g  = 1.0                    #  Eckert number
 
@@ -283,7 +283,7 @@ Ma_l  = 1.5000000e-00          #  Ma: Mach Number of
 Eu_l  = 1.0                    #  Euler number
 Ec_l  = 1.0                    #  Eckert number
 
-spc_name = 1, 1, 1           #  id of species
+spc_name = 5, 5           #  id of species
 
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f

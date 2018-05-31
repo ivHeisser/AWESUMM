@@ -17,13 +17,14 @@ CONTAINS
     LOGICAL:: use_default
     use_default=.TRUE.
     pressure = 1.0_pr
-    pressure(:) = user_pressure(use_default,props, ulocal, nlocal, ne_local)
+    pressure(:) = user_pressure(use_default,props, VelT, AllY, ulocal, nlocal, ne_local )
 
     IF(use_default) THEN
-      CALL PRINT_MINMAX_ARRAY(pressure_prev, "pressure_prev")
       pressure(:) = NEWTON(pressure_prev,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, AllY, nlocal, ne_local)
+      ! pressure(:) = NEWTON_ARR(pressure_prev,FPressure_Linear_Liquid_Arr,dFPressure_Linear_Liquid_Arr, props, ulocal, VelT, AllY, nlocal, ne_local)
       ! calc_pressure(:) = IterativeMethod(calc_pressure,FPressure_Linear_Liquid_For_Iterative, props, ulocal, VelT, AllY, nlocal, ne_local, tol_EOS)
     END IF
+    pressure_prev = pressure
     ! print *, 'res_pressure',calc_pressure
     ! print *, 'end res_pressure'
   END FUNCTION
@@ -40,7 +41,7 @@ CONTAINS
     INTEGER                             :: l
     LOGICAL:: use_default
     use_default=.TRUE.
-    pressure_p(:) = user_pressure_drhs(use_default,props, props_prev,ulocal,ulocal_prev,nlocal,ne_local )
+    pressure_p(:) = user_pressure_drhs(use_default, props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local)
     ! print*,"props",props, "props_prev",props_prev,"VelT", VelT,"VelT_prev", VelT_prev,"YAll", YAll, "YAll_prev",YAll_prev, "ulocalden",ulocal(:,n_den), "ulocal_prev",ulocal_prev(:,n_den),'nlocal', nlocal,'ne_local', ne_local
     IF(use_default) THEN
       DO l=Ngas+1, Nspec
@@ -54,9 +55,9 @@ CONTAINS
       Denominator = F_heat*VelT_prev(:,dim+1)*props_prev/pressure_prev**2 &
         - F_hydra*MATMUL(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),1.0_pr/C_sound_in(Ngas+1:Nspec)**2)
       pressure_p = Numerator/Denominator
-      pressure_p =0.0_pr
+      ! pressure_p =0.0_pr
       ! print*, 'Numerator',Numerator,'Denominator',Denominator
-      print*,'pressure_p',pressure_p
+      ! print*,'pressure_p',pressure_p
     END IF
   END FUNCTION
 

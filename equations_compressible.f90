@@ -1097,9 +1097,7 @@ CONTAINS
 
     v(:,dim+1) = (u_integrated(:,n_eng)-0.5_pr*SUM(v(:,1:dim)**2,DIM=2)*u_integrated(:,n_den))/ (u_integrated(:,n_den)* props(:,2)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
 
-    ! p(:) = pressure_prev
-
-    ! pressure_prev = press_prev   !???????????????????????????
+    ! pressure_prev = press_prev
     p(:) =  calc_pressure(props(:,1), v(:,1:dim+1), YAll, u_integrated, ng, ne)
     ! DO i=1,ng
     !   print*, i,'p',p(i),'',press_prev(i)
@@ -1351,12 +1349,12 @@ CONTAINS
                 -(u_prev(:,n_eng)-0.5_pr*SUM(v_prev(:,1:dim)**2,DIM=2)*u_prev(:,n_den))*(u_p(:,n_den)* props_prev(:,2)+u_prev(:,n_den)* props(:,2))/ (u_prev(:,n_den)* props_prev(:,2))**2
     p_prev(:)  = calc_pressure     (props_prev(:,1), v_prev(:,1:dim+1), YAll_prev, u_prev,ng,ne)
     p(:)       = calc_pressure_drhs(props     (:,1), props_prev(:,1), v_prev(:,vshift+1:vshift+dim+1), v_prev(:,1:dim+1), YAll, YAll_prev, u_p, u_prev, ng, ne)
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(v_prev, "v_prev+dist",(dim+Nspec)*2)
-    CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
-    CALL PRINT_MINMAX_ARRAY(p, "p")
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v_prev, "v_prev+dist",(dim+Nspec)*2)
+    ! CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
+    ! CALL PRINT_MINMAX_ARRAY(p, "p")
     ! print*, 'dT',v_prev(:,vshift+dim+1)
     ! print *, 'All v_prev',v_prev
-    CALL PRINT_MINMAX_ARRAY(v_prev(:,vshift+dim+1), "T;")
+    ! CALL PRINT_MINMAX_ARRAY(v_prev(:,vshift+dim+1), "T;")
 !    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN
 !       du(1,:,1) = p(:)
 !       du(1,:,2) = p_prev(:)
@@ -1384,7 +1382,7 @@ CONTAINS
        END DO
        F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + Eu * p(:) ! (rho*u_i^2)'+p'
        F(:,n_eng+jshift) = F(:,n_eng+jshift) + (u_p(:,n_eng) + Eu * p(:))*v_prev(:,j) + (u_prev(:,n_eng) + Eu * p_prev(:))*v_prev(:,vshift+j)  ! ((e+p)*u_j)'
-       PRINT*, 'eng_EU=',j,MAXVAL(F(:,n_eng+jshift)),MINVAL(F(:,n_eng+jshift))
+
        DO l=1,Nspecm
           F(:,n_spc(l)+jshift) = F(:,n_spc(l)+jshift) + v_prev(:,vshift+dim+1+l)*u_prev(:,n_mom(j))+v_prev(:,dim+1+l)*u_p(:,n_mom(j))
        END DO
@@ -1401,14 +1399,14 @@ CONTAINS
     IF(NS .AND. IMEXswitch .GE. 0) THEN
        tempintd = 2*vshift
        CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-       PRINT*,'MAXVAL(du)',MAXVAL(du),'MINVAL(du)',MINVAL(du),'ne=',ne
-       CALL PRINT_MINMAX_ARRAY(du(vshift+dim+1,:,1), "dT'/dx")
-       CALL PRINT_MINMAX_ARRAY(du(vshift+dim+1,:,2), "dT'/dy")
+       ! PRINT*,'MAXVAL(du)',MAXVAL(du),'MINVAL(du)',MINVAL(du),'ne=',ne
+       ! CALL PRINT_MINMAX_ARRAY(du(vshift+dim+1,:,1), "dT'/dx")
+       ! CALL PRINT_MINMAX_ARRAY(du(vshift+dim+1,:,2), "dT'/dy")
 
        CALL fraction_avg3( props_prev, mu_in, kk_in, bD_in, YAll_prev )
        CALL fraction_avg3( props,      mu_in, kk_in, bD_in, YAll)
-       CALL PRINT_MINMAX_ARRAY_2D_ANY(props_prev, "full mu kk D:",3)
-       CALL PRINT_MINMAX_ARRAY_2D_ANY(props, "dist mu kk D:",3)
+       ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props_prev, "full mu kk D:",3)
+       ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props, "dist mu kk D:",3)
        ! props_prev(:,1) = p_prev(:)*mu_in(Nspec)  !mu0_Nspec
        ! props_prev(:,2) = p_prev(:)*kk_in(Nspec)  !kk0_Nspec
        ! props_prev(:,3) = p_prev(:)*bD_in(Nspec)  !bD0_Nspec
@@ -1450,7 +1448,7 @@ CONTAINS
        ELSE
           d2u(:,:,:) = 1.0_pr
        END IF
-       CALL PRINT_MINMAX_ARRAY_2D_ANY(F, "F1",ne*dim)
+       ! CALL PRINT_MINMAX_ARRAY_2D_ANY(F, "F1",ne*dim)
        DO j = 1, dim
           jshift=ne*(j-1)
           DO i = 1, dim
@@ -1462,10 +1460,10 @@ CONTAINS
           END DO
           F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:)*v_prev(:,j) * d2u(j,:,j) -  props_prev(:,2)*du(vshift+dim+1,:,j) * d2u(2,:,j)
                                                                                  !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
-          CALL PRINT_MINMAX_ARRAY(props_prev(:,1), "props_prev(:,1)")                                                                        !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
-          CALL PRINT_MINMAX_ARRAY(p(:), "div v")                                                                        !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
-          CALL PRINT_MINMAX_ARRAY(du(vshift+dim+1,:,j), "dT'/dx")
-          CALL PRINT_MINMAX_ARRAY(F(:,n_eng+jshift), "eng_kk")                                                                   !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          ! CALL PRINT_MINMAX_ARRAY(props_prev(:,1), "props_prev(:,1)")                                                                        !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          ! CALL PRINT_MINMAX_ARRAY(p(:), "div v")                                                                        !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          ! CALL PRINT_MINMAX_ARRAY(du(vshift+dim+1,:,j), "dT'/dx")
+          ! CALL PRINT_MINMAX_ARRAY(F(:,n_eng+jshift), "eng_kk")                                                                   !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           IF (Nspec>1) THEN
              DO l=1,Nspecm
                 F(:,n_eng+jshift) =  F(:,n_eng+jshift) - u_prev(:,n_den)*cp_in(l)*v_prev(:,dim+1)*props_prev(:,3)*du(vshift+dim+1+l,:,j) * d2u(2,:,j)
@@ -1476,7 +1474,7 @@ CONTAINS
              END DO
           END IF
        END DO
-       CALL PRINT_MINMAX_ARRAY_2D_ANY(F, "F2",ne*dim)
+       ! CALL PRINT_MINMAX_ARRAY_2D_ANY(F, "F2",ne*dim)
        p_prev(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
           p_prev(:) = p_prev(:) + du(i,:,i) !du0_i/dx_i
@@ -1491,7 +1489,7 @@ CONTAINS
              F(:,n_eng+jshift) =  F(:,n_eng+jshift) - ( du(i,:,j)+du(j,:,i) )*(v_prev(:,i)*props(:,1)+v_prev(:,vshift+i)*props_prev(:,1)) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
           END DO
           F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*p_prev(:)*(v_prev(:,j)*props(:,1)+v_prev(:,vshift+j)*props_prev(:,1)) * d2u(j,:,j) -  props(:,2)*du(dim+1,:,j) * d2u(2,:,j)
-          PRINT*, 'eng_mu=',j,MAXVAL(F(:,n_eng+jshift))                                                                                      !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          ! PRINT*, 'eng_mu=',j,MAXVAL(F(:,n_eng+jshift))                                                                                      !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           IF (Nspec>1) THEN
              DO l=1,Nspecm
                 F(:,n_eng+jshift) =  F(:,n_eng+jshift) - cp_in(l)*du(dim+1+l,:,j) * &
@@ -1503,7 +1501,7 @@ CONTAINS
                 F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - (u_p(:,n_den)*props_prev(:,3)+u_prev(:,n_den)*props(:,3))*du(dim+1+l,:,j) * d2u(2,:,j)
              END DO
           END IF
-          PRINT*, 'eng_spc=',j,MAXVAL(F(:,n_eng+jshift))
+          ! PRINT*, 'eng_spc=',j,MAXVAL(F(:,n_eng+jshift))
        END DO
     END IF
     ! IF (GRAV .AND. IMEXswitch .LE. 0) THEN
@@ -1520,7 +1518,7 @@ CONTAINS
     !   END DO
     ! END IF
     tempintd=ne*dim
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(F, "F",ne*dim)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(F, "F",ne*dim)
     ! PRINT*,F
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
     ! PRINT*,du(1:tempintd,:,:)
@@ -1548,8 +1546,8 @@ CONTAINS
     !   shift=(i-1)*ng
     !   PRINT*,'int_Drhs idim=',i,int_Drhs(shift+1:shift+ng)
     ! END DO
-    PRINT*,'nwlt=',nwlt
-    CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "-int_Drhs..",ne*ng)
+    ! PRINT*,'nwlt=',nwlt
+    ! CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "-int_Drhs..",ne*ng)
     IF (NS .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
        tempintd = 2*vshift
        CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
@@ -1616,7 +1614,7 @@ CONTAINS
        END IF
     END IF
     ! print *,'drhs___________________________',int_Drhs
-    CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "int_Drhs:",ne*ng)
+    ! CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "int_Drhs:",ne*ng)
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth)
@@ -2721,6 +2719,52 @@ CONTAINS
 
   END FUNCTION dFPressure_Linear_Liquid
 
+  FUNCTION FPressure_Linear_Liquid_Arr(X1, props, ulocal, VelTemp,YAll, nlocal, ne_local) RESULT(F)
+    IMPLICIT NONE
+    INTEGER       :: l
+    INTEGER,   INTENT(IN):: ne_local, nlocal
+    REAL (pr), DIMENSION (nlocal) :: F, X1
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)::props !R
+    REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
+    REAL (pr), DIMENSION (nlocal,dim+1   ),    INTENT(IN):: VelTemp
+    REAL (pr), DIMENSION (nlocal,Nspec   ),    INTENT(IN):: YAll
+
+    F = 0.0_pr
+    IF (case_component.NE.3) THEN
+      DO l = Ngas+1, Nspec
+        F = F + YAll(:,l)/(rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
+                  -F_alpha*rho_in(l)*alpha_v_in(l)*(VelTemp(:,dim+1)-1))
+      END DO
+    END IF
+    IF (case_component.NE.2) THEN
+      F = F + F_heat*VelTemp(:,dim+1)*props(:)/X1
+    END IF
+    F = F - dens_ratio_l/ulocal(:,n_den)
+
+  END FUNCTION FPressure_Linear_Liquid_Arr
+
+  FUNCTION dFPressure_Linear_Liquid_Arr(X1, props, ulocal, VelTemp,YAll, nlocal, ne_local) RESULT(dF)
+    IMPLICIT NONE
+    INTEGER       :: l
+    INTEGER,   INTENT(IN):: ne_local, nlocal
+    REAL (pr), DIMENSION (nlocal) :: dF, X1
+    REAL (pr), DIMENSION (nlocal),    INTENT(IN):: props !R
+    REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
+    REAL (pr), DIMENSION (nlocal,dim+1   ),    INTENT(IN):: VelTemp
+    REAL (pr), DIMENSION (nlocal,Nspec   ),    INTENT(IN):: YAll
+    dF = 0.0_pr
+
+    IF (case_component.NE.3) THEN
+      DO l = Ngas+1, Nspec
+        dF = dF - YAll(:,l)/(rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
+                  -F_alpha*rho_in(l)*alpha_v_in(l)*(VelTemp(:,dim+1)-1))**2*F_hydra/C_sound_in(l)**2
+      END DO
+    END IF
+    IF (case_component.NE.2) THEN
+      dF = dF - F_heat*VelTemp(:,dim+1)*props(:)/X1**2
+    END IF
+
+  END FUNCTION dFPressure_Linear_Liquid_Arr
 
   FUNCTION IterativeMethod(X_guess, Fun, props, ulocal, VelTemp, YAll, nlocal, ne_local, eps) RESULT(X_new)
     IMPLICIT NONE
@@ -2921,10 +2965,10 @@ CONTAINS
 
   FUNCTION NEWTON(X_guess, Fun, dFun, props, ulocal, VelTemp, YAll, nlocal, ne_local) RESULT(X_new)
     IMPLICIT NONE
-    INTEGER   :: i,ne_local, nlocal,iter
-    REAL (pr) :: Fun_val
-    REAL (pr),DIMENSION(nlocal), INTENT(IN)  :: X_guess
-    REAL (pr),DIMENSION(nlocal)  :: Xo, X_new !,Fun,dFun
+    INTEGER    :: i,ne_local, nlocal,iter, iterup
+    REAL (pr)  :: Fun_val
+    REAL (pr), DIMENSION(nlocal), INTENT(IN)  :: X_guess
+    REAL (pr), DIMENSION(nlocal)  :: Xo, X_new!,Fun,dFun
     REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing
     REAL (pr), DIMENSION (nlocal,dim+1) :: VelTemp
     REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
@@ -2959,170 +3003,84 @@ CONTAINS
           REAL (pr), DIMENSION (nlocal,Nspec   ),    INTENT(IN):: YAll
         END FUNCTION dFun
     END INTERFACE
-   !  DO i = 1, nlocal
-   !   print*,'X=',X(i), 'i=',i, nlocal
-   ! END DO
-   !   print*,'end X'
-     X_new=X_guess
-      DO i = 1, nlocal
-        iter = 0
-        Fun_val=Fun(X_new(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-        DO WHILE(ABS(Fun_val)>tol_EOS.AND.iter<max_iter_EOS)
-          X_new(i) = X_new(i) - Fun_val/dFun(X_new(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-          ! print*, 'prVTY:',props(i), VelTemp(i,:),YAll(i,:)
-          ! Print*, "newton,X",NEWTON(i),X(i), " iter=",iter, ", i=", i, ", x=",NEWTON(i),' f=',Fun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local),' df=',dFun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-          Fun_val= Fun(X_new(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-          iter = iter + 1
-        END DO
 
+    iterup=0
+    X_new=X_guess
+    DO i = 1, nlocal
+      iter = 0
+      Fun_val=Fun(X_new(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+      DO WHILE(ABS(Fun_val)>tol_EOS.AND.iter<max_iter_EOS)
+        X_new(i) = X_new(i) - Fun_val/dFun(X_new(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+        ! print*, 'prVTY:',props(i), VelTemp(i,:),YAll(i,:)
+        ! Print*, "newton,X",NEWTON(i),X(i), " iter=",iter, ", i=", i, ", x=",NEWTON(i),' f=',Fun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local),' df=',dFun(X(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+        Fun_val= Fun(X_new(i), i, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+        iter = iter + 1
       END DO
-      ! print*, "----------------1---------------------"
+      IF (iter>iterup) iterup=iter
+    END DO
+
+    ! PRINT*, 'Max number of iteration in pressure', iterup
   END FUNCTION NEWTON
 !===============================================================================
-  ! FUNCTION FPressure_Linear_Liquid_Arr(X1, props, ulocal, VelTemp,YAll, nlocal, ne_local)
-  !   IMPLICIT NONE
-  !   ! COMMON/dims/Nspec
-  !   ! INTEGER :: Nspec
-  !   INTEGER                    :: ne_local, nlocal
-  !   REAL (pr), DIMENSION (nlocal) :: FPressure_Linear_Liquid_Arr,X1
-  !   REAL (pr), DIMENSION (nlocal) :: props !R
-  !   REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-  !   REAL (pr), DIMENSION (nlocal,dim+1), INTENT(IN):: VelTemp
-  !   REAL (pr), DIMENSION (nlocal,Nspec), INTENT(IN):: YAll
-  !   REAL (pr), DIMENSION (Nspec)                 :: Bt
-  !   INTEGER                                      :: l
-  !   FPressure_Linear_Liquid_Arr = 0.0_pr
-  !   IF (case_component.NE.3) THEN
-  !     DO l = Ngas+1, Nspec
-  !       FPressure_Linear_Liquid_Arr = FPressure_Linear_Liquid_Arr + YAll(:,l)/(rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
-  !                 -F_alpha*rho_in(l)*alpha_v_in(l)*(VelTemp(:,dim+1)-1))
-  !     END DO
-  !   END IF
-  !   IF (case_component.NE.2) THEN
-  !     FPressure_Linear_Liquid_Arr = FPressure_Linear_Liquid_Arr + F_heat*VelTemp(:,dim+1)*props(:)/X1
-  !   END IF
-  !   FPressure_Linear_Liquid_Arr = FPressure_Linear_Liquid_Arr -dens_ratio_l/ulocal(:,n_den)
-  !
-  ! END FUNCTION FPressure_Linear_Liquid_Arr
-  !
-  ! FUNCTION dFPressure_Linear_Liquid_Arr(X1, props, ulocal, VelTemp,YAll, nlocal, ne_local)
-  !   IMPLICIT NONE
-  !   INTEGER                    :: ne_local, nlocal
-  !   REAL (pr), DIMENSION (nlocal) :: dFPressure_Linear_Liquid_Arr,X1
-  !   REAL (pr), DIMENSION (nlocal) :: props !R
-  !   REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-  !   REAL (pr), DIMENSION (nlocal,dim+1), INTENT(IN):: VelTemp
-  !   REAL (pr), DIMENSION (nlocal,Nspec), INTENT(IN):: YAll
-  !   INTEGER                                      :: l
-  !   dFPressure_Linear_Liquid_Arr = 0.0_pr
-  !
-  !   IF (case_component.NE.3) THEN
-  !     DO l = Ngas+1, Nspec
-  !       dFPressure_Linear_Liquid_Arr = dFPressure_Linear_Liquid_Arr - YAll(:,l)/(rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
-  !                 -F_alpha*rho_in(l)*alpha_v_in(l)*(VelTemp(:,dim+1)-1))**2*F_hydra/C_sound_in(Ngas+1:Nspec)**2
-  !     END DO
-  !   END IF
-  !   IF (case_component.NE.2) THEN
-  !     dFPressure_Linear_Liquid_Arr = dFPressure_Linear_Liquid_Arr - F_heat*VelTemp(:,dim+1)*props(:)/X1**2
-  !   END IF
-  !
-  ! END FUNCTION dFPressure_Linear_Liquid_Arr
 
-  ! FUNCTION NEWTON_ARR(X, Fun, dFun, props, ulocal, VelTemp, YAll, nlocal, ne_local, eps)
-  !   IMPLICIT NONE
-  !   INTEGER   :: i,ne_local, nlocal,iter
-  !   REAL (pr) :: eps
-  !   REAL (pr),DIMENSION(nlocal), INTENT(IN)  :: X
-  !   REAL (pr),DIMENSION(nlocal)  :: Xo, NEWTON_ARR !,Fun,dFun
-  !   REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing
-  !   REAL (pr), DIMENSION (nlocal,dim+1) :: VelTemp
-  !   REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
-  !   REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-  !
-  !   INTERFACE
-  !       FUNCTION Fun(X1,props, ulocal, VelTemp, YAll, nlocal, ne_local)
-  !         USE wlt_vars
-  !         USE precision
-  !         IMPLICIT NONE
-  !         INTEGER :: Nspec
-  !         COMMON/dims/Nspec
-  !         INTEGER                    :: ne_local, nlocal
-  !         REAL (pr), DIMENSION (nlocal) :: Fun,X1
-  !         REAL (pr), DIMENSION (nlocal) :: props !R
-  !         REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-  !         REAL (pr), DIMENSION (nlocal,dim+1), INTENT(IN):: VelTemp
-  !         REAL (pr), DIMENSION (nlocal,Nspec), INTENT(IN):: YAll
-  !       END FUNCTION Fun
-  !       FUNCTION dFun(X1, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-  !         USE wlt_vars
-  !         USE precision
-  !         IMPLICIT NONE
-  !         INTEGER :: Nspec
-  !         COMMON/dims/Nspec
-  !         INTEGER                    :: ne_local, nlocal
-  !         REAL (pr), DIMENSION (nlocal) :: dFun,X1
-  !         REAL (pr), DIMENSION (nlocal) :: props !R
-  !         REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-  !         REAL (pr), DIMENSION (nlocal,dim+1), INTENT(IN):: VelTemp
-  !         REAL (pr), DIMENSION (nlocal,Nspec), INTENT(IN):: YAll
-  !       END FUNCTION dFun
-  !   END INTERFACE
-  !
-  !     Xo=X+1.0_pr
-  !     NEWTON_ARR=X
-  !     iter = 1
-  !     DO WHILE(MAXVAL(ABS(NEWTON_ARR-Xo))>eps)
-  !       Xo = NEWTON_ARR
-  !       NEWTON_ARR = Xo - Fun(Xo,props, ulocal, VelTemp, YAll, nlocal, ne_local)/dFun(Xo,props, ulocal, VelTemp, YAll, nlocal, ne_local)
-  !       ! Print*, "max |XN+1-XN|",MAXVAL(ABS(NEWTON_ARR-Xo)), " iter=",iter, ' f=',Fun(Xo,props, ulocal, VelTemp, YAll, nlocal, ne_local),' df=',Fun(Xo,props, ulocal, VelTemp, YAll, nlocal, ne_local)
-  !       iter = iter + 1
-  !     END DO
-  ! END FUNCTION NEWTON_ARR
+
+  FUNCTION NEWTON_ARR(X_guess, Fun, dFun, props, ulocal, VelTemp, YAll, nlocal, ne_local) RESULT(X_new)
+    IMPLICIT NONE
+    INTEGER   :: i, ne_local, nlocal, iter, iterup
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)  :: X_guess
+    REAL (pr), DIMENSION (nlocal)  :: X_new, Fun_val
+    REAL (pr), DIMENSION (nlocal) :: props !R
+    REAL (pr), DIMENSION (nlocal,dim+1) :: VelTemp
+    REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+
+    INTERFACE
+        FUNCTION Fun(X,props, ulocal, VelTemp, YAll, nlocal, ne_local)
+          USE wlt_vars
+          USE precision
+          IMPLICIT NONE
+          INTEGER :: Nspec
+          COMMON/dims/Nspec
+          INTEGER,   INTENT(IN)         :: ne_local, nlocal
+          REAL (pr), DIMENSION (nlocal) :: Fun,X
+          REAL (pr), DIMENSION (nlocal), INTENT(IN) :: props !R
+          REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
+          REAL (pr), DIMENSION (nlocal,dim+1),       INTENT(IN):: VelTemp
+          REAL (pr), DIMENSION (nlocal,Nspec),       INTENT(IN):: YAll
+        END FUNCTION Fun
+        FUNCTION dFun(X, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+          USE wlt_vars
+          USE precision
+          IMPLICIT NONE
+          INTEGER :: Nspec
+          COMMON/dims/Nspec
+          INTEGER,   INTENT(IN)         :: ne_local, nlocal
+          REAL (pr), DIMENSION (nlocal) :: dFun,X
+          REAL (pr), DIMENSION (nlocal), INTENT(IN) :: props !R
+          REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN):: ulocal
+          REAL (pr), DIMENSION (nlocal,dim+1),    INTENT(IN):: VelTemp
+          REAL (pr), DIMENSION (nlocal,Nspec),    INTENT(IN):: YAll
+        END FUNCTION dFun
+    END INTERFACE
+    iterup=0
+    iter = 0
+    X_new=X_guess
+    ! CALL PRINT_MINMAX_ARRAY(X_new,'X_guess')
+    ! Fun_val=Fun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+    ! DO WHILE(MAXVAL(ABS(Fun_val))>tol_EOS.AND.iter<max_iter_EOS)
+    !   X_new = X_new - Fun_val/dFun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+    !   Fun_val= Fun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+    !   iter = iter + 1
+    !   ! CALL PRINT_MINMAX_ARRAY(Fun_val,'residual')
+    !   ! CALL PRINT_MINMAX_ARRAY(X_new,'X_new')
+    ! END DO
+    IF (iter>iterup) iterup=iter
+    ! PRINT*, 'Max number of iteration in pressure', iterup
+  END FUNCTION NEWTON_ARR
 
 
 
-  ! FUNCTION NEWTON(X, ChechFun, props, ulocal, VelTemp, YAll, nlocal, ne_local, eps)
-  !   IMPLICIT NONE
-  !   REAL (pr),DIMENSION(nlocal), INTENT(IN)  :: X
-  !   REAL (pr),DIMENSION(nlocal)  :: Xo, NEWTON !,Fun,dFun
-  !   REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing
-  !   REAL (pr), DIMENSION (nlocal,dim+1) :: VelTemp
-  !   REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
-  !   REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-  !   REAL (pr)                  :: eps
-  !   INTEGER                    :: i,ne_local, nlocal
-  !   INTERFACE
-  !     FUNCTION ChechFun(X1, props, ulocal, VelT, AllY, nlocal, ne_local)
-  !       USE wlt_vars
-  !       USE precision
-  !       IMPLICIT NONE
-  !       INTEGER                    :: ne_local, nlocal
-  !       INTEGER :: Nspec
-  !       COMMON/dimNspec/Nspec
-  !       REAL (pr), DIMENSION (nlocal) :: ChechFun,X1
-  !       REAL (pr), DIMENSION (nlocal) :: props !R
-  !       REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-  !       REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
-  !       REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
-  !
-  !     END FUNCTION ChechFun
-  !   END INTERFACE
-  !
-  !     NEWTON=X+ChechFun(X, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-  !
-  ! END FUNCTION NEWTON
-  !
-  ! FUNCTION ChechFun(X1, props, ulocal, VelT, AllY, nlocal, ne_local)
-  !   IMPLICIT NONE
-  !   INTEGER                    :: ne_local, nlocal
-  !   REAL (pr), DIMENSION (nlocal) :: ChechFun,X1
-  !   REAL (pr), DIMENSION (nlocal) :: props !R
-  !   REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-  !   REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
-  !   REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
-  !   Print*, "LLLLLLLLL"
-  !   ChechFun = X1*8
-  ! END FUNCTION ChechFun
+
 
   ! densities of liquid and gases
   FUNCTION Density_gas(P, T, ne_local, nlocal)
@@ -3235,4 +3193,45 @@ CONTAINS
       END DO
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY
+
+  FUNCTION Random_center (number_of_centers, min_length, coord_min, coord_max, x_phys_limits) RESULT(coord)
+    IMPLICIT NONE
+    INTEGER,   INTENT(IN) :: number_of_centers
+    REAL (pr), INTENT(IN) :: min_length
+    REAL (pr)             :: normalized_min_length
+    REAL (pr), DIMENSION (dim) :: coord_min, coord_max, coord_expand
+    REAL (pr), DIMENSION (dim,number_of_centers) :: coord
+    REAL (pr), DIMENSION (2,dim) :: x_phys_limits
+    INTEGER,   DIMENSION (number_of_centers)  :: seed
+    INTEGER :: i, j, iter
+    CALL RANDOM_SEED(size = dim)
+    seed = 1
+    CALL RANDOM_SEED(PUT = seed)
+    CALL RANDOM_NUMBER(coord(:,1)) !between 0 and 1
+
+
+    coord_expand = ABS(coord_max-coord_min)
+    normalized_min_length = min_length/SQRT(SUM(coord_expand**2))
+    print*,'normalized_min_length=',normalized_min_length,'.l'
+    i=2
+    iter = 0
+    DO WHILE(i.LE.number_of_centers)
+      iter = iter + 1
+      CALL RANDOM_NUMBER(coord(:,i))
+      DO j=1,i-1
+        IF (SQRT(SUM((coord(:,i)-coord(:,j))**2))<normalized_min_length) THEN !.OR.ANY(coord(:,i)-normalized_min_length.LE.x_phys_limits(1,:)).OR.ANY(coord(:,i)+normalized_min_length.GE.x_phys_limits(2,:))
+          IF (iter>10**6) THEN
+            PRINT*, 'iteration more than 10**6, choose less min_length'
+            STOP
+          END IF
+          i =i - 1
+          EXIT
+        END IF
+      END DO
+      i=i+1
+    END DO
+    print*,'coord',coord
+    coord = SPREAD(coord_expand, DIM=2, NCOPIES=number_of_centers)*coord + SPREAD(coord_min, DIM=2, NCOPIES=number_of_centers)
+
+  END FUNCTION
 END MODULE equations_compressible

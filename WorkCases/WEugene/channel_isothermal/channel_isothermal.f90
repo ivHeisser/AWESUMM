@@ -170,12 +170,14 @@ CONTAINS
     INTEGER :: i, j, idim, l, ie, ii, k
     INTEGER :: iseedsize, jx, jy, jz, sprt
     INTEGER :: face_type, nloc
+    INTEGER :: number_of_centers
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
     REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
+    REAL (pr), DIMENSION(dim) :: coor_min, coor_max
 
     REAL (pr) :: u_max, u_min, v_max, v_min, w_max, w_min
     REAL (pr), DIMENSION(nlocal,1) :: forcing
@@ -189,8 +191,10 @@ CONTAINS
     REAL (pr) :: fourier_coeff1, fourier_coeff2,fourier_coeff3,L_x, L_y, L_z, x_mid, y_mid, z_mid
     REAL (pr) :: a_rndm, b_rndm, c_rndm
     REAL (pr) :: y_pos, width
+    REAL (pr) :: min_length
     REAL (pr), DIMENSION(nlocal) :: u_r
-    INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: coord
+    ! INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
 
     REAL (pr) :: tmp1, tmp2
     REAL (pr) :: d_thick, delta_trans
@@ -291,17 +295,36 @@ CONTAINS
         u(:,n_mom(i)) = 0.0_pr
      END DO
     !Velocity along channel
-     ! u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
+     u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
 
      u(:,n_prs) = 1.0_pr
      u(:,n_temp)= 1.0_pr
      IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
      IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
 
-     fi(:,1) = 1.0_pr+EXP( -((x(:,1)-0.0_pr)**2+(x(:,2)-0.0_pr)**2)/0.002_pr )
-     DO i=2,Nspec
-       fi(:,i) = 1.0_pr
+     number_of_centers = 20
+     ALLOCATE(coord(dim, number_of_centers))
+     min_length = 1.2_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
+     coor_min(1) = -5.5_pr
+     coor_min(2) = -0.8
+     coor_max(1) = 0.0_pr
+     coor_max(2) = 0.8_pr
+     coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
+     fi = 1.0_pr
+     fi(:,1) = 0.0_pr
+     ! DO i=1,number_of_centers
+       PRINT*,'min max x', coor_min, coor_max
+     ! END DO
+     DO i=1, number_of_centers
+       fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.02_pr )
+       ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
      END DO
+     ! print*,x_phys(:,:)-SPREAD(coord(i,:), DIM=2, NCOPIES=nlocal)
+     ! print*, fi(:,1)
+     ! fi(:,1) = 1.0_pr+EXP( -((x(:,1)-0.0_pr)**2+(x(:,2)-0.0_pr)**2)/0.002_pr )
+     ! DO i=2,Nspec
+     !   fi(:,i) = 1.0_pr
+     ! END DO
      call renormalize_Array( fi, nlocal )
 
      DO i=1, Nspecm
@@ -513,10 +536,10 @@ END SUBROUTINE user_initial_conditions
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
-                      CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local) !???c_vm???
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
+                      ! CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local) !???c_vm???
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !- u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !- u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
                    END IF
                 END IF
              END IF
@@ -586,7 +609,7 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)-du_prev(n_den,iloc(1:inloc(face_type),face_type),2)/u_prev_timestep(denshift+iloc(1:inloc(face_type),face_type))!Neumann conditions
+                      Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)!-du_prev(n_den,iloc(1:inloc(face_type),face_type),2)/u_prev_timestep(denshift+iloc(1:inloc(face_type),face_type))!Neumann conditions
                    END IF
                 END IF
              END IF
@@ -604,8 +627,8 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: rhs
-    ! REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
-    ! REAL (pr), DIMENSION (nlocal) :: cv_m
+    REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
+    REAL (pr), DIMENSION (nlocal) :: cv_m
     INTEGER :: ie, i, ii, shift, denshift
     INTEGER, PARAMETER ::  meth=1
     INTEGER :: face_type, nloc
@@ -641,9 +664,12 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF(ie == n_eng) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr!u_prev_timestep(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr!0.0_pr !define temp in algebraic BC
+                     CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local)
+                      ! rhs(shift+iloc(1:nloc)) = 0.0_pr!u_prev_timestep(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr!0.0_pr !define temp in algebraic BC
+                      rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr!0.0_pr !define temp in algebraic BC
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr !-face(2)*(u_prev_timestep(shift+1:shift+ng)*du_prev(1,nlocal,2)/u_prev_timestep(denshift+1:shift+ng))
+                      ! rhs(shift+iloc(1:nloc)) = 0.0_pr !-face(2)*(u_prev_timestep(shift+1:shift+ng)*du_prev(1,nlocal,2)/u_prev_timestep(denshift+1:shift+ng))
+                      rhs(shift+iloc(1:nloc)) = -face(2)*(u_prev_timestep(shift+1:shift+ng)*du_prev(1,nlocal,2)/u_prev_timestep(denshift+1:shift+ng))
                    END IF
                 END IF
              END IF
@@ -1528,34 +1554,41 @@ END SUBROUTINE user_initial_conditions
     ! user_sound_speed(:) = 1.0_pr/Ma
   END FUNCTION user_sound_speed
 
-  FUNCTION user_pressure (use_default,props, ulocal, nlocal, ne_local)
+  FUNCTION user_pressure (use_default,props, VelT, AllY, ulocal, nlocal, ne_local )
    IMPLICIT NONE
    INTEGER, INTENT(IN) :: nlocal, ne_local
    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal
+   REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
+   REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
    REAL (pr), DIMENSION (nlocal) :: user_pressure,sound
    REAL (pr), DIMENSION (nlocal) :: props !cp,cv
    LOGICAL, INTENT(INOUT) :: use_default
-   use_default=.TRUE.
+   use_default=.FALSE.
 
-   user_pressure = 1.0_pr
+   ! user_pressure = 1.0_pr
+   user_pressure = ulocal(:,n_den)*props*VelT(:,dim+1)
    ! sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)
    ! user_pressure(:) = 1.0_pr+sound**2*(ulocal(:,n_den)-1.0_pr)
   END FUNCTION user_pressure
 
-  FUNCTION user_pressure_drhs (use_default,props, props_prev,ulocal,ulocal_prev,nlocal,ne_local )
+  FUNCTION user_pressure_drhs (use_default,props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local)
    IMPLICIT NONE
    INTEGER, INTENT(IN) :: nlocal, ne_local
    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal,ulocal_prev
-   REAL (pr), DIMENSION (nlocal) :: user_pressure_drhs,sound,sound_prev
-   REAL (pr), DIMENSION (nlocal) :: props,props_prev !cp,cv
+   REAL (pr), DIMENSION (nlocal) :: user_pressure_drhs
+   REAL (pr), DIMENSION (nlocal) :: props,props_prev
+   REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
+   REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, YAll_prev
    LOGICAL, INTENT(INOUT)  :: use_default
    use_default=.FALSE.
 
-   user_pressure_drhs = 0.0_pr
+   ! user_pressure_drhs = 0.0_pr
+   user_pressure_drhs = ulocal(:,n_den)*props_prev*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props_prev*VelT(:,dim+1)
    ! sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)
    ! sound_prev=user_sound_speed (ulocal_prev, ne_local,nlocal,use_default)
    ! user_pressure_drhs(:) = sound_prev**2*ulocal(:,n_den)+2.0_pr*ulocal_prev(:,n_den)*sound_prev*sound
 
   END FUNCTION user_pressure_drhs
+
 
 END MODULE user_case
