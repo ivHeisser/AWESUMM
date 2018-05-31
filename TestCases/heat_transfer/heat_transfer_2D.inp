@@ -13,9 +13,13 @@
 #------------------------------------------------------------------#
 
 file_gen = 'IMEX.'
+results_dir = 'res'               # save .res files into this directory instead of results
+results_dir_create = T            # create that directory if not exists
+results_dir_timestep = T          # save each timestep into a separate subdirectory
+
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results_old/IMEX.0050.com.res'
+IC_filename 		= 'res/0010/IMEX.0010.com.res'
 IC_restart_station 	= 1    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
@@ -43,7 +47,7 @@ j_mn_init = 2             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 2             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN = 3             	#  J_MN
-J_MX = 9             	#  J_MX
+J_MX = 5             	#  J_MX
 j_mn_init = 3           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
