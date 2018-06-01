@@ -3090,7 +3090,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal, Ngas) :: Density_gas
     IF (Ngas>0) THEN
       DO l=1, Ngas
-        Density_gas(:,l) = Eu*P(:)/T(:)/R_in(l)
+        Density_gas(:,l) =P(:)/(T(:)*R_in(l)* F_heat)
       END DO
     ELSE
       Density_gas = 0.0_pr
