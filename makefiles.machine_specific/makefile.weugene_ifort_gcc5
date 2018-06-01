@@ -29,7 +29,7 @@ ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 
 ############################
-FC	=	mpiifort 
+FC	=	/opt/intel/compilers_and_libraries_2018.2.199/linux/mpi/intel64/bin/mpiifort 
 FC77    =       $(FC)
 CC	=	icc
 LINK	=	$(FC)
