@@ -3212,7 +3212,6 @@ CONTAINS
 
     coord_expand = ABS(coord_max-coord_min)
     normalized_min_length = min_length/SQRT(SUM(coord_expand**2))
-    print*,'normalized_min_length=',normalized_min_length,'.l'
     i=2
     iter = 0
     DO WHILE(i.LE.number_of_centers)
@@ -3230,7 +3229,6 @@ CONTAINS
       END DO
       i=i+1
     END DO
-    print*,'coord',coord
     coord = SPREAD(coord_expand, DIM=2, NCOPIES=number_of_centers)*coord + SPREAD(coord_min, DIM=2, NCOPIES=number_of_centers)
 
   END FUNCTION

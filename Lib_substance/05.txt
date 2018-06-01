@@ -4,7 +4,7 @@ smallDiffusivity      !spc_name
 1.0e+5      !p0                           [Pa]
 0.018       !MW_in  [kg/mol]
 0.680e-3    !mu_in dynamic viscosity     [Pa s]
-0.0267      !kk_in heat conductivity     [W/(m K)]
+0.0267e-6      !kk_in heat conductivity     [W/(m K)]
 0.28e-8     !bD_in diffusion coefficient [m^2/s] ???
 1.327       !gamm                                ???
 0.17846     !rho_in                      [kg/m^3]
