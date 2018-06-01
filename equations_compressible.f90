@@ -3214,7 +3214,7 @@ CONTAINS
     normalized_min_length = min_length/SQRT(SUM(coord_expand**2))
     i=2
     iter = 0
-    DO WHILE(i.LE.number_of_centers)
+    DO WHILE(i.LE.number_of_centers.AND.i.GT.1)
       iter = iter + 1
       CALL RANDOM_NUMBER(coord(:,i))
       DO j=1,i-1

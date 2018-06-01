@@ -20,13 +20,13 @@ CONTAINS
     pressure(:) = user_pressure(use_default,props, VelT, AllY, ulocal, nlocal, ne_local )
 
     IF(use_default) THEN
-      IF (case_component.EQ.3) THEN !only gas
-        pressure(:) = ulocal(:,n_den)*props*VelT(:,dim+1)*F_heat/dens_ratio_l
-      ELSE
+      ! IF (case_component.EQ.3) THEN !only gas
+      !   pressure(:) = ulocal(:,n_den)*props*VelT(:,dim+1)*F_heat/dens_ratio_l
+      ! ELSE
         ! pressure(:) = NEWTON(pressure_prev,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, AllY, nlocal, ne_local)
         pressure(:) = NEWTON_ARR(pressure_prev,FPressure_Linear_Liquid_Arr,dFPressure_Linear_Liquid_Arr, props, ulocal, VelT, AllY, nlocal, ne_local)
         ! pressure(:) = IterativeMethod(calc_pressure,FPressure_Linear_Liquid_For_Iterative, props, ulocal, VelT, AllY, nlocal, ne_local, tol_EOS)
-    END IF
+    ! END IF
     END IF
     pressure_prev = pressure
     ! print *, 'res_pressure',calc_pressure
@@ -48,9 +48,9 @@ CONTAINS
     pressure_p(:) = user_pressure_drhs(use_default, props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local)
     ! print*,"props",props, "props_prev",props_prev,"VelT", VelT,"VelT_prev", VelT_prev,"YAll", YAll, "YAll_prev",YAll_prev, "ulocalden",ulocal(:,n_den), "ulocal_prev",ulocal_prev(:,n_den),'nlocal', nlocal,'ne_local', ne_local
     IF(use_default) THEN
-      IF (case_component.EQ.3) THEN !only gas
-        pressure_p = (F_heat/dens_ratio_l)*(ulocal(:,n_den)*props_prev*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props_prev*VelT(:,dim+1))
-      ELSE
+      ! IF (case_component.EQ.3) THEN !only gas
+      !   pressure_p = (F_heat/dens_ratio_l)*(ulocal(:,n_den)*props_prev*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props_prev*VelT(:,dim+1))
+      ! ELSE
         DO l=Ngas+1, Nspec
           rho_liq(:,l-Ngas) = rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(pressure_prev(:)-1.0_pr) &
                         -F_alpha*rho_in(l)*alpha_v_in(l)*(VelT_prev(:,dim+1)-1)
@@ -62,7 +62,7 @@ CONTAINS
         Denominator = F_heat*VelT_prev(:,dim+1)*props_prev/pressure_prev**2 &
           - F_hydra*MATMUL(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),1.0_pr/C_sound_in(Ngas+1:Nspec)**2)
         pressure_p = Numerator/Denominator
-      END IF
+      ! END IF
     END IF
   END FUNCTION
 
