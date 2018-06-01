@@ -536,13 +536,12 @@ END SUBROUTINE user_initial_conditions
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !- u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
                       ! CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local) !???c_vm???
-                      ! Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !- u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
-                      CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local) !???c_vm???
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
+                      ! Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      ! Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !- u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
+                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !- u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
+                      ! Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
                    END IF
                 END IF
              END IF
@@ -612,8 +611,8 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      ! Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)!-du_prev(n_den,iloc(1:inloc(face_type),face_type),2)/u_prev_timestep(denshift+iloc(1:inloc(face_type),face_type))!Neumann conditions
-                      Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)-du_prev(n_den,iloc(1:inloc(face_type),face_type),2)/u_prev_timestep(denshift+iloc(1:inloc(face_type),face_type))!Neumann conditions
+                      Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2) !Neumann conditions
+                      ! Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)-du_prev(n_den,iloc(1:inloc(face_type),face_type),2)/u_prev_timestep(denshift+iloc(1:inloc(face_type),face_type)) !Neumann conditions
                    END IF
                 END IF
              END IF
@@ -668,12 +667,12 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF(ie == n_eng) THEN
-                     ! CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local)
-                      ! rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr!0.0_pr !define temp in algebraic BC
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr!u_prev_timestep(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr!0.0_pr !define temp in algebraic BC
+                     CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local)
+                      rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr!0.0_pr !define temp in algebraic BC
+                      ! rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      ! rhs(shift+iloc(1:nloc)) = -face(2)*(u_prev_timestep(shift+1:shift+ng)*du_prev(1,nlocal,2)/u_prev_timestep(denshift+1:shift+ng))
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr
+                      rhs(shift+iloc(1:nloc)) = face(2)*(u_prev_timestep(shift+1:shift+ng)*du_prev(1,nlocal,2)/u_prev_timestep(denshift+1:shift+ng))
+                      ! rhs(shift+iloc(1:nloc)) = 0.0_pr
                    END IF
                 END IF
              END IF
