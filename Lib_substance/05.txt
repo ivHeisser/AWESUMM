@@ -1,4 +1,4 @@
-smallDiffusivity      !spc_name
+smallDiffusivityBigVisc      !spc_name
 1           !spc_phase
 398         !T      [K]
 1.0e+5      !p0                           [Pa]
