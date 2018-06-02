@@ -302,8 +302,7 @@ CONTAINS
      IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
      IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
 
-     number_of_centers = 1
-     print*,'number_of_centers=',number_of_centers
+     number_of_centers = 10
      ALLOCATE(coord(dim, number_of_centers))
      min_length = 1.5_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
      coor_min(1) = -5.5_pr
@@ -312,12 +311,12 @@ CONTAINS
      coor_max(2) = 0.5_pr
      coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
      fi = 1.0_pr
-     fi(:,1) = 0.2_pr
+     fi(:,1) = 0.0_pr
      ! DO i=1,number_of_centers
        PRINT*,'min max x', coor_min, coor_max
      ! END DO
      DO i=1, number_of_centers
-       fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.02_pr )
+       fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.001_pr )
        ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
      END DO
      ! print*,x_phys(:,:)-SPREAD(coord(i,:), DIM=2, NCOPIES=nlocal)
@@ -534,8 +533,8 @@ END SUBROUTINE user_initial_conditions
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN
                 IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
-                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN     !Momentums
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !- u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
                       ! CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local) !???c_vm???
@@ -672,7 +671,7 @@ END SUBROUTINE user_initial_conditions
                       rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr!0.0_pr !define temp in algebraic BC
                       ! rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      rhs(shift+iloc(1:nloc)) = face(2)*(u_prev_timestep(shift+1:shift+ng)*du_prev(1,nlocal,2)/u_prev_timestep(denshift+1:shift+ng))
+                      rhs(shift+iloc(1:nloc)) = face(2)*(u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)))
                       ! rhs(shift+iloc(1:nloc)) = 0.0_pr
                    END IF
                 END IF
