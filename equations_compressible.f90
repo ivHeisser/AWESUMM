@@ -1279,12 +1279,12 @@ CONTAINS
     ! print*,'prs=',u_integrated(:,n_prs)
     ! print*,'==============================='
 
-     ! print*,'den=',int_rhs((n_den-1)*ng+1:n_den*ng)
+    ! print*,'den=',int_rhs((n_den-1)*ng+1:n_den*ng)
     ! print*,'mom=',int_rhs((n_mom(1)-1)*ng+1:n_mom(dim)*ng+1)
     ! print*,'spc=',int_rhs((n_spc(1)-1)*ng+1:n_spc(Nspecm)*ng+1)
     ! print*,'eng=',int_rhs((n_eng-1)*ng+1:n_eng*ng+1)
     ! print*,'prs=',int_rhs((n_prs-1)*ng+1:n_prs*ng+1)
-    print*,'++++++++++++++++++++++++++++++++++++ end rhs'
+    ! print*,'++++++++++++++++++++++++++++++++++++ end rhs'
   END SUBROUTINE internal_rhs
 
   SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth )
