@@ -302,13 +302,13 @@ CONTAINS
      IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
      IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
 
-     number_of_centers = 10
+     number_of_centers = 20
      ALLOCATE(coord(dim, number_of_centers))
-     min_length = 1.5_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
-     coor_min(1) = -5.5_pr
-     coor_min(2) = -0.5
-     coor_max(1) = 0.0_pr
-     coor_max(2) = 0.5_pr
+     min_length = 0.2_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
+     coor_min(1) = -5_pr
+     coor_min(2) = -0.3
+     coor_max(1) = -2.0_pr
+     coor_max(2) = 0.3_pr
      coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
      fi = 1.0_pr
      fi(:,1) = 0.0_pr
