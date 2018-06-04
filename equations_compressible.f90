@@ -1669,24 +1669,24 @@ CONTAINS
     !--Form right hand side of Euler Equations
     !
     F(:,:,:) = 0.0_pr
-  IF (IMEXswitch .LE. 0) THEN
-    DO j = 1, dim
-       ! (rho*u_i*u_j)' = (rho*u_i)'* (rho*u_j)/rho + (rho*u_i)*(rho*u_j)'/rho + rho'*u_i*u_j
-       F(:,n_mom(j),j) = F(:,n_mom(j),j) + u_prev(:,n_mom(j))/u_prev(:,n_den) ! (rho*u_j)/rho* { (rho*u_j)' }
-       DO i = 1, dim
-          F(:,n_mom(i),j) = F(:,n_mom(i),j) + u_prev(:,n_mom(j))/u_prev(:,n_den) ! { (rho*u_i)' } * (rho*u_j)/rho
-       END DO
-       F(:,n_mom(j),j) = F(:,n_mom(j),j) + Eu * u_prev(:,n_mom(j))/u_prev(:,n_den)*(1.0_pr-props_prev(:,3))
-       F(:,n_eng,j) = F(:,n_eng,j) + Eu * props_prev(:,3)*u_prev(:,n_mom(j))/u_prev(:,n_den)
-       DO l=1,Nspecm
-          F(:,n_spc(l),j) = F(:,n_spc(l),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
-       END DO
-    END DO
-    IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-       F(:,n_mom(1),1) = F(:,n_mom(1),1) + Eu * u_prev(:,n_mom(j))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)
-       F(:,n_eng,1) = F(:,n_eng,1) - Eu * (props_prev(:,3)-1.0_pr)*u_prev(:,n_mom(1))/u_prev(:,n_den)
+    IF (IMEXswitch .LE. 0) THEN
+      DO j = 1, dim
+         ! (rho*u_i*u_j)' = (rho*u_i)'* (rho*u_j)/rho + (rho*u_i)*(rho*u_j)'/rho + rho'*u_i*u_j
+         F(:,n_mom(j),j) = F(:,n_mom(j),j) + u_prev(:,n_mom(j))/u_prev(:,n_den) ! (rho*u_j)/rho* { (rho*u_j)' }
+         DO i = 1, dim
+            F(:,n_mom(i),j) = F(:,n_mom(i),j) + u_prev(:,n_mom(j))/u_prev(:,n_den) ! { (rho*u_i)' } * (rho*u_j)/rho
+         END DO
+         F(:,n_mom(j),j) = F(:,n_mom(j),j) + Eu * u_prev(:,n_mom(j))/u_prev(:,n_den)*(1.0_pr-props_prev(:,3))
+         F(:,n_eng,j) = F(:,n_eng,j) + Eu * props_prev(:,3)*u_prev(:,n_mom(j))/u_prev(:,n_den)
+         DO l=1,Nspecm
+            F(:,n_spc(l),j) = F(:,n_spc(l),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
+         END DO
+      END DO
+      IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
+         F(:,n_mom(1),1) = F(:,n_mom(1),1) + Eu * u_prev(:,n_mom(j))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)
+         F(:,n_eng,1) = F(:,n_eng,1) - Eu * (props_prev(:,3)-1.0_pr)*u_prev(:,n_mom(1))/u_prev(:,n_den)
+      END IF
     END IF
-  END IF
     !
     !-- Form right hand side of Navier-Stokes Equations
     !
@@ -3033,7 +3033,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim+1) :: VelTemp
     REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-
+    REAL (pr),                          :: maxFun_Val
     INTERFACE
         FUNCTION Fun(X,props, ulocal, VelTemp, YAll, nlocal, ne_local)
           USE wlt_vars
@@ -3065,15 +3065,19 @@ CONTAINS
     iterup=0
     iter = 0
     X_new=X_guess
-    ! CALL PRINT_MINMAX_ARRAY(X_new,'X_guess')
-    ! Fun_val=Fun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-    ! DO WHILE(MAXVAL(ABS(Fun_val))>tol_EOS.AND.iter<max_iter_EOS)
-    !   X_new = X_new - Fun_val/dFun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-    !   Fun_val= Fun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local)
-    !   iter = iter + 1
-    !   ! CALL PRINT_MINMAX_ARRAY(Fun_val,'residual')
-    !   ! CALL PRINT_MINMAX_ARRAY(X_new,'X_new')
-    ! END DO
+    CALL PRINT_MINMAX_ARRAY(X_new,'X_guess')
+    Fun_val=Fun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+    maxFun_Val = MAXVAL(ABS(Fun_val))
+    CALL parallel_global_sum( REALMAXVAL=maxFun_Val )
+    DO WHILE(maxFun_Val>tol_EOS.AND.iter<max_iter_EOS)
+      X_new = X_new - Fun_val/dFun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+      Fun_val = Fun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local)
+      maxFun_Val = MAXVAL(ABS(Fun_val))
+      CALL parallel_global_sum( REALMAXVAL=maxFun_Val )
+      iter = iter + 1
+      ! CALL PRINT_MINMAX_ARRAY(Fun_val,'residual')
+      ! CALL PRINT_MINMAX_ARRAY(X_new,'X_new')
+    END DO
     IF (iter>iterup) iterup=iter
     ! PRINT*, 'Max number of iteration in pressure', iterup
   END FUNCTION NEWTON_ARR

@@ -31,7 +31,7 @@ j_mn_init = 1             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 1         	#  J_MN
-J_MX = 7            	#  J_MX
+J_MX = 8            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 1         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -54,7 +54,7 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 #  A W C M      I n f o r m a t i o n
 #
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
-eps_run  = 1.0000000e-3  	#  EPS used in run
+eps_run  = 2.0000000e-3  	#  EPS used in run
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -134,13 +134,13 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
 t_begin = 0.0000e+0   	#  tbeg
 t_end = 4.00000e+02	#  tend
 #dt = 1.666666e-04      #  dt
-dt =   1.00000e-03      #  dt
-dtmax = 5.0000000e-02 	#  dtmax
+dt =   0.50000e-03      #  dt
+dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-1	#  dtwrite 1.0000000e-02
+dtwrite = 5.0000000e-2	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 2.0000000e-00 	#  cflmax
+cflmax = 0.5000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -274,16 +274,16 @@ Re_tau_target  = 1.0000000e+02 #  Re: Reynolds Number
 S1  = 0.3765990e-00            #  S1: Sutherland constant S_1/T_0 for variable viscosity
 Fr  = 1.0000000e+00            #  Fr: Froude Number
 
-Re_g  = 1.0000000e+2           #  Re_gas: Reynolds Number of gases
+Re_g  = 0.250000000e+2           #  Re_gas: Reynolds Number of gases
 Ma_g  = 0.5000000e-00          #  Ma: Mach Number of
 Ec_g  = 1.0                    #  Eckert number
 
-Re_l  = 1.0000000e+2          #  Re_liquid: Reynolds Number of liquid
-Ma_l  = 0.5000000e-00          #  Ma: Mach Number of
-Eu_l  = 1.0                    #  Euler number
-Ec_l  = 1.0                    #  Eckert number
+Re_l  = 0.250000000e+2         #  Re_liquid: Reynolds Number of liquid
+Ma_l  = 0.5000000e-00        #  Ma: Mach Number of
+Eu_l  = 1.0                  #  Euler number
+Ec_l  = 1.0                  #  Eckert number
 
-spc_name = 6, 5           #  id of species
+spc_name = 5, 6              #  id of species
 
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
