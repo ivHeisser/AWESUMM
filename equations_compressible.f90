@@ -1749,6 +1749,7 @@ CONTAINS
           END DO
        END IF
     END IF
+    int_diag = 1.0_pr
     ! print*,'int_diag',int_diag
     ! CALL PRINT_MINMAX_ARRAY_2D(int_diag)
   END SUBROUTINE internal_Drhs_diag
