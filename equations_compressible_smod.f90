@@ -56,11 +56,11 @@ CONTAINS
                         -F_alpha*rho_in(l)*alpha_v_in(l)*(VelT_prev(:,dim+1)-1)
         END DO
         Numerator = SUM(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)),DIM=2) &
-          - F_alpha*MATMUL(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),alpha_v_in(Ngas+1:Nspec)*rho_in(Ngas+1:Nspec))*VelT(:,dim+1) &
+          - F_alpha*MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),alpha_v_in(Ngas+1:Nspec)*rho_in(Ngas+1:Nspec))*VelT(:,dim+1) &
           + F_heat*(VelT(:,dim+1)*props_prev(:)+VelT_prev(:,dim+1)*props(:))/pressure_prev(:) &
           - dens_ratio_l*ulocal(:,n_den)/ulocal_prev(:,n_den)**2
         Denominator = F_heat*VelT_prev(:,dim+1)*props_prev/pressure_prev**2 &
-          - F_hydra*MATMUL(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),1.0_pr/C_sound_in(Ngas+1:Nspec)**2)
+          - F_hydra*MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),1.0_pr/C_sound_in(Ngas+1:Nspec)**2)
         pressure_p = Numerator/Denominator
       ! END IF
     END IF
