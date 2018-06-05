@@ -1603,7 +1603,7 @@ END SUBROUTINE user_initial_conditions
 
     r2=SUM((coor(:,:)-SPREAD(cyl(:), DIM=1, NCOPIES=nlocal))**2/0.089_pr**2,DIM=2)
     !conduct=nu1+(nu2-nu1)*TANH(1.0_pr/r2**2)
-    mask=0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.3_pr))
+    mask=0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.2_pr))
 
   END FUNCTION tanh_jump
 
