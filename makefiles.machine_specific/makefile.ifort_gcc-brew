@@ -13,27 +13,28 @@ HDFLIBDIR = /usr/local/netcdf/lib
 HDFINC    = /usr/local/netcdf/include
 
 # CGNS library (compiled on scales with "--with-fortran=LOWERCASE --enable-lfs")
-SUPPORT_CGNS=YE
+SUPPORT_CGNS=NO
 CGNSLIBDIR = /usr/local/cgnslib/lib/
 CGNSINC = /usr/local/cgnslib/include/
 
 # MPI library (standard compilation)
-MPIINC	=	#-I/usr/local/lam-7.1.4/include/
-MPILIB	=	# -pthread -L/usr/local/lam-7.1.4/lib/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
-MPIFLAGS=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE2
+MPIINC	=	-I/usr/local/include -Wl,-flat_namespace -Wl,-commons,use_dylibs -I/usr/local/lib
+MPILIB	=	-L/usr/local/lib -lmpi_usempif08 -lmpi_usempi_ignore_tkr -lmpi_mpifh -lmpi
+MPIFLAGS=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
+
 
 # Zoltan library for domain partitioning
-SUPPORT_ZOLTAN=
+SUPPORT_ZOLTAN=NO
 ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_scales/ -lzoltan
 ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 ############################
 FC	=	mpifort
-FCLIB   =    /opt/pgi/osx86-64/17.10/include
+#FCLIB   =    /opt/pgi/osx86-64/17.10/include
 FC77    =       $(FC)
-CC	=	g++-7
+CC	=	mpicc
 LINK	=	$(FC)
-LINKLIB =	-L/usr/local/lib/gcc/7/ -lstdc++
+LINKLIB =	-lstdc++ 
 #
 # Flags for if8 compiler
 # need -Vaxlib to use getarg() to use command line args
@@ -44,12 +45,12 @@ LINKLIB =	-L/usr/local/lib/gcc/7/ -lstdc++
 #F77FLAGS   =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib  
 
 LOCAL_COMPILE_MODE=0
-
+OPT=0
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized with debugging  
-  FFLAGS   =    -O0 -g -DPTR_INTEGER8 -fpp  -extend_source -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000
-  F77FLAGS =	-O0 -g -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000
-  CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE #-DEBUG_SAFE
+  FFLAGS   =    -O$(OPT) -g -DPTR_INTEGER8 -fpp  -extend_source -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000
+  F77FLAGS =	-O$(OPT) -g -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000
+  CCFLAG   =	-O$(OPT) -g -DDATABASE_INTERFACE_LOWERCASE #-DEBUG_SAFE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
   #optimized no debugging

@@ -465,4 +465,3 @@ dos2unix:
 # edit machine-specific makefile
 make:
 	@vi makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
-
