@@ -1566,7 +1566,7 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt,dim) :: cfl
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr)                  :: min_h
-    REAL (pr) :: min_w, max_w
+    REAL (pr) :: min_w, max_w, tmp1, tmp2
     REAL (pr) :: inv_vortex_timescale, cfl_vortex
 
     use_default = .FALSE.
@@ -1578,10 +1578,20 @@ CONTAINS
 
 
     IF(dim .EQ. 3) THEN
-       min_w = MINVAL(ulocal(:,n_mom(3))/ulocal(:,n_den))
-       max_w = MAXVAL(ulocal(:,n_mom(3))/ulocal(:,n_den))
+       min_w = MINVAL(ulocal(:,n_mom(3))/ulocal(:,n_den)); tmp1 = min_w
+       max_w = MAXVAL(ulocal(:,n_mom(3))/ulocal(:,n_den)); tmp2 = max_w
        CALL parallel_global_sum(REALMINVAL=min_w)
        CALL parallel_global_sum(REALMAXVAL=max_w)
+
+      IF (tmp1 == min_w) THEN
+         i = MINLOC( ulocal(:,n_den), DIM=1)
+         PRINT *, 'par_rank', par_rank, 'min_w at', u(i, n_map(1:dim))
+       END IF
+
+       IF (tmp2 == max_w) THEN
+         i = MAXLOC( ulocal(:,n_den), DIM=1)
+         PRINT *, 'par_rank', par_rank, 'max_w at', u(i, n_map(1:dim))
+       END IF
     END IF
 
     IF (par_rank.EQ.0) THEN

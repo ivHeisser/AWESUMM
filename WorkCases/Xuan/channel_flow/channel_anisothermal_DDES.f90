@@ -100,7 +100,8 @@ MODULE user_case
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
   REAL (pr), DIMENSION(200) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
-  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                                                !spatio-temporal averaged values
+  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, Re_bulk_target                                                !spatio-temporal averaged values
+  LOGICAL :: target_Rt, target_Rb  !flags for two types of dynamic_grav, based on either target bulk or target wall Reynolds number. 
 
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param 
@@ -1262,6 +1263,10 @@ END SUBROUTINE user_initial_conditions
     call input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
     call input_logical ('dynamic_gravity',dynamic_gravity,'stop', 'dynamic_gravity: use dynamic volume forcing to maintain some bulk flow quantity' )
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
+    call input_real ('Re_bulk_target',Re_bulk_target,'stop',' Re_bulk_target: Target Bulk Reynolds Number')
+
+    call input_logical ('target_Rt',target_Rt,'stop', 'target_Rt: T to adapt gravity coeff based on target wall Reynolds number') 
+    call input_logical ('target_Rb',target_Rb,'stop', 'target_Rb: T to adapt gravity coeff based on target bulk Reynolds number') 
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
@@ -1601,17 +1606,22 @@ END SUBROUTINE user_initial_conditions
        END IF
        
        IF ( dynamic_gravity ) THEN
+          
+         IF (target_Rt) THEN
           !grav_coeff = grav_coeff + 0.05_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
           !grav_coeff = MIN(0.1_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
           grav_coeff = grav_coeff + 0.05_pr*ABS(grav_coeff)*(Re_tau_target-Re_tau)/Re_tau_target
           grav_coeff = MIN(0.1_pr,MAX(grav_coeff,-1.0e-02_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
 
+         ELSE IF (target_Rb) THEN
+          grav_coeff = grav_coeff + 0.05_pr*ABS(grav_coeff)*(Re_bulk_target-Re_bulk)/Re_bulk_target
+          grav_coeff = MIN(0.1_pr,MAX(grav_coeff,-1.0e-02_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+        
+         END IF
+
           !grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
           !grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.06_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
           !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
-          !grav_coeff = grav_coeff + (1.0 - vel_bulk)*0.001_pr  !Xuan - allow negative grav_coeff to reduce vel_bulk. Ideally resulting in vel_bulk = 1.0
-          !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,-0.02_pr)) !Xuan - limiting btw -.02 and .02
-          !grav_coeff = grav_coeff + (1.0 - vel_bulk)/dt  !Xuan - vel_bulk here is actually bulk mass flux, initial grav_coeff should be zero!
 
           grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
        END IF
@@ -2524,10 +2534,10 @@ END SUBROUTINE user_initial_conditions
     CALL parallel_global_sum( REALMINVAL = delta_min )
     IF(par_rank .EQ. 0) PRINT *, 'delta_min by first grid spacing from the boundary, i.e. h_phys(i_bnd, 2): ', delta_min
 
-    IF (y_plus_mx .GT. 5.0_pr .AND. forcewrite_flag) THEN
-      OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
-      forcewrite_flag = .FALSE.
-    END IF
+    !IF (y_plus_mx .GT. 5.0_pr .AND. forcewrite_flag) THEN
+    !  OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
+    !  forcewrite_flag = .FALSE.
+    !END IF
 
   END SUBROUTINE u_tau_y_plus_sfield
 
