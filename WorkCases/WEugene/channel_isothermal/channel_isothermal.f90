@@ -302,13 +302,13 @@ CONTAINS
      IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
      IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
 
-     number_of_centers = 20
+     number_of_centers = 10
      ALLOCATE(coord(dim, number_of_centers))
-     min_length = 0.2_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
-     coor_min(1) = -5_pr
-     coor_min(2) = -0.3
-     coor_max(1) = -2.0_pr
-     coor_max(2) = 0.3_pr
+     min_length = 1.5_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
+     coor_min(1) = -5.5_pr
+     coor_min(2) = -0.5
+     coor_max(1) = 0.0_pr
+     coor_max(2) = 0.5_pr
      coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
      fi = 1.0_pr
      fi(:,1) = 0.0_pr
@@ -316,7 +316,8 @@ CONTAINS
        PRINT*,'min max x', coor_min, coor_max
      ! END DO
      DO i=1, number_of_centers
-       fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.001_pr )
+       ! fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.001_pr )
+       fi(:,1) = fi(:,1) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
        ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
      END DO
      ! print*,x_phys(:,:)-SPREAD(coord(i,:), DIM=2, NCOPIES=nlocal)
@@ -1592,6 +1593,19 @@ END SUBROUTINE user_initial_conditions
    ! user_pressure_drhs(:) = sound_prev**2*ulocal(:,n_den)+2.0_pr*ulocal_prev(:,n_den)*sound_prev*sound
 
   END FUNCTION user_pressure_drhs
+
+  FUNCTION tanh_jump (coor, cyl, nlocal) RESULT(mask)
+    IMPLICIT NONE
+    INTEGER :: nlocal
+    REAL (pr), DIMENSION(nlocal,dim)::coor
+    REAL (pr), DIMENSION(dim)::cyl
+    REAL (pr), DIMENSION(nlocal)::r2, mask
+
+    r2=SUM((coor(:,:)-SPREAD(cyl(:), DIM=1, NCOPIES=nlocal))**2/0.089_pr**2,DIM=2)
+    !conduct=nu1+(nu2-nu1)*TANH(1.0_pr/r2**2)
+    mask=0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.01_pr))
+
+  END FUNCTION tanh_jump
 
 
 END MODULE user_case

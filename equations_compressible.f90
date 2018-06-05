@@ -3034,7 +3034,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim+1) :: VelTemp
     REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-    REAL (pr),                          :: maxFun_Val
+    REAL (pr)                          :: maxFun_Val
     INTERFACE
         FUNCTION Fun(X,props, ulocal, VelTemp, YAll, nlocal, ne_local)
           USE wlt_vars
@@ -3066,7 +3066,6 @@ CONTAINS
     iterup=0
     iter = 0
     X_new=X_guess
-    CALL PRINT_MINMAX_ARRAY(X_new,'X_guess')
     Fun_val=Fun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local)
     maxFun_Val = MAXVAL(ABS(Fun_val))
     CALL parallel_global_sum( REALMAXVAL=maxFun_Val )
@@ -3076,8 +3075,6 @@ CONTAINS
       maxFun_Val = MAXVAL(ABS(Fun_val))
       CALL parallel_global_sum( REALMAXVAL=maxFun_Val )
       iter = iter + 1
-      ! CALL PRINT_MINMAX_ARRAY(Fun_val,'residual')
-      ! CALL PRINT_MINMAX_ARRAY(X_new,'X_new')
     END DO
     IF (iter>iterup) iterup=iter
     ! PRINT*, 'Max number of iteration in pressure', iterup
