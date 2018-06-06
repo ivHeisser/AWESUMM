@@ -304,10 +304,10 @@ CONTAINS
 
      number_of_centers = 10
      ALLOCATE(coord(dim, number_of_centers))
-     min_length = 1.5_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
+     min_length = 1.0_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
      coor_min(1) = -5.5_pr
      coor_min(2) = -0.5
-     coor_max(1) = 0.0_pr
+     coor_max(1) = -1.0_pr
      coor_max(2) = 0.5_pr
      coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
      fi = 1.0_pr
@@ -648,7 +648,7 @@ END SUBROUTINE user_initial_conditions
 
     denshift=nlocal*(n_den-1)
 
-    CALL c_diff_fast (u_prev_timestep, du_prev, d2u, jlev, nlocal, meth, 10, ne_local, n_den, n_den)
+    CALL c_diff_fast (u_prev_timestep, du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -1602,8 +1602,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nlocal)::r2, mask
 
     r2=SUM((coor(:,:)-SPREAD(cyl(:), DIM=1, NCOPIES=nlocal))**2/0.089_pr**2,DIM=2)
-    !conduct=nu1+(nu2-nu1)*TANH(1.0_pr/r2**2)
-    mask=0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.2_pr))
+    mask = 0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.2_pr)) !j_MX=9
+    !mask = 0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.3_pr)) !J_MX=8
 
   END FUNCTION tanh_jump
 
