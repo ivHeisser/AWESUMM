@@ -20,6 +20,8 @@ MODULE Level_Set
 
   PUBLIC :: level_set_correction, level_set_input
 
+
+
 CONTAINS
 
   SUBROUTINE level_set_input
@@ -45,11 +47,11 @@ CONTAINS
     call input_integer ('N_corr_steps_init',N_corr_steps_init,'default',' N_corr_steps_init: Number of correction steps in initial condition')
 
   END SUBROUTINE level_set_input
-
-  SUBROUTINE level_set_correction(u_level_set, LS_steps, LS_A_local, LS_B_local, LS_C_local)
+  SUBROUTINE level_set_correction(u_level_set, LS_steps, LS_A_local, LS_B_local, LS_C_local,u_normals)
     USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT(inout) :: u_level_set
+    REAL (pr), DIMENSION (nwlt,dim), INTENT(OUT) :: u_normals
     REAL (pr), DIMENSION (nwlt) :: u_tar
     REAL (pr), DIMENSION (nwlt) :: scl_fact, scl_fact2, f_local, f_local_star, u_level_set_star
     REAL (pr), DIMENSION (dim, nwlt) :: h_arr
@@ -65,7 +67,10 @@ CONTAINS
     meth_central  = HIGH_ORDER + BIASING_NONE
     Nwlt_intrnl = Nwlt_lev(j_lev,0)
 
-    LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1)
+!!    LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) !! Why do we choose this for epsilon? LS_delta*H/2^2(Jmax-1)
+
+    CALL get_all_local_h (h_arr)
+    LS_eps =LS_delta*MINVAL(h_arr(1:dim,1:nwlt)) !!
 
     IF(ALLOCATED(normal_vec) .AND. size(normal_vec,DIM=1) /= nwlt)  DEALLOCATE(normal_vec)
     IF(.NOT.ALLOCATED(normal_vec)) ALLOCATE(normal_vec(nwlt,1:dim))
@@ -77,6 +82,10 @@ CONTAINS
     DO i=1,dim
        normal_vec(:,i)= LS_eps*du(:,i) / scl_fact(:)  
     END DO
+    u_normals(:,1) = normal_vec(:,1)
+    IF(dim .GE. 2) u_normals(:,2) = normal_vec(:,2)
+    IF(dim .GE. 3) u_normals(:,3) = normal_vec(:,3)
+
     scl_fact = 1.0_pr-SUM(normal_vec(:,1:dim)**2,DIM=2)
 
     u_tar(:) = 0.5_pr*(1.0_pr+sign(1.0_pr, u_level_set(:)-0.5_pr))
@@ -106,10 +115,16 @@ CONTAINS
        !--Pseudo time integration method
        sudo_int=1
        IF (sudo_int==1) THEN
+
           !Explicit Euler
+	  !! Calls the levelset function
           f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
-          u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) &
-               -eta_frac*scl_fact2(1:Nwlt_intrnl)*(u_level_set(1:Nwlt_intrnl)-u_tar(1:Nwlt_intrnl)) )/(1.0_pr+eta_frac*scl_fact2(1:Nwlt_intrnl))
+          
+	  !! MOhamad: what is the second term on the next line of this? Scl_fact2 is never defined
+	  !u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) &
+          !     -eta_frac*scl_fact2(1:Nwlt_intrnl)*(u_level_set(1:Nwlt_intrnl)-u_tar(1:Nwlt_intrnl)) )/(1.0_pr+eta_frac*scl_fact2(1:Nwlt_intrnl))
+
+          u_level_set(:) =  u_level_set(:) + dtau*f_local(:) 
 
        ELSE IF (sudo_int==2) THEN
           ! TVD Runge-Kutta scheme
@@ -143,20 +158,27 @@ CONTAINS
     !order is set in calling function
     meth_central  = HIGH_ORDER + BIASING_NONE
 
+    !! 1- Calculate the CENTRAL derivative of Phi
     CALL c_diff_fast(u_level_set(:), du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
 
+    !! 2- Add the convective part (first term) + Interface zone diffusion (second term)  {in SCLS paper LS_eps is delta = gamma*h}
     f_level_set(:)= -u_level_set(:)*(1.0_pr-u_level_set(:)) + LS_A_local* LS_eps*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
+
+    !! 3- Multiply the normal vector by the first and second term + Homogenous diffusion (LS_C* ... ) + third term in level set equation (high order method) 
     DO i=1,dim
        !--Conservative
        d2u(:,i)= f_level_set(:) * normal_vec(:,i) +  LS_C_local* LS_eps * du(:,i)  + (LS_B_local * scl_fact(:) + LS_C_local)* LS_eps * du(:,i)
     END DO
 
+    !! 4- Take the derivative of the flux, central again.
     CALL c_diff_fast(d2u(:,1:dim), dv, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
 
     f_level_set = dv(1,:,1)
     DO i = 2, dim
        f_level_set(:) = f_level_set(:) + dv(i,:,i)
     END DO
+
+    !! 5- This is low order difffusion term for the third term only.
 
     !--Low order Diffusion
     IF(LS_B_LOCAL .EQ. 0) THEN
@@ -196,6 +218,41 @@ CONTAINS
        f_level_set(:) = f_level_set(:) + SUM(d2u(:,1:dim),DIM=2)
 
     END IF
+
+
+
+
+!! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Unwindding routine %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% !!
+!!   CALL c_diff_fast(brink_var(:,1:2*dim), du_diff(1:2*dim, :, :), d2u_brink(1:2*dim, :, :), j_lev, ng, meth_central, 01, 2*dim, 1, 2*dim)
+!!       IF(.NOT. meth_vect_diff ) THEN
+!!          CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffBD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_backward, 10, n_deriv, 1, n_deriv)
+!!          CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffFD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_forward,  10, n_deriv, 1, n_deriv)
+!!       ELSE
+!!          meth_vector(1) = meth_backward
+!!          meth_vector(2) = meth_forward
+!!          uh_vector(1:ng,1:n_deriv) = u_diff(1:ng,1:n_deriv)
+!!         uh_vector(ng+1:2*ng,1:n_deriv) = u_diff(1:ng,1:n_deriv)
+!!          CALL c_diff_fast_vector(uh_vector(:,1:n_deriv), du_vector(1:n_deriv, :, :), d2u_vector(1:n_deriv, :, :), j_lev, 2*ng, 2 ,meth_vector, 10, n_deriv, 1, n_deriv)
+!!          du_diffBD(1:n_deriv,:,:) = du_vector(1:n_deriv,1:ng,:)
+!!          du_diffFD(1:n_deriv,:,:) = du_vector(1:n_deriv,1+ng:2*ng,:)
+!!       END IF
+!!       IF(no_slip) THEN  !verify that tangential derivatives are zero
+!!          du_diffBD((ne+1):(ne+dim),:,:) = 0.0_pr
+!!          du_diffFD((ne+1):(ne+dim),:,:) = 0.0_pr
+!!          du_diffBD((ne+1)+prev_shift:(ne+dim)+prev_shift,:,:) = 0.0_pr
+!!          du_diffFD((ne+1)+prev_shift:(ne+dim)+prev_shift,:,:) = 0.0_pr
+!!       END IF
+
+       !PRINT *, 'duFD_drho:', MINVAL(du_diffFD(neng,:,1)*penal), MAXVAL(du_diffFD(neng,:,1)*penal)
+       !PRINT *, 'duBD_drho:', MINVAL(du_diffBD(neng,:,1)*penal), MAXVAL(du_diffBD(neng,:,1)*penal)
+
+
+       !Set normal derivatives upwind
+!!       DO j = 1,n_deriv
+!!          dudn(j,:) = 0.5_pr*SUM( du_diffBD(j, :, :)*(norm(:,:) + ABS(norm(:,:))) + du_diffFD(j, :, :)*(norm(:,:) - ABS(norm(:,:))) ,DIM=2)
+!!       END DO
+
+!! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
   END FUNCTION f_level_set
 

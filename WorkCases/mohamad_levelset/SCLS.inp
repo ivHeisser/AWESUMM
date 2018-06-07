@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Zal.'
+file_gen = 'Zal_test6_low_res.'
 results_dir = 'results'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
@@ -56,18 +56,18 @@ diffBC      = T     # diffBC: T to use buffer zone diffusion
 buff_thick  = 0.07, 0.07, 0.07, 0.07, 1.0, 1.0       # buff_thick:  thickness of Freund buffer zone, negative for inflow, zero to turn off direction
 #--
 
-eps_init = 1.00000000e-2  	#  EPS used to adapt initial grid  
-eps_run  = 1.00000000e-2  	#  EPS used in run  
+eps_init = 1.00000000e-3  	#  EPS used to adapt initial grid  
+eps_run  = 1.00000000e-3  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 6             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 6             	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 5            	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 5             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 6             	#  J_MN
-J_MX = 10          	#  J_MX
-j_mn_init = 6           #  J_mn_init force J_mn == J_INIT while adapting to IC
+J_MN = 5             	#  J_MN
+J_MX = 8          	#  J_MX
+j_mn_init = 5           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
 M_vector = 5,5   	#  Mx, etc
@@ -76,11 +76,11 @@ uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456      	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 1111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 3             	#  N_predict
+N_predict = 2             	#  N_predict
 N_predict_low_order = 1 # N_predict_low_order
 N_update = 0             	#  N_update
 N_update_low_order = 0  # N_update_low_order
-N_diff = 3             		#  N_diff
+N_diff = 2             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -97,8 +97,8 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
 t_begin = 0.0000e-00  	#  tbeg  0.2500000e+00
-t_end   = 1.00000e+00	#  tend  1.50000e+00
-dt      = 5.00000e-04   #  dt   # it was  5.0000000e-03  
+t_end   = 1.00000e-00	#  tend  1.50000e+00
+dt      = 5.00000e-03   #  dt   # it was  5.0000000e-03  
 dtmax   = 1.00000e-00 	#  dtmax
 dtmin   = 1.00000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 5.00000e-03   # dtwrite 1.0000000e-02 
@@ -179,9 +179,9 @@ LS_delta = 1.8          #  interface thickness parameter divided by dx
 
 LS_alph = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
 
-N_corr_steps = 10        #  Number of correction steps during user_pre_process
+N_corr_steps = 1        #  Number of time integration step
 N_corr_steps_init = 100 #  Number of correction steps during initial conditions
-N_loop = 1              #  Number of correction loops
+N_loop = 1             #  Number of levelset calls in the pre-process
 
 LS_CFL = 0.01      #  CFL in level set correction
 

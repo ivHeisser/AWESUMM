@@ -55,6 +55,13 @@ MODULE user_case
 
   LOGICAL :: doassym
 
+
+!! added by mohamad
+INTEGER, ALLOCATABLE, PROTECTED :: &
+    n_var_norm(:) !! normal vector
+
+REAL (pr), DIMENSION (:,:), ALLOCATABLE :: u_normals    ! Velocity field for evolution
+
  ! CHARACTER :: area_txt
 
 CONTAINS
@@ -92,11 +99,25 @@ CONTAINS
     CALL register_var( var_name='phiA', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
     CALL register_var( var_name='phiC', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
 
+!! mohamad added the normal vector output too
+CALL register_var( var_name='normalX', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+
+IF( dim .GE. 2 ) CALL register_var( var_name='normalY', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+
+IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+
     CALL setup_mapping()
 
     n_var_phi = get_index('phi')
     n_var_phiA = get_index('phiA')
     n_var_phiC = get_index('phiC')
+    
+    IF (ALLOCATED(n_var_norm)) DEALLOCATE(n_var_norm)
+    ALLOCATE( n_var_norm(dim) )
+
+    n_var_norm(1) = get_index('normalX')
+    IF( dim .GE. 2 ) n_var_norm(2) = get_index('normalY')
+    IF( dim .EQ. 3 ) n_var_norm(3) = get_index('normalZ')
 
     ALLOCATE ( Umn(1:n_var) )
     scaleCoeff = 1.0_pr
@@ -958,6 +979,8 @@ END SUBROUTINE user_stats
 
     INTEGER :: i, meth_central, meth_backward, meth_forward
 
+    user_sound_speed(:) = 0.0_pr
+
     !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
 
@@ -967,9 +990,20 @@ END SUBROUTINE user_stats
     IMPLICIT NONE
     INTEGER :: i
     
+    u(:,n_var_norm(1)) = 0.0_pr
+    IF(dim .GE. 2) u(:,n_var_norm(2)) = 0.0_pr
+    IF(dim .EQ. 3) u(:,n_var_norm(3)) = 0.0_pr
+
+    IF(ALLOCATED(u_normals))  DEALLOCATE(u_normals)
+    IF(.NOT.ALLOCATED(u_normals)) ALLOCATE(u_normals(nwlt,1:dim))
+
     do i=1,N_loop
-       CALL level_set_correction(u(:,1), N_corr_steps, LS_A, LS_B, LS_C)
+       CALL level_set_correction(u(:,1), N_corr_steps, LS_A, LS_B, LS_C,u_normals)
     end do
+
+    u(:,n_var_norm(1)) = u_normals(:,1)
+    IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
+    IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
 
     !--Conservative Rotation
     IF(ALLOCATED(vel_field) .AND. size(vel_field,DIM=1) /= nwlt)  DEALLOCATE(vel_field)

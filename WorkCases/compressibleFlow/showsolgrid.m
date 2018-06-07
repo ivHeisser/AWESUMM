@@ -146,7 +146,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
             u_var = u_var - u_var(1);
         end
 
-        
+
         cd(local_dir)
         
         fprintf('time = %12.8f\n', time);     % 6/7/07 addition
