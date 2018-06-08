@@ -47,7 +47,7 @@ MODULE user_case
 
   LOGICAL :: dynamic_gravity
   REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
-  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, Re, Ma                       !spatio-temporal averaged values
+  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, Re                       !spatio-temporal averaged values
 
   INTEGER :: correct_thermo = -1
 
@@ -309,11 +309,12 @@ CONTAINS
      coor_min(2) = -0.5
      coor_max(1) = -1.0_pr
      coor_max(2) = 0.5_pr
+
      coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
      fi = 1.0_pr
      fi(:,1) = 0.0_pr
      ! DO i=1,number_of_centers
-       PRINT*,'min max x', coor_min, coor_max
+     IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
      ! END DO
      DO i=1, number_of_centers
        ! fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.001_pr )
@@ -648,7 +649,7 @@ END SUBROUTINE user_initial_conditions
 
     denshift=nlocal*(n_den-1)
 
-    CALL c_diff_fast (u_prev_timestep, du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
+    CALL c_diff_fast (u_prev_timestep, du_prev, d2u, jlev, nlocal, meth, 10, ne_local, n_den, n_den)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -1550,7 +1551,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT(IN)                    :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION(nlocal) :: user_sound_speed,gam
+    REAL (pr), DIMENSION(nlocal) :: user_sound_speed
     LOGICAL, INTENT(INOUT),OPTIONAL:: use_default
     use_default=.TRUE.
 
@@ -1601,9 +1602,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim)::cyl
     REAL (pr), DIMENSION(nlocal)::r2, mask
 
-    r2=SUM((coor(:,:)-SPREAD(cyl(:), DIM=1, NCOPIES=nlocal))**2/0.089_pr**2,DIM=2)
-    mask = 0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.2_pr)) !j_MX=9
-    !mask = 0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.3_pr)) !J_MX=8
+    r2=SUM((coor(:,:)-SPREAD(cyl(:), DIM=1, NCOPIES=nlocal))**2,DIM=2)/0.089_pr**2
+    !conduct=nu1+(nu2-nu1)*TANH(1.0_pr/r2**2)
+    mask=0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.2_pr))
 
   END FUNCTION tanh_jump
 

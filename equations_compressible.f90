@@ -64,8 +64,9 @@ MODULE equations_compressible
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: bD_in, gr_in, rho_in, p0_in,alpha_v_in
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: pressure_prev
   INTEGER,   ALLOCATABLE, DIMENSION(:), PROTECTED :: spc_name, spc_phase
-  REAL (pr) :: Re_l, Re_g, Pra_l, Pra_g, Sc_l, Sc_g, Fr, Ma_l, Ma_g, Eu_l,Eu_g,Eu, Ec_l, Ec_g, heat_ratio_l, heat_ratio_g, dens_ratio_l, dens_ratio_g
+  REAL (pr) :: Re_l, Re_g, Pra_l, Pra_g, Sc_l, Sc_g, Fr, Ma_l, Ma_g, Ma, Eu_l,Eu_g,Eu, Ec_l, Ec_g, heat_ratio_l, heat_ratio_g, dens_ratio_l, dens_ratio_g
   REAL (pr), PROTECTED :: F_alpha, F_hydra, F_heat ! Factors in state equation
+  REAL (pr), PROTECTED :: S_l1, S_l2, S_g1, S_g2! Factors in the sound formula
   REAL (pr)  :: grav_coeff, tol_EOS
   INTEGER    :: max_iter_EOS
   LOGICAL, PROTECTED   :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
@@ -75,7 +76,7 @@ MODULE equations_compressible
   CHARACTER(LEN=20),ALLOCATABLE,DIMENSION(:), PROTECTED:: spc_full_name
   INTEGER              :: case_component
   ! Private variables
-  REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos  ! ERIC: why are these global in the module?
+  REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, minsos  ! ERIC: why are these global in the module?
   !REAL (pr), PRIVATE :: peakchange
   !REAL (pr), PRIVATE :: Pint, gammR, Y_Xhalf
   !REAL (pr), ALLOCATABLE, DIMENSION (:), PRIVATE :: YR
@@ -125,29 +126,34 @@ MODULE equations_compressible
 
 INTERFACE
      ! Helper function to calculate the pressure from integrated variables
-     MODULE FUNCTION calc_pressure (props, VelT, AllY, ulocal, nlocal, ne_local ) RESULT(pressure)
+    MODULE FUNCTION calc_pressure (props, VelT, YAll, ulocal, nlocal, ne_local ) RESULT(pressure)
        IMPLICIT NONE
        INTEGER, INTENT(IN)                    :: nlocal, ne_local
        REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
        REAL (pr)  :: pressure (nlocal)
        REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing
        REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
-       REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
+       REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
     END FUNCTION
-       MODULE FUNCTION calc_pressure_drhs (props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local) RESULT(pressure_p)
-         INTEGER, INTENT(IN) :: nlocal, ne_local
-         REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
-         REAL (pr), DIMENSION (nlocal) :: pressure_p
-         REAL (pr), DIMENSION (nlocal) :: props,props_prev
-         REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
-         REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, YAll_prev
+    MODULE FUNCTION calc_pressure_drhs (props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local) RESULT(pressure_p)
+       IMPLICIT NONE
+       INTEGER, INTENT(IN) :: nlocal, ne_local
+       REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
+       REAL (pr), DIMENSION (nlocal) :: pressure_p
+       REAL (pr), DIMENSION (nlocal) :: props,props_prev
+       REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
+       REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, YAll_prev
     END FUNCTION
 
-    MODULE FUNCTION calc_sound (ulocal, PROPS) RESULT(sound)
+    MODULE FUNCTION calc_sound (ulocal, nlocal, ne_local) RESULT(sound)
       IMPLICIT NONE
-      REAL (pr), DIMENSION (nwlt) :: sound
-      REAL (pr), DIMENSION (nwlt,ne),         INTENT(IN):: ulocal
-      REAL (pr), DIMENSION (nwlt,2) ,OPTIONAL,INTENT(IN):: PROPS !cp,cv
+      INTEGER                       :: nlocal, ne_local, l
+      REAL (pr), DIMENSION (nlocal)               :: sound
+      REAL (pr), DIMENSION (nlocal,ne_local),INTENT(IN) :: ulocal
+      REAL (pr), DIMENSION (nlocal,2) :: props_t !cp,cv
+      REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, rho
+      REAL (pr), DIMENSION (nlocal)       :: a, b, gam, temp
+      LOGICAL:: use_default
     END FUNCTION
 END INTERFACE
   ! Function lists - All functions must be explicitly listed either public or
@@ -360,6 +366,7 @@ CONTAINS
 
       Eu_g = 1.0_pr/Ma_g**2/gamm(1)
       Eu   = Eu_g
+      Ma   = Ma_g
     ELSEIF (Nliq>0.AND.Ngas==0) THEN
       case_component = 2
       p0  = p0_in(1)
@@ -388,7 +395,7 @@ CONTAINS
 
       Eu_g = Eu_l
       Eu   = Eu_l
-      !Euler number set out
+      Ma   = Ma_l
     ELSEIF (Nliq==0.AND.Ngas>0) THEN
       case_component = 3
       p0  = p0_in(1)
@@ -418,6 +425,7 @@ CONTAINS
       Eu_g = 1.0_pr/Ma_g**2/gamm(1)
       Eu_l = Eu_g
       Eu   = Eu_g
+      Ma   = Ma_g
     END IF
     Pra_g = mu_0_g*c_g/kk_0_g
     Pra_l = mu_0_l*c_l/kk_0_l
@@ -427,9 +435,13 @@ CONTAINS
 
     dens_ratio_g = rho_g/rho_0
     dens_ratio_l = rho_l/rho_0
-    F_alpha = alpha_vl*(Ma_l*C_sound_l)**2/(Ec_l*c_l)
+    F_alpha = alpha_vl*(Ma_l*C_sound_l)**2/(Ec_l*c_l)  !alpha*T0
     F_hydra = Eu_l*Ma_l**2
     F_heat  =dens_ratio_l/(Eu)  !???
+    S_l1 = F_alpha*Eu_l
+    S_g1 = Eu_g
+    S_l2 = (Ma_l/(dens_ratio_l*Ma))**2
+    S_g2 = (1.0_pr/(dens_ratio_g*Ma))**2
     DO i = 1, Nspec
       !gas 1, liquid 0
       IF (spc_phase(i)==1) THEN
@@ -755,6 +767,7 @@ CONTAINS
         CALL register_var( 'UDivergence  ',       integrated=.FALSE.,  adapt=(/adaptDivU .GT. 0,adaptDivU .GT. 0/),   interpolate=(/saveDivU,saveDivU/), &
             exact=(/.FALSE.,.FALSE./),   saved=saveDivU, req_restart=.FALSE. )
       END IF
+
 
    END SUBROUTINE  compressible_setup_pde
 
@@ -2112,11 +2125,13 @@ CONTAINS
     !gam(:) = gam(:)/(gam(:)-sos(:))
     !sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), Eu cancels
 
-    sos(:) = 1.0_pr !calc_sound( ulocal )
+    sos(:) = calc_sound(ulocal, nwlt, ne)
 
     maxsos = MAXVAL(sos(:))
+    minsos = MINVAL(sos(:))
     CALL parallel_global_sum(REALMAXVAL=maxsos)
-
+    CALL parallel_global_sum(REALMAXVAL=minsos)
+    IF ( par_rank .EQ. 0 ) PRINT*, 'minsos=', minsos, ', maxsos=', maxsos
     ! Termination check, to kill jobs that have blown up
     IF( ABS(maxsos) .GT. HUGE(maxsos) ) CALL error('Speed of sound out of bounds')
 
@@ -2305,7 +2320,7 @@ CONTAINS
 
 
   ! Helper function to calculate the temperature from integrated variables
-  PURE FUNCTION calc_temperature( ulocal, nlocal, ne_local )
+  FUNCTION calc_temperature( ulocal, nlocal, ne_local ) RESULT(temp)
     USE precision
     USE sizes
     USE pde
@@ -2313,24 +2328,14 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN)                    :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION(nlocal) :: calc_temperature
+    REAL (pr), DIMENSION (nlocal,Nspec)    :: YAll
+    REAL (pr), DIMENSION(nlocal) :: temp
+    REAL (pr), DIMENSION(nlocal) :: cv_field
 
-    REAL (pr), DIMENSION(nlocal) :: cp_field, R_field
-    INTEGER :: l
+    CALL fraction_avg1_YAll( cv_field, cv_in, YAll, ulocal )
 
-    ! Calculating speed of sound
-    ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
-    cp_field(:) = cp_in(Nspec)
-    R_field(:) = R_in(Nspec)
-    IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
-    IF (Nspec>1) R_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
-    DO l=1,Nspecm
-       cp_field(:) = cp_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
-       R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
-    END DO
-
-    calc_temperature(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-        /( ulocal(:,n_den) * ( cp_field - R_field) ) / Eu
+    temp(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den))&
+    /(cv_field*ulocal(:,n_den))
 
   END FUNCTION calc_temperature
 
