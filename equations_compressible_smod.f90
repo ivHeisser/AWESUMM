@@ -6,26 +6,26 @@ SUBMODULE (equations_compressible) equations_compressible_smod
   USE variable_mapping
   USE user_case!, ONLY : user_pressure,user_pressure_drhs
 CONTAINS
-  MODULE FUNCTION calc_pressure (props, VelT, AllY, ulocal, nlocal, ne_local ) RESULT(pressure)
+  MODULE FUNCTION calc_pressure (props, VelT, YAll, ulocal, nlocal, ne_local ) RESULT(pressure)
     IMPLICIT NONE
     INTEGER, INTENT(IN)                    :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
     REAL (pr)  :: pressure (nlocal)
     REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing
     REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
-    REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
+    REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
     LOGICAL:: use_default
     use_default=.TRUE.
     pressure = 1.0_pr
-    pressure(:) = user_pressure(use_default,props, VelT, AllY, ulocal, nlocal, ne_local )
+    pressure(:) = user_pressure(use_default,props, VelT, YAll, ulocal, nlocal, ne_local )
 
     IF(use_default) THEN
       ! IF (case_component.EQ.3) THEN !only gas
       !   pressure(:) = ulocal(:,n_den)*props*VelT(:,dim+1)*F_heat/dens_ratio_l
       ! ELSE
-        ! pressure(:) = NEWTON(pressure_prev,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, AllY, nlocal, ne_local)
-        pressure(:) = NEWTON_ARR(pressure_prev,FPressure_Linear_Liquid_Arr,dFPressure_Linear_Liquid_Arr, props, ulocal, VelT, AllY, nlocal, ne_local)
-        ! pressure(:) = IterativeMethod(calc_pressure,FPressure_Linear_Liquid_For_Iterative, props, ulocal, VelT, AllY, nlocal, ne_local, tol_EOS)
+        ! pressure(:) = NEWTON(pressure_prev,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, YAll, nlocal, ne_local)
+        pressure(:) = NEWTON_ARR(pressure_prev,FPressure_Linear_Liquid_Arr,dFPressure_Linear_Liquid_Arr, props, ulocal, VelT, YAll, nlocal, ne_local)
+        ! pressure(:) = IterativeMethod(calc_pressure,FPressure_Linear_Liquid_For_Iterative, props, ulocal, VelT, YAll, nlocal, ne_local, tol_EOS)
     ! END IF
     END IF
     pressure_prev = pressure
@@ -34,6 +34,7 @@ CONTAINS
   END FUNCTION
 
   MODULE FUNCTION calc_pressure_drhs (props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local) RESULT(pressure_p)
+    IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
     REAL (pr), DIMENSION (nlocal) :: pressure_p
@@ -66,39 +67,50 @@ CONTAINS
     END IF
   END FUNCTION
 
-  MODULE FUNCTION calc_sound (ulocal, PROPS) RESULT(sound)
+  MODULE FUNCTION calc_sound (ulocal, nlocal, ne_local) RESULT(sound)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt) :: sound,gam
-    REAL (pr), DIMENSION (nwlt,ne),         INTENT(IN):: ulocal
-    REAL (pr), DIMENSION (nwlt,2) ,OPTIONAL,INTENT(IN):: PROPS !cp,cv
-    REAL (pr), DIMENSION (nwlt,2) :: props_t !cp,cv
-    INTEGER                       :: l
+    INTEGER                       :: nlocal, ne_local, l
+    REAL (pr), DIMENSION (nlocal)               :: sound
+    REAL (pr), DIMENSION (nlocal,ne_local),INTENT(IN) :: ulocal
+    REAL (pr), DIMENSION (nlocal,2) :: props_t !cp,cv
+    REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, rho
+    REAL (pr), DIMENSION (nlocal)       :: a, b, gam, temp
     LOGICAL:: use_default
     use_default=.TRUE.
     sound(:) = 1.0_pr
-    sound(:) =user_sound_speed(ulocal, nwlt, ne, use_default)
+    sound(:) =user_sound_speed(ulocal, nlocal, ne_local, use_default)
     IF(use_default) THEN
       ! Calculating speed of sound
-      ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
-      IF (PRESENT(PROPS).EQ..FALSE.) THEN
-        props_t(:,1) = cp_in(Nspec)
-        props_t(:,2) = R_in(Nspec)
-        IF (Nspec>1) props_t(:,1)  = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
-        IF (Nspec>1) props_t(:,2)  = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
-        DO l=1,Nspecm
-           props_t(:,1) = props_t(:,1) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
-           props_t(:,2) = props_t(:,2)+ ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
-        END DO
+      IF (case_component.EQ.3) THEN
+        CALL fraction_avg1_YAll(props_t(:,1), cp_in, YAll, ulocal)
+        CALL fraction_avg1(props_t(:,2), R_in, YAll)
         gam(:) = props_t(:,1)/(props_t(:,1)-props_t(:,2))
+        sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), Eu cancels
       ELSE
-        gam(:) = PROPS(:,1)/(PROPS(:,1)-PROPS(:,2))
+        CALL fraction_avg1_YAll(props_t(:,1), cv_in, YAll, ulocal)
+        temp = (ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ (ulocal(:,n_den)* props_t(:,1))
+        IF (Ngas>0) rho(:,1:Ngas) = Density_gas(pressure_prev, temp, ne, nwlt)
+        IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(pressure_prev, temp, ne, nwlt)
+        YAll = YAll/(rho**2)*SPREAD(ulocal(:,n_den),DIM=2,NCOPIES=Nspec) ! here YAll is not mass fraction: n_i/rho_i^2
+        a = 0.0_pr
+        b = 0.0_pr
+        DO l=1,Ngas
+          a = a + YAll(:,l)/R_in(l)
+        END DO
+        b = S_g2*a/temp
+        a = S_g1*a*pressure_prev/temp**2
+        DO l=Ngas+1,Nspec
+          a = a + S_l1*YAll(:,l)*alpha_v_in(l)*rho_in(l)
+          b = b + S_l2*YAll(:,l)/C_sound_in(l)**2
+        END DO
+        a = a + props_t(:,1)*ulocal(:,n_den)
+        b = b*props_t(:,1)*ulocal(:,n_den)**2
+        sound(:) = SQRT(a/b)
       END IF
-      sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), Eu cancels
-    ELSE
 
     END IF
     !print *,'calc_sound', calc_sound
-  END FUNCTION
 
+  END FUNCTION
 
 END SUBMODULE equations_compressible_smod
