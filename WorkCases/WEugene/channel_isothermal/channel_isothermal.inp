@@ -125,7 +125,7 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 3 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
+time_integration_method = 2 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
 RKtype = 1                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
 IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD
                             # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
@@ -133,14 +133,13 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 t_begin = 0.0000e+0   	#  tbeg
 t_end = 4.00000e+02	#  tend
-#dt = 1.666666e-04      #  dt
-dt =   1.0000e-03      #  dt
+dt =   5.0000e-03      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-2	#  dtwrite 1.0000000e-02
+dtwrite = 5.0000000e-4	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.5000000e-00 	#  cflmax
+cflmax = 0.2000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -190,10 +189,10 @@ debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, on
 debug_level               = 0      #  debug
 verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
 debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
-diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
-GMRESflag                 = F      #  GMRESflag
-BiCGSTABflag              = F      #  BiCGSTABflag
-wlog                      = F      #  wlog: elliptic verb
+diagnostics_elliptic      = T      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+GMRESflag                 = T      #  GMRESflag
+BiCGSTABflag              = T      #  BiCGSTABflag
+wlog                      = T      #  wlog: elliptic verb
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -254,7 +253,7 @@ NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F
 NSdiag  = T               # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
 viscmodel = 0             # viscmodel: 0 - const, 1-sutherland
-convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
+convcfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
 visccfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl

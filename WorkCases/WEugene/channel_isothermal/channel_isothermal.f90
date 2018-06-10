@@ -587,7 +587,7 @@ END SUBROUTINE user_initial_conditions
 
     !if Neuman BC are used, need to call
     CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
-    CALL c_diff_fast (u_prev_timestep, du_prev, d2u, jlev, nlocal, meth, 10, ne_local, n_den, n_den)
+    ! CALL c_diff_fast (u_prev_timestep, du_prev, d2u, jlev, nlocal, meth, 10, ne_local, n_den, n_den)
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
@@ -614,6 +614,7 @@ END SUBROUTINE user_initial_conditions
                       Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
                       Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2) !Neumann conditions
+                      !Below don't forget uncomment c_diff_fast
                       ! Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)-du_prev(n_den,iloc(1:inloc(face_type),face_type),2)/u_prev_timestep(denshift+iloc(1:inloc(face_type),face_type)) !Neumann conditions
                    END IF
                 END IF
@@ -649,7 +650,7 @@ END SUBROUTINE user_initial_conditions
 
     denshift=nlocal*(n_den-1)
 
-    CALL c_diff_fast (u_prev_timestep, du_prev, d2u, jlev, nlocal, meth, 10, ne_local, n_den, n_den)
+    CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nwlt), du_prev, d2u, jlev, nwlt, meth, 10, 1, n_den, n_den)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -1120,13 +1121,13 @@ END SUBROUTINE user_initial_conditions
 
          IF(par_rank == 0) THEN
              PRINT *, '*********************************************************'
-             PRINT *, 'WALL PTS (TOP)', pts_total(2),               'WALL AREA       ', a_total
-            ! PRINT *, 'DEN WAV       ', rho_wav,                    'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr
-            ! PRINT *, 'TAU WAV(1)    ', tau_wall(1),                'TAU WAV (2)     ', tau_wall(2)
-             PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
+             PRINT *, 'WALL PTS (TOP)', pts_total(2),              'WALL AREA       ', a_total
+            ! PRINT *, 'DEN WAV       ', rho_wav,                   'TAU WAV         ', (tau_wall(2)-tau_wall(1))/2.0_pr
+            ! PRINT *, 'TAU WAV(1)    ', tau_wall(1),               'TAU WAV (2)     ', tau_wall(2)
+             PRINT *, 'VOLUME        ', volume_total,              'RHO_M           ', rho_m
              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/20.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/20.0_pr
-             PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau          ', Re_tau
-             PRINT *, 'Grav_coeff    ', grav_coeff,                 'Bulk Vel        ', vel_bulk
+             PRINT *, 'Re_m          ', Re_bulk,                   'Re_tau          ', Re_tau
+             PRINT *, 'Grav_coeff    ', grav_coeff,                'Bulk Vel        ', vel_bulk
              PRINT *,'**********************************************************'
 
              IF(header_flag) THEN
