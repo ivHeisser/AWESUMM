@@ -271,6 +271,7 @@ OBJ     =  ${SHARED_OBJ} \
 		freundBC.o equations_compressible.o equations_compressible_utils.o  \
 		sgs_util.o sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		lagrangian.o nonlinear_solver.o\
+		Check_Drhs_and_Drhs_diag.o \
 		$(DATA_STRUCT_SPECIFIC_VT) \
 		$(addsuffix .o, $(USER_MODULES) ) $(CASE).o \
 		equations_compressible_smod.o \
