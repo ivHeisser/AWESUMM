@@ -3,13 +3,14 @@
 MODULE synthetic_turb_generator
 
   USE precision
+  USE share_consts
   USE equations_compressible
   USE URANS_compressible 
   USE field
   USE error_handling
 
   LOGICAL, PROTECTED :: STG_flag
-  REAL (pr), PRIVATE :: alpha_stg, beta_stg
+  REAL (pr), PRIVATE :: alpha_stg, beta_stg 
   INTEGER, PRIVATE :: n_modes
 
   PUBLIC :: STG_read_input, STG_aux_vec_fluc
@@ -48,9 +49,9 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,dim) :: pos_vec 
     REAL (pr), DIMENSION(nlocal) :: l_e, l_eta, l_cut
     REAL (pr), DIMENSION(nlocal) :: f_eta, f_cut, eng_spectrum, amp_modes, amp_modes_sum, tmp_array
-    REAL (pr) :: tmp, tmp1, tmp2, tmp3
+    REAL (pr) :: tmp, tmp1, tmp2
 
-    INTEGER :: ie, i, i_mod, shift
+    INTEGER :: ie, i, i_mod, shift, i_bnd
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -90,6 +91,9 @@ CONTAINS
          END IF
       END DO
 
+      !ke_min over the inlet plane, the same as ke_min over the plane downstream
+      !of the freund zone where the velocity flecutations are imposed because
+      !l_e is only a function of y (or wall distance)
       CALL parallel_global_sum (REALMINVAL=ke_min)
       IF (par_rank .EQ. 0) PRINT *, 'ke_min', ke_min 
       CALL set_wave_numbers(kn, ke_min) !ke_min and kn are common for all ranks and not changed with time
@@ -118,85 +122,56 @@ CONTAINS
     amp_modes_sum = 0.0_pr
     aux_vec_fluc = 0.0_pr
     DO i_mod = 1,n_modes
-      !--Go through all Boundary points that are specified
-      i_p_face(0) = 1
-      DO i=1,dim
-         i_p_face(i) = i_p_face(i-1)*3
-      END DO
-      DO face_type = 0, 3**dim - 1
-         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-         IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-            CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-            IF(nloc > 0 ) THEN 
-               IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet except corner points
 
-                 DO i=1,dim
-                   pos_vec(iloc(1:nloc),i) = u(iloc(1:nloc),n_map(i))
-                 END DO
-                 pos_vec(iloc(1:nloc),1) = ke_min/kn(i_mod)*(pos_vec(iloc(1:nloc),1) - 1.0_pr*t)
-                 f_eta(iloc(1:nloc)) = EXP(-(12.0_pr*kn(i_mod)*l_eta(iloc(1:nloc))/2.0_pr/pi)**2)
-                 WHERE( 0.9*2.0_pr*pi/l_cut(iloc(1:nloc)) < kn(i_mod) )
-                   f_cut(iloc(1:nloc)) = EXP(-(4.0_pr*(kn(i_mod) - 0.9*2.0_pr*pi/l_cut(iloc(1:nloc)))*l_cut(iloc(1:nloc))/2.0_pr/pi)**3)
-                 ELSEWHERE
-                   f_cut(iloc(1:nloc)) = 1.0_pr
-                 ENDWHERE
-                 eng_spectrum(iloc(1:nloc)) = (kn(i_mod)*l_e(iloc(1:nloc))/2.0_pr/pi)**4 &
-                                              /(1.0_pr+2.4_pr*(kn(i_mod)*l_e(iloc(1:nloc))/2.0_pr/pi)**2)**(17.0_pr/6.0_pr)*f_eta(iloc(1:nloc))*f_cut(iloc(1:nloc))
-                 amp_modes(iloc(1:nloc)) = eng_spectrum(iloc(1:nloc))*kn(i_mod)*alpha_stg
-                 amp_modes_sum(iloc(1:nloc)) = amp_modes_sum(iloc(1:nloc)) + amp_modes(iloc(1:nloc))
+        DO i=1,dim
+          pos_vec(:,i) = u(:,n_map(i))
+        END DO
+        pos_vec(:,1) = ke_min/kn(i_mod)*(pos_vec(:,1) - 1.0_pr*t)
+        f_eta(:) = EXP(-(12.0_pr*kn(i_mod)*l_eta(:)/2.0_pr/pi)**2)
+        WHERE( 0.9*2.0_pr*pi/l_cut(:) < kn(i_mod) )
+          f_cut(:) = EXP(-(4.0_pr*(kn(i_mod) - 0.9*2.0_pr*pi/l_cut(:))*l_cut(:)/2.0_pr/pi)**3)
+        ELSEWHERE
+          f_cut(:) = 1.0_pr
+        ENDWHERE
+        eng_spectrum(:) = (kn(i_mod)*l_e(:)/2.0_pr/pi)**4 &
+                                     /(1.0_pr+2.4_pr*(kn(i_mod)*l_e(:)/2.0_pr/pi)**2)**(17.0_pr/6.0_pr)*f_eta(:)*f_cut(:)
+        amp_modes(:) = eng_spectrum(:)*kn(i_mod)*alpha_stg
+        amp_modes_sum(:) = amp_modes_sum(:) + amp_modes(:)
 
-                 tmp_array = 0.0_pr
-                 DO i=1,dim
-                   tmp_array(iloc(1:nloc)) = tmp_array(iloc(1:nloc)) + d_vector(i_mod,i)*pos_vec(iloc(1:nloc),i)
-                 END DO
-                 DO i=1,dim
-                   aux_vec_fluc(iloc(1:nloc),i) = aux_vec_fluc(iloc(1:nloc),i) + SQRT(amp_modes(iloc(1:nloc))) &
-                                                  *(sigma_vector(i_mod,i)*COS(kn(i_mod)*tmp_array(iloc(1:nloc))+phi_scalar(i_mod)))
-                 END DO
-                 
-               END IF
-            END IF
-         END IF
-      END DO !face_type
+        tmp_array = 0.0_pr
+        DO i=1,dim
+          tmp_array(:) = tmp_array(:) + d_vector(i_mod,i)*pos_vec(:,i)
+        END DO
+        DO i=1,dim
+          aux_vec_fluc(:,i) = aux_vec_fluc(:,i) + SQRT(amp_modes(:)) &
+                                         *(sigma_vector(i_mod,i)*COS(kn(i_mod)*tmp_array(:)+phi_scalar(i_mod)))
+        END DO
+
     END DO !n_modes
 
     tmp1 = 0.0_pr
     tmp2 = 0.0_pr
-    tmp3 = 0.0_pr
-    !--Go through all Boundary points that are specified
-    i_p_face(0) = 1
     DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0 ) THEN 
-             IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet except corner points
-               DO i=1,dim
-                 aux_vec_fluc(iloc(1:nloc),i) = 2.0_pr*SQRT(1.5_pr)/SQRT(amp_modes_sum(iloc(1:nloc)))*aux_vec_fluc(iloc(1:nloc),i)
+      aux_vec_fluc(:,i) = 2.0_pr*SQRT(1.5_pr)/SQRT(amp_modes_sum(:))*aux_vec_fluc(:,i)
 
-                 tmp1 = tmp1 + SUM( aux_vec_fluc(iloc(1:nloc),i))
-               END DO
-
-               !PRINT *, 'par_rank ', par_rank, 'SUM of amp_modes_sum: ', SUM(amp_modes_sum(iloc(1:nloc)))
-               tmp2 = tmp2 + SUM( amp_modes_sum(iloc(1:nloc)))
-
-             END IF
-          END IF
-       END IF
+      !tmp1 = tmp1 + SUM(aux_vec_fluc(:,i))
     END DO
 
-    CALL parallel_global_sum( REAL = tmp1 )
-    IF(par_rank .EQ. 0) PRINT *, 'aux_vec_fluc inlet sum: ', tmp1
+
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'aux_vec_fluc inlet sum: ', tmp1
+
     !DO i=1,dim
     !  IF(par_rank .EQ. 0) PRINT *, 'dim = ', i 
     !  CALL print_extrema(aux_vec_fluc(1:nlocal,i),nlocal, 'aux_vec_fluc ')
     !END DO
 
-    CALL parallel_global_sum( REAL = tmp2 )
-    IF(par_rank .EQ. 0) PRINT *, 'amp_modes_sum inlet sum: ', tmp2
+    !PRINT *, 'par_rank ', par_rank, 'SUM of amp_modes_sum: ', SUM(amp_modes_sum(1:nlocal))
+    !tmp2 = SUM( amp_modes_sum(1:nlocal))
+
+    !CALL parallel_global_sum( REAL = tmp2 )
+    !IF(par_rank .EQ. 0) PRINT *, 'amp_modes_sum inlet sum: ', tmp2
+
     !CALL print_extrema(amp_modes_sum(1:nlocal),nlocal, 'amp_modes_sum ')
 
   END SUBROUTINE STG_aux_vec_fluc
@@ -214,7 +189,6 @@ CONTAINS
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
 
     INTEGER :: wlt_type, j, k, j_df, imin, i_bnd
 
@@ -247,21 +221,15 @@ CONTAINS
     l_eta(:) = 0.0_pr
     IF (sgsmodel .EQ. compressible_SA) THEN
        DO j = 1, jlev
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  !inflow except corner points
-                DO wlt_type = MIN(j-1,1),2**dim-1
+          DO wlt_type = MIN(j-1,1),2**dim-1
+                DO face_type = 0, 3**dim - 1
                    DO j_df = j, jlev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                               imin = MINLOC(ABS(u(i_bnd,n_map(2)) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
-                               tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, u(i_bnd,n_map(2))) !nu_tb: eddy viscosity
-                               tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, u(i_bnd,n_map(2))) !u'v' = - nu_tb*dydU: turbulent shear stress
+                               imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
+                               tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, distw_t(i_bnd)) !nu_tb: eddy viscosity
+                               tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
                                turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
                                turb_diss(i_bnd) = tmp2**2/tmp1 ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
 
@@ -274,7 +242,6 @@ CONTAINS
                       END DO
                    END DO
                 END DO
-             END IF
           END DO
        END DO
     END IF
