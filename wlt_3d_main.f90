@@ -408,9 +408,15 @@ PROGRAM wavelet_transform
      END IF
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+<<<<<<< HEAD
            CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )
            CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )
         ELSE
+=======
+           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_coordgrad(x,nwlt,t,user_mapping) ) 
+	ELSE
+>>>>>>> 181ea7c75913b37741fb891f68158cbd297df905
            CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )
         END IF
      END IF

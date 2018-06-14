@@ -47,7 +47,7 @@ MODULE user_case
 
   LOGICAL :: dynamic_gravity
   REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
-  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, Re                       !spatio-temporal averaged values
+  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                               !spatio-temporal averaged values
 
   INTEGER :: correct_thermo = -1
 
