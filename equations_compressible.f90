@@ -60,15 +60,18 @@ MODULE equations_compressible
   ! Public variables
 
   ! Properties
-  REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED ::  mu_in, kk_in, cp_in, cv_in, R_in, MW_in, gamm,C_sound_in
+  REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: mu_in, kk_in, cp_in, cv_in, R_in, MW_in, gamm,C_sound_in
   REAL (pr), ALLOCATABLE, DIMENSION(:), PROTECTED :: bD_in, gr_in, rho_in, p0_in,alpha_v_in
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: pressure_prev
   INTEGER,   ALLOCATABLE, DIMENSION(:), PROTECTED :: spc_name, spc_phase
-  REAL (pr) :: Re_l, Re_g, Pra_l, Pra_g, Sc_l, Sc_g, Fr, Ma_l, Ma_g, Ma, Eu_l,Eu_g,Eu, Ec_l, Ec_g, heat_ratio_l, heat_ratio_g, dens_ratio_l, dens_ratio_g
+  REAL (pr) :: Re, Fr, Ma, Eu, Ec
+  REAL (pr) :: Re_l, Pra_l, Sc_l, Ma_l, Eu_l, Ec_l, heat_ratio_l, dens_ratio_l
+  REAL (pr) :: Re_g, Pra_g, Sc_g, Ma_g, Eu_g, Ec_g, heat_ratio_g, dens_ratio_g
   REAL (pr), PROTECTED :: F_alpha, F_hydra, F_heat ! Factors in state equation
   REAL (pr), PROTECTED :: S_l1, S_l2, S_g1, S_g2! Factors in the sound formula
   REAL (pr)  :: grav_coeff, tol_EOS
-  INTEGER    :: max_iter_EOS
+  INTEGER    :: max_iter_EOS                    ! max iteration for solving pressure equation
+  INTEGER    :: Phase_dominant = 1              ! which phase is dominant. default liquid if both exists
   LOGICAL, PROTECTED   :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PROTECTED   :: NSdiag !=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PROTECTED   :: GRAV !=.TRUE. ! if GRAV=.TRUE. - include gravit
@@ -218,8 +221,10 @@ CONTAINS
     REAL(pr),ALLOCATABLE,DIMENSION(:)         :: Temp
     LOGICAL :: checkit
     LOGICAL :: fail
-    REAL(pr):: p0, c_0, c_g, c_l, rho_0, rho_l, rho_g,alpha_vl,alpha_vg
-    REAL(pr):: mu_0_g, kk_0_g, bD_0_g, mu_0_l, kk_0_l, bD_0_l,C_sound_l,C_sound_g
+    REAL(pr):: p0
+    REAL(pr):: mu_0_g, kk_0_g, bD_0_g, C_sound_g, c_g, rho_g, alpha_vg
+    REAL(pr):: mu_0_l, kk_0_l, bD_0_l, C_sound_l, c_l, rho_l, alpha_vl
+    REAL(pr):: mu_0,   kk_0,   bD_0,   C_sound_0, c_0, rho_0, alpha_v0
     IF (par_rank.EQ.0) THEN
        PRINT *, '*******************Compressible Equation Inputs*******************'
     END IF
@@ -229,15 +234,16 @@ CONTAINS
     CALL input_logical ('NSdiag',NSdiag,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
     CALL input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
+    CALL input_integer ('Phase_dominant',Phase_dominant,'default', 'Phase_dominant: 0 - liquid, 1 - gas')
     CALL input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
     CALL input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
     CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
-
     CALL input_integer ('viscmodel',viscmodel,'stop', 'viscmodel: 0 - const, 1-sutherland')
     IF ( viscmodel .LT. viscmodel_const .OR. viscmodel .GT. viscmodel_sutherland ) CALL error('Invalid selection for viscous model')
     IF ( viscmodel .EQ. viscmodel_sutherland )CALL input_real ('sutherland_const',sutherland_const,'stop', 'sutherland_const: Sutherland temperature (nondimensionalized by reference temperature')
 
     CALL input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
+
     ! Allocate and initialize
     ALLOCATE(gr_in(1:Nspec*dim))
     gr_in(:) = 0.0_pr
@@ -328,10 +334,6 @@ CONTAINS
        CLOSE(1)
      END DO
 
-
-    !CALL input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
-    !CALL input_real ('Sc',Sc,'stop',' Sc: Schmidt Number')
-    !CALL input_real ('Fr',Fr,'stop',' Fr: Froude Number')
 ! Sorting of Components
     IF (par_rank.EQ.0) THEN
       PRINT*, "Sorting of Components, first gases, then liquids"
@@ -341,7 +343,8 @@ CONTAINS
 
     IF (Nliq>0.AND.Ngas>0) THEN
       case_component = 1
-      p0  = p0_in(Ngas+1)
+      p0  = p0_in(Ngas+1)  !??? p0=(Eu/rho_0)*(Re*mu_0/L)**2
+
       c_g = cv_in(1)
       c_l = cv_in(Ngas+1)
       c_0 = c_l
@@ -352,23 +355,28 @@ CONTAINS
 
       mu_0_g = mu_in(1)
       mu_0_l = mu_in(Ngas+1)
+      mu_0   = mu_0_l
 
       kk_0_g = kk_in(1)
       kk_0_l = kk_in(Ngas+1)
+      kk_0   = kk_0_l
 
       bD_0_g = bD_in(1)
       bD_0_l = bD_in(Ngas+1)
+      bD_0   = bD_0_l
 
       alpha_vg = alpha_v_in(1)
       alpha_vl = alpha_v_in(Ngas+1)
+      alpha_v0 = alpha_vl
 
-      C_sound_g=C_sound_in(1)
-      C_sound_l=C_sound_in(Ngas+1)
+      C_sound_g = C_sound_in(1)
+      C_sound_l = C_sound_in(Ngas+1)
+      C_sound_0 = C_sound_l
 
       Eu_g = 1.0_pr/Ma_g**2/gamm(1)
-      Eu   = Eu_g
-      Ma   = Ma_g
+      Eu_l = Eu_g
     ELSEIF (Nliq>0.AND.Ngas==0) THEN
+      Phase_dominant = 0
       case_component = 2
       p0  = p0_in(1)
       c_g = cv_in(1)
@@ -381,23 +389,28 @@ CONTAINS
 
       mu_0_g = mu_in(1)
       mu_0_l = mu_in(1)
+      mu_0   = mu_0_l
 
       kk_0_g = kk_in(1)
       kk_0_l = kk_in(1)
+      kk_0   = kk_0_l
 
       bD_0_g = bD_in(1)
       bD_0_l = bD_in(1)
+      bD_0   = bD_0_l
 
       alpha_vl = alpha_v_in(1)
       alpha_vg = alpha_v_in(1)
+      alpha_v0 = alpha_vl
 
       C_sound_g=C_sound_in(1)
       C_sound_l=C_sound_in(1)
+      C_sound_0 = C_sound_l
 
-      Eu_g = Eu_l
-      Eu   = Eu_l
-      Ma   = Ma_l
+      Eu_g = Eu
+      Eu_l   = Eu
     ELSEIF (Nliq==0.AND.Ngas>0) THEN
+      Phase_dominant = 1
       case_component = 3
       p0  = p0_in(1)
       c_g = cv_in(1)
@@ -410,24 +423,40 @@ CONTAINS
 
       mu_0_g = mu_in(1)
       mu_0_l = mu_in(1)
+      mu_0   = mu_0_g
 
       kk_0_g = kk_in(1)
       kk_0_l = kk_in(1)
+      kk_0   = kk_0_g
 
       bD_0_g = bD_in(1)
       bD_0_l = bD_in(1)
+      bD_0   = bD_0_g
 
       alpha_vl = alpha_v_in(1)
       alpha_vg = alpha_v_in(1)
+      alpha_v0 = alpha_vg
 
       C_sound_g=C_sound_in(1)
       C_sound_l=C_sound_in(1)
+      C_sound_0 = C_sound_g
 
       Eu_g = 1.0_pr/Ma_g**2/gamm(1)
       Eu_l = Eu_g
-      Eu   = Eu_g
-      Ma   = Ma_g
     END IF
+
+    Re_g = Re*mu_0/mu_0_g
+    Re_l = Re*mu_0/mu_0_l
+
+    Ma_g = Ma*C_sound_0/C_sound_g
+    Ma_l = Ma*C_sound_0/C_sound_l
+
+    Ec_g = Ec * c_0/c_g
+    Ec_l = Ec * c_0/c_l
+
+    Eu_g = 1.0_pr/Ma_g**2/gamm(1)
+    Eu_l = Eu_g
+
     Pra_g = mu_0_g*c_g/kk_0_g
     Pra_l = mu_0_l*c_l/kk_0_l
 
@@ -1317,6 +1346,7 @@ CONTAINS
     ! CALL PRINT_MINMAX_ARRAY_2D(u_prev, "u_prev:")
     ! CALL PRINT_MINMAX_ARRAY_2D(u_p, "u_p:")
 
+
     int_Drhs = 0.0_pr
     vshift = dim+Nspec
     DO i = 1, dim
@@ -1775,7 +1805,7 @@ CONTAINS
     ! int_diag = 1.0_pr
     IF (par_rank.EQ.0) then
       ! print*,'int_diag', int_diag
-      CALL PRINT_MINMAX_ARRAY_1D_ANY(int_diag, 'int_diag', ng*ne)
+      !CALL PRINT_MINMAX_ARRAY_1D_ANY(int_diag, 'int_diag', ng*ne)
     end if
     ! CALL PRINT_MINMAX_ARRAY_2D(int_diag)
   END SUBROUTINE internal_Drhs_diag

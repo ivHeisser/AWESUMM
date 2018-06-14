@@ -111,14 +111,14 @@ CONTAINS
         temp = (ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ (ulocal(:,n_den)* props_t(:,1))
         IF (Ngas>0) rho(:,1:Ngas) = Density_gas(pressure_prev, temp, ne, nwlt)
         IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(pressure_prev, temp, ne, nwlt)
-        YAll = YAll/(rho**2)*SPREAD(ulocal(:,n_den),DIM=2,NCOPIES=Nspec) ! here YAll is not mass fraction: n_i/rho_i^2
+        YAll = YAll*SPREAD(ulocal(:,n_den),DIM=2,NCOPIES=Nspec)/(rho**2) ! here YAll is not mass fraction: n_i/rho_i^2
         a = 0.0_pr
         b = 0.0_pr
         DO l=1,Ngas
           a = a + YAll(:,l)/R_in(l)
         END DO
         b = S_g2*a/temp
-        a = S_g1*a*pressure_prev/temp**2
+        a = S_g1*a*(pressure_prev/temp)**2
         DO l=Ngas+1,Nspec
           a = a + S_l1*YAll(:,l)*alpha_v_in(l)*rho_in(l)
           b = b + S_l2*YAll(:,l)/C_sound_in(l)**2
