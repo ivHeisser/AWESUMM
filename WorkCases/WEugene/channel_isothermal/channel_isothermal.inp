@@ -189,10 +189,10 @@ debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, on
 debug_level               = 0      #  debug
 verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
 debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
-diagnostics_elliptic      = T      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
-GMRESflag                 = T      #  GMRESflag
-BiCGSTABflag              = T      #  BiCGSTABflag
-wlog                      = T      #  wlog: elliptic verb
+diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+GMRESflag                 = F      #  GMRESflag
+BiCGSTABflag              = F      #  BiCGSTABflag
+wlog                      = F      #  wlog: elliptic verb
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -259,6 +259,8 @@ imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic 
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
+U_top = 1.0               # U_top: Velocity of the top surface
+U_bottom = 0.0            # U_bottom: Velocity of the bottom surface
 ################################
 
 
