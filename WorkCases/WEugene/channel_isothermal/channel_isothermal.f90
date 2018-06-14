@@ -676,7 +676,7 @@ END SUBROUTINE user_initial_conditions
              IF(nloc > 0 ) THEN
                 IF( face(2) == -1 ) THEN
                    IF(ie == n_mom(1)) THEN
-                         rhs(shift+iloc(1:nloc)) = U_bottom
+                         rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*U_bottom
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF(ie == n_eng) THEN
@@ -689,7 +689,7 @@ END SUBROUTINE user_initial_conditions
                    END IF
                 ELSE IF( face(2) == 1 ) THEN
                    IF(ie == n_mom(1)) THEN
-                         rhs(shift+iloc(1:nloc)) = U_top
+                         rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*U_top
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr
                    ELSE IF(ie == n_eng) THEN
@@ -896,20 +896,15 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities
 
-    call input_real ('Re_g',Re_g,'stop',' Re_g: Reynolds Number')
-    call input_real ('Ma_g',Ma_g,'stop',' Ma_g: Mach Number')
-    call input_real ('Ec_g',Ec_g,'stop',' Ec_g: Eckert Number')
-
-    call input_real ('Re_l',Re_l,'stop',' Re_l: Reynolds Number')
-    call input_real ('Ma_l',Ma_l,'stop',' Ma: Mach Number')
-    call input_real ('Eu_l',Eu_l,'stop',' Eu_l: Euler Number')
-    call input_real ('Ec_l',Ec_l,'stop',' Ec_l: Eckert Number')
+    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
+    call input_real ('Ec',Ec,'stop',' Ec: Eckert Number')
+    call input_real ('Eu',Eu,'stop',' Eu: Euler Number')
 
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
-    Re=Re_l
-    Ma=Ma_l
+
     !Correct thermo averages
     correct_thermo = -1
     call input_integer ('correct_thermo',correct_thermo,'default',' Correct thermodynamic average profiles: 0-none, 1-Ma=1.5, 2-Ma=3' )
@@ -940,7 +935,7 @@ END SUBROUTINE user_initial_conditions
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
 
     IF (par_rank.EQ.0) THEN
-       PRINT *, 'Using Re_g=', Re_g, ", Re_l=", Re_l
+       PRINT *, 'Using Re=', Re, ", Ma=", Ma, ", Ec=", Ec
     END IF
 
     CALL compressible_read_input()
@@ -972,12 +967,8 @@ END SUBROUTINE user_initial_conditions
 
 
     grav_coeff_hist = grav_coeff
-    IF(Nliq>0) THEN
-      Re_bulk_hist = Re_l
-    ELSE
-      Re_bulk_hist = Re_g
-    END IF
-    Re_tau_hist = Re_tau_target
+    Re_bulk_hist = Re
+    Re_tau_hist  = Re_tau_target
 
      IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
 
