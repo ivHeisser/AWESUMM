@@ -5,7 +5,7 @@ air         !spc_name
 0.0289      !MW_in  [kg/mol]
 17.2e-6     !mu_in dynamic viscosity     [Pa s]
 0.25        !kk_in heat conductivity     [W/(m K)]
-0.2e-4      !bD_in diffusion coefficient [m^2/s]
+0.28e-5     !bD_in diffusion coefficient [m^2/s]
 1.4         !gamm
 1.2047      !rho_in                      [kg/m^3]
 313         !Cl sound velocity           [m/s]

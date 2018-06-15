@@ -295,37 +295,35 @@ CONTAINS
      u(:,n_temp)= 1.0_pr
      IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
      IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
-
-     number_of_centers = 1
-     ALLOCATE(coord(dim, number_of_centers))
-     min_length = 1.0_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
-     coor_min(1) = -5.5_pr
-     coor_min(2) = -0.5
-     coor_max(1) = -1.0_pr
-     coor_max(2) = 0.5_pr
-
-     coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
      fi = 1.0_pr
-     fi(:,1) = 0.0_pr
-     ! DO i=1,number_of_centers
-     IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
-     ! END DO
-     DO i=1, number_of_centers
-       ! fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.001_pr )
-       fi(:,1) = fi(:,1) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
-       ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
-     END DO
-     ! print*,x_phys(:,:)-SPREAD(coord(i,:), DIM=2, NCOPIES=nlocal)
-     ! print*, fi(:,1)
-     ! fi(:,1) = 1.0_pr+EXP( -((x(:,1)-0.0_pr)**2+(x(:,2)-0.0_pr)**2)/0.002_pr )
-     ! DO i=2,Nspec
-     !   fi(:,i) = 1.0_pr
-     ! END DO
-     call renormalize_Array( fi, nlocal )
 
-     DO i=1, Nspecm
-       u(:,n_spc(i)) = rho(:,i)*fi(:,i)
-     END DO
+     IF (Nspec>1) THEN
+       number_of_centers = 1
+       ALLOCATE(coord(dim, number_of_centers))
+       min_length = 1.0_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
+       coor_min(1) = -5.5_pr
+       coor_min(2) = -0.5
+       coor_max(1) = -1.0_pr
+       coor_max(2) = 0.5_pr
+       coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
+
+       IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
+
+       ! fi(:,1:Nspecm) = 0.0_pr
+       DO l=1, Nspecm
+         DO i=1, number_of_centers
+           ! fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.001_pr )
+           ! fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
+           ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
+         END DO
+       END DO
+       CALL renormalize_Array( fi, nlocal )
+
+       DO i=1, Nspecm
+         u(:,n_spc(i)) = rho(:,i)*fi(:,i)
+       END DO
+     END IF
+
      u(:,n_den) = SUM(rho(:,:)*fi(:,:),DIM=2)
      DO i=1,Nspec
        YAll(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
@@ -476,7 +474,7 @@ CONTAINS
         PRINT *, '********************************************'
   END IF
 
-  ! CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'uinit',ne_local)
+  CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'uinit',ne_local)
 
 END SUBROUTINE user_initial_conditions
 
