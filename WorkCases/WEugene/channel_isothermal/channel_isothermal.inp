@@ -40,7 +40,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 8,4,2	#  Mx, etc
+M_vector = 16,8,2	#  Mx, etc
 periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 #transform_dir = 0,1,0
@@ -136,10 +136,10 @@ t_end = 4.00000e+02	#  tend
 dt =   1.0000e-03      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-2	#  dtwrite 1.0000000e-02
+dtwrite = 2.0000000e-3	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.2000000e-00 	#  cflmax
+cflmax = 0.5000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -260,7 +260,7 @@ bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic 
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 U_top = 1.0               # U_top: Velocity of the top surface
-U_bottom = 0.0            # U_bottom: Velocity of the bottom surface
+U_bottom = 1.0            # U_bottom: Velocity of the bottom surface
 ################################
 
 

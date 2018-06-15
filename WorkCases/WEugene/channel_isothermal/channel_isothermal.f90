@@ -476,6 +476,7 @@ CONTAINS
         PRINT *, '********************************************'
   END IF
 
+  ! CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'uinit',ne_local)
 
 END SUBROUTINE user_initial_conditions
 

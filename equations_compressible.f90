@@ -373,8 +373,6 @@ CONTAINS
       C_sound_l = C_sound_in(Ngas+1)
       C_sound_0 = C_sound_l
 
-      Eu_g = 1.0_pr/Ma_g**2/gamm(1)
-      Eu_l = Eu_g
     ELSEIF (Nliq>0.AND.Ngas==0) THEN
       Phase_dominant = 0
       case_component = 2
@@ -407,8 +405,6 @@ CONTAINS
       C_sound_l=C_sound_in(1)
       C_sound_0 = C_sound_l
 
-      Eu_g = Eu
-      Eu_l   = Eu
     ELSEIF (Nliq==0.AND.Ngas>0) THEN
       Phase_dominant = 1
       case_component = 3
@@ -441,8 +437,6 @@ CONTAINS
       C_sound_l=C_sound_in(1)
       C_sound_0 = C_sound_g
 
-      Eu_g = 1.0_pr/Ma_g**2/gamm(1)
-      Eu_l = Eu_g
     END IF
 
     Re_g = Re*mu_0/mu_0_g
@@ -454,9 +448,6 @@ CONTAINS
     Ec_g = Ec * c_0/c_g
     Ec_l = Ec * c_0/c_l
 
-    Eu_g = 1.0_pr/Ma_g**2/gamm(1)
-    Eu_l = Eu_g
-
     Pra_g = mu_0_g*c_g/kk_0_g
     Pra_l = mu_0_l*c_l/kk_0_l
 
@@ -465,13 +456,27 @@ CONTAINS
 
     dens_ratio_g = rho_g/rho_0
     dens_ratio_l = rho_l/rho_0
+
+    IF(Ngas>0) THEN
+      Eu_g = 1.0_pr/Ma**2/gamm(1)
+      Eu   = Eu_g*rho_g/rho_0
+      Eu_l = Eu*rho_0/rho_l !p0/(rho_l*(Ma*C_sound_0)**2)   !???? or Eu
+    ELSE
+      Eu_g = Eu*rho_0/rho_g
+      Eu_l = Eu*rho_0/rho_l
+    END IF
     F_alpha = alpha_vl*(Ma_l*C_sound_l)**2/(Ec_l*c_l)  !alpha*T0
     F_hydra = Eu_l*Ma_l**2
-    F_heat  =dens_ratio_l/(Eu)  !???
+    F_heat  =1.0_pr/(Eu_l)  !???
     S_l1 = F_alpha*Eu_l
-    S_g1 = Eu_g
+    S_g1 = Eu_g**2
     S_l2 = (Ma_l/(dens_ratio_l*Ma))**2
     S_g2 = (1.0_pr/(dens_ratio_g*Ma))**2
+    print*, Eu, Eu_g,Eu_l
+    print*, Re, Re_g, Re_l
+    print*, Ma, Ma_g, Ma_l
+    print*, Ec, Ec_g, Ec_l
+    print*, dens_ratio_g, dens_ratio_l
     DO i = 1, Nspec
       !gas 1, liquid 0
       IF (spc_phase(i)==1) THEN
@@ -852,7 +857,7 @@ CONTAINS
       n_eng_avg = get_index('E_Total_AVG')
       IF (Nspec>1) THEN
         DO i=1,Nspecm
-          WRITE (specnum,'(I8)') i          
+          WRITE (specnum,'(I8)') i
           WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG '
           n_spc_avg(l) = get_index(specname)
         END DO
@@ -2135,7 +2140,7 @@ CONTAINS
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
-    REAL (pr), DIMENSION(nwlt,dim) :: v, stretch 
+    REAL (pr), DIMENSION(nwlt,dim) :: v, stretch
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3
@@ -2152,8 +2157,8 @@ CONTAINS
 
     ! Calculate contravarient of momentum vector to align with local computational coordinates
     CALL calc_mesh_stretching( v, stretch, ulocal(:,n_mom(1:dim)), MESH_STRETCHING_PHYS )
-     
-    ! Calculating speed of sound ! ERIC: wrap this in a helper function 
+
+    ! Calculating speed of sound ! ERIC: wrap this in a helper function
     !gam(:) = cp_in(Nspec)
     !sos(:) = R_in(Nspec)
     !!sos(:) = 1.0_pr/MW_in(Nspec)
@@ -2196,7 +2201,7 @@ CONTAINS
 
     DO i=1,dim
        cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i) 
+       cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i)
     END DO
     CFLnonl = MAXVAL(cfl_local(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
