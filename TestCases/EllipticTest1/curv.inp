@@ -13,9 +13,13 @@
 #------------------------------------------------------------------#
 
 file_gen   = 'o-mesh-single-from-parallel.'
+#results_dir = 'results'           # save .res files into this directory instead of results/
+#results_dir_create = T            # create that directory if not exists
+#results_dir_timestep = T          # save each timestep into a separate subdirectory
+
 #***************************************************************************************
 do_Sequential_run       = F    # do_Sequential_run
-IC_restart_mode 	= 3    # 0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_restart_mode 	= 0    # 0: normal, 1: hard restart, 2: soft restart, 3: from IC 
                                # Hard restart - restart a previous run (without changing any parameters)
                                # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                # Restart from IC - some parameters can be changed and user initial conditions can be imposed

@@ -662,10 +662,6 @@ CONTAINS
          face_type(0:3**dim-1), &   ! array of face types
          ftc                        ! counter in face types(:)    
     
-    INTEGER_V :: ii_64b                                                                                                !AR 3/10/2011! added by AR
-    ! This  extra ii_64b  is defined because ii is not just used for  indx_DB()%p()%ixyz     !AR 3/10/2011! added by AR
-    !                     but it is used for CALL write_DB ... as well                       !AR 3/10/2011! added by AR
-    
     INTEGER_V :: i_p(0:dim), i_pj(0:dim), i_pjj(0:dim)
     INTEGER :: i_pjm(0:dim)
     INTEGER ::   ii, ixyz(dim), ixyz_jl(dim), &
@@ -818,8 +814,7 @@ CONTAINS
              DO j_df = j, j_lev
                 DO k = 1, indx_DB(j_df,wlt_type,face_type(ftc),j)%length
                    ! set tree nodes at j_mn according to their 1D coordinate
-                   ii_64b = indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz   ! 1D index on j_lev level         !AR 3/10/2011!  ii  changed to ii_64b
-                   ixyz(1:dim) = INT(MOD(ii_64b-1,i_p(1:dim))/i_p(0:dim-1))     ! 3D coord on j_lev               !AR 3/10/2011!  ii  changed to ii_64b
+                   ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))     ! 3D coord on j_lev
                    ixyz = ixyz / 2**(j_lev-j_mn)                        ! 3D coord on j_mn
                    ii = 1+SUM(ixyz(1:dim)*i_pjm(0:dim-1))               ! 1D coord on j_mn
                    
@@ -911,9 +906,7 @@ CONTAINS
                 DO k = 1, indx_DB(j_df,wlt_type,face_type(ftc),j)%length
                    ! set tree nodes at j in order
                    !  of their appearance in indx_DB
-                   ii_64b = indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz  ! 1D index on j_lev level          !AR 3/10/2011!  ii  changed to ii_64b
-                   ixyz_jl(1:dim) = INT(MOD(ii_64b-1,i_p(1:dim))/i_p(0:dim-1)) ! 3D coord on j_lev                !AR 3/10/2011!  ii  changed to ii_64b
-
+                   ixyz_jl(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type(ftc),j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1)) ! 3D coord on j_lev
 
 #ifdef INTERP_DEBUG
                    IF (V2) WRITE(*,'("ixyz=",'//CHAR(ICHAR('0')+dim)//'(I8,X),"indx_DB%ii=",I8,", indx_DB%iwlt=",I8)' ) &
@@ -1807,8 +1800,7 @@ CONTAINS
                 DO face_type = 0, 3**dim - 1
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                      ixyz(1:dim) = INT(MOD(ii-1,i_p_xyz(1:dim))/i_p_xyz(0:dim-1))
+                      ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p_xyz(1:dim))/i_p_xyz(0:dim-1))
                       i_l = ixyz(1:dim) - filter_support*step
                       i_h = ixyz(1:dim) + filter_support*step
                       i_l = (1-prd(1:dim)) * MAX(0,i_l) + prd(1:dim) * i_l

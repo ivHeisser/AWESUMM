@@ -166,7 +166,7 @@ CONTAINS
 
     call input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     call input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
-    call input_logical ('NSdiag',NS,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
+    call input_logical ('NSdiag',NSdiag,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
     call input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
     call input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
@@ -264,7 +264,8 @@ CONTAINS
     call input_real    ('divUScale',divUScale,'stop',       '   divUScale: scale/coefficient for divergence of velocity')
     call input_logical ('saveDivU',saveDivU,'stop',         'saveDivU: if T adds and saves Divergence of Velocity')
 
-    call input_logical ('saveReyAvgInt',saveReyAvgInt,'stop',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
+    saveReyAvgInt = .FALSE.
+    call input_logical ('saveReyAvgInt',saveReyAvgInt,'default',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
     IF (saveReyAvgInt) THEN
       !call input_real    ('avg_timescale',avg_timescale,'stop',       '   avg_timescale: exponential moving average timescale (Reynolds Avg)')
       call input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging') 
@@ -530,7 +531,7 @@ CONTAINS
       n_eng = get_index('E_Total') 
       IF (Nspec>1) THEN
         DO i=1,Nspecm
-          WRITE (specnum,'(I8)') l          
+          WRITE (specnum,'(I8)') i          
           WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
           n_spc(i) = get_index(specname) 
         END DO
@@ -553,7 +554,7 @@ CONTAINS
       n_eng_avg = get_index('E_Total_AVG') 
       IF (Nspec>1) THEN
         DO i=1,Nspecm
-          WRITE (specnum,'(I8)') l          
+          WRITE (specnum,'(I8)') i          
           WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG '
           n_spc_avg(i) = get_index(specname) 
         END DO
@@ -1382,7 +1383,7 @@ CONTAINS
           shift=(n_mom(j)-1)*ng
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,j)/3.0_pr * d2u(j,:,j)
           shift=(n_eng-1)*ng
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
+          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
           DO l = 1, Nspecm
              shift=(n_spc(l)-1)*ng
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,6)*d2u_diag(:,j)+bD_in(l)*du(l,:,j)) * d2u(2,:,j)
@@ -1660,7 +1661,7 @@ CONTAINS
           CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
           u(:,n_qcrit) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
           CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), Smod, .TRUE. )
-          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) + Smod * Smod )
+          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) - Smod * Smod )
        END IF
        ! Calculate the Divergence of U 
        IF( adaptDivU .GT. 0  .OR. saveDivU) THEN
@@ -1906,7 +1907,7 @@ CONTAINS
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
-    REAL (pr), DIMENSION(nwlt,dim) :: v 
+    REAL (pr), DIMENSION(nwlt,dim) :: v, stretch 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3
@@ -1921,9 +1922,9 @@ CONTAINS
 
     CALL get_all_local_h (h_arr)
 
-    ! Calculate contravarient of momentum vector to alighn with local computational coordinates
-    v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
- 
+    ! Calculate contravarient of momentum vector to align with local computational coordinates
+    CALL calc_mesh_stretching( v, stretch, ulocal(:,n_mom(1:dim)), MESH_STRETCHING_PHYS )
+     
     ! Calculating speed of sound ! ERIC: wrap this in a helper function 
     !gam(:) = cp_in(Nspec)
     !sos(:) = R_in(Nspec)
@@ -1954,7 +1955,7 @@ CONTAINS
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          cfl_acou(:,i) = sos(:) * stretch(:,i) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
@@ -1964,7 +1965,7 @@ CONTAINS
 
     DO i=1,dim
        cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl_local(:,i) = sqrt( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
+       cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i) 
     END DO
     CFLnonl = MAXVAL(cfl_local(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))

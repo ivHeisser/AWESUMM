@@ -45,7 +45,7 @@ PROGRAM res2vis
   CHARACTER(LEN=MAXLEN) :: input_file_name, &           ! file names
        original_input_file_name, &                      !
        output_file_name, tmp, &                         !
-       par_name                                         !
+       par_name, f_sub_name                                         !
   CHARACTER(LEN=1) :: asci_or_binary                    ! control parameters
   LOGICAL :: VTK_OUTPUT, PLOT_3D_OUTPUT, &              !
        IS_BINARY, SINGLE_TIMESTEP, TRANSFORM_TO_REAL, & !
@@ -56,12 +56,15 @@ PROGRAM res2vis
        ADD_DOMAIN, &                                    ! add domain as another integer
        DO_APPEND, &                                     ! read all relevant .res files and append the data
        PRESERVE_DECOMPOSITION, &                        ! preserve domain data even if read at single processor
-       RE_PARTITION                                     ! re-partition the domain 
-
+       RE_PARTITION, &                                  ! re-partition the domain
+       DO_TIMESTEP_SUBDIR, &                            ! search each timestep file(s) in a separate subdirectory
+       DO_OUTPUT_SUBDIR                                 ! write output files into separate subdirectories
+  
   INTEGER :: RAND_DOMAIN_LIMIT, &                       ! max of random domain numbers (for better visualization)  
        itmp, &                                          ! temporal variable
        i_level, i_domain, &                             ! integer position of level/domain
-       verb_read                                        ! verbouse .res file reading
+       verb_read, &                                     ! verbouse .res file reading
+       f_sub_pos
 
   REAL*8,ALLOCATABLE :: xx_c(:)                         ! array to pass to C subroutines
   CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names_tmp
@@ -83,7 +86,8 @@ PROGRAM res2vis
           SINGLE_TIMESTEP, input_file_name, output_file_name, par_name, original_input_file_name, &
           begin_station_num, end_station_num, step_station_num, &
           eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-          ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT,ENSGHT_OUTPUT, RE_PARTITION)
+          ADD_DOMAIN, DO_APPEND, verb_read, debug_level, PRESERVE_DECOMPOSITION, RAND_DOMAIN_LIMIT, ENSGHT_OUTPUT, &
+          RE_PARTITION, DO_TIMESTEP_SUBDIR, DO_OUTPUT_SUBDIR)
   END IF
   
   
@@ -130,9 +134,31 @@ PROGRAM res2vis
         ! mpirun ... res2vis ... ifile.0000.p0.res N1 N2
         !
         WRITE(file_num_str,FILE_NUM_FMT) station_num
-        IC_filename = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_name)//'.res' )
-        tmp = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_rank_str) )
         IF (par_rank.EQ.0) PRINT *, 'Process station_num ',station_num
+        IF (DO_TIMESTEP_SUBDIR) THEN
+           ! 1. locate the position of /XXXX/ subdirectory
+           ! 2. amend it for the current timestep
+           ! 3. remove subdir for the output files (if necessary)
+           f_sub_name = TRIM(input_file_name)
+           IF (station_num .EQ. begin_station_num) &
+                f_sub_pos = INDEX( f_sub_name(1:INDEX(f_sub_name,slash,BACK=.TRUE.)), file_num_str, BACK=.TRUE. )
+           
+           IC_filename = TRIM(  TRIM( input_file_name(1:f_sub_pos-1) ) &
+                //file_num_str//TRIM( input_file_name(f_sub_pos+IT_STRING_LEN:LEN(input_file_name)) ) &
+                //file_num_str//TRIM(par_name)//'.res' )
+           
+           IF (DO_OUTPUT_SUBDIR) THEN
+              tmp = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_rank_str) )
+           ELSE
+              tmp = TRIM( TRIM( input_file_name(1:f_sub_pos-1) ) &
+                   //     TRIM( input_file_name(f_sub_pos+1+IT_STRING_LEN:LEN(input_file_name)) ) &
+                   //file_num_str//TRIM(par_rank_str) )
+           END IF
+           
+        ELSE
+           IC_filename = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_name)//'.res' )
+           tmp = TRIM( TRIM(input_file_name)//file_num_str//TRIM(par_rank_str) )
+        END IF
      END IF
      
 
@@ -144,14 +170,17 @@ PROGRAM res2vis
      ! read common data from v5 .com file or v4 .res file
      
      CALL read_solution( scl, IC_filename, READ_ALL_VARS=.TRUE., READ_COMMONFILE=.TRUE., VERBLEVEL=verb_read, &
-          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE., NUM_VARS=n_var_res)
+          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
      
-     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, pre_init_DB_only=.TRUE., NUM_VARS=n_var_res)
+     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, pre_init_DB_only=.TRUE. )
      
      CALL read_solution( scl, IC_filename, READ_ALL_VARS=.TRUE., READ_COMMONFILE=.FALSE., VERBLEVEL=verb_read, &
-          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE., NUM_VARS=n_var_res)
+          EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=DO_APPEND, CLEAN_IC_DD=.FALSE. )
      
+     ! get the number of variables from the module variable_mapping
+     n_var_res = get_n_var()
      
+
      
      ! add domain number and level
      ! as additional integer variables
@@ -219,7 +248,7 @@ PROGRAM res2vis
      !   c_wlt_trns_mask() will perform inverse transform;
      !   DB_finalize() will clean the initialized database if SAVE_TREE is false;
      !   tree to be saved for DB=db_tree and non-periodic case
-     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, pre_init_DB_only=.FALSE., NUM_VARS=n_var_res )
+     CALL aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, debug_level, pre_init_DB_only=.FALSE. )
      
      u_variable_names_tmp(1:n_var_res) = u_variable_names(1:n_var_res)
      

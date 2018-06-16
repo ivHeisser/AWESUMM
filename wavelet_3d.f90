@@ -431,7 +431,6 @@ CONTAINS
 
     INTEGER, DIMENSION (dim)   :: ixyz
     INTEGER   :: i, k,     j, j_df, wlt_type, face_type, idim              
-    INTEGER*8 :: ii                                                        
     INTEGER*8, DIMENSION(0:dim) :: i_p                                     
 
     i_p(0) = 1
@@ -443,8 +442,7 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
                 DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
                    i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                    DO idim = 1, dim
                    
@@ -453,12 +451,12 @@ CONTAINS
 !                                                       PRINT *, 'get_all_local_h ', ixyz(idim), j_lev ,j_df, nxyz(idim)        !AR 2/21/2011! added by AR
 !                      IF ( ixyz(idim) .LT. 0 ) THEN                                                                            !AR 2/21/2011! added by AR
 !                                                       WRITE (*,'(A, 4I12)') 'get_all_local_h   idim   ixyz(1:dim) :: ', idim, ixyz(:) !AR 2/21/2011! added by AR
-!                                                       WRITE (*,'(A, 7I12)') 'get_all_local_h   idim   i   ii   i_p(:) :: ', idim, i, ii, i_p(:) !AR 2/21/2011! added by AR
+!                                                       WRITE (*,'(A, 7I12)') 'get_all_local_h   idim   i   i_INTEGER8   i_p(:) :: ', idim, i, i_INTEGER8, i_p(:) !AR 2/21/2011! added by AR
 !                                                       !PRINT *, 'get_all_local_h ', ixyz(idim)                                        !AR 2/21/2011! added by AR
 !                      END IF                                                                                                           !AR 2/21/2011! added by AR
 !   N O T E :::
-!                 The above WRITE statements revealed that  ii  becomes negative  
-!                 Because ii is   ixyz   in   indx_DB(...)%p(..)%ixyz       
+!                 The above WRITE statements revealed that  i_INTEGER8  becomes negative  
+!                 Because i_INTEGER8 is   ixyz   in   indx_DB(...)%p(..)%ixyz       
 !                 And   indx_DB(...)%p(..)%ixyz    is the "Global 1D non-adaptive index", similar to all those i_p(0:dim)
 !
 !                 SOLUTION:   ixyz  must be INTEGER*8  in  indx_list_DB  which is defined in  [ wavelet_3d_tree_vars.f90 ]
@@ -490,8 +488,8 @@ CONTAINS
     INTEGER, INTENT(IN) :: nlocal, ne
     REAL(pr), DIMENSION(nlocal, ne) :: ulocal
     INTEGER, DIMENSION (dim)   :: ixyz
-    INTEGER :: i, k,     j, j_df, wlt_type, face_type                                            
-    INTEGER*8 :: ii                                                                              
+    INTEGER :: i, k,     j, j_df, wlt_type, face_type
+    INTEGER*8 :: i_INTEGER8
     INTEGER*8, DIMENSION(0:dim) :: i_p                                                           
     
     i_p(0) = 1
@@ -502,11 +500,11 @@ CONTAINS
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                   i_INTEGER8 = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                   ixyz(1:dim) = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))
                    i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                   WRITE(*,'(4(I4,1x),3(I6,1x),E12.5)') j, wlt_type, face_type, j_df, k, i, ii, ulocal(i,1)
+                   WRITE(*,'(4(I4,1x),3(I6,1x),E12.5)') j, wlt_type, face_type, j_df, k, i, i_INTEGER8, ulocal(i,1)
                 END DO
              END DO
           END DO
@@ -570,7 +568,6 @@ CONTAINS
     INTEGER :: wlt_type, face_type, k, j, j_df
     INTEGER*8, DIMENSION(0:dim) :: i_p                                                      
     INTEGER   :: dnloc                                                                           
-    INTEGER*8 :: ixyz                                                                            
 
     nloc  = 0
     dnloc = 0
@@ -586,8 +583,7 @@ CONTAINS
                 IF(dnloc > 0) THEN
                    DO k = 1,dnloc
                       iloc(nloc+k) = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i + indx_DB(jlev,wlt_type,face_type,j)%shift
-                      ixyz = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                      indx(nloc+k,1:dim) = INT(MOD(ixyz-1,i_p(1:dim))/i_p(0:dim-1))
+                      indx(nloc+k,1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
                       deriv_lev_loc(nloc+k) = j_df ! derivatve level
                    END DO
                    nloc = nloc + dnloc

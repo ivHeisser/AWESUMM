@@ -426,7 +426,7 @@ CONTAINS
   !  dimensions of u are u(1:nlocal,1:ie) 
   !  derivative is done on  u(1:nlocal,mn_var:mx_var)
   !PUBLIC
-  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var )
+  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR )
     USE precision
     USE sizes
     IMPLICIT NONE
@@ -437,6 +437,8 @@ CONTAINS
     INTEGER :: i, idim
     REAL (pr), DIMENSION (1:nlocal, ie), INTENT (IN) :: u
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
+
+    LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
 
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'c_diff_fast() enter' !debug
@@ -668,7 +670,7 @@ CONTAINS
   !    if ID > 0 then the second derivative is central difference D_central
   !    if ID < 0 then the second derivative is D_backward_bias followed by D_forward_bias
   !
-  SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID)
+  SUBROUTINE c_diff_diag( du, d2u, j_in, nlocal, meth, meth1, ID, FORCE_RECTILINEAR)
     USE precision
     USE sizes
     IMPLICIT NONE
@@ -677,6 +679,9 @@ CONTAINS
     REAL (pr), DIMENSION (1:nwlt,dim) :: duh,d2uh
     INTEGER :: j
     INTEGER :: ibndr, trnsf_type
+
+    LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
+
 
     trnsf_type = 0
 
@@ -1474,7 +1479,8 @@ CONTAINS
     LOGICAL, DIMENSION (0:nxyz_out(1),0:nxyz_out(2),0:jd*nxyz_out(3)), INTENT (INOUT) :: i_mask
     INTEGER :: i, j 
     !----------------- BNDzone variables
-    INTEGER :: ii, m,  idim, step_j, num
+    INTEGER :: m,  idim, step_j, num
+    INTEGER :: ii
     INTEGER :: n_BNDzone, s(0:1), i_l(dim), i_h(dim), face(1:dim), wlt(1:dim), ZERO(1:dim)
     INTEGER, DIMENSION(3) :: ixyz, ixyz1                     !this is hardwired, only for DB_wrk
     INTEGER, DIMENSION(0:dim) :: i_p, i_p_cube
@@ -1998,8 +2004,7 @@ CONTAINS
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                      indx(i,1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                      indx(i,1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
                    END DO
                 END DO
              END DO
@@ -4343,8 +4348,7 @@ CONTAINS
              DO j_df = j, j_lev
                 DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                    i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                   indx(i,1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   indx(i,1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
                 END DO
              END DO
           END DO
@@ -5234,8 +5238,7 @@ CONTAINS
           DO face_type = 0, 3**dim - 1
              DO j_df = j, j_lev
                 DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                   ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                   ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
                    i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                    DO dir_type = 0,2**dim-1
                       dir = 2*IBITS(dir_type,ivec(:)-1,1)-1
@@ -5281,8 +5284,7 @@ CONTAINS
              DO face_type = 0, 3**dim - 1
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                      ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                      ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                       IF(dA(i) /= 0.0_pr) PRINT *, i,'before dA=',dA(i)
                       DO dir_type = 0,2**dim-1
@@ -5380,8 +5382,7 @@ CONTAINS
              DO face_type = 0, 3**dim - 1
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                      ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
+                      ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
 					  IF(ii > size(iwrk)) THEN
 						 PRINT *, 'ERROR1: ii=',ii,size(iwrk)
 						 STOP

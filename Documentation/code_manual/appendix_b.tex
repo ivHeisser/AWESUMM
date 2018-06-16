@@ -34,9 +34,15 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 			E.g., set \verb|results_dir = '/tmp/123'| to write .res, .log, and other files into
 			the directory \verb|/tmp/123|
 
+\item[results\_dir\_timestep] LOGICAL; DEFAULT=F; Write each timestep into a separate subdirectory.
+      Fortran's SYSTEM() call is used here to execute 'mkdir -p' command.
+      It may be system dependent and/or not supported by user's Fortran version
+      (e.g. add -DIFORT for ifort compiler). Use with caution.
+
 \item[results\_dir\_create]	LOGICAL; DEFAULT=F; Create the directory to write results into.
 			Fortran's SYSTEM() call is used here to execute 'mkdir -p results\_dir' command.
-			It may be system dependent and/or not supported by user's Fortran version.
+			It may be system dependent and/or not supported by user's Fortran version
+      (e.g. add -DIFORT for ifort compiler).
 			Use with caution. Use with double caution in a parallel mode.
 
 \item[dimension]	INTEGER; Spatial dimension of the problem, $dim$. Currently, db\_tree supports
@@ -121,6 +127,11 @@ which obviously requires the name of the restart file \verb|IC_filename| to be s
 				have been duplicated in each processor's version 4 .res file.
 
 				Nevertheless, the code should be able to read any version of .res file.
+
+\item[res\_save\_coeff] LOGICAL; DEFAULT=T. Set to FALSE to write function
+values in .res file instead of wavelet coefficients. Since that parameter is
+also stored in .res file, version 6 and 7 of .res file are introduced similarly
+to versions 4 and 5.
 
 
 %==========================================================================================================

@@ -1,0 +1,59 @@
+######################################################################################
+#
+### LINUX pgi compilers
+#
+######################################################################################
+
+# Lapack library
+LIB_LAPACK =
+
+# set flag to YES if we support the netcdf library on this machine(LEAVE NO SPACES)
+SUPPORT_HDF=NO
+HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
+HDFINC    = /usr/local/hdf.4.1r5-linux/include
+
+# CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
+SUPPORT_CGNS=NO
+CGNSLIBDIR = /usr/local/cgnslib/lib/
+CGNSINC = /usr/local/cgnslib/include/
+
+# MPI library
+MPIPATH = /opt/pgi/linux86-64/2018/mpi/openmpi-2.1.2
+MPIINC  =	-I $(MPIPATH)/include -I $(MPIPATH)/lib
+MPILIB  =	-L $(MPIPATH)/lib -Wl,-rpath -Wl,$(MPIPATH)/lib/openmpi/ -Wl,--enable-new-dtags -L$(MPIPATH)/lib/openmpi -lmpi_usempif08 -lmpi_usempi_ignore_tkr -lmpi_mpifh -lmpi -lopen-rte -lopen-pal -lm -lnuma -ldl -lrt  -L $(MPIPATH)/lib/ -lutil -lmpi_cxx
+MPIFLAGS=	-DMULTIPROC
+
+# Zoltan library for domain partitioning
+SUPPORT_ZOLTAN=YES
+ZOLTANLIB= -L /usr/local/zoltan-pgi/lib/ -lzoltan
+ZOLTANINC= -I /usr/local/zoltan-pgi/include/
+
+
+
+############################
+BINDIR	=	#/opt/pgi/linux86-64/17.4/bin/
+LIBDIR	=	#/opt/pgi/linux86-64/17.4/lib/
+
+FC	=	$(BINDIR)pgf90
+FC77    =       $(BINDIR)pgf77
+CC	=	$(BINDIR)pgc++
+LINK	=	mpif90 #$(FC)
+LINKLIB =	/usr/lib/x86_64-linux-gnu/libstdc++.so.6  #-L /usr/lib/x86_64-linux-gnu  #-L/opt/pgi/linux86-64/17.4/lib -lC -lstd
+
+
+FFLAGS   =      -g -pg -O0 -Mpreprocess -DPTR_INTEGER8
+F77FLAGS =	-g -O0 -Mpreprocess
+CCFLAG   =	-g -pg -O0 -Mpreprocess -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE # -std=c++11 -DEBUG_SAFE
+LINKFLAGS=	-g -pg
+
+
+# compiler flag to force real size  8 bytes (required for F77 fft files)
+RSIZE8 =  -r8 
+
+
+
+# temporary compiler files that need to be cleaned
+CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
+
+#tar flags
+FTAR =  cvzf
