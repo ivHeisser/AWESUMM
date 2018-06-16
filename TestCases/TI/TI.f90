@@ -495,12 +495,12 @@ SUBROUTINE TI(xPhys, d, bot_pointer, top_pointer, N_wavelets, Der_bottom, Der_to
     
 END SUBROUTINE TI
 
-FUNCTION 1dtop(x, coord, dir) ! first coord is periodic
+FUNCTION top_1d(x, coord, dir) ! first coord is periodic
     IMPLICIT NONE
     INTEGER, INTENT(IN) ::  dir, coord
-    REAL (pr), INTENT(IN) :: x, y_in
-	REAL (pr) :: y, a, b, m1, m2, n1, n2, n3
-    REAL (pr) :: 1dtop
+    REAL (pr), INTENT(IN) :: x
+	REAL (pr) :: a, b, m1, m2, n1, n2, n3
+    REAL (pr) :: top_1d
 	
 	a = 1.0_pr
 	b = 1.0_pr
@@ -510,19 +510,17 @@ FUNCTION 1dtop(x, coord, dir) ! first coord is periodic
 	n2 = 15.0_pr
 	n3 = 15.0_pr
 
-	y = y_in
-
-	IF (coord == 1 .AND. dir == 1) 1dtop = 1.0_pr
-    IF (coord == 1 .AND. dir == 2) 1dtop = x
+	IF (coord == 1 .AND. dir == 1) top_1d = 1.0_pr
+    IF (coord == 1 .AND. dir == 2) top_1d = x
     
-END FUNCTION 1dtop
+END FUNCTION top_1d
 
-FUNCTION 1dbot(x, coord, dir) ! first coord is periodic
+FUNCTION bot_1d(x, coord, dir) ! first coord is periodic
     IMPLICIT NONE
     INTEGER, INTENT(IN) ::  dir, coord
-    REAL (pr), INTENT(IN) :: x, y_in
-	REAL (pr) :: y, a, b, m1, m2, n1, n2, n3
-    REAL (pr) :: 1dbot
+    REAL (pr), INTENT(IN) :: x
+	REAL (pr) :: a, b, m1, m2, n1, n2, n3
+    REAL (pr) :: bot_1d
 	
 	a = 1.0_pr
 	b = 1.0_pr
@@ -532,12 +530,11 @@ FUNCTION 1dbot(x, coord, dir) ! first coord is periodic
 	n2 = 15.0_pr
 	n3 = 15.0_pr
 
-	y = y_in
 
-    IF (coord == 1 .AND. dir == 1) 1dbot = 0.0_pr
-    IF (coord == 1 .AND. dir == 2) 1dbot = x
+    IF (coord == 1 .AND. dir == 1) bot_1d = 0.0_pr
+    IF (coord == 1 .AND. dir == 2) bot_1d = x
     
-END FUNCTION 1dbot
+END FUNCTION bot_1d
 
 
 FUNCTION top_superformula(x, y_in, coord, dir) ! first coord is periodic
