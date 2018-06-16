@@ -117,11 +117,17 @@ MODULE user_case
 
 	! 2D periodic
 
+	!REAL (pr), EXTERNAL, POINTER :: top_p => top_superformula
+    !REAL (pr), EXTERNAL, POINTER :: bottom_p => bot_superformula
+
 	REAL (pr), EXTERNAL, POINTER :: top_p => top_superformula
     REAL (pr), EXTERNAL, POINTER :: bottom_p => bot_superformula
 
-    CALL TI(u(1:nwlt, 1:dim), dim, bottom_p, top_p, nwlt)
+	CALL TI(u(1:nwlt, 1:dim), 1, bottom_p, top_p, nwlt)
 	CALL polar_transform(u(1:nwlt, 1:dim), dim, nwlt)
+
+    !CALL TI(u(1:nwlt, 1:dim), dim, bottom_p, top_p, nwlt)
+	!CALL polar_transform(u(1:nwlt, 1:dim), dim, nwlt)
     
   END SUBROUTINE user_initial_conditions
 
@@ -489,6 +495,49 @@ SUBROUTINE TI(xPhys, d, bot_pointer, top_pointer, N_wavelets, Der_bottom, Der_to
     
 END SUBROUTINE TI
 
+FUNCTION 1dtop(x, coord, dir) ! first coord is periodic
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) ::  dir, coord
+    REAL (pr), INTENT(IN) :: x, y_in
+	REAL (pr) :: y, a, b, m1, m2, n1, n2, n3
+    REAL (pr) :: 1dtop
+	
+	a = 1.0_pr
+	b = 1.0_pr
+	m1 = 4.0_pr
+	m2 = 4.0_pr
+	n1 = 12.0_pr
+	n2 = 15.0_pr
+	n3 = 15.0_pr
+
+	y = y_in
+
+	IF (coord == 1 .AND. dir == 1) 1dtop = 1.0_pr
+    IF (coord == 1 .AND. dir == 2) 1dtop = x
+    
+END FUNCTION 1dtop
+
+FUNCTION 1dbot(x, coord, dir) ! first coord is periodic
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) ::  dir, coord
+    REAL (pr), INTENT(IN) :: x, y_in
+	REAL (pr) :: y, a, b, m1, m2, n1, n2, n3
+    REAL (pr) :: 1dbot
+	
+	a = 1.0_pr
+	b = 1.0_pr
+	m1 = 4.0_pr
+	m2 = 4.0_pr
+	n1 = 12.0_pr
+	n2 = 15.0_pr
+	n3 = 15.0_pr
+
+	y = y_in
+
+    IF (coord == 1 .AND. dir == 1) 1dbot = 0.0_pr
+    IF (coord == 1 .AND. dir == 2) 1dbot = x
+    
+END FUNCTION 1dbot
 
 
 FUNCTION top_superformula(x, y_in, coord, dir) ! first coord is periodic
