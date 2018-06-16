@@ -90,6 +90,21 @@ without interaction with user.
 Unless specifically requested, only new endian independent format
 is used to save the result files.
 
+In 09/01/2011 another version of .res format was introduced,
+so called Version 5. In a serial run, on a single processor, this version
+is identical to the latest modification of 02/01/2007
+format, also called as Version 4. In a parallel run, on several processors,
+a separate .com.res file is created to store partition table and other
+parameters which otherwise would have been duplicated in each processor's
+Version 4 .res file.
+
+Though the code should be able to read any version of .res file please keep
+in mind that Version 4 and 5 are the only versions currently recommended.
+Set optional .inp file parameter $dot\_res\_file\_version=4$ to enforce
+.res output in Version 4 even for a parallel run. The default value is $5$.
+
+See Appendix C (\ref{subsec:res_file}) for a more comprehensive explanation
+of .res file structure.
 
 
 

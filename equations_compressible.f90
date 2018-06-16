@@ -297,9 +297,9 @@ CONTAINS
 
     ! Set defaults for a single species flow
     IF (Nspec<2) THEN
-       adaptspc=.FALSE. 
+       adaptspc = 0         !.FALSE. 
        adaptspconly=.FALSE. 
-       adaptGradY=.FALSE. 
+       adaptGradY = 0       !.FALSE. 
        saveGradY=.FALSE. 
     END IF
     Nspecm = Nspec - 1
@@ -1626,7 +1626,7 @@ CONTAINS
     IF( adaptMagVort .GT. 0  .OR. saveMagVort &
         .OR. adaptComVort .GT. 0  .OR. saveComVort &
         .OR. adaptMagVel .GT. 0  .OR. saveMagVel &
-        .OR. adaptNormS .OR. saveNormS &
+        .OR. adaptNormS .GT. 0 .OR. saveNormS &
         .OR. saveQCrit &
         .OR. adaptDivU .GT. 0  .OR. saveDivU ) THEN
        tmp = 0.0_pr

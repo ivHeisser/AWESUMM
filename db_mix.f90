@@ -178,7 +178,7 @@ CONTAINS
   !===================================================================!
 
   SUBROUTINE init_DB_tree_aux( nvec )
-    USE io_3D_vars              ! IC_from_file
+    USE io_3D_vars              ! IC_restart_mode
     USE wlt_vars                ! j_tree_root
     USE parallel                ! parallel domain decompose()
     USE debug_vars

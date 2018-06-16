@@ -21,6 +21,7 @@ CONTAINS
   SUBROUTINE scales(flag,u_loc, nwlt_loc, ieq, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     USE precision
+    USE wlt_vars       ! scaleCoeff
     USE util_vars
     USE pde
     USE user_case
