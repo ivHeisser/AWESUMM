@@ -209,7 +209,7 @@ CONTAINS
        IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
 
 
-    x_phys(:,:) = user_mapping(nlocal, t )
+    x_phys(:,:) = user_mapping( x, nlocal, t )
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -627,16 +627,17 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_chi
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
     USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
     ! channel boundary layer stretching 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
