@@ -1584,12 +1584,12 @@ CONTAINS
        CALL parallel_global_sum(REALMAXVAL=max_w)
 
       IF (tmp1 == min_w) THEN
-         i = MINLOC( ulocal(:,n_den), DIM=1)
+         i = MINLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
          PRINT *, 'par_rank', par_rank, 'min_w at', u(i, n_map(1:dim))
        END IF
 
        IF (tmp2 == max_w) THEN
-         i = MAXLOC( ulocal(:,n_den), DIM=1)
+         i = MAXLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
          PRINT *, 'par_rank', par_rank, 'max_w at', u(i, n_map(1:dim))
        END IF
     END IF
