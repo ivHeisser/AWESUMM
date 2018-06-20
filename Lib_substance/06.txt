@@ -1,5 +1,5 @@
 sDsMu       !spc_name
-1           !spc_phase
+0           !spc_phase
 398         !T      [K]
 1.0e+5      !p0                           [Pa]
 0.018       !MW_in  [kg/mol]

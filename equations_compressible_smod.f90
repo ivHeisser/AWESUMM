@@ -23,6 +23,7 @@ CONTAINS
       ! IF (case_component.EQ.3) THEN !only gas
       !   pressure(:) = ulocal(:,n_den)*props*VelT(:,dim+1)*F_heat/dens_ratio_l
       ! ELSE
+        ! pressure(:) = 1.0_pr
         ! pressure(:) = NEWTON(pressure_prev,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, YAll, nlocal, ne_local)
         pressure(:) = NEWTON_ARR(pressure_prev,FPressure_Linear_Liquid_Arr,dFPressure_Linear_Liquid_Arr, props, ulocal, VelT, YAll, nlocal, ne_local)
         ! pressure(:) = IterativeMethod(pressure,FPressure_Linear_Liquid_For_Iterative, props, ulocal, VelT, YAll, nlocal, ne_local, tol_EOS)
@@ -52,33 +53,31 @@ CONTAINS
     IF(use_default) THEN
       IF (flag.EQ.0) THEN
         IF (case_component.EQ.3) THEN !only gas
-          pressure_p = (F_heat/dens_ratio_l)*(ulocal(:,n_den)*props_prev*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props_prev*VelT(:,dim+1))
+          pressure_p = (ulocal(:,n_den)*props_prev*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props_prev*VelT(:,dim+1))/Eu
         ELSE
           DO l=Ngas+1, Nspec
-            rho_liq(:,l-Ngas) = rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(pressure_prev(:)-1.0_pr) &
-                          -F_alpha*rho_in(l)*alpha_v_in(l)*(VelT_prev(:,dim+1)-1)
+            rho_liq(:,l-Ngas) = Density_liquid_for_particular_spc(pressure_prev, VelT_prev(:,dim+1), l, ne_local, nlocal)
           END DO
           Numerator = SUM(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)),DIM=2) &
-            - F_alpha*MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),alpha_v_in(Ngas+1:Nspec)*rho_in(Ngas+1:Nspec))*VelT(:,dim+1) &
-            + F_heat*(VelT(:,dim+1)*props_prev(:)+VelT_prev(:,dim+1)*props(:))/pressure_prev(:) &
-            + dens_ratio_l*ulocal(:,n_den)/ulocal_prev(:,n_den)**2
-          Denominator = F_heat*VelT_prev(:,dim+1)*props_prev/pressure_prev**2 &
-            - F_hydra*MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),1.0_pr/C_sound_in(Ngas+1:Nspec)**2)
+            + MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2), Z_T(Ngas+1:Nspec)) *VelT(:,dim+1) &
+            + (VelT(:,dim+1)*props_prev(:)+VelT_prev(:,dim+1)*props(:))/(Eu*pressure_prev(:)) &
+            + ulocal(:,n_den)/ulocal_prev(:,n_den)**2
+          Denominator = VelT_prev(:,dim+1)*props_prev/pressure_prev**2/Eu &
+            +MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2), Z_p(Ngas+1:Nspec))
           pressure_p = Numerator/Denominator
         END IF
       ELSEIF(flag.EQ.1) THEN !Coefficient before v_i*d(rho_m v_i). props-cv, props_prev-R
         IF (case_component.EQ.3) THEN !only gas
-          pressure_p = (F_heat/dens_ratio_l)*(props_prev/props)
+          pressure_p = (props_prev/props)/Eu
         ELSE
           DO l=Ngas+1, Nspec
-            rho_liq(:,l-Ngas) = rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(pressure_prev(:)-1.0_pr) &
-                          -F_alpha*rho_in(l)*alpha_v_in(l)*(VelT_prev(:,dim+1)-1)
+            rho_liq(:,l-Ngas) = Density_liquid_for_particular_spc(pressure_prev, VelT_prev(:,dim+1), l, ne_local, nlocal)
           END DO
-          Numerator = - F_alpha*MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),alpha_v_in(Ngas+1:Nspec)*rho_in(Ngas+1:Nspec)) &
-            + F_heat*props_prev(:)/pressure_prev(:)
-          Denominator = F_heat*VelT_prev(:,dim+1)*props_prev/pressure_prev**2 &
-            - F_hydra*MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),1.0_pr/C_sound_in(Ngas+1:Nspec)**2)
-          pressure_p = Numerator/Denominator/(ulocal_prev(:,n_den)*props)
+          Numerator = MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),Z_T(Ngas+1:Nspec)) &
+            + props_prev(:)/pressure_prev(:)/Eu
+          Denominator = VelT_prev(:,dim+1)*props_prev/pressure_prev**2/Eu &
+            + MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),Z_P(Ngas+1:Nspec))
+          pressure_p = Numerator/Denominator/(ulocal_prev(:,n_den)*props) ! here props is cv
         END IF
       ELSE
         PRINT*, 'Error flag in calc_pressure_drhs'
@@ -108,23 +107,16 @@ CONTAINS
         sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), Eu cancels
       ELSE
         CALL fraction_avg1_YAll(props_t(:,1), cv_in, YAll, ulocal)
+        CALL fraction_avg1_Ngas_only(props_t(:,2), R_in, YAll)
+
         temp = (ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ (ulocal(:,n_den)* props_t(:,1))
-        IF (Ngas>0) rho(:,1:Ngas) = Density_gas(pressure_prev, temp, ne, nwlt)
+        IF (Ngas>0) rho(:,1:Ngas)       = Density_gas(pressure_prev, temp, ne, nwlt)
         IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(pressure_prev, temp, ne, nwlt)
         YAll = YAll*SPREAD(ulocal(:,n_den),DIM=2,NCOPIES=Nspec)/(rho**2) ! here YAll is not mass fraction: n_i/rho_i^2
-        a = 0.0_pr
-        b = 0.0_pr
-        DO l=1,Ngas
-          a = a + YAll(:,l)/R_in(l)
-        END DO
-        b = S_g2*a/temp
-        a = S_g1*a*(pressure_prev/temp)**2
-        DO l=Ngas+1,Nspec
-          a = a + S_l1*YAll(:,l)*alpha_v_in(l)*rho_in(l)
-          b = b + S_l2*YAll(:,l)/C_sound_in(l)**2
-        END DO
-        a = a + props_t(:,1)*ulocal(:,n_den)
-        b = b*props_t(:,1)*ulocal(:,n_den)**2
+
+        a = 1.0_pr + props_t(:,2)/props_t(:,1)
+        a = a + (pressure_prev/(ulocal(:,n_den)*props_t(:,1)))*MATMUL(YAll(:,Ngas+1:Nspec),S_l1(Ngas+1:Nspec))
+        b = ulocal(:,n_den)*MATMUL(YAll(:,1:Nspec),Ma_in(1:Nspec)**2)
         sound(:) = SQRT(a/b)
       END IF
 

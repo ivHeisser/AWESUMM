@@ -1,0 +1,13 @@
+air         !spc_name
+0           !spc_phase
+300         !T      [K]                          doesn't use
+1.0e+5      !p0                           [Pa]   doesn't use
+0.0831      !MW_in  [kg/mol]
+1.0e-5      !mu_in dynamic viscosity     [Pa s]
+0.1         !kk_in heat conductivity     [W/(m K)]
+0.1e-5      !bD_in diffusion coefficient [m^2/s]
+2.          !gamm
+1.0         !rho_in                      [kg/m^3] doesn't use
+313         !Cl sound velocity           [m/s]    doesn't use
+1006        !cp_in specific heat at constant pressure [J/(kg K)] doesn't use
+717         !cv_in specific heat at constant volume   [J/(kg K)] doesn't use

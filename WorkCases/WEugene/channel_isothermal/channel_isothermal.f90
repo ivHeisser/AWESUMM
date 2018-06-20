@@ -262,14 +262,14 @@ CONTAINS
       END DO
 
       IF ( correct_thermo .EQ. 1) THEN ! For Ma = 1.5 case
-        IF( ABS( Ma_g - 1.5_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
+        IF( ABS( Ma - 1.5_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
         u(:,n_den) = 4.8_pr * x_phys(:,2)* x_phys(:,2) - 7.2_pr * ABS(x_phys(:,2)) + 3.4_pr
         WHERE( ABS(x_phys(:,2)) .LT. 0.75_pr )
           u(:,n_den) = 0.7_pr
         END WHERE
 
       ELSE IF ( correct_thermo .EQ. 2 ) THEN ! For Ma = 3.0 case
-        IF( ABS( Ma_g - 3.0_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
+        IF( ABS( Ma - 3.0_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
 
         u(:,n_den) = 6.88888_pr * x_phys(:,2)* x_phys(:,2) - 9.6444444_pr * ABS(x_phys(:,2)) + 3.755555_pr
         WHERE( ABS(x_phys(:,2)) .LT. 0.7_pr )
@@ -283,8 +283,8 @@ CONTAINS
         u(:,n_mom(idim)) =  u(:,n_den) * u(:,n_mom(idim))
       END DO
 
-      p(:) = p(:)/(R_in(Nspec))/u(:,n_den) ! Calculate temperature ERIC: single species
-      u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * Eu * p(:)
+      p(:) = p(:)/(R_in(Nspec))/u(:,n_den) ! Calculate temperature ERIC: single species !???????
+      u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * Eu * p(:) !??????????????
 
     END IF
 
@@ -295,6 +295,8 @@ CONTAINS
      u(:,n_temp)= 1.0_pr
      IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
      IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
+     CALL PRINT_MINMAX_ARRAY_2D_ANY(rho,'rho',Nspec)
+
      fi = 1.0_pr
 
      IF (Nspec>1) THEN
@@ -309,11 +311,11 @@ CONTAINS
 
        IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
 
-       ! fi(:,1:Nspecm) = 0.0_pr
+       fi(:,1:Nspecm) = 0.5_pr
        DO l=1, Nspecm
          DO i=1, number_of_centers
            ! fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.001_pr )
-           ! fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
+           fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
            ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
          END DO
        END DO
@@ -321,6 +323,7 @@ CONTAINS
 
        DO i=1, Nspecm
          u(:,n_spc(i)) = rho(:,i)*fi(:,i)
+         ! CALL PRINT_MINMAX_ARRAY(u(:,n_spc(i)),'u(:,n_spc(i))')
        END DO
      END IF
 
@@ -335,7 +338,8 @@ CONTAINS
      END DO
     !Velocity along channel
      ! u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
-     u(:,n_mom(1)) = u(:,n_den)*(U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )!background flow
+     u(:,n_mom(1)) = 0.0_pr
+     ! u(:,n_mom(1)) = u(:,n_den)*(U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )!background flow
      ! !Set total energy
      call fraction_avg1( cv_m, cv_in, YAll )
      u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_m*u(:,n_temp)
@@ -897,10 +901,12 @@ END SUBROUTINE user_initial_conditions
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    call input_real ('Ec',Ec,'stop',' Ec: Eckert Number')
-    call input_real ('Eu',Eu,'stop',' Eu: Euler Number')
+    call input_real ('p0',p0,'stop',' p0: Pressure in Pa')
+    call input_real ('T0',T0,'stop',' T0: Temperature in Kelvin')
+    ! call input_real ('Ec_cp',Ec_cp,'stop',' Ec_cp: Eckert Number')
+    ! call input_real ('Eu',Eu,'stop',' Eu: Euler Number')
 
-    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
+    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')   !????
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
@@ -934,7 +940,7 @@ END SUBROUTINE user_initial_conditions
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
 
     IF (par_rank.EQ.0) THEN
-       PRINT *, 'Using Re=', Re, ", Ma=", Ma, ", Ec=", Ec
+       PRINT *, 'Using Re=', Re, ", Ma=", Ma, ", Ec_cp=", Ec_cp
     END IF
 
     CALL compressible_read_input()
