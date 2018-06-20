@@ -895,11 +895,11 @@ CONTAINS
     v(:,dim+1) = (u_integrated(:,n_eng)-0.5_pr*SUM(v(:,1:dim)**2,DIM=2)*u_integrated(:,n_den))/ (u_integrated(:,n_den)* props(:,2)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
 !?????
     p(:) =  calc_pressure(props(:,1), v(:,1:dim+1), YAll, u_integrated, ng, ne)
-    CALL PRINT_MINMAX_ARRAY_2D(u_integrated,'u_integrated in rhs')
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2),'R and cv in rhs',2)
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(v,'velTY in rhs',dim+Nspec)
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll,'YAll in rhs',Nspec)
-    CALL PRINT_MINMAX_ARRAY(p,'p in rhs')
+    ! CALL PRINT_MINMAX_ARRAY_2D(u_integrated,'u_integrated in rhs')
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2),'R and cv in rhs',2)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v,'velTY in rhs',dim+Nspec)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll,'YAll in rhs',Nspec)
+    ! CALL PRINT_MINMAX_ARRAY(p,'p in rhs')
 
 
 !    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN  !ERIC: is there a general form of dpdx that works for single species?
@@ -925,7 +925,7 @@ CONTAINS
         END DO
         F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + Eu * p(:) ! rho*u_i^2+p
         F(:,n_eng+jshift) = F(:,n_eng+jshift) + ( u_integrated(:,n_eng) + Eu * p(:) )*v(:,j) ! (rho*e+p)*u_j
-        CALL PRINT_MINMAX_ARRAY(( u_integrated(:,n_eng) + Eu * p(:) )*v(:,j), '( u_integrated(:,n_eng) + Eu * p(:) )*v(:,j)')
+        ! CALL PRINT_MINMAX_ARRAY(( u_integrated(:,n_eng) + Eu * p(:) )*v(:,j), '( u_integrated(:,n_eng) + Eu * p(:) )*v(:,j)')
         DO l=1,Nspecm
           F(:,n_spc(l)+jshift) = F(:,n_spc(l)+jshift) + v(:,dim+1+l)*u_integrated(:,n_mom(j)) ! Y_l*rho*u_j
         END DO
@@ -942,13 +942,13 @@ CONTAINS
   IF (IMEXswitch .GE. 0) THEN
     IF(NS) THEN
        CALL c_diff_fast(v, dv, d2v, j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-       DO i=1,dim+Nspec
-         DO j=1,dim
-           PRINT*,'velTY i=',i,' dim j=',j
-           CALL PRINT_MINMAX_ARRAY(dv(i,:,j), 'dvij')
-           CALL fraction_avg3( props, mu_in, kk_in, bD_in, YAll )
-          END DO
-        END DO
+       CALL fraction_avg3( props, mu_in, kk_in, bD_in, YAll )
+       ! DO i=1,dim+Nspec
+       !   DO j=1,dim
+       !     ! PRINT*,'velTY i=',i,' dim j=',j
+       !     ! CALL PRINT_MINMAX_ARRAY(dv(i,:,j), 'dvij')
+       !    END DO
+       !  END DO
        ! props(:,1)=Y_Nspec(:)*mu_in(Nspec)  !mu_Nspec  kinetic viscosity  ??dynamic
        ! props(:,2)=Y_Nspec(:)*kk_in(Nspec)  !kk_Nspec  conductivity
        ! props(:,3)=Y_Nspec(:)*bD_in(Nspec)  !bD_Nspec  diffusivity
@@ -986,17 +986,17 @@ CONTAINS
           F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:) * d2u(j,:,j)  !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ]
           DO i = 1, dim
              F(:,n_eng+jshift) =  F(:,n_eng+jshift) - props(:,1)*( dv(i,:,j)+dv(j,:,i) )*v(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
-             CALL PRINT_MINMAX_ARRAY(-props(:,1)*( dv(i,:,j)+dv(j,:,i) )*v(:,i) * d2u(i,:,j),'props(:,1)*( dv(i,:,j)+dv(j,:,i) )*v(:,i) * d2u(i,:,j)')
+             ! CALL PRINT_MINMAX_ARRAY(-props(:,1)*( dv(i,:,j)+dv(j,:,i) )*v(:,i) * d2u(i,:,j),'props(:,1)*( dv(i,:,j)+dv(j,:,i) )*v(:,i) * d2u(i,:,j)')
           END DO
           F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) -  props(:,2)*dv(dim+1,:,j) * d2u(2,:,j)
-          CALL PRINT_MINMAX_ARRAY( 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j),'2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) ' )                                                                       !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
-          CALL PRINT_MINMAX_ARRAY( -  props(:,2)*dv(dim+1,:,j) * d2u(2,:,j),'-  props(:,2)*dv(dim+1,:,j) * d2u(2,:,j) ' )                                                                       !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          ! CALL PRINT_MINMAX_ARRAY( 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j),'2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) ' )                                                                       !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          ! CALL PRINT_MINMAX_ARRAY( -  props(:,2)*dv(dim+1,:,j) * d2u(2,:,j),'-  props(:,2)*dv(dim+1,:,j) * d2u(2,:,j) ' )                                                                       !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
           IF (Nspec>1) THEN
              DO l=1,Nspecm
                 F(:,n_eng+jshift) =  F(:,n_eng+jshift) - u_integrated(:,n_den)*cp_in(l)*v(:,dim+1)*props(:,3)*dv(dim+1+l,:,j) * d2u(2,:,j)
-                CALL PRINT_MINMAX_ARRAY(- u_integrated(:,n_den)*cp_in(l)*v(:,dim+1)*props(:,3)*dv(dim+1+l,:,j) * d2u(2,:,j),'- u_integrated(:,n_den)*cp_in(l)*v(:,dim+1)*props(:,3)*dv(dim+1+l,:,j) * d2u(2,:,j)' )
+                ! CALL PRINT_MINMAX_ARRAY(- u_integrated(:,n_den)*cp_in(l)*v(:,dim+1)*props(:,3)*dv(dim+1+l,:,j) * d2u(2,:,j),'- u_integrated(:,n_den)*cp_in(l)*v(:,dim+1)*props(:,3)*dv(dim+1+l,:,j) * d2u(2,:,j)' )
              END DO
-             CALL PRINT_MINMAX_ARRAY(u_integrated(:,n_den)*cp_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(dv(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j),'u_integrated(:,n_den)*cp_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(dv(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)')
+             ! CALL PRINT_MINMAX_ARRAY(u_integrated(:,n_den)*cp_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(dv(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j),'u_integrated(:,n_den)*cp_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(dv(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)')
              F(:,n_eng+jshift) =  F(:,n_eng+jshift) +  u_integrated(:,n_den)*cp_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(dv(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
              DO l=1,Nspecm
                F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - u_integrated(:,n_den)*props(:,3)*dv(dim+1+l,:,j) * d2u(2,:,j)
@@ -1029,7 +1029,7 @@ CONTAINS
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
           int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
-          CALL PRINT_MINMAX_ARRAY(du(i+jshift,:,j),'F derivative!!!')
+          ! CALL PRINT_MINMAX_ARRAY(du(i+jshift,:,j),'F derivative!!!')
        END DO
        IF (GRAV .AND. IMEXswitch .LE. 0) THEN
           shift = (n_mom(j)-1)*ng
@@ -1094,7 +1094,7 @@ CONTAINS
     ! print*,'eng=',int_rhs((n_eng-1)*ng+1:n_eng*ng+1)
     ! print*,'prs=',int_rhs((n_prs-1)*ng+1:n_prs*ng+1)
     IF (par_rank.EQ.0) print*,'end rhs'
-    CALL PRINT_MINMAX_ARRAY_1D_ANY(int_rhs,'int_rhs',ng*ne)
+    ! CALL PRINT_MINMAX_ARRAY_1D_ANY(int_rhs,'int_rhs',ng*ne)
   END SUBROUTINE internal_rhs
 
   SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth )
@@ -1425,7 +1425,7 @@ CONTAINS
        END IF
     END IF
     IF (par_rank.EQ.0) print *,'drhs...'
-    CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "int_Drhs:",ne*ng)
+    ! CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "int_Drhs:",ne*ng)
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth)
@@ -1502,8 +1502,8 @@ CONTAINS
          END DO
       END DO
       IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-         F(:,n_mom(1),1) = F(:,n_mom(1),1) + Eu * VelT(:,1)*press_util
-         F(:,n_eng,1)    = F(:,n_eng,1)    - Eu * VelT(:,1)*press_util
+         F(:,n_mom(1),1) = F(:,n_mom(1),1) + Eu * VelT(:,1)*press_util      !??????
+         F(:,n_eng,1)    = F(:,n_eng,1)    - Eu * VelT(:,1)*press_util      !???????
       END IF
     END IF
     !
@@ -1572,9 +1572,10 @@ CONTAINS
     ! int_diag = 1.0_pr
     IF (par_rank.EQ.0) then
       print*,'int_diag'
-      CALL PRINT_MINMAX_ARRAY_1D_ANY(int_diag, 'int_diag', ng*ne)
+      ! CALL PRINT_MINMAX_ARRAY_1D_ANY(int_diag, 'int_diag', ng*ne)
     end if
     ! CALL PRINT_MINMAX_ARRAY_2D(int_diag)
+
   END SUBROUTINE internal_Drhs_diag
 
   SUBROUTINE compressible_rhs (comp_rhs, u_integrated, press_prev, meth)
@@ -3173,9 +3174,9 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal) :: rho
     ! rho = Z_rho(l) + Z_P(l)*(P(:) - p0_in(l)) - Z_T(l)*(T(:) - T_in(l))
     rho = Z_rho(l) + Z_P(l)*(P(:) - 1.0_pr) - Z_T(l)*(T(:) - 1.0_pr)
-    CALL PRINT_MINMAX_ARRAY(P,'P liq')
-    CALL PRINT_MINMAX_ARRAY(T,'T liq')
-    CALL PRINT_MINMAX_ARRAY(rho,'rho liq')
+    ! CALL PRINT_MINMAX_ARRAY(P,'P liq')
+    ! CALL PRINT_MINMAX_ARRAY(T,'T liq')
+    ! CALL PRINT_MINMAX_ARRAY(rho,'rho liq')
   END FUNCTION Density_liquid_for_particular_spc
 
   FUNCTION Density_gas_for_particular_spc(P, T, l, ne_local, nlocal) RESULT(rho)
@@ -3184,9 +3185,9 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal), INTENT(IN) :: P, T
     REAL (pr), DIMENSION (nlocal) :: rho
     rho = Eu*P(:)/(T(:)*R_in(l))
-    CALL PRINT_MINMAX_ARRAY(P,'P gas')
-    CALL PRINT_MINMAX_ARRAY(T,'T gas')
-    CALL PRINT_MINMAX_ARRAY(rho,'rho gas')
+    ! CALL PRINT_MINMAX_ARRAY(P,'P gas')
+    ! CALL PRINT_MINMAX_ARRAY(T,'T gas')
+    ! CALL PRINT_MINMAX_ARRAY(rho,'rho gas')
   END FUNCTION Density_gas_for_particular_spc
 
   FUNCTION Density_liquid_for_particular_spc_and_ind(P, T, l) RESULT(rho)

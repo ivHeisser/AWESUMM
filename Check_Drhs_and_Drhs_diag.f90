@@ -63,12 +63,12 @@ CONTAINS
         REAL (pr), DIMENSION (nwlt*ne) :: user_rhs
       END FUNCTION Fun
     END INTERFACE
-    du = delta_rel*u_prev1   !???
+    du = delta_rel*(ABS(u_prev1)+ABS(du))   !???
     IF (MINVAL(ABS(du))<delta_thr) THEN
       PRINT*, "du<delta_thr"
       STOP
     END IF
-    u_prev2 = u_prev+du
+    u_prev2 = u_prev1 + du
     int_Drhs_debug = (Fun (u_prev2, press_prev) - Fun (u_prev1, press_prev))/RESHAPE(du,SHAPE=[nlocal*ne_local])
     dF = MAXVAL(ABS(int_Drhs_debug - int_Drhs))
     IF (dF>10.0_pr**(-5)) PRINT*, 'Drhs point=', MAXLOC(ABS(int_Drhs_debug - int_Drhs)), ', dDrhs=', dF

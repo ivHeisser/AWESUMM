@@ -30,7 +30,7 @@ MODULE user_case
   USE parallel
   USE hyperbolic_solver
   USE equations_compressible
-
+  USE check_Drhs_and_Drhs_diag
 
 
   !
@@ -338,8 +338,8 @@ CONTAINS
      END DO
     !Velocity along channel
      ! u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
-     u(:,n_mom(1)) = 0.0_pr
-     ! u(:,n_mom(1)) = u(:,n_den)*(U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )!background flow
+     ! u(:,n_mom(1)) = 0.0_pr
+     u(:,n_mom(1)) = u(:,n_den)*(U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )!background flow
      ! !Set total energy
      call fraction_avg1( cv_m, cv_in, YAll )
      u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_m*u(:,n_temp)
@@ -772,12 +772,12 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
-    REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+    REAL (pr), DIMENSION (ng*ne) :: user_Drhs, int_Drhs_debug
     !REAL (pr), DIMENSION (2*ne,ng,dim) :: du
     !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth )
-
+    CALL user_Drhs_debug(user_rhs, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng)
@@ -980,7 +980,7 @@ END SUBROUTINE user_initial_conditions
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-
+     CALL debug_Drhs_read_input()
   END SUBROUTINE user_read_input
 
   !
@@ -1625,7 +1625,7 @@ END SUBROUTINE user_initial_conditions
 
     r2=SUM((coor(:,:)-SPREAD(cyl(:), DIM=1, NCOPIES=nlocal))**2,DIM=2)/0.2_pr**2  !0.089_pr**2
     !conduct=nu1+(nu2-nu1)*TANH(1.0_pr/r2**2)
-    mask=0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.2_pr))
+    mask=0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.1_pr))
 
   END FUNCTION tanh_jump
 
