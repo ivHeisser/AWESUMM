@@ -245,26 +245,6 @@ CONTAINS
 ! Define Re_in, Sc_in, Ec_cp_in and print them
     CALL Define_dimensionless_vars()
 
-    DO i = 1, Nspec
-      !gas 0, liquid 1
-      IF (spc_phase(i) == 0) THEN  !for gases
-        CALL set_thermo_props( 1.0_pr/Ec_cp_in(i), 1.0_pr/Ec_R_in(i), i )
-      ELSE !for liquids
-        CALL set_thermo_props( 1.0_pr/Ec_cp_in(i), 0.0_pr           , i )
-      END IF
-      CALL set_diffusivity( 1.0_pr/Re_in(i)/Sc_in(i), i )
-      CALL set_dynamic_viscosity( 1.0_pr/Re_in(i), i )
-      CALL set_conductivity( 1.0_pr/Ec_cp_in(i)/Pr_in(i)/Re_in(i), i )
-      IF (GRAV) CALL set_body_force(-grav_coeff/Fr_in(i), i, 1 )  !sign change for forcing in the positive x-direction
-    END DO
-    CALL Print_dimensionless(R_in,'R_in_')
-    CALL Print_dimensionless(cp_in,'cp_in_')
-    CALL Print_dimensionless(cv_in,'cv_in_')
-    CALL Print_dimensionless(bD_in,'bD_in_')
-    CALL Print_dimensionless(mu_in,'mu_in_')
-    CALL Print_dimensionless(kk_in,'kk_in_')
-    CALL Print_dimensionless(gr_in,'gr_in_')
-
     ! CFL control
     CALL input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
     CALL input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
@@ -2579,7 +2559,7 @@ CONTAINS
     Ngas = 0
     Nliq = 0
     CALL input_integer_vector('spc_name',spc_name(1:Nspec),Nspec,'stop',' species name')
-    print*, spc_name, dominant_spc
+    IF (par_rank.EQ.0) print*, spc_name, dominant_spc
     IF(ANY(spc_name.EQ.dominant_spc).EQ..FALSE.) CALL error('dominant component does not contain in the list of species')
     DO i = 1,Nspec
       ! MAT_PROP_LIB_PATH is defined in the main Makefile. It is path to properties files
@@ -2807,10 +2787,36 @@ CONTAINS
     CALL Print_dimensionless(Z_rho,'Z_rho')
     CALL Print_dimensionless(S_l1,'S_l1')
 
-    DO i=1,Nspec
-      p0_in(i) = p0_in(i)/p0
-      T_in(i)  = T_in(i)/T0
+    rho_in     = rho_in/rho_0
+    p0_in      = p0_in/p0
+    T_in       = T_in/T0
+    C_sound_in = C_sound_in/C_sound_0
+    alpha_v_in = alpha_v_in*T0
+
+    DO i = 1, Nspec
+      !gas 0, liquid 1
+      IF (spc_phase(i) == 0) THEN  !for gases
+        CALL set_thermo_props( 1.0_pr/Ec_cp_in(i), 1.0_pr/Ec_R_in(i), i )
+      ELSE !for liquids
+        CALL set_thermo_props( 1.0_pr/Ec_cp_in(i), 0.0_pr           , i )
+      END IF
+      CALL set_diffusivity( 1.0_pr/Re_in(i)/Sc_in(i), i )
+      CALL set_dynamic_viscosity( 1.0_pr/Re_in(i), i )
+      CALL set_conductivity( 1.0_pr/Ec_cp_in(i)/Pr_in(i)/Re_in(i), i )
+      IF (GRAV) CALL set_body_force(-grav_coeff/Fr_in(i), i, 1 )  !sign change for forcing in the positive x-direction
     END DO
+    CALL Print_dimensionless(R_in,'R_in_')
+    CALL Print_dimensionless(cp_in,'cp_in_')
+    CALL Print_dimensionless(cv_in,'cv_in_')
+    CALL Print_dimensionless(bD_in,'bD_in_')
+    CALL Print_dimensionless(mu_in,'mu_in_')
+    CALL Print_dimensionless(kk_in,'kk_in_')
+    CALL Print_dimensionless(gr_in,'gr_in_')
+
+    CALL Print_dimensionless(rho_in,'rho_in')
+    CALL Print_dimensionless(C_sound_in,'C_sound_in')
+    CALL Print_dimensionless(alpha_v_in,'alpha_v_in')
+    CALL Print_dimensionless(gamm,'gamm')
   END SUBROUTINE Define_dimensionless_vars
 
   SUBROUTINE Print_dimensionless(A,S)
@@ -2871,8 +2877,6 @@ CONTAINS
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
         F = F + YAll(ind,l)/Density_liquid_for_particular_spc_and_ind(P, VelTemp(ind,dim+1), l)
-        ! (rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(P-1.0_pr) &
-        !           -F_alpha*rho_in(l)*alpha_v_in(l)*(VelTemp(ind,dim+1)-1))
       END DO
     END IF
     IF (case_component.NE.2) THEN
@@ -2899,8 +2903,6 @@ CONTAINS
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
         dF = dF - (YAll(ind,l)/Density_liquid_for_particular_spc_and_ind(P, VelTemp(ind,dim+1), l)**2)*Z_P(l)
-        ! (rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
-        !           -F_alpha*rho_in(l)*alpha_v_in(l)*(VelTemp(ind,dim+1)-1))**2*F_hydra/C_sound_in(l)**2
       END DO
     END IF
     IF (case_component.NE.2) THEN
@@ -2946,8 +2948,6 @@ CONTAINS
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
         dF = dF - (YAll(:,l)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)**2)*Z_P(l)
-        ! (rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
-        !           -F_alpha*rho_in(l)*alpha_v_in(l)*(VelTemp(:,dim+1)-1))**2*F_hydra/C_sound_in(l)**2
       END DO
     END IF
     IF (case_component.NE.2) THEN
