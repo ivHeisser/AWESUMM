@@ -60,6 +60,7 @@ CONTAINS
 
     LOGICAL, SAVE  :: header_flag = .TRUE.
     REAL (pr), SAVE :: ke_min = 1.0e+05_pr
+    REAL (pr), SAVE :: kcut_max = 0.0_pr
     REAL (pr), ALLOCATABLE, DIMENSION(:), SAVE :: kn
 
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: d_vector, sigma_vector
@@ -87,6 +88,8 @@ CONTAINS
                IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet except corner points
                  tmp = 2.0_pr*pi/MAXVAL(l_e(iloc(1:nloc)))
                  IF (ke_min .GT. tmp) ke_min = tmp
+                 tmp = 2.0_pr*pi/MINVAL(l_cut(iloc(1:nloc)))
+                 IF (kcut_max .LT. tmp) kcut_max = tmp
                END IF
             END IF
          END IF
@@ -98,6 +101,10 @@ CONTAINS
       CALL parallel_global_sum (REALMINVAL=ke_min)
       IF (par_rank .EQ. 0) PRINT *, 'ke_min', ke_min 
       CALL set_wave_numbers(kn, ke_min) !ke_min and kn are common for all ranks and not changed with time
+
+      !print estimated kcut_max
+      CALL parallel_global_sum (REALMAXVAL=kcut_max)
+      IF (par_rank .EQ. 0) PRINT *, 'kcut_max', kcut_max
 
       CALL random_mode_scalar( phi_scalar, 84567 )
       CALL random_mode_vector( d_vector, 618 )

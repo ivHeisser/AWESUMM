@@ -377,6 +377,9 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: temp, local_sutherland, props
     REAL (pr), DIMENSION(nlocal) :: zone !Freund's zone support
 
+    REAL (pr), DIMENSION(nlocal) :: support
+    REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
+
     LOGICAL, SAVE :: init_flag = .TRUE.
     REAL (pr) :: R3, R4
     REAL (pr) :: floor
@@ -450,15 +453,14 @@ CONTAINS
       !END IF
 
       IF ( dim .EQ. 3 .AND. init_user) THEN
-       u(:,n_den)    = u(:,n_den_avg)
-       u(:,n_mom(1)) = u(:,n_mom_avg(1))
-       u(:,n_mom(2)) = u(:,n_mom_avg(2))
-       u(:,n_mom(dim)) = 0.0_pr
-       u(:,n_eng)      = 0.5_pr*SUM(u(:,n_mom_avg(1:dim))**2.0_pr, DIM=2)/u(:,n_den_avg) + cv_in(Nspec) * F_compress * u(:,n_prs_avg) / R_in(Nspec)
-       
-       IF ( sgsmodel == compressible_SA) THEN
-        u(:,n_var_MT) = u(:,n_var_MT_avg)
-       END IF
+        IF (init_flag) THEN
+          support(:) = 0.5_pr*TANH(10.0_pr*(-(x_phys(:,1)+0.475_pr))/0.01_pr)+0.5_pr
+          CALL inflow_aux_fields(u_aux, distance, nwlt, n_integrated, j_lev) 
+          DO i = 1, n_integrated
+            u(:, i) = u(:, i) + (u_aux(:, i) - u(:, i)) * support(:)
+          END DO
+          init_flag = .FALSE.
+        END IF !init_flag
       END IF 
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
@@ -1866,7 +1868,7 @@ END SUBROUTINE user_initial_conditions
       !DO i = 1, n_integrated
       ! tmp = SUM( u_aux(:,i))
       ! CALL parallel_global_sum( REAL = tmp )
-      ! IF(par_rank .EQ. 0) PRINT *, 'sum ulocal before STG', tmp
+      ! IF(par_rank .EQ. 0) PRINT *, 'sum u_aux for STG', tmp
       !END DO
                            
       DO i=1,dim
