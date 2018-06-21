@@ -40,9 +40,9 @@ OPT=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized without debugging -ipo0
-  FFLAGS   =	-O$(OPT) -g -ipo0 -fpp -DPTR_INTEGER8
-  F77FLAGS =	-O$(OPT) -g -ipo0 -fpp
-  CCFLAG   =	-O$(OPT) -g -ipo0 -unroll3 -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =	-O$(OPT) -g -fpp -DPTR_INTEGER8 #-ipo0
+  F77FLAGS =	-O$(OPT) -g -fpp
+  CCFLAG   =	-O$(OPT) -g -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
   #optimize, debug, profile

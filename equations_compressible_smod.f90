@@ -17,7 +17,7 @@ CONTAINS
     LOGICAL:: use_default
     use_default=.TRUE.
     pressure = 1.0_pr
-    pressure(:) = user_pressure(use_default,props, VelT, YAll, ulocal, nlocal, ne_local )
+    pressure(:) = user_pressure(use_default,props, VelT, YAll, ulocal, nlocal, ne_local, Nspec )
 
     IF(use_default) THEN
       ! IF (case_component.EQ.3) THEN !only gas
@@ -48,7 +48,7 @@ CONTAINS
     INTEGER                             :: l
     LOGICAL:: use_default
     use_default=.TRUE.
-    pressure_p(:) = user_pressure_drhs(use_default, props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local)
+    pressure_p(:) = user_pressure_drhs(use_default, props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local, Nspec)
     ! print*,"props",props, "props_prev",props_prev,"VelT", VelT,"VelT_prev", VelT_prev,"YAll", YAll, "YAll_prev",YAll_prev, "ulocalden",ulocal(:,n_den), "ulocal_prev",ulocal_prev(:,n_den),'nlocal', nlocal,'ne_local', ne_local
     IF(use_default) THEN
       IF (flag.EQ.0) THEN

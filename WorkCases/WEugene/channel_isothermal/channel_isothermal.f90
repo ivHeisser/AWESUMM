@@ -1580,9 +1580,9 @@ END SUBROUTINE user_initial_conditions
     ! user_sound_speed(:) = 1.0_pr/Ma
   END FUNCTION user_sound_speed
 
-  FUNCTION user_pressure (use_default,props, VelT, AllY, ulocal, nlocal, ne_local )
+  FUNCTION user_pressure (use_default,props, VelT, AllY, ulocal, nlocal, ne_local, nspec )
    IMPLICIT NONE
-   INTEGER, INTENT(IN) :: nlocal, ne_local
+   INTEGER, INTENT(IN) :: nlocal, ne_local, nspec
    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal
    REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
    REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
@@ -1597,9 +1597,9 @@ END SUBROUTINE user_initial_conditions
    ! user_pressure(:) = 1.0_pr+sound**2*(ulocal(:,n_den)-1.0_pr)
   END FUNCTION user_pressure
 
-  FUNCTION user_pressure_drhs (use_default,props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local)
+  FUNCTION user_pressure_drhs (use_default,props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local, nspec)
    IMPLICIT NONE
-   INTEGER, INTENT(IN) :: nlocal, ne_local
+   INTEGER, INTENT(IN) :: nlocal, ne_local, nspec
    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal,ulocal_prev
    REAL (pr), DIMENSION (nlocal) :: user_pressure_drhs
    REAL (pr), DIMENSION (nlocal) :: props,props_prev
