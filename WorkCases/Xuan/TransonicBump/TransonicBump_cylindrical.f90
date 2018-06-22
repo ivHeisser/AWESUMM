@@ -1787,6 +1787,7 @@ END SUBROUTINE user_initial_conditions
       END IF
 
       vec_fluc = 0.0_pr
+      u_aux = 0.0_pr
 
       ! perturbation support of the inflow fluctuation centered at x = x_stg
       ! with a half band weight = bndwth
@@ -1823,10 +1824,10 @@ END SUBROUTINE user_initial_conditions
                           END IF
                           CALL iteration(NUT, NUTB, props_loc, func, dfunc)
                           R_shear = interpolate_bnd_coords(imin, n_profileUV, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
-                          R_normal = 2.0_pr/3.0_pr*(-R_shear)/0.3_pr ! 2/3*KTE /approx 2/3*(nu_tb*|S|/0.3) = 2/3*(-u'v'/0.3)
+                          R_normal = 2.0_pr/3.0_pr*ABS(R_shear)/0.3_pr ! 2/3*KTE /approx 2/3*(nu_tb*|S|/0.3) = 2/3*(-u'v'/0.3)
                           a_ij(i_bnd,:) = 0.0_pr
                           a_ij(i_bnd,1) = SQRT(R_normal)
-                          a_ij(i_bnd,4) = R_shear/a_ij(i_bnd,1)
+                          a_ij(i_bnd,4) = -ABS(R_shear)/a_ij(i_bnd,1) ! Warning: a bug from interpolation makes R_shear positive where the wall is unflat
                           a_ij(i_bnd,2) = SQRT(MAX(0.0_pr, R_normal - a_ij(i_bnd,4)**2) )
                           a_ij(i_bnd,3) = SQRT(R_normal - a_ij(i_bnd,5)**2 - a_ij(i_bnd,6)**2)
                           vec_fluc(i_bnd,1) = a_ij(i_bnd,1) * aux_vec_fluc(i_bnd,1)
@@ -1869,6 +1870,12 @@ END SUBROUTINE user_initial_conditions
       ! tmp = SUM( u_aux(:,i))
       ! CALL parallel_global_sum( REAL = tmp )
       ! IF(par_rank .EQ. 0) PRINT *, 'sum u_aux for STG', tmp
+      !END DO
+
+      !DO i = 1, dim
+      ! tmp = SUM( vec_fluc(:,i))
+      ! CALL parallel_global_sum( REAL = tmp )
+      ! IF(par_rank .EQ. 0) PRINT *, 'sum vec_fluc for STG', tmp
       !END DO
                            
       DO i=1,dim
@@ -2783,7 +2790,7 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_global_sum(REALMINVAL=min_w)
        CALL parallel_global_sum(REALMAXVAL=max_w)
 
-      IF (tmp1 == min_w) THEN
+       IF (tmp1 == min_w) THEN
          i = MINLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
          PRINT *, 'par_rank', par_rank, 'min_w at', u(i, n_map(1:dim))
        END IF

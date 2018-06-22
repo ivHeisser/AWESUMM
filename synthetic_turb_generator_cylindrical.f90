@@ -50,7 +50,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,dim) :: pos_vec
     REAL (pr), DIMENSION(nlocal) :: l_e, l_eta, l_cut
     REAL (pr), DIMENSION(nlocal) :: f_eta, f_cut, eng_spectrum, amp_modes, amp_modes_sum, tmp_array
-    REAL (pr) :: tmp, tmp1, tmp2
+    REAL (pr) :: tmp, tmp1, tmp2, floor
 
     INTEGER :: ie, i, i_mod, shift, i_bnd
     INTEGER :: face_type, nloc
@@ -65,6 +65,8 @@ CONTAINS
 
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: d_vector, sigma_vector
     REAL (pr), ALLOCATABLE, DIMENSION(:), SAVE :: phi_scalar
+
+    floor = 1.0e-12
 
     CALL length_cut_cylindrical(nlocal, l_cut)
     CALL length_rans(nlocal, l_e, l_eta, jlev)
@@ -158,14 +160,13 @@ CONTAINS
     tmp1 = 0.0_pr
     tmp2 = 0.0_pr
     DO i=1,dim
-      aux_vec_fluc(:,i) = 2.0_pr*SQRT(1.5_pr)/SQRT(amp_modes_sum(:))*aux_vec_fluc(:,i)
+      aux_vec_fluc(:,i) = 2.0_pr*SQRT(1.5_pr)/(SQRT(amp_modes_sum(:))+floor)*aux_vec_fluc(:,i)
 
       !tmp1 = tmp1 + SUM(aux_vec_fluc(:,i))
     END DO
 
-
     !CALL parallel_global_sum( REAL = tmp1 )
-    !IF(par_rank .EQ. 0) PRINT *, 'aux_vec_fluc inlet sum: ', tmp1
+    !IF(par_rank .EQ. 0) PRINT *, 'aux_vec_fluc sum: ', tmp1
 
     !DO i=1,dim
     !  IF(par_rank .EQ. 0) PRINT *, 'dim = ', i 
@@ -176,7 +177,7 @@ CONTAINS
     !tmp2 = SUM( amp_modes_sum(1:nlocal))
 
     !CALL parallel_global_sum( REAL = tmp2 )
-    !IF(par_rank .EQ. 0) PRINT *, 'amp_modes_sum inlet sum: ', tmp2
+    !IF(par_rank .EQ. 0) PRINT *, 'amp_modes_sum sum: ', tmp2
 
     !CALL print_extrema(amp_modes_sum(1:nlocal),nlocal, 'amp_modes_sum ')
 
@@ -203,7 +204,7 @@ CONTAINS
     INTEGER, SAVE :: n_profile = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
-    REAL (pr) :: tmp1, tmp2, floor
+    REAL (pr) :: tmp1, tmp2, floor, min_k
 
     floor = 1.0e-12
 
@@ -226,18 +227,26 @@ CONTAINS
     l_e(:) = 0.0_pr
     l_eta(:) = 0.0_pr
     IF (sgsmodel .EQ. compressible_SA) THEN
-       DO j = 1, jlev
-          DO wlt_type = MIN(j-1,1),2**dim-1
-                DO face_type = 0, 3**dim - 1
-                   DO j_df = j, jlev
-                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+      DO j = 1, jlev
+        i_p_face(0) = 1
+        DO i=1,dim
+           i_p_face(i) = i_p_face(i-1)*3
+        END DO
+        DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ABS(face(2)) /= 1 ) THEN  ! internal points excluding walls
+            DO wlt_type = MIN(j-1,1),2**dim-1
+                DO j_df = j, jlev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                                imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
                                tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, distw_t(i_bnd)) !nu_tb: eddy viscosity
                                tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
-                               turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
-                               turb_diss(i_bnd) = tmp2**2/tmp1 ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
+                               !turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
+                               !turb_diss(i_bnd) = tmp2**2/tmp1 ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
+                               turb_k(i_bnd) = ABS(tmp2)/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
+                               turb_diss(i_bnd) = tmp2**2/MAX(floor, tmp1) ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
 
                                l_e(i_bnd) = MIN(2.0_pr*distw_t(i_bnd),3.0_pr*turb_k(i_bnd)**1.5_pr/(turb_diss(i_bnd)+floor))
                                IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
@@ -245,13 +254,27 @@ CONTAINS
                                END IF
                                l_eta(i_bnd) = ((props(i_bnd)/u(i_bnd,n_den))**3/(turb_diss(i_bnd)+floor))**0.25_pr
 
-                      END DO
                    END DO
-                END DO
-          END DO
-       END DO
+               END DO
+            END DO
+          END IF
+        END DO
+      END DO
     END IF
 
+    !min_k = MINVAL(turb_k(:)); tmp1 = min_k
+    !CALL parallel_global_sum(REALMINVAL=min_k)
+
+    !IF (tmp1 == min_k) THEN
+    !  i = MINLOC( turb_k(:), DIM=1)
+    !  PRINT *, 'par_rank', par_rank, 'min_k at', u(i, n_map(1:dim))
+    !END IF
+
+    !CALL print_extrema(turb_k(1:nlocal),nlocal, 'turb_k ')
+
+    !tmp1 = SUM( turb_k(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'turb_k sum: ', tmp1
 
   END SUBROUTINE length_rans
 
