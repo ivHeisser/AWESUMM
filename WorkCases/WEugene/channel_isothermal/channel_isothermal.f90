@@ -775,7 +775,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng*ne) :: user_rhs_test
 
     !REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
-    INTEGER, PARAMETER :: meth=1, i, shift
+    INTEGER, PARAMETER :: meth=1
+    INTEGER            :: i, shift
     DO i=1,ne
       shift = (i-1)*ng
       user_rhs_test(shift+1:shift+ng) = u_integrated(:,i)*2
@@ -792,9 +793,11 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth )
+    ! CALL user_Drhs_debug(user_rhs, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
     ! CALL PRINT_MINMAX_ARRAY_1D_ANY()
 
     user_Drhs = 2.0_pr*u_prev*u_p
+
     CALL user_Drhs_debug(user_rhs_test, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
 
     Print*, 'end of debugging'
