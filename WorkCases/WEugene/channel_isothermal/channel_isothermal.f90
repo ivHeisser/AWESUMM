@@ -768,6 +768,21 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_rhs
 
+  FUNCTION user_rhs_test (u_integrated,press_prev)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC
+    REAL (pr), DIMENSION (ng), INTENT(IN) :: press_prev
+    REAL (pr), DIMENSION (ng*ne) :: user_rhs_test
+
+    !REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
+    INTEGER, PARAMETER :: meth=1, i, shift
+    DO i=1,ne
+      shift = (i-1)*ng
+      user_rhs_test(shift+1:shift+ng) = u_integrated(:,i)*2
+    END DO
+
+  END FUNCTION user_rhs_test
+
   FUNCTION user_Drhs (u_p, u_prev, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
@@ -777,7 +792,15 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth )
-    CALL user_Drhs_debug(user_rhs, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
+    ! CALL PRINT_MINMAX_ARRAY_1D_ANY()
+
+    user_Drhs = 2.0_pr*u_prev*u_p
+    CALL user_Drhs_debug(user_rhs_test, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
+
+    Print*, 'end of debugging'
+    STOP
+
+
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng)

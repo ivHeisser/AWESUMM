@@ -49,6 +49,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT(IN) :: int_Drhs
     REAL (pr), DIMENSION (nlocal),    INTENT(IN) :: press_prev
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT(OUT):: int_Drhs_debug
+    REAL (pr), DIMENSION (nlocal*ne_local)             :: diff_Drhs
     REAL (pr), DIMENSION (nlocal,ne_local)             :: du
     REAL (pr), DIMENSION (       ne_local)             :: scalenorm, minnorm, maxnorm
     REAL (pr)           :: dF
@@ -76,18 +77,19 @@ CONTAINS
       CALL parallel_global_sum( REALMINVAL=minnorm(i) )
       scalenorm(i) = minnorm(i)/maxnorm(i)
       IF (par_rank.EQ.0) print*, 'scale(',i,')=',scalenorm(i), 'maxnorm=',maxnorm(i), 'minnorm=',minnorm(i)
-      du(:,i) = scalenorm(i)*ABS(ABS(u_p(:,i))+delta_thr/delta_rel)
+      du(:,i) = scalenorm(i)*u_p(:,i)
+      ! du(:,i) = scalenorm(i)*ABS(ABS(u_p(:,i))+delta_thr/delta_rel)
       ! int_Drhs_debug(shift+1:shift+nlocal) = (Fun (u_prev + du, press_prev) - Fun (u_prev, press_prev))/RESHAPE(du + delta_thr,SHAPE=[nlocal*ne_local])
     END DO
     ! min and max separately and parallel
     ! scale = Min(delta_rel*norm(u_prev),norm(u_p))/max(norm(u_p),delta_thr)
     ! du =u_p*scale
-    int_Drhs_debug = (Fun (u_prev + du, press_prev) - Fun (u_prev, press_prev))/RESHAPE(du + delta_thr,SHAPE=[nlocal*ne_local])
+    int_Drhs_debug = (Fun (u_prev + du, press_prev) - Fun (u_prev, press_prev))/RESHAPE(du + 1.0E-7_pr,SHAPE=[nlocal*ne_local])
+    diff_Drhs = int_Drhs_debug - int_Drhs
+    Print*, 'diff_Drhs',diff_Drhs
 
-
-
-    dF = MAXVAL(ABS(int_Drhs_debug - int_Drhs))
-    IF (par_rank.EQ.0) PRINT*, 'Drhs point=', MAXLOC(ABS(int_Drhs_debug - int_Drhs)), ', dDrhs=', dF
+    dF = MAXVAL(ABS(diff_Drhs))
+    IF (par_rank.EQ.0) PRINT*, 'Drhs point=', MAXLOC(ABS(diff_Drhs)), ', dDrhs=', dF
     IF (par_rank.EQ.0) PRINT*, '........................Drhs end....................................'
     IF (par_rank.EQ.0) PRINT*, '....................................................................'
     IF (par_rank.EQ.0) PRINT*, '....................................................................'

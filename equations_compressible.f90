@@ -2765,7 +2765,7 @@ CONTAINS
     DO i=Ngas+1,Nspec
       Z_P(i)   = Eu*Ma_in(i)**2
       Z_T(i)   = alpha_v_in(i)*T0*dens_ratio(i)
-      Z_rho(i) = rho_in(i)/rho_0 -Z_P(i)*(p0_in(i)/p0 - 1.0_pr) + Z_T(i)*(T_in(i)/T0 - 1.0_pr)
+      Z_rho(i) = rho_in(i)/rho_0 -Z_P(i)*p0_in(i)/p0 + Z_T(i)*T_in(i)/T0
       S_l1(i)  = Eu*Z_T(i)
     END DO
 
@@ -3156,8 +3156,7 @@ CONTAINS
     INTEGER,   INTENT(IN)                     :: ne_local, nlocal, l
     REAL (pr), DIMENSION (nlocal), INTENT(IN) :: P, T
     REAL (pr), DIMENSION (nlocal) :: rho
-    ! rho = Z_rho(l) + Z_P(l)*(P(:) - p0_in(l)) - Z_T(l)*(T(:) - T_in(l))
-    rho = Z_rho(l) + Z_P(l)*(P(:) - 1.0_pr) - Z_T(l)*(T(:) - 1.0_pr)
+    rho = Z_rho(l) + Z_P(l)*P(:) - Z_T(l)*T(:)
     ! CALL PRINT_MINMAX_ARRAY(P,'P liq')
     ! CALL PRINT_MINMAX_ARRAY(T,'T liq')
     ! CALL PRINT_MINMAX_ARRAY(rho,'rho liq')
@@ -3179,9 +3178,7 @@ CONTAINS
     INTEGER,   INTENT(IN) :: l
     REAL (pr), INTENT(IN) :: P, T
     REAL (pr)             :: rho
-    ! print*, 'Z_rho(l)=', Z_rho(l), ' Z_P(l)=', Z_P(l),  'Z_T(l)', Z_T(l)
-    ! rho = Z_rho(l) + Z_P(l)*(P - p0_in(l)) - Z_T(l)*(T - T_in(l))
-    rho = Z_rho(l) + Z_P(l)*(P - 1.0_pr) - Z_T(l)*(T - 1.0_pr)
+    rho = Z_rho(l) + Z_P(l)*P - Z_T(l)*T
   END FUNCTION Density_liquid_for_particular_spc_and_ind
 
   FUNCTION Density_gas_for_particular_spc_and_ind(P, T, l) RESULT(rho)
