@@ -17,8 +17,8 @@ MODULE equations_compressible
   USE input_file_reader
   USE parallel
   USE error_handling
-
-  !USE equations_compressible_vars
+  USE print_array
+  ! USE equations_compressible_vars
 
 
   ! Variable indices
@@ -873,11 +873,11 @@ CONTAINS
     v(:,dim+1) = (u_integrated(:,n_eng)-0.5_pr*SUM(v(:,1:dim)**2,DIM=2)*u_integrated(:,n_den))/ (u_integrated(:,n_den)* props(:,2)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
 !?????
     p(:) =  calc_pressure(props(:,1), v(:,1:dim+1), YAll, u_integrated, ng, ne)
-    ! CALL PRINT_MINMAX_ARRAY_2D(u_integrated,'u_integrated in rhs')
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2),'R and cv in rhs',2)
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v,'velTY in rhs',dim+Nspec)
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll,'YAll in rhs',Nspec)
-    ! CALL PRINT_MINMAX_ARRAY(p,'p in rhs')
+    CALL PRINT_MINMAX_ARRAY_2D(u_integrated,'u_integrated in rhs')
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2),'R and cv in rhs',2)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(v,'velTY in rhs',dim+Nspec)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll,'YAll in rhs',Nspec)
+    CALL PRINT_MINMAX_ARRAY(p,'p in rhs')
 
 
 !    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN  !ERIC: is there a general form of dpdx that works for single species?
@@ -1125,25 +1125,29 @@ CONTAINS
 
     CALL fraction_avg1(props(:,2), cv_in, YAll)
     CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll, "YAll:",Nspec)
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2), "props1-2:",2)
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props_prev(:,1:2), "props_prev1-2:",2)
-    ! CALL fraction_avg1_Ngas_only( props_prev(:,1), R_in, YAll_prev )
-    ! CALL fraction_avg1( props_prev(:,2), cv_in, YAll_prev )
-    ! CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
-    ! CALL fraction_avg1( props(:,2), cv_in, YAll )
+
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll, "YAll:",Nspec)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, "YAll_prev:",Nspec)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2), "props1-2:",2)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(props_prev(:,1:2), "props_prev1-2:",2)
+    ! CALL PRINT_MINMAX_ARRAY(pressure_prev, "pressure_prev")
+    CALL fraction_avg1_Ngas_only( props_prev(:,1), R_in, YAll_prev )
+    CALL fraction_avg1( props_prev(:,2), cv_in, YAll_prev )
+    CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
+    CALL fraction_avg1( props(:,2), cv_in, YAll )
 
     v_prev(:,dim+1) = (u_prev(:,n_eng)-0.5_pr*SUM(v_prev(:,1:dim)**2,DIM=2)*u_prev(:,n_den))/ (u_prev(:,n_den)* props_prev(:,2)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
     v_prev(:,vshift+dim+1) = (u_p(:,n_eng)-0.5_pr*SUM(v_prev(:,1:dim)**2,DIM=2)*u_p(:,n_den)-SUM(v_prev(:,1:dim)*v_prev(:,vshift+1:vshift+dim),DIM=2)*u_prev(:,n_den))/ (u_prev(:,n_den)* props_prev(:,2)) & !Temperature' =(E_tot'-0.5rho' v^2-rhovv')/(rho cv_m)-(E_tot-0.5rho v^2)(rho'cv+rho cv')/(rho cv)^2
                 -(u_prev(:,n_eng)-0.5_pr*SUM(v_prev(:,1:dim)**2,DIM=2)*u_prev(:,n_den))*(u_p(:,n_den)* props_prev(:,2)+u_prev(:,n_den)* props(:,2))/ (u_prev(:,n_den)* props_prev(:,2))**2
     p_prev(:)  = calc_pressure     (props_prev(:,1), v_prev(:,1:dim+1), YAll_prev, u_prev,ng,ne)
     p(:)       = calc_pressure_drhs(props     (:,1), props_prev(:,1), v_prev(:,vshift+1:vshift+dim+1), v_prev(:,1:dim+1), YAll, YAll_prev, u_p, u_prev, ng, ne, 0)
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v_prev, "v_prev+dist",(dim+Nspec)*2)
-    ! CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
-    ! CALL PRINT_MINMAX_ARRAY(p, "p")
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(v_prev, "v_prev+dist",(dim+Nspec)*2)
+
+    CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
+    CALL PRINT_MINMAX_ARRAY(p, "p")
     ! print*, 'dT',v_prev(:,vshift+dim+1)
     ! print *, 'All v_prev',v_prev
-    ! CALL PRINT_MINMAX_ARRAY(v_prev(:,vshift+dim+1), "T;")
+
 !    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN
 !       du(1,:,1) = p(:)
 !       du(1,:,2) = p_prev(:)
@@ -3129,7 +3133,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal) :: P, T
     REAL (pr), DIMENSION (nlocal, Ngas) :: rho
     IF (Ngas>0) THEN
-      DO l=1, Ngas
+      DO l=1,Ngas
         rho(:,l) = Density_gas_for_particular_spc (P, T, l, ne_local, nlocal)
       END DO
     ELSE
@@ -3141,14 +3145,17 @@ CONTAINS
     IMPLICIT NONE
     INTEGER                    :: ne_local, nlocal, l
     REAL (pr), DIMENSION (nlocal) :: P, T
-    REAL (pr), DIMENSION (nlocal, Nspec-Ngas) :: rho
+    REAL (pr), DIMENSION (nlocal, Nliq) :: rho
     IF (Nliq>0) THEN
-      DO l=Ngas+1, Nspec
-        rho(:,l) = Density_liquid_for_particular_spc (P, T, l, ne_local, nlocal)
+      DO l=Ngas+1,Nspec
+        rho(:,l-Ngas) = Density_liquid_for_particular_spc (P, T, l, ne_local, nlocal)
       END DO
     ELSE
       rho = 0.0_pr
     END IF
+    ! CALL PRINT_MINMAX_ARRAY(P,'P liq after')
+    ! CALL PRINT_MINMAX_ARRAY(T,'T liq af')
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(rho,'rho liq af',Nliq)
   END FUNCTION Density_liquid
 
   FUNCTION Density_liquid_for_particular_spc(P, T, l, ne_local, nlocal) RESULT(rho)
@@ -3160,6 +3167,7 @@ CONTAINS
     ! CALL PRINT_MINMAX_ARRAY(P,'P liq')
     ! CALL PRINT_MINMAX_ARRAY(T,'T liq')
     ! CALL PRINT_MINMAX_ARRAY(rho,'rho liq')
+
   END FUNCTION Density_liquid_for_particular_spc
 
   FUNCTION Density_gas_for_particular_spc(P, T, l, ne_local, nlocal) RESULT(rho)
@@ -3190,94 +3198,7 @@ CONTAINS
     rho = Eu*P/(T*R_in(l))
   END FUNCTION Density_gas_for_particular_spc_and_ind
 
-  SUBROUTINE PRINT_MINMAX_ARRAY(A,S)
-    IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt):: A
-    REAL (pr):: MinA, MaxA
-    CHARACTER(LEN=*), INTENT(IN):: S
-    INTEGER:: i
-    MinA = MINVAL(A)
-    MaxA = MAXVAL(A)
-    CALL parallel_global_sum( REALMINVAL=MinA )
-    CALL parallel_global_sum( REALMAXVAL=MaxA )
-    PRINT*, S
-    PRINT*, MinA, MaxA
-    DO i = 1,nwlt
-      IF (ISNAN(A(i)).OR.A(i).EQ.A(i)+1) THEN
-        PRINT*,'NAN i=',i, A(i)
-        STOP
-      END IF
-    END DO
-  END SUBROUTINE PRINT_MINMAX_ARRAY
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY(A,S,nrows)
-    IMPLICIT NONE
-    REAL (pr), DIMENSION (nrows):: A
-    REAL (pr):: MinA, MaxA
-    CHARACTER(LEN=*), INTENT(IN):: S
-    INTEGER:: nrows, i, j, shift
-
-    PRINT*, S
-    DO i = 1, INT(nrows/nwlt)
-      shift = (i-1)*nwlt
-      MinA = MINVAL(A(shift+1:shift+nwlt))
-      MaxA = MAXVAL(A(shift+1:shift+nwlt))
-      CALL parallel_global_sum( REALMINVAL=MinA )
-      CALL parallel_global_sum( REALMAXVAL=MaxA )
-      PRINT*, 'ie=',i, ', Min=',MinA,', Max=', MaxA
-      DO j = 1,nwlt
-        IF (ISNAN(A(j*i)).OR.A(i*j).EQ.A(i*j)+1) THEN
-          PRINT*,'NAN column=',i,' row', j ,A(j*i)
-          STOP
-        END IF
-      END DO
-    END DO
-  END SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY
-
-  SUBROUTINE PRINT_MINMAX_ARRAY_2D(A,S)
-    IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ne):: A
-    REAL (pr):: MinA, MaxA
-    CHARACTER(LEN=*), INTENT(IN):: S
-    INTEGER ::i,j
-
-    DO i =1,ne
-      MinA = MINVAL(A(:,i))
-      MaxA = MAXVAL(A(:,i))
-      CALL parallel_global_sum( REALMINVAL=MinA )
-      CALL parallel_global_sum( REALMAXVAL=MaxA )
-      PRINT*, S
-      PRINT*, i, MinA, MaxA
-      DO j = 1,nwlt
-        IF (ISNAN(A(j,i)).OR.A(j,i).EQ.A(j,i)+1) THEN
-          PRINT*,'NAN j=',j, A(j,i)
-          STOP
-        END IF
-      END DO
-    END DO
-  END SUBROUTINE PRINT_MINMAX_ARRAY_2D
-
-  SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY(A,S,ncolumn)
-    IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ncolumn):: A
-    REAL (pr):: MinA, MaxA
-    CHARACTER(LEN=*), INTENT(IN):: S
-    INTEGER ::i, j, ncolumn
-    PRINT*, S
-    DO i =1,ncolumn
-      MinA = MINVAL(A(:,i))
-      MaxA = MAXVAL(A(:,i))
-      CALL parallel_global_sum( REALMINVAL=MinA )
-      CALL parallel_global_sum( REALMAXVAL=MaxA )
-      PRINT*, i, MinA, MaxA
-      DO j = 1,nwlt
-        IF (ISNAN(A(j,i)).OR.A(j,i).EQ.A(j,i)+1) THEN
-          PRINT*,'NAN j=',j, A(j,i)
-          STOP
-        END IF
-      END DO
-    END DO
-  END SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY
 
   FUNCTION Random_center (number_of_centers, min_length, coord_min, coord_max, x_phys_limits) RESULT(coord)
     IMPLICIT NONE

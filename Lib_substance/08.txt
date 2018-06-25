@@ -1,6 +1,6 @@
-wat         !spc_name
-1           !spc_phase
-293         !T      [K]
+gas         !spc_name
+0           !spc_phase
+300         !T      [K]
 1.0e+5      !p0                           [Pa]
 0.01801     !MW_in  [kg/mol]
 1.01e-5     !mu_in dynamic viscosity      [Pa s]

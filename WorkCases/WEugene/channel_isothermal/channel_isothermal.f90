@@ -31,7 +31,7 @@ MODULE user_case
   USE hyperbolic_solver
   USE equations_compressible
   USE check_Drhs_and_Drhs_diag
-
+  USE print_array
 
   !
   ! case specific variables
@@ -295,7 +295,7 @@ CONTAINS
      u(:,n_temp)= 1.0_pr
      IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
      IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
-     CALL PRINT_MINMAX_ARRAY_2D_ANY(rho,'rho',Nspec)
+     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(rho,'rho',Nspec)
 
      fi = 1.0_pr
 
@@ -308,30 +308,42 @@ CONTAINS
        coor_max(1) = -1.0_pr
        coor_max(2) = 0.5_pr
        coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
-
+       coord(1,1) = -3.0_pr
+       coord(2,1) = 0.0_pr
        IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
 
-       fi(:,1:Nspecm) = 0.5_pr
-       DO l=1, Nspecm
-         DO i=1, number_of_centers
-           ! fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.001_pr )
-           fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
-           ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
-         END DO
+       fi(:,1:Nspecm) = 0.0_pr
+       DO i=1, number_of_centers
+         fi(:,1) = fi(:,1) + 10000.0_pr*EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.01_pr )
+         ! fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
+         ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
        END DO
+       ! DO l=1, Nspecm
+       !   DO i=1, number_of_centers
+       !     fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.01_pr )
+       !     ! fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
+       !     ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
+       !   END DO
+       ! END DO
+       ! CALL PRINT_MINMAX_ARRAY_2D_ANY(fi,'fi before',Nspec)
        CALL renormalize_Array( fi, nlocal )
-
+       CALL PRINT_MINMAX_ARRAY_2D_ANY(fi,'fi after',Nspec)
        DO i=1, Nspecm
          u(:,n_spc(i)) = rho(:,i)*fi(:,i)
-         ! CALL PRINT_MINMAX_ARRAY(u(:,n_spc(i)),'u(:,n_spc(i))')
        END DO
      END IF
 
+
+
      u(:,n_den) = SUM(rho(:,:)*fi(:,:),DIM=2)
+     DO i=1,Nspec
+       print*,'n_spec=',i
+       ! CALL PRINT_MINMAX_ARRAY(rho(:,i)*fi(:,i),'rho*fi')
+     END DO
      DO i=1,Nspec
        YAll(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
      END DO
-     ! print*,'Ybefore',YAll(:,:)
+     CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll,'YAll',Nspec)
      !Set Background Momentum
      DO i=1,dim
         u(:,n_mom(i)) = 0.0_pr
@@ -779,7 +791,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER            :: i, shift
     DO i=1,ne
       shift = (i-1)*ng
-      user_rhs_test(shift+1:shift+ng) = u_integrated(:,i)*2
+      user_rhs_test(shift+1:shift+ng) = u_integrated(:,i)**2
     END DO
 
   END FUNCTION user_rhs_test
@@ -789,21 +801,20 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs, int_Drhs_debug
+    REAL                         :: aa(5,5),bb(25)
+    INTEGER                      :: i, j
     !REAL (pr), DIMENSION (2*ne,ng,dim) :: du
     !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
-
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth )
-    ! CALL user_Drhs_debug(user_rhs, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
-    ! CALL PRINT_MINMAX_ARRAY_1D_ANY()
+    CALL user_Drhs_debug(user_rhs, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
 
-    user_Drhs = 2.0_pr*u_prev*u_p
+    ! user_Drhs = 2.0_pr*u_prev*u_p
 
-    CALL user_Drhs_debug(user_rhs_test, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
-
-    Print*, 'end of debugging'
-    STOP
+    !CALL user_Drhs_debug(user_rhs_test, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
 
 
+    ! CALL PRINT_MINMAX_ARRAY_2D(u_p,'u_p')
+    ! CALL PRINT_MINMAX_ARRAY_2D(u_prev,'u_prev')
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng)
@@ -1603,7 +1614,6 @@ END SUBROUTINE user_initial_conditions
     use_default=.TRUE.
 
     user_sound_speed = 1.0_pr
-    ! user_sound_speed(:) = 1.0_pr/Ma
   END FUNCTION user_sound_speed
 
   FUNCTION user_pressure (use_default,props, VelT, AllY, ulocal, nlocal, ne_local, nspec )
@@ -1618,9 +1628,6 @@ END SUBROUTINE user_initial_conditions
    use_default=.TRUE.
 
    user_pressure = 1.0_pr
-   ! user_pressure = ulocal(:,n_den)*props*VelT(:,dim+1)*F_heat/dens_ratio_l
-   ! sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)
-   ! user_pressure(:) = 1.0_pr+sound**2*(ulocal(:,n_den)-1.0_pr)
   END FUNCTION user_pressure
 
   FUNCTION user_pressure_drhs (use_default,props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local, nspec)
@@ -1635,11 +1642,6 @@ END SUBROUTINE user_initial_conditions
    use_default=.TRUE.
 
    user_pressure_drhs = 0.0_pr
-   ! user_pressure_drhs = (F_heat/dens_ratio_l)*(ulocal(:,n_den)*props_prev*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*props_prev*VelT(:,dim+1))
-   ! sound=user_sound_speed (ulocal, ne_local,nlocal,use_default)
-   ! sound_prev=user_sound_speed (ulocal_prev, ne_local,nlocal,use_default)
-   ! user_pressure_drhs(:) = sound_prev**2*ulocal(:,n_den)+2.0_pr*ulocal_prev(:,n_den)*sound_prev*sound
-
   END FUNCTION user_pressure_drhs
 
   FUNCTION tanh_jump (coor, cyl, nlocal) RESULT(mask)
