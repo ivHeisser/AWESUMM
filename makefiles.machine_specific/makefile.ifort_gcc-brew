@@ -48,9 +48,9 @@ LOCAL_COMPILE_MODE=0
 OPT=0
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized with debugging  
-  FFLAGS   =    -O$(OPT) -g -DPTR_INTEGER8 -fpp  -extend_source -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000
-  F77FLAGS =	-O$(OPT) -g -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000
-  CCFLAG   =	-O$(OPT) -g -DDATABASE_INTERFACE_LOWERCASE #-DEBUG_SAFE
+  FFLAGS   =    -O$(OPT) -g  -DPTR_INTEGER8 -fpp  -extend_source -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000
+  F77FLAGS =	-O$(OPT) -g  -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000
+  CCFLAG   =	-O$(OPT) -g  -DDATABASE_INTERFACE_LOWERCASE #-DEBUG_SAFE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
   #optimized no debugging

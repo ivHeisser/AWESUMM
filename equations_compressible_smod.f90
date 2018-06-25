@@ -14,21 +14,22 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
     REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
     REAL (pr)  :: pressure (nlocal)
-    INTEGER    :: iliq = 0
+    INTEGER    :: iliq = 0, i
     LOGICAL:: use_default
     use_default=.TRUE.
-    pressure = 1.0_pr
+
     pressure(:) = user_pressure(use_default,props, VelT, YAll, ulocal, nlocal, ne_local, Nspec )
 
     IF(use_default) THEN
       IF (case_component.EQ.3) THEN !only gas
-        pressure(:) = ulocal(:,n_den)*props*VelT(:,dim+1)*F_heat/dens_ratio_l
-      ELSEIF(Ngas.EQ.1) THEN
-        iliq=Ngas+1
-        b = -(  Z_T(iliq)*T + ulocal(:,n_den)*(Eu*YAll(:,iliq) + Z_P(iliq)*VelT(:,dim+1)*props) - Z_rho(iliq))/Z_P(iliq)
-        c = Z_T(iliq)*T**2*props*ulocal(:,n_den)/(Z_P(iliq)*Eu)
-        pressure(:) = (-b+SQRT(b**2-4.0_pr*c))/2.0_pr
+        pressure(:) = ulocal(:,n_den)*props*VelT(:,dim+1)/Eu
+      ! ELSEIF(Nliq.EQ.1) THEN
+      !   iliq=Ngas+1
+      !   b = ( Z_rho(iliq) -Z_T(iliq)*VelT(:,dim+1) - ulocal(:,n_den)*(YAll(:,iliq) + Z_P(iliq)*VelT(:,dim+1)*props/Eu))/Z_P(iliq)
+      !   c = (Z_T(iliq)*VelT(:,dim+1)-Z_rho(iliq))*VelT(:,dim+1)*props*ulocal(:,n_den)/(Z_P(iliq)*Eu)
+      !   pressure(:) = (-b+SQRT(b**2-4.0_pr*c))/2.0_pr
       ELSE
+
         ! pressure(:) = 1.0_pr
         ! pressure(:) = NEWTON(pressure_prev,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, YAll, nlocal, ne_local)
         pressure(:) = NEWTON_ARR(pressure_prev,FPressure_Linear_Liquid_Arr,dFPressure_Linear_Liquid_Arr, props, ulocal, VelT, YAll, nlocal, ne_local)
@@ -36,7 +37,7 @@ CONTAINS
     END IF
     END IF
     pressure_prev = pressure
-    ! print *, 'res_pressure',calc_pressure
+    ! print *, 'res_pressure',pressure
     ! print *, 'end res_pressure'
   END FUNCTION
 

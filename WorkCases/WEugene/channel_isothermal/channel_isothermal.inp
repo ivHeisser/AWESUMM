@@ -27,11 +27,11 @@ dimension = 2		#  dim (2,3), # of dimensions
 coord_min = -6, -1,-2.09	#  XMIN, YMIN, ZMIN, etc
 coord_max =  0, 1, 2.09	#  XMAX, YMAX, ZMAX, etc
 
-j_mn_init = 1             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
-#j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 1         	#  J_MN
-J_MX = 10            	#  J_MX
+j_mn_init = 5             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 5          	#  starts adapting IC by having all the points on this level of resolution
+#j_IC = 5                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+J_MN = 5         	#  J_MN
+J_MX = 5            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 1         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -136,7 +136,7 @@ t_end = 4.00000e+02	#  tend
 dt =   1.0000e-05      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-7	#  dtwrite 1.0000000e-02
+dtwrite = 5.0000000e-4	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e-00 	#  cflmax
@@ -282,7 +282,7 @@ Ma  = 0.5000000e-00          #  Ma: Mach Number
 p0     = 1.0e+5              #  Pressure in Pa
 T0     = 300.0               #  Temperature in Kelvin
 dominant_spc = 7             #  Number of species, that is dominant
-spc_name = 7,8               #  id of species
+spc_name = 8,7,7               #  id of species
 
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
@@ -486,7 +486,7 @@ debug_Drhs = T
 debug_Drhs_diag = F
 Number_of_rand_points = 100
 delta_thr = 1.0e-10
-delta_rel = 1.0e-03
+delta_rel = 1.0e-05
 
 
 #######################################
