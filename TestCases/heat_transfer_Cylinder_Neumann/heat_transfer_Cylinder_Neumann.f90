@@ -20,6 +20,7 @@ MODULE user_case
   USE field
   USE input_file_reader
   USE debug_vars
+  USE check_Drhs_and_Drhs_diag
   !
   ! case specific variables
   !
@@ -384,8 +385,8 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
     REAL (pr), DIMENSION (ng,ne) :: u, u_prev_timestep_loc
-    REAL (pr), DIMENSION (n) :: user_Drhs
-
+    REAL (pr), DIMENSION (n) :: user_Drhs, int_Drhs_debug
+    REAL (pr), DIMENSION (ng) :: pressure_prev
 
     INTEGER :: ie, shift,i
     REAL (pr), DIMENSION (2*ne,ng,dim)  :: du  ! 1st derivatives for u (in du(1:ne,:,:)) and u_prev_timestep (in du(ne+1:2*ne,:,:))
@@ -435,6 +436,7 @@ CONTAINS
        END DO
 
     END IF
+    CALL user_Drhs_debug(user_rhs, pressure_prev, int_Drhs_debug, user_Drhs, u, u_prev_timestep_loc, meth, ng, ne )
 
   END FUNCTION user_Drhs
 
@@ -747,17 +749,6 @@ SUBROUTINE  user_sgs_force (u_loc, nlocal)
 
 END SUBROUTINE  user_sgs_force
 
-  FUNCTION user_sound_speed (u, neq, nwlt)
-    IMPLICIT NONE
-    INTEGER, INTENT(IN) :: nwlt, neq
-    REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
-    REAL (pr), DIMENSION (nwlt) :: user_sound_speed
-
-    user_sound_speed(:) = 0.0_pr
-    !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
-    !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
-
-  END FUNCTION user_sound_speed
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
@@ -770,7 +761,7 @@ END SUBROUTINE  user_sgs_force
     ALLOCATE (cond(nwlt),chi(nwlt),nor(nwlt,dim))
     Print*, ' user_pre_process2 DONE'
   90 CONTINUE
-      print *, 'h=',h
+      ! print *, 'h=',h
       delta_Jmx = 3*MINVAL(h(1,1:dim)/2.0_pr**(REAL(j_mx,pr) - 1.0_pr))
     DO i=1,nwlt
        chi (i) = obstacle_ind(x(i,:))
@@ -825,4 +816,42 @@ END SUBROUTINE  user_sgs_force
     IF(ISNAN(SUM(norm(:) , 1))) norm(:) =0.0_pr
 
   END FUNCTION norm
+
+  ! Here is the model parameters
+
+    FUNCTION user_sound_speed (ulocal, ne_local,nlocal,use_default)
+      IMPLICIT NONE
+      INTEGER, INTENT(IN)                    :: nlocal, ne_local
+      REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+      REAL (pr), DIMENSION(nlocal) :: user_sound_speed
+      LOGICAL, INTENT(INOUT),OPTIONAL:: use_default
+      use_default=.TRUE.
+      user_sound_speed = 1.0_pr
+    END FUNCTION user_sound_speed
+
+    FUNCTION user_pressure (use_default,props, VelT, AllY, ulocal, nlocal, ne_local, nspec )
+     IMPLICIT NONE
+     INTEGER, INTENT(IN) :: nlocal, ne_local, nspec
+     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal
+     REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
+     REAL (pr), DIMENSION (nlocal,nspec) :: AllY
+     REAL (pr), DIMENSION (nlocal) :: user_pressure,sound
+     REAL (pr), DIMENSION (nlocal) :: props !cp,cv
+     LOGICAL, INTENT(INOUT) :: use_default
+     use_default=.TRUE.
+     user_pressure = 1.0_pr
+    END FUNCTION user_pressure
+
+    FUNCTION user_pressure_drhs (use_default,props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local, nspec)
+     IMPLICIT NONE
+     INTEGER, INTENT(IN) :: nlocal, ne_local, nspec
+     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal,ulocal_prev
+     REAL (pr), DIMENSION (nlocal) :: user_pressure_drhs
+     REAL (pr), DIMENSION (nlocal) :: props,props_prev
+     REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
+     REAL (pr), DIMENSION (nlocal,nspec) :: YAll, YAll_prev
+     LOGICAL, INTENT(INOUT)  :: use_default
+     use_default=.TRUE.
+     user_pressure_drhs = 0.0_pr
+    END FUNCTION user_pressure_drhs
 END MODULE user_case

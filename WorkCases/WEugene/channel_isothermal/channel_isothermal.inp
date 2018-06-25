@@ -30,8 +30,8 @@ coord_max =  0, 1, 2.09	#  XMAX, YMAX, ZMAX, etc
 j_mn_init = 5             	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 5          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 5                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
-J_MN = 5         	#  J_MN
-J_MX = 5            	#  J_MX
+J_MN = 1         	#  J_MN
+J_MX = 9            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 1         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -133,10 +133,10 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 t_begin = 0.0000e+0   	#  tbeg
 t_end = 4.00000e+02	#  tend
-dt =   1.0000e-05      #  dt
+dt =   5.0000e-05      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 5.0000000e-4	#  dtwrite 1.0000000e-02
+dtwrite = 5.0000000e-3	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e-00 	#  cflmax
@@ -328,7 +328,7 @@ buff_thick = 0.1
    splitFBpress = F                 # splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy
    stepsplit = F                    # stepsplit: T to do Heaviside split, F to use X
    tol_EOS = 1.0e-8                 # tol_EOS: tolerence of Newton algorithm for defining pressure (from EOS)'
-   max_iter_EOS = 100               # max_iter_EOS of Newton algorithm for defining pressure (from EOS)'
+   max_iter_EOS = 20               # max_iter_EOS of Newton algorithm for defining pressure (from EOS)'
 ########################################
 
 ########## EXTRA VARIABLES ##########
@@ -487,7 +487,7 @@ debug_Drhs_diag = F
 Number_of_rand_points = 100
 delta_thr = 1.0e-10
 delta_rel = 1.0e-05
-
+delta_step= 1.0e-06
 
 #######################################
 
