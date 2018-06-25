@@ -452,16 +452,26 @@ CONTAINS
       !  END IF
       !END IF
 
-      IF ( dim .EQ. 3 .AND. init_user) THEN
+      IF ( dim .EQ. 3 ) THEN
         IF (init_flag) THEN
-          support(:) = 0.5_pr*TANH(10.0_pr*(-(x_phys(:,1)+0.475_pr))/0.01_pr)+0.5_pr
-          CALL inflow_aux_fields(u_aux, distance, nwlt, n_integrated, j_lev) 
-          DO i = 1, n_integrated
-            u(:, i) = u(:, i) + (u_aux(:, i) - u(:, i)) * support(:)
-          END DO
-          init_flag = .FALSE.
+
+          IF (init_user) THEN
+            support(:) = 0.5_pr*TANH(10.0_pr*(-(x_phys(:,1)+0.475_pr))/0.01_pr)+0.5_pr
+            CALL inflow_aux_fields(u_aux, distance, nwlt, n_integrated, j_lev) 
+            DO i = 1, n_integrated
+              u(:, i) = u(:, i) + (u_aux(:, i) - u(:, i)) * support(:)
+            END DO
+            init_flag = .FALSE.
+          END IF !init_user
+
+          IF (STG_flag) THEN
+
+            CALL STG_project(u, nlocal, 1)
+
+          END IF !STG_flag
+
         END IF !init_flag
-      END IF 
+      END IF ! dim
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
      IF (init_user) THEN
@@ -1603,25 +1613,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
     REAL (pr) :: floor, tmp1, tmp2
-
-    LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: &
-        bnd_profileU, bnd_profileV, &
-        bnd_profileT, bnd_profileP, &
-        bnd_profileuv 
-    INTEGER, SAVE :: n_profileUV = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
-
-    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: S0_ij
-    REAL (pr), DIMENSION(nlocal) :: Smod
-    REAL (pr) :: R_normal, R_shear
-    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: a_ij
-
-    REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
-    REAL (pr), DIMENSION(nlocal, 1:dim) :: aux_vec_fluc, vec_fluc
-    REAL (pr) :: V1, V2, V3, NUT, NUTB, props_loc, tmp
-    REAL (pr), DIMENSION (nlocal) :: pert_zone
-    REAL (pr) :: sigma_sq = 0.159155_pr
         
     floor = 1.0e-12_pr
 
@@ -1754,7 +1745,48 @@ END SUBROUTINE user_initial_conditions
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
 
-    IF(STG_flag) THEN
+    IF (STG_flag) THEN
+
+      CALL STG_project(ulocal, nlocal, meth)
+
+    END IF !STG_flag
+
+  END SUBROUTINE user_project
+
+  SUBROUTINE STG_project(ulocal, nlocal, meth)
+    INTEGER, INTENT (IN) :: meth, nlocal
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
+    REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
+    REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
+    REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
+
+    INTEGER :: i, j
+    INTEGER :: face_type 
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
+
+    REAL (pr) :: tmp1, tmp2
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: &
+        bnd_profileU, bnd_profileV, &
+        bnd_profileT, bnd_profileP, &
+        bnd_profileuv 
+    INTEGER, SAVE :: n_profileUV = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+
+    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: S0_ij
+    REAL (pr), DIMENSION(nlocal) :: Smod
+    REAL (pr) :: R_normal, R_shear
+    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: a_ij
+
+    REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
+    REAL (pr), DIMENSION(nlocal, 1:dim) :: aux_vec_fluc, vec_fluc
+    REAL (pr) :: V1, V2, V3, NUT, NUTB, props_loc, tmp
+    REAL (pr), DIMENSION (nlocal) :: pert_zone
+    REAL (pr) :: sigma_sq = 0.159155_pr
 
       IF (header_flag) THEN
         IF (prd(1) .EQ. 0) THEN
@@ -1883,10 +1915,8 @@ END SUBROUTINE user_initial_conditions
         CALL print_extrema(vec_fluc(:,i)*pert_zone(:), nlocal, 'vec_fluc')
       END DO
 
-    END IF !STG_flag
 
-  END SUBROUTINE user_project
-
+  END SUBROUTINE STG_project
 
   !
   ! Calculate any statitics
