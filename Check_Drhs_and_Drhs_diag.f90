@@ -29,6 +29,7 @@ CONTAINS
     CALL input_integer ('Number_of_rand_points',Number_of_rand_points,'default', 'Number_of_rand_points: Number of random points for Drhs_diag_debug')
     CALL input_real ('delta_tr',delta_thr,'default', 'delta_thr: threshold of zero value')
     CALL input_real ('delta_rel',delta_rel,'default', 'delta_rel: relative disturbance')
+    CALL input_real ('delta_step',delta_step,'default', 'delta_step: step of an increment')
     CALL input_real ('tol_check_Drhs',tol_check_Drhs,'default', 'tol_check_Drhs: tolerance of derivative residual')
 
   END SUBROUTINE debug_Drhs_read_input
@@ -135,7 +136,6 @@ CONTAINS
 
 
 
-    IF (par_rank.EQ.0) PRINT*, 'Drhs point=', MAXLOC(diff_Drhs), ', dDrhs=', dF
     IF (par_rank.EQ.0) PRINT*, '........................Drhs end....................................'
     IF (par_rank.EQ.0) PRINT*, '....................................................................'
     IF (par_rank.EQ.0) PRINT*, '....................................................................'

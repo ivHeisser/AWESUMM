@@ -336,10 +336,10 @@ CONTAINS
 
 
      u(:,n_den) = SUM(rho(:,:)*fi(:,:),DIM=2)
-     DO i=1,Nspec
+     ! DO i=1,Nspec
        print*,'n_spec=',i
-       ! CALL PRINT_MINMAX_ARRAY(rho(:,i)*fi(:,i),'rho*fi')
-     END DO
+       CALL PRINT_MINMAX_ARRAY(rho(:,i)*fi(:,i),'n_spc')
+     ! END DO
      DO i=1,Nspec
        YAll(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
      END DO
@@ -803,13 +803,16 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs, int_Drhs_debug
     REAL                         :: aa(5,5),bb(25)
     INTEGER                      :: i, j
-    !REAL (pr), DIMENSION (2*ne,ng,dim) :: du
-    !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth )
+    ! CALL user_Drhs_debug(user_rhs, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
+
+    ! user_Drhs = 2.0_pr*u_prev*u_p
+
+    !CALL user_Drhs_debug(user_rhs_test, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
+
+
     ! CALL PRINT_MINMAX_ARRAY_2D(u_p,'u_p')
     ! CALL PRINT_MINMAX_ARRAY_2D(u_prev,'u_prev')
-    !
-    CALL user_Drhs_debug(user_rhs, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng)

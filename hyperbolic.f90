@@ -11,7 +11,7 @@ MODULE hyperbolic_solver
   USE io_3d_vars
   USE share_consts
   USE pde
-    USE variable_mapping 
+    USE variable_mapping
   USE sizes
   USE share_kry
   USE vector_util_mod
@@ -31,7 +31,7 @@ MODULE hyperbolic_solver
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
   REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
-  REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
+  REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
   PUBLIC :: hyper_read_input, hyper_setup, hyper_finalize_setup, hyper_additional_vars, hyper_pre_process, &
        hyperbolic, hyperbolic_diag, shift_by
@@ -39,25 +39,25 @@ MODULE hyperbolic_solver
   REAL (pr), PRIVATE :: visc_scale
 
   ! ERIC: visc zone is just a local hack, do not merge
-  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone 
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone
   LOGICAL, PRIVATE :: use_visc_zone
   PRIVATE :: set_visc_zone
-  
+
 CONTAINS
-  
+
   !
-  ! In hyper_setup() we setup all the varaibles necessary for SGS 
+  ! In hyper_setup() we setup all the varaibles necessary for SGS
   !
   ! The following variables must be setup in this routine:
   !
   !
   !
-  SUBROUTINE  hyper_setup () 
+  SUBROUTINE  hyper_setup ()
     USE PDE
     USE parallel
-    USE equations_compressible
+    ! USE equations_compressible
     IMPLICIT NONE
-    
+
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '************** Setting up hyperbolic module ****************'
@@ -76,26 +76,26 @@ CONTAINS
   END SUBROUTINE hyper_setup
 
   ! Called after all variables and mappings and counts are established
-  SUBROUTINE  hyper_finalize_setup () 
+  SUBROUTINE  hyper_finalize_setup ()
     USE PDE
     USE parallel
     IMPLICIT NONE
-    
+
      n_visc = get_index('visc            ')
      IF(.NOT.ALLOCATED(n_var_hyper)) THEN
         ALLOCATE(n_var_hyper(1:n_var))
         n_var_hyper = .FALSE.
      END IF
-     IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE. 
+     IF(.NOT.ANY(n_var_hyper)) n_var_hyper(1:n_integrated) = .TRUE.
      IF(.NOT.ALLOCATED(n_var_hyper_active)) THEN
         ALLOCATE(n_var_hyper_active(1:n_integrated))
         n_var_hyper_active = .FALSE.
      END IF
-     IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE. 
+     IF(.NOT.ANY(n_var_hyper_active)) n_var_hyper_active(1:n_integrated) = .TRUE.
 
   END SUBROUTINE hyper_finalize_setup
   !
-  ! read variables from input file for this user case 
+  ! read variables from input file for this user case
   !
   SUBROUTINE  hyper_read_input()
     IMPLICIT NONE
@@ -126,10 +126,10 @@ CONTAINS
       IF ( ALLOCATED( visc_zone ) ) DEALLOCATE( visc_zone )
       ALLOCATE(visc_zone(1:2,1:dim))
       call input_real_vector ('min_visc_zone', visc_zone(1,1:dim),dim,'stop',&
-         ' min_visc_zone: Specifies the minimum values of the viscous zone, over which to apply hyperbolic viscosity') 
+         ' min_visc_zone: Specifies the minimum values of the viscous zone, over which to apply hyperbolic viscosity')
 
       call input_real_vector ('max_visc_zone', visc_zone(2,1:dim),dim,'stop',&
-         ' max_visc_zone: Specifies the maximum values of the viscous zone, over which to apply hyperbolic viscosity') 
+         ' max_visc_zone: Specifies the maximum values of the viscous zone, over which to apply hyperbolic viscosity')
     END IF
 
   END SUBROUTINE hyper_read_input
@@ -141,7 +141,7 @@ CONTAINS
   SUBROUTINE hyper_pre_process (u,n,neq,c)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
-    REAL (pr), DIMENSION (n,neq), INTENT(IN) :: u !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n,neq), INTENT(IN) :: u !1D flat version of integrated variables without BC
     REAL (pr), DIMENSION (n) :: c
 
 !!$    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
@@ -174,7 +174,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nwlt,flag
     REAL (pr), DIMENSION (nwlt) :: c
-    REAL (pr), DIMENSION (nwlt,n_var), INTENT(INOUT) :: u 
+    REAL (pr), DIMENSION (nwlt,n_var), INTENT(INOUT) :: u
 
     IF(flag.EQ.0) THEN
        CALL hyper_pre_process (u, nwlt, n_var,c)
@@ -195,7 +195,7 @@ CONTAINS
     REAL (pr), DIMENSION (n, neq), INTENT (IN) :: u
     INTEGER :: i, ieq, idim
     ! --------------- Viscosity Modifications ------------------------
-    INTEGER :: adj_type 
+    INTEGER :: adj_type
     REAL (pr), DIMENSION (n) :: uTemp, vMask_loc
     REAL (pr) :: tmp1
     REAL (pr), DIMENSION(n) :: c, one
@@ -221,13 +221,13 @@ CONTAINS
     phi=2.0_pr
     phiMin=2.0_pr
     DO idim=1,dim
-       DO ieq=1,neq 
+       DO ieq=1,neq
           ! Don't base flux limiter on momentum equations
           if ( (ieq.ge.minval(n_var_mom_hyper)) .and. (ieq.le.maxval(n_var_mom_hyper)) ) cycle
 
           ! Calculate r values
           CALL calc_r (u(1:n,ieq), n, r_back, r_for)
-          
+
           ! Take minimum limiter of different integrated variables
           phi_tmp(1:n,idim) = min(limiter(r_for(1:n,idim),n), limiter(r_back(1:n,idim),n))
           tmp2 = MAXVAL(phi_tmp)
@@ -258,8 +258,8 @@ CONTAINS
 !!$       vMask(1:n,i) = max(vMask(1:n,i),uTemp(1:n))
 !!$    END DO
 
-    
-    
+
+
     ! Test directional instability
     ! x-direction
 !    vMask(1:n,2) = 0.0_pr
@@ -295,10 +295,10 @@ CONTAINS
 
     zero = 0.0_pr
     one = 1.0_pr
-    
+
     SELECT CASE(limiter_type)
        CASE(0)    ! First order accurate
-          limiter = zero 
+          limiter = zero
        CASE(1)    ! Min Bee
           limiter = max(min(r_,one),zero)
        CASE(2) ! van Leer
@@ -328,7 +328,7 @@ CONTAINS
 
     ! Get grid spacing
     CALL get_all_local_h (h_arr)
-    
+
     ! Set tolerance for r+ and r- calculations
     epsR = 1.0E-06_pr
 
@@ -336,9 +336,9 @@ CONTAINS
     ! Calculate rBack and rFor
     ! Start with calculating derivatives in forward and backward directions
     ! First test with only total energy as signaling variable
-    CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1 )   
-    CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1 ) 
-     
+    CALL c_diff_fast(u(1:n), du_for(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 4, 10, 1, 1, 1 )
+    CALL c_diff_fast(u(1:n), du_back(1:n,1:dim), d2u(1:n,1:dim), j_lev, n, 2, 10, 1, 1, 1 )
+
     ! Apply corrections to prevent overflow
     ! First start with single direction dim=1
     DO idim=1,dim
@@ -350,17 +350,17 @@ CONTAINS
           ELSE
              r_back(i,idim) = du_back(i,idim)/du_for(i,idim)
           END IF
-          
+
           ! r_for
           IF ( ABS(du_back(i,idim)) .LT. epsR/h_arr(idim,i) ) THEN
              r_for(i,idim) = SIGN(1.0_pr,du_back(i,idim))*du_for(i,idim)*h_arr(idim,i)/epsR
           ELSE
              r_for(i,idim) = du_for(i,idim)/du_back(i,idim)
           END IF
-          
+
        END DO
     END DO
- 
+
   END SUBROUTINE calc_r
 
 !
@@ -377,7 +377,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal), INTENT(IN) :: c
     INTEGER :: i
     ! --------------- Viscosity Modifications ------------------------
-    INTEGER :: adj_type 
+    INTEGER :: adj_type
     REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
     REAL (pr) :: tmp1
     REAL (pr), DIMENSION(nlocal,dim) :: v, stretch
@@ -403,12 +403,12 @@ CONTAINS
     IF(j_lev >= J_hyper) THEN
 
        uTemp = 0.0_pr
-       
+
        DO i=1,n_var
           IF(n_var_hyper(i)) THEN
              visc(1:nlocal)=u(1:nlocal,i)
              CALL c_wlt_trns (visc, 1, 1, 1, 1, 1)
-             
+
              ! Try volume filter
              vMask_loc = ABS(visc)
              CALL hyper_filter(vMask_loc, j_lev, nlocal, 1)
@@ -416,13 +416,13 @@ CONTAINS
           END IF
        END DO
        vMask_loc = ABS(uTemp)
-       
+
        DO i=1,nlocal
           vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
        END DO
-       
+
        c_comp = c
-       IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic 
+       IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic
           c_comp = 0.0_pr   ! Temporary usage
           IF(.NOT.ALLOCATED(n_var_mom_hyper) .OR. (ALLOCATED(n_var_mom_hyper) .AND. MAXVAL(ABS(n_var_mom_hyper    )) == 0) .OR. n_var_den_hyper .EQ. 0) THEN  ! Compressible variables not defined
              phiTemp(:,1:dim) = 1.0_pr
@@ -447,22 +447,22 @@ CONTAINS
              !visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
                 !visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) )
-                visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) + c * stretch(:,i) )  
+                visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) + c * stretch(:,i) )
              END DO
           ELSE
              !visc = MAX(SQRT(SUM(u(:,n_var_mom_hyper    (1:dim))**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
                 !visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)))
-                visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)) + c )  
+                visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)) + c )
              END DO
           END IF
           !visc = MAX(visc+c_comp, tmp1*vMask_loc)*vMask_loc
           !visc = MAX(visc, tmp1*vMask_loc)*vMask_loc
           visc = visc*vMask_loc
        END IF
-       
+
        visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
-       
+
        ! Scale the viscosity function
        visc = visc_scale * visc
        ! Smooth the viscosity function
@@ -470,14 +470,14 @@ CONTAINS
        DO i=1,2
           CALL local_lowpass_filt (visc(1:nlocal), j_lev, nlocal, 1, 1, 1, 1, 1, .FALSE. )
        END DO
-       
+
        ! Time average viscosity
-       !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
+       !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail.
        !      we need to play with this parameter to make it as large as possible, yet have quality results.
        visc_tail_thickness = 2.0_pr
        q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(h(j_lev,1:dim))),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
-       
+
        tmpl = (MAXVAL(u(1:nlocal,n_visc)) > 0.0_pr)
        CALL parallel_global_sum( LOGICALOR=tmpl )
        IF(tmpl) THEN
@@ -515,11 +515,11 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: set_visc_zone
     INTEGER :: idim
 
-    DO idim = 1,dim 
+    DO idim = 1,dim
       WHERE( x(:,idim) .GT. visc_zone(2,idim) .OR. x(:,idim) .LT. visc_zone(1,idim) )  ! The boundary regions
-        set_visc_zone = 0.0_pr 
+        set_visc_zone = 0.0_pr
       ELSEWHERE
-        set_visc_zone = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds 
+        set_visc_zone = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds
       END WHERE
     END DO
 
@@ -539,7 +539,7 @@ CONTAINS
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
     END DO
-    !NOTE: this conditions are not perfect, since they overrde each other and do not distinguish 
+    !NOTE: this conditions are not perfect, since they overrde each other and do not distinguish
     !      between corners, edges, faces.  This can be modified in the future to make it more flexible
     !      using face_type information.  In this ces the input will hae to be modified.
 
@@ -560,20 +560,20 @@ CONTAINS
     END IF
     !****************************************************************************************************
 
-    !Oleg: the following senction is commented out because it has been repalced by the option not to 
+    !Oleg: the following senction is commented out because it has been repalced by the option not to
     !      include wall-notmal derivative based on face_walt_tipe
 !!$    DO face_type = 0, 3**dim - 1
 !!$       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
 !!$       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
 !!$          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-!!$          IF(nloc > 0 ) THEN 
+!!$          IF(nloc > 0 ) THEN
 !!$             DO idim=1,dim
-!!$                IF( face(idim) == -1  ) THEN                          ! min face (entire face) 
+!!$                IF( face(idim) == -1  ) THEN                          ! min face (entire face)
 !!$                   IF( min_wall_type(idim).NE.0 ) THEN
 !!$                      v_back(iloc(1:nloc),idim) = 0.0_pr
 !!$                      !                      v_for(iloc(1:nloc),idim) = 0.0_pr
 !!$                   END IF
-!!$                ELSE IF( face(idim) == 1  ) THEN                      ! max face (entire face) 
+!!$                ELSE IF( face(idim) == 1  ) THEN                      ! max face (entire face)
 !!$                   IF( max_wall_type(idim).NE.0 ) THEN
 !!$                      !                      v_back(iloc(1:nloc),idim) = 0.0_pr
 !!$                      v_for(iloc(1:nloc),idim) = 0.0_pr
@@ -605,7 +605,7 @@ CONTAINS
   SUBROUTINE hyper_post_process (u,n,neq,c)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
-    REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (n,neq), INTENT(INOUT) :: u !1D flat version of integrated variables without BC
     REAL (pr), DIMENSION (n), INTENT(IN) :: c
     REAL (pr), DIMENSION (n,neq) :: u_new
     REAL (pr), DIMENSION (neq,ng,dim) :: du_back, du_for
@@ -629,12 +629,12 @@ CONTAINS
     ! Shift in positive direction
     IF ( dir == 1) THEN
        DO i=1,dim
-          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
+          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. )
           newPhi(:,i) = phiFlux(:,i) + h_arr(i,:)*du(:,i)
        END DO
     ELSE IF ( dir == -1 ) THEN
        DO i=1,dim
-          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
+          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. )
           newPhi(:,i) = phiFlux(:,i) - h_arr(i,:)*du(:,i)
        END DO
     ELSE
@@ -661,12 +661,12 @@ CONTAINS
 !!$    INTEGER, DIMENSION(:), ALLOCATABLE :: i_nbhd
 !!$    INTEGER, DIMENSION(:,:), ALLOCATABLE :: ixyz_nbhd
 !!$    REAL(pr), DIMENSION(:), ALLOCATABLE :: v_tmp
-    
+
     INTEGER, DIMENSION(1:3**dim) :: i_nbhd
     INTEGER, DIMENSION(1:dim,1:3**dim) :: ixyz_nbhd
     REAL(pr), DIMENSION(1:3**dim) :: v_tmp
 
-    
+
 !!$    IF (.NOT. ALLOCATED(ixyz_nbhd)) ALLOCATE(ixyz_nbhd(1:dim,1:(2**(j_in-j_hyper+1)+1)**dim))
 !!$    IF (.NOT. ALLOCATED(i_nbhd)) ALLOCATE(i_nbhd(1:(2**(j_in-j_hyper+1)+1)**dim))
 !!$    IF (.NOT. ALLOCATED(v_tmp)) ALLOCATE(v_tmp(1:(2**(j_in-j_hyper+1)+1)**dim))
@@ -720,7 +720,7 @@ CONTAINS
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
                 DO j_df = j, j_in
-                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       u_tmp(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i)=0.0_pr
                    END DO
                 END DO
@@ -732,7 +732,7 @@ CONTAINS
           DO wlt_type = MIN(j-1,1),2**dim-1
              DO face_type = 0, 3**dim - 1
                 DO j_df = j, j_in
-                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                       ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
                       ! check if point on the boundary
@@ -741,14 +741,14 @@ CONTAINS
                       ixyz_h(1:dim) = MIN(ixyz(1:dim)+step, nxyz(1:dim))
                       ixyz_l(1:dim) = (1-prd(1:dim))*ixyz_l(1:dim) + prd(1:dim)*(ixyz(1:dim)-step)
                       ixyz_h(1:dim) = (1-prd(1:dim))*ixyz_h(1:dim) + prd(1:dim)*(ixyz(1:dim)+step)
-                      
+
                       i_p(1:dim) = ( ixyz_h(1:dim) - ixyz_l(1:dim) )/step + 1
                       DO ii=1,dim
                          i_p(ii) = i_p(ii-1)*i_p(ii)
                       END DO
-                      
+
                       DO ii=1,i_p(dim)
-                         lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step+ixyz_l(1:dim)                 
+                         lxyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))*step+ixyz_l(1:dim)
                          ixyz_nbhd(1:dim,ii)=(1-prd(1:dim))*lxyz(1:dim) &
                               + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
                       END DO
@@ -761,13 +761,13 @@ CONTAINS
           END DO
        END DO
     END DO
-    
+
 !!$  DO i=1,nlocal
 !!$     IF(u(i) > 0.0_pr) THEN
 !!$        PRINT *, 'ixyz=', indx(i,1:dim), u(i)
 !!$     END IF
 !!$  END DO
-    
+
     !******************** Cleaning iwrk ***************************************
     ! CALL get_indices_by_coordinate(1,ZERO,j_lev,i1,-1) !cleaning the iwrk
     !**************************************************************************
@@ -787,7 +787,7 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    
+
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
@@ -796,13 +796,13 @@ CONTAINS
 
     IF (hyper_mode == 1) THEN
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
-       CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
-       CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
+       CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. )
+       CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. )
 
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-          IF(nloc > 0 ) THEN 
+          IF(nloc > 0 ) THEN
              DO ieq=1,n_integrated
                 IF(n_var_hyper_active(ieq)) THEN
                    shift=(ieq-1)*ng
@@ -818,11 +818,11 @@ CONTAINS
     ELSE ! Non-conservative formulation: visc -> visc * h(i)
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
        CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), &
-            d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
+            d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. )
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-          IF(nloc > 0 ) THEN 
+          IF(nloc > 0 ) THEN
              DO ieq=1,n_integrated
                 IF(n_var_hyper_active(ieq)) THEN
                    shift=(ieq-1)*ng
@@ -846,8 +846,8 @@ CONTAINS
     REAL (pr), DIMENSION(dim,ng) :: h_arr
 
     IF (hyper_mode == 1) THEN
-       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10, FORCE_RECTILINEAR=.TRUE. ) 
-       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10, FORCE_RECTILINEAR=.TRUE. ) 
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10, FORCE_RECTILINEAR=.TRUE. )
+       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10, FORCE_RECTILINEAR=.TRUE. )
 
        DO ieq=1,n_integrated
           IF(n_var_hyper_active(ieq)) THEN
@@ -861,7 +861,7 @@ CONTAINS
        END DO
     ELSE ! Non-conservative formulation
 
-       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01, FORCE_RECTILINEAR=.TRUE. ) 
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01, FORCE_RECTILINEAR=.TRUE. )
 
        DO ieq=1,n_integrated
           IF(n_var_hyper_active(ieq)) THEN
