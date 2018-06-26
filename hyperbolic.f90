@@ -835,7 +835,7 @@ CONTAINS
              END DO
           END IF
        END DO
-    ELSE ! Non-conservative formulation
+    ELSE ! Non-conservative formulation: visc -> visc * h(i) 
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
        CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), &
             d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
@@ -848,7 +848,7 @@ CONTAINS
                    shift=(ieq-1)*ng
                    DO idim=1,dim
                       rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
-                                                0.5_pr*visc(iloc(1:nloc))*d2u(ieq,iloc(1:nloc),idim)
+                                                0.5_pr*h(j_lev,idim)*visc(iloc(1:nloc))*d2u(ieq,iloc(1:nloc),idim)
                    END DO
                 END IF
              END DO
@@ -865,8 +865,8 @@ CONTAINS
     INTEGER :: shift
 
     IF (hyper_mode == 1) THEN
-       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10) 
-       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10) 
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10, FORCE_RECTILINEAR=.TRUE.) 
+       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10, FORCE_RECTILINEAR=.TRUE.) 
 
        DO ieq=1,n_integrated
           IF(n_var_hyper_active(ieq)) THEN
@@ -879,14 +879,14 @@ CONTAINS
           END IF
        END DO
     ELSE ! Non-conservative formulation
-       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01) 
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01, FORCE_RECTILINEAR=.TRUE.) 
 
        DO ieq=1,n_integrated
           IF(n_var_hyper_active(ieq)) THEN
              DO idim=1,dim
                 shift=(ieq-1)*ng
                 rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-                     + 0.5_pr*visc(1:ng)*d2u(1:ng,idim)
+                     + 0.5_pr*h(j_lev,idim)*visc(1:ng)*d2u(1:ng,idim)
              END DO
           END IF
        END DO
