@@ -2870,13 +2870,6 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
-    IF (init_flag) THEN
-      IF (STG_flag) THEN
-        CALL STG_project(u, nwlt, LOW_ORDER)
-      END IF 
-      init_flag = .FALSE.
-    END IF
-
 
   END SUBROUTINE user_pre_process
 

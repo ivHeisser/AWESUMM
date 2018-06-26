@@ -1808,7 +1808,6 @@ END SUBROUTINE user_initial_conditions
         CALL Sij_velgrad_cylindrical( v(:,1:dim), du(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
 
         CALL STG_aux_vec_fluc_cylindrical(nlocal, aux_vec_fluc, j_lev)
-        IF (par_rank .EQ. 0) PRINT *, 'check point 1'
       ELSE 
         call error('synthetic turbulence generator (STG) only works for 3D cases')
       END IF
@@ -1819,8 +1818,6 @@ END SUBROUTINE user_initial_conditions
       ! perturbation support of the inflow fluctuation centered at x = x_stg
       ! with a half band weight = bndwth
       pert_zone(:) = 1.0_pr/SQRT(2.0_pr*pi*sigma_sq)*EXP(-((u(:,n_map(1))- x_stg)/bndwth)**2/2.0_pr/sigma_sq)
-
-      IF (par_rank .EQ. 0) PRINT *, 'check point 2'
 
       DO j = 1, j_lev
         i_p_face(0) = 1
@@ -1894,8 +1891,6 @@ END SUBROUTINE user_initial_conditions
           END IF
         END DO
       END DO
-
-      IF (par_rank .EQ. 0) PRINT *, 'check point 3'
 
       !DO i = 1, n_integrated
       ! tmp = SUM( u_aux(:,i))
@@ -2752,6 +2747,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
 
+
   END SUBROUTINE user_scalar_vars
 
   !
@@ -2869,8 +2865,6 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
 
-    LOGICAL, SAVE :: init_flag = .TRUE.
-
     CALL compressible_pre_process() 
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
@@ -2944,13 +2938,6 @@ END SUBROUTINE user_initial_conditions
         !freund_damping_target_varying(1:nwlt,2,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
       END IF
 
-    END IF
-
-    IF (init_flag) THEN
-      IF (STG_flag) THEN
-        CALL STG_project(u, nwlt, LOW_ORDER)
-      END IF 
-      init_flag = .FALSE.
     END IF
 
 
