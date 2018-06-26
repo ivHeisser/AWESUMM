@@ -454,6 +454,33 @@ CONTAINS
           DO i = 1, n_integrated
             u(:, i) = u(:, i) + (u_aux(:, i) - u(:, i)) * support(:)
           END DO
+
+          IF (saveReyAvgInt ) THEN
+
+          u(:, n_den_avg) = u(:, n_den_avg) + (u_aux(:, n_den) - u(:, n_den_avg)) * support(:)
+          DO i = 1, dim
+            u(:, n_mom_avg(i)) = u(:, n_mom_avg(i)) + (u_aux(:, n_mom(i)) - u(:, n_mom_avg(i))) * support(:)
+          END DO
+          u(:, n_eng_avg) = u(:, n_eng_avg) + (u_aux(:, n_eng) - u(:, n_eng_avg)) * support(:)
+          IF (sgsmodel == compressible_SA) u(:, n_var_MT_avg) = u(:, n_var_MT_avg) + (u_aux(:, n_var_MT) - u(:, n_var_MT_avg)) * support(:)
+
+          IF (savetmp) THEN 
+          IF (saveReyAvgTmp ) THEN
+            temp(:) = (u(:,n_eng_avg) - 0.5_pr*SUM(u(:,n_mom_avg(1:dim))**2,DIM=2)/u(:,n_den_avg))/cv_in(Nspec)/F_compress/u(:,n_den_avg)
+            u(:,n_temp_avg) = u(:, n_temp_avg) + (temp(:) - u(:, n_temp_avg)) * support(:)
+          END IF ! saveReyAvgTmp
+          END IF ! savetmp
+
+          IF (saveReyAvgFlt ) THEN
+            u(:,n_den_flt_rms) = u(:, n_den_flt_rms) + (1.0e-6_pr - u(:, n_den_flt_rms)) * support(:)
+            DO i = 1,dim
+              u(:,n_mom_flt(i)) = u(:, n_mom_flt(i)) + (1.0e-6_pr - u(:, n_mom_flt(i))) * support(:)
+            END DO
+            u(:,n_eng_flt_rms) = u(:, n_eng_flt_rms) + (1.0e-6_pr - u(:, n_eng_flt_rms)) * support(:) 
+          END IF ! saveReyAvgFlt
+
+          END IF ! saveReyAvgInt
+
           init_flag = .FALSE.
         END IF !init_flag
       END IF 
@@ -1561,25 +1588,6 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr) :: floor, tmp1, tmp2
 
-    LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: &
-        bnd_profileU, bnd_profileV, &
-        bnd_profileT, bnd_profileP, &
-        bnd_profileuv 
-    INTEGER, SAVE :: n_profileUV = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
-
-    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: S0_ij
-    REAL (pr), DIMENSION(nlocal) :: Smod
-    REAL (pr) :: R_normal, R_shear
-    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: a_ij
-
-    REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
-    REAL (pr), DIMENSION(nlocal, 1:dim) :: aux_vec_fluc, vec_fluc
-    REAL (pr) :: V1, V2, V3, NUT, NUTB, props_loc, tmp
-    REAL (pr), DIMENSION (nlocal) :: pert_zone
-    REAL (pr) :: sigma_sq = 0.159155_pr
-        
     floor = 1.0e-12_pr
 
     IF (adiabaticBtm .OR. inviscidTop) THEN
@@ -1711,7 +1719,48 @@ END SUBROUTINE user_initial_conditions
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
 
-    IF(STG_flag) THEN
+    IF (STG_flag) THEN
+
+      CALL STG_project(ulocal, nlocal, meth)
+
+    END IF !STG_flag
+
+  END SUBROUTINE user_project
+
+  SUBROUTINE STG_project(ulocal, nlocal, meth)
+    INTEGER, INTENT (IN) :: meth, nlocal
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
+    REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
+    REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
+    REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
+
+    INTEGER :: i, j
+    INTEGER :: face_type 
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
+
+    REAL (pr) :: tmp1, tmp2
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: &
+        bnd_profileU, bnd_profileV, &
+        bnd_profileT, bnd_profileP, &
+        bnd_profileuv 
+    INTEGER, SAVE :: n_profileUV = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+
+    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: S0_ij
+    REAL (pr), DIMENSION(nlocal) :: Smod
+    REAL (pr) :: R_normal, R_shear
+    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: a_ij
+
+    REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
+    REAL (pr), DIMENSION(nlocal, 1:dim) :: aux_vec_fluc, vec_fluc
+    REAL (pr) :: V1, V2, V3, NUT, NUTB, props_loc, tmp
+    REAL (pr), DIMENSION (nlocal) :: pert_zone
+    REAL (pr) :: sigma_sq = 0.159155_pr
 
       IF (header_flag) THEN
         IF (prd(1) .EQ. 0) THEN
@@ -1833,9 +1882,8 @@ END SUBROUTINE user_initial_conditions
         CALL print_extrema(vec_fluc(:,i)*pert_zone(:), nlocal, 'vec_fluc')
       END DO
 
-    END IF !STG_flag
 
-  END SUBROUTINE user_project
+  END SUBROUTINE STG_project
 
 
   !
@@ -2745,6 +2793,8 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
 
+    LOGICAL, SAVE :: init_flag = .TRUE.
+
     CALL compressible_pre_process() 
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
@@ -2818,6 +2868,13 @@ END SUBROUTINE user_initial_conditions
         !freund_damping_target_varying(1:nwlt,2,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
       END IF
 
+    END IF
+
+    IF (init_flag) THEN
+      IF (STG_flag) THEN
+        CALL STG_project(u, nwlt, LOW_ORDER)
+      END IF 
+      init_flag = .FALSE.
     END IF
 
 
