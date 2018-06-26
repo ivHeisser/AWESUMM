@@ -336,10 +336,10 @@ CONTAINS
 
     ! Set defaults for a single species flow
     IF (Nspec<2) THEN
-       adaptspc = 0         !.FALSE.
-       adaptspconly=.FALSE.
-       adaptGradY = 0       !.FALSE.
-       saveGradY=.FALSE.
+       adaptspc     = 0         !.FALSE.
+       adaptspconly =.FALSE.
+       adaptGradY   = 0       !.FALSE.
+       saveGradY    =.FALSE.
     END IF
     Nspecm = Nspec - 1
 
@@ -347,9 +347,9 @@ CONTAINS
 
     pi=4.0_pr*ATAN(1.0_pr)
 
-    IF (IC_restart_mode .EQ. 1) eps_init=eps_run
+    IF (IC_restart_mode .EQ. 1) eps_init = eps_run
 
-    CFLnonl=0.1_pr
+    CFLnonl = 0.1_pr
 
     IF (par_rank.EQ.0) THEN
        PRINT *, '********************************************************'
@@ -2095,6 +2095,7 @@ CONTAINS
   !
   SUBROUTINE compressible_additional_vars( t_local, flag )
     USE field
+    USE variable_mapping
     IMPLICIT NONE
 
     REAL (pr), INTENT (IN) ::  t_local
@@ -2146,14 +2147,15 @@ CONTAINS
     DO i = 1, dim
        VelTemp(:,i) = u(:,n_mom(i)) / u(:,n_den) ! u_i
     END DO
-    CALL fraction_avg1_YAll( d2u(1,:,2), cv_in, YAll, u ) !cv_m and YAll calculating
+    VelTemp(:,dim+1) = calc_temperature( u, YAll, d2u(1,:,2), nwlt, n_var )!T, YAll, Cvm are calculated in it   !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
     CALL fraction_avg1_Ngas_only( d2u(1,:,1), R_in, YAll)
-    VelTemp(:,dim+1) = (u(:,n_eng)-0.5_pr*SUM(VelTemp(:,1:dim)**2,DIM=2)*u(:,n_den))/ (u(:,n_den)* d2u(1,:,2)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
-    IF (IC_loop.EQ..FALSE.)  u(:,n_prs) = calc_pressure(d2u(1,:,1), VelTemp, YAll, u, nwlt, ne)  !new pressure value
+
+    IF (IC_loop.EQ..FALSE.)  u(:,n_prs) = calc_pressure(d2u(1,:,1), VelTemp, YAll, u, nwlt, n_var)  !new pressure value
     ! print*,'minY=',MINVAL(YAll),'maxY',MAXVAL(YAll), nwlt
 
-    IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = VelTemp(:,dim+1)
-
+    IF ((adapttmp .GT. 0 .OR. savetmp).AND.IC_loop.EQ..FALSE.) u(:,n_temp) = VelTemp(:,dim+1)
+    CALL PRINT_MINMAX_ARRAY(u(:,n_prs),'u(:,n_prs)')
+    CALL PRINT_MINMAX_ARRAY(u(:,n_temp),'u(:,n_temp)')
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
        DO i=1,dim
           u(:,n_vel(i)) = u(:,n_mom(i))/u(:,n_den)
@@ -2209,13 +2211,11 @@ CONTAINS
        DO i=1,dim
           du(1,:,i) = u(:,n_mom(i))/u(:,n_den)
        END DO
-       CALL bonusvars_vel(du(1,:,1:dim))  !4extra - CALL it
+       CALL bonusvars_vel(du(1,:,1:dim))  ! u(:,n_mvort), u(:,n_cvort(4-i)), u(:,n_mvel), u(:,n_qcrit), u(:,n_divu)  are calculated
     END IF
     IF( ( adaptGradY .GT. 0  .OR. saveGradY ) .AND. Nspec>1 ) THEN
-       DO i=1,Nspecm
-          du(1,:,i) = u(:,n_spc(i))/u(:,n_den)
-       END DO
-       CALL bonusvars_spc(du(1,:,1:Nspecm))  !4extra - CALL it
+          du(1,:,:) = YAll(:,1:Nspecm)
+       CALL bonusvars_spc(du(1,:,1:Nspecm))  ! u(:,n_gdy(i))= |dY/dx_i*dY/dx_i| is calculated
     END IF
     IF (bonusCFL) THEN   !--Updating cfl
        CFLvort = MAXVAL(u(:,n_mvort))*dt
@@ -2254,9 +2254,9 @@ CONTAINS
 
 
     CALL fraction_avg1_YAll( cv_field, cv_in, YAll, ulocal ) !YAll, cv_field are calculated in func
-    temp(:) = 1.0_pr
-    ! temp(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))&
-    ! /(cv_field*ulocal(:,n_den))
+    ! temp(:) = 1.0_pr
+    temp(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))&
+    /(cv_field*ulocal(:,n_den))
 
   END FUNCTION calc_temperature
 
@@ -2286,10 +2286,10 @@ CONTAINS
     END IF
 
     CALL fraction_avg1(cv_field, cv_in, YAll)
-    temp(:) = 0.0_pr
-    ! temp(:) =  (u_p(:,n_eng)+0.5_pr*(SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2)*u_p(:,n_den)-SUM(u_p(:,n_mom(1):n_mom(dim))*u_prev(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den)) &
-    !           / (u_prev(:,n_den)* cv_field_prev(:)) & !Temperature' =(E_tot'-0.5rho' v^2-rhovv')/(rho cv_m)-(E_tot-0.5rho v^2)(rho'cv+rho cv')/(rho cv)^2
-    !             -(u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))*(u_p(:,n_den)* cv_field_prev(:)+u_prev(:,n_den)* cv_field(:))/ (u_prev(:,n_den)* cv_field_prev(:))**2
+    ! temp(:) = 0.0_pr
+    temp(:) =  (u_p(:,n_eng)+0.5_pr*(SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2)*u_p(:,n_den)-SUM(u_p(:,n_mom(1):n_mom(dim))*u_prev(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den)) &
+              / (u_prev(:,n_den)* cv_field_prev(:)) & !Temperature' =(E_tot'-0.5rho' v^2-rhovv')/(rho cv_m)-(E_tot-0.5rho v^2)(rho'cv+rho cv')/(rho cv)^2
+                -(u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))*(u_p(:,n_den)* cv_field_prev(:)+u_prev(:,n_den)* cv_field(:))/ (u_prev(:,n_den)* cv_field_prev(:))**2
 
   END FUNCTION calc_temperature_drhs
 
@@ -2832,9 +2832,8 @@ CONTAINS
     CHARACTER(LEN=*), INTENT(IN):: S
     INTEGER :: i
     DO i=1,Nspec
-      PRINT*,S,'_',i,'=',A(i)
+      IF (par_rank.EQ.0) PRINT*,S,'_',i,'=',A(i)
     END DO
-    PRINT*,' '
   END SUBROUTINE
 
   FUNCTION FPressure_Linear_Liquid_For_Iterative(X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local, n_spec) RESULT(F)

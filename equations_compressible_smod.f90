@@ -30,7 +30,6 @@ CONTAINS
         ! c = (Z_T(iliq)*VelT(:,dim+1)-Z_rho(iliq))*VelT(:,dim+1)*props*ulocal(:,n_den)/(Z_P(iliq)*Eu)
         ! pressure(:) = (-b+SQRT(b**2-4.0_pr*c))/2.0_pr
       ELSE
-
         ! pressure(:) = 1.0_pr
         ! pressure(:) = NEWTON(pressure_prev,FPressure_Linear_Liquid,dFPressure_Linear_Liquid, props, ulocal, VelT, YAll, nlocal, ne_local)
         pressure(:) = NEWTON_ARR(pressure_prev,FPressure_Linear_Liquid_Arr,dFPressure_Linear_Liquid_Arr, props, ulocal, VelT, YAll, nlocal, ne_local)
