@@ -19,6 +19,7 @@ MODULE hyperbolic_solver_cyl
   USE input_file_reader
   USE wavelet_filters_mod
   USE penalization
+  USE error_handling
   IMPLICIT NONE
   PRIVATE
 
@@ -512,6 +513,10 @@ CONTAINS
     DO i=1,dim
        vMask(1:nlocal,i) = visc(1:nlocal)
     END DO
+
+    CALL print_extrema(vMask_loc, nlocal, 'soc')
+    CALL print_extrema(c, nlocal, 'soc')
+    CALL print_extrema(visc, nlocal, 'visc')
 
     CALL shift_by(vMask, phiTemp, nlocal, 1)
     v_for(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))

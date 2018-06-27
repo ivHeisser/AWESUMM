@@ -303,9 +303,13 @@ CONTAINS
       h_phys (:, 1:dim) = h_arr(1:dim, :) 
     END IF !transform_dir
 
-    DO i = 1,nlocal
-      l_cut(i) = 2.0_pr * MIN( MAX(h_phys(i,2), u(i,n_map(2))*h_phys(i,dim), 0.3_pr*h_max(i)) + 0.1*distw_t(i), h_max(i) )
-    END DO
+    IF (sgsmodel == compressible_SA) THEN !h_max only available with SA
+      DO i = 1,nlocal
+        l_cut(i) = 2.0_pr * MIN( MAX(h_phys(i,2), u(i,n_map(2))*h_phys(i,dim), 0.3_pr*h_max(i)) + 0.1*distw_t(i), h_max(i) )
+      END DO
+    ELSE
+      CALL error( 'l_cut needs h_max, which is currently only available with SA and defined in the user_case file' )
+    END IF
   END SUBROUTINE length_cut_cylindrical
 
   SUBROUTINE set_wave_numbers(kn, ke_min)

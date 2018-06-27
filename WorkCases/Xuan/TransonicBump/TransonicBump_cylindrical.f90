@@ -2224,7 +2224,7 @@ END SUBROUTINE user_initial_conditions
     !gr_in(:) = 0.0_pr  !g's by species, then dimension
     !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
     grav_coeff_hist = grav_coeff
-    Re_bulk_hist = Re*0.72_pr
+    Re_bulk_hist = Re
     !Re_tau_hist = Re_tau_target 
     IF (par_rank .EQ. 0) PRINT *, 'Re_bulk_target = ', Re_bulk_hist(1)
 
@@ -2877,11 +2877,12 @@ END SUBROUTINE user_initial_conditions
     CALL get_local_h_phys (nwlt)
 
     IF (sgsmodel == compressible_SA ) THEN
-      IF (user_DDES) THEN
         CALL determine_h_phys_max(nwlt, h_phys_max)
         IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
         ALLOCATE( h_max(1:nwlt) )
         h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+
+      IF (user_DDES) THEN
 
         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
         !DO i = 1, nwlt
@@ -2890,10 +2891,6 @@ END SUBROUTINE user_initial_conditions
         !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
       ELSE IF (user_IDDES) THEN
-        CALL determine_h_phys_max(nwlt, h_phys_max)
-        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
-        ALLOCATE( h_max(1:nwlt) )
-        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
 
         CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
         !DO i = 1, nwlt
