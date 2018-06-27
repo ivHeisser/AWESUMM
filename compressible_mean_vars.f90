@@ -38,12 +38,12 @@ MODULE compressible_mean_vars
   LOGICAL, PROTECTED :: saveReyAvgRANS = .FALSE.  ! Save Reynolds averaged URANS variables (used in URANS modules)
 
   !! ADDED by MOHAMAD
-  LOGICAL, PROTECTED :: saveKEng = .FALSE.  ! Save Reynolds averaged URANS variables (used in URANS modules)
+  LOGICAL, PROTECTED :: saveUrms = .FALSE.  ! Save U RMS values
 
   LOGICAL, PROTECTED :: mom_Avg_vary = 0
   REAL (pr), PRIVATE :: mom_Avg_ScaleU = 1.0_pr, mom_Avg_ScaleV = 1.0_pr, mom_Avg_ScaleW = 1.0_pr
 
-  REAL (pr), PROTECTED :: avg_timestart = 0.0_pr, avg_timescale
+  REAL (pr), PROTECTED :: avg_timestart = 0.0_pr, avg_timescale, avg_timestart_rms = 0.0_pr
   LOGICAL, PROTECTED   :: restart_ReyAvg = .FALSE., exp_avg = .FALSE.
 
   PUBLIC :: &
@@ -68,7 +68,7 @@ CONTAINS
     call input_logical ('saveReyAvgRANS',saveReyAvgRANS,'default',      'saveReyAvgRANS: if T adds and saves Reynolds averaged URANS variables           ')
 
     !!!!!!!!!!!!!!!!!!!! ADDED by Mohamad
-    call input_logical ('saveKEng',saveKEng,'stop',         'saveKEng: if T adds and saves Kinetic Energy Integrated vars')
+    call input_logical ('saveUrms',saveUrms,'stop',         'saveUrms: if T adds and saves RMS of U and V')
 
     call input_logical ('mom_Avg_vary',mom_AVG_vary,'stop',         'mom_AVG_vary: if uses different scales for Average momentum')
     
@@ -78,6 +78,8 @@ CONTAINS
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     call input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging') 
+    call input_real    ('avg_timestart_rms',avg_timestart_rms,'stop',       '   avg_timestart_rms: starting time for Velocity RMS') 
+
     call input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging') 
     call input_logical ('exp_avg',exp_avg,'default',       '   exp_avg: if T uses exponential moving average (Reynolds Avg)')
     IF (exp_avg) call input_real    ('avg_timescale',avg_timescale,'stop',       '   avg_timescale: exponential moving average timescale (Reynolds Avg)')
@@ -260,9 +262,9 @@ CONTAINS
     END IF ! saveReyStrRsv
 
 
-    IF (saveKEng ) THEN
-      CALL register_var( 'KEng_AVG',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    IF (saveUrms ) THEN
+      !CALL register_var( 'KEng_AVG',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+      !    exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
 
       CALL register_var( 'KdervX_AVG',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
@@ -360,8 +362,8 @@ CONTAINS
 
 
     ! Kinetic Energy added by MOHAMAD
-    IF (saveKEng ) THEN
-       n_TKE_avg = get_index('KEng_AVG')
+    IF (saveUrms ) THEN
+       !n_TKE_avg = get_index('KEng_AVG')
 
        IF (ALLOCATED(n_TKE_derv)) DEALLOCATE(n_TKE_derv)
        ALLOCATE( n_TKE_derv(dim))
@@ -393,7 +395,7 @@ CONTAINS
     END IF
 
     IF (t_local .EQ. 0.0_pr) relax_avg = 1.0_pr
-    !PRINT*, 'relax_avg is: ', relax_avg
+    !PRINT*, 'relax_avg is: ', relax_avg, 't_local is: ', t_local
 
     ! Reynolds Averaged integrated variables
     IF (saveReyAvgInt ) THEN
@@ -460,9 +462,9 @@ CONTAINS
         END DO
 
         ! Energy FLT root mean square
-        !u(:,n_eng_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_eng_flt_rms)**2 + ( relax_avg ) * (u(:,n_eng) - u(:,n_eng_avg))**2 )
+        u(:,n_eng_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_eng_flt_rms)**2 + ( relax_avg ) * (u(:,n_eng) - u(:,n_eng_avg))**2 )
 	 ! Energy FLT
-        u(:,n_eng_flt_rms) = u(:,n_eng) - u(:,n_eng_avg)
+        !u(:,n_eng_flt_rms) = u(:,n_eng) - u(:,n_eng_avg)
 
         ! Species FLT root mean square
         DO i=1,Nspecm
@@ -555,19 +557,19 @@ CONTAINS
     END IF ! saveReyStrRsv
 
 
-    IF (saveKEng) THEN
+    IF (saveUrms) THEN
 
-	  IF( dim .GE. 2 ) THEN
- 	       u(:,n_TKE_avg) = 0.5_pr*(u(:,n_stress_avg(1)) + u(:,n_stress_avg(3)) &
-                                      - u(:,n_mom_avg(1))*u(:,n_mom_avg(1))/u(:,n_den_avg) &
- 				      - u(:,n_mom_avg(2))*u(:,n_mom_avg(2))/u(:,n_den_avg))/u(:,n_den_avg)  
-
-          CALL c_diff_fast(u(:,n_TKE_avg), du(1,:,:), d2u(1,:,:), j_lev, nwlt, 1, 10, 1, 1, 1) ! du/dx
-	  u(:,n_TKE_derv(1)) = du(1,:,1)
-	  u(:,n_TKE_derv(2)) = du(1,:,2)
-	
-	  END IF
-
+       IF(first_call ) THEN
+          u(:,n_TKE_derv(1)) = 0.0_pr
+          u(:,n_TKE_derv(2)) = 0.0_pr
+       ELSE
+          dt_avg = ABS( t_local - avg_timestart_rms )
+	  relax_avg = dt / (dt_avg + dt)
+    	  IF( dim .GE. 2 ) THEN
+       	     u(:,n_TKE_derv(1)) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_TKE_derv(1))**2 + ( relax_avg ) * (u(:,n_mom(1))/u(:,n_den) - u(:,n_mom_avg(1))/u(:,n_den_avg))**2 )
+	     u(:,n_TKE_derv(2)) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_TKE_derv(2))**2 + ( relax_avg ) * (u(:,n_mom(2))/u(:,n_den) - u(:,n_mom_avg(2))/u(:,n_den_avg))**2 )
+          END IF
+       END IF
     END IF
 
     first_call = .FALSE.
