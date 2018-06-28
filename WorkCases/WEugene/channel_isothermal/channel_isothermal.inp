@@ -136,7 +136,7 @@ t_end = 4.00000e+02	#  tend
 dt =   1.0000e-03      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-2	#  dtwrite 1.0000000e-02
+dtwrite = 5.0000000e-2	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e-00 	#  cflmax
@@ -260,7 +260,7 @@ bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic 
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 U_top = 1.0               # U_top: Velocity of the top surface
-U_bottom = 1.0            # U_bottom: Velocity of the bottom surface
+U_bottom = -1.0            # U_bottom: Velocity of the bottom surface
 ################################
 
 
@@ -275,8 +275,8 @@ Re_tau_target  = 1.0000000e+02 #  Re: Reynolds Number
 S1  = 0.3765990e-00            #  S1: Sutherland constant S_1/T_0 for variable viscosity
 Fr  = 1.0000000e+00            #  Fr: Froude Number
 
-Re  = 0.250000000e+2         #  Re: Reynolds Number
-Ma  = 0.5000000e-00          #  Ma: Mach Number
+Re  = 0.10000000e+2         #  Re: Reynolds Number
+Ma  = 0.05000000e-00          #  Ma: Mach Number
 #Ec_cp  = 1.0                #  Eckert number = v^2/(cp*T0)
 #Eu     = 1.0                #  Euler  number = P0/(rho v^2)
 p0     = 1.0e+5              #  Pressure in Pa

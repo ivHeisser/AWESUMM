@@ -351,7 +351,7 @@ CONTAINS
     !Velocity along channel
      ! u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
      ! u(:,n_mom(1)) = 0.0_pr
-     u(:,n_mom(1)) = u(:,n_den)*(U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )!background flow
+     ! u(:,n_mom(1)) = u(:,n_den)*(U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )!background flow
      ! !Set total energy
      call fraction_avg1( cv_m, cv_in, YAll )
      u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_m*u(:,n_temp)
