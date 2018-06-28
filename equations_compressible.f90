@@ -871,7 +871,7 @@ CONTAINS
     CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
 
     p(:) =  calc_pressure(props(:,1), v(:,1:dim+1), YAll, u_integrated, ng, ne)
-    ! CALL PRINT_MINMAX_ARRAY_2D(u_integrated,'u_integrated in rhs')
+    CALL PRINT_MINMAX_ARRAY_2D(u_integrated,'u_integrated in rhs')
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2),'R and cv in rhs',2)
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v,'velTY in rhs',dim+Nspec)
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll,'YAll in rhs',Nspec)
