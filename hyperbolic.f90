@@ -175,6 +175,15 @@ CONTAINS
     INTEGER, INTENT (IN) :: nwlt,flag
     REAL (pr), DIMENSION (nwlt) :: c
     REAL (pr), DIMENSION (nwlt,n_var), INTENT(INOUT) :: u 
+    LOGICAL, SAVE :: init_flag = .TRUE.
+
+    !visc is not calculated for the first call for IC_restart_mode==3 because 
+    !scl_global required to calculate visc is not known on the first call
+    IF (IC_restart_mode .EQ. 3 .AND. init_flag) THEN
+
+    ! do nothing
+
+    ELSE
 
     IF(flag.EQ.0) THEN
        CALL hyper_pre_process (u, nwlt, n_var,c)
@@ -182,6 +191,9 @@ CONTAINS
 
     u(1:nwlt,n_visc) = visc(1:nwlt)
 
+    END IF
+
+    init_flag = .FALSE.
   END SUBROUTINE hyper_additional_vars
 
 !

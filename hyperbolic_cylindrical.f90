@@ -169,6 +169,7 @@ CONTAINS
 
     CALL add_bc(n, j_lev)
 
+    !CALL print_extrema(visc, nwlt, 'visc')
   END SUBROUTINE hyper_pre_process
 
   SUBROUTINE hyper_additional_vars (u,nwlt,c,flag)
@@ -176,6 +177,15 @@ CONTAINS
     INTEGER, INTENT (IN) :: nwlt,flag
     REAL (pr), DIMENSION (nwlt) :: c
     REAL (pr), DIMENSION (nwlt,n_var), INTENT(INOUT) :: u 
+    LOGICAL, SAVE :: init_flag = .TRUE.
+
+    !visc is not calculated for the first call for IC_restart_mode==3 because 
+    !scl_global required to calculate visc is not known on the first call
+    IF (IC_restart_mode .EQ. 3 .AND. init_flag) THEN
+
+    ! do nothing
+
+    ELSE
 
     IF(flag.EQ.0) THEN
        CALL hyper_pre_process (u, nwlt, n_var,c)
@@ -183,6 +193,11 @@ CONTAINS
 
     u(1:nwlt,n_visc) = visc(1:nwlt)
 
+    END IF
+
+    init_flag = .FALSE.
+
+    !CALL print_extrema(u(:,n_visc), nwlt, 'u(:,n_visc)')
   END SUBROUTINE hyper_additional_vars
 
 !
@@ -513,10 +528,6 @@ CONTAINS
     DO i=1,dim
        vMask(1:nlocal,i) = visc(1:nlocal)
     END DO
-
-    CALL print_extrema(vMask_loc, nlocal, 'soc')
-    CALL print_extrema(c, nlocal, 'soc')
-    CALL print_extrema(visc, nlocal, 'visc')
 
     CALL shift_by(vMask, phiTemp, nlocal, 1)
     v_for(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
