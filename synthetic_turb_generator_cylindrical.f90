@@ -43,8 +43,9 @@ CONTAINS
     
   END SUBROUTINE STG_read_input
 
-  SUBROUTINE STG_aux_vec_fluc_cylindrical(nlocal, aux_vec_fluc, jlev)
+  SUBROUTINE STG_aux_vec_fluc_cylindrical(ulocal, nlocal, aux_vec_fluc, jlev)
     IMPLICIT NONE
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(IN) :: ulocal
     INTEGER, INTENT(IN) :: nlocal, jlev
     REAL (pr), DIMENSION(nlocal,dim) :: aux_vec_fluc
     REAL (pr), DIMENSION(nlocal,dim) :: pos_vec
@@ -69,11 +70,18 @@ CONTAINS
     floor = 1.0e-12
 
     CALL length_cut_cylindrical(nlocal, l_cut)
-    CALL length_rans(nlocal, l_e, l_eta, jlev)
+    CALL length_rans(ulocal, nlocal, l_e, l_eta, jlev)
 
     !CALL print_extrema(l_cut(1:nlocal),nlocal, 'l_cut ')
     !CALL print_extrema(l_e(1:nlocal),nlocal, 'l_e ')
     !CALL print_extrema(l_eta(1:nlocal),nlocal, 'l_eta ')
+
+    !tmp1 = SUM( l_e(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'l_e sum: ', tmp1
+    !tmp1 = SUM( l_eta(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'l_eta sum: ', tmp1
 
     IF (header_flag) THEN
 
@@ -183,9 +191,10 @@ CONTAINS
 
   END SUBROUTINE STG_aux_vec_fluc_cylindrical
 
-  SUBROUTINE length_rans(nlocal, l_e, l_eta, jlev)
+  SUBROUTINE length_rans(ulocal, nlocal, l_e, l_eta, jlev)
     USE vector_util_mod
     IMPLICIT NONE
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(IN) :: ulocal
     INTEGER, INTENT(IN) :: nlocal, jlev
     REAL (pr), DIMENSION(nlocal,dim) :: v
     REAL (pr), DIMENSION(dim, nlocal, dim) :: du, d2u
@@ -204,7 +213,9 @@ CONTAINS
     INTEGER, SAVE :: n_profile = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
-    REAL (pr) :: tmp1, tmp2, floor, min_k
+    REAL (pr) :: tmp1, tmp2, floor, min_k, min_w, max_w
+
+    INTEGER, DIMENSION(nwlt) :: iloc
 
     floor = 1.0e-12
 
@@ -217,9 +228,26 @@ CONTAINS
     END IF
     
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-      temp(:) = calc_pressure(u(:,1:n_integrated), nlocal, n_integrated ) / u(:,n_den) / R_in(Nspec) 
+      temp(:) = calc_pressure(ulocal(:,1:n_integrated), nlocal, n_integrated ) / ulocal(:,n_den) / R_in(Nspec) 
       local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nlocal, sutherland_const )
     END IF
+
+       min_w = MINVAL(temp(:)); tmp1 = min_w
+       max_w = MAXVAL(temp(:)); tmp2 = max_w
+       CALL parallel_global_sum(REALMINVAL=min_w)
+       CALL parallel_global_sum(REALMAXVAL=max_w)
+
+       IF (tmp1 == min_w) THEN
+         i = MINLOC( temp(:), DIM=1)
+         PRINT *, 'min_temp', min_w, ' at', u(i, n_map(1:dim))
+         PRINT *, 'where eng & den', ulocal(i, n_eng), ulocal(i, n_den)
+       END IF
+
+       IF (tmp2 == max_w) THEN
+         i = MAXLOC( temp(:), DIM=1)
+         PRINT *, 'max_temp', max_w, ' at', u(i, n_map(1:dim))
+         PRINT *, 'where eng & den', ulocal(i, n_eng), ulocal(i, n_den)
+       END IF
 
     props(:) = mu_in(Nspec)  
     turb_k(:) = 0.0_pr
@@ -252,7 +280,7 @@ CONTAINS
                                IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
                                   props(i_bnd) = props(i_bnd) * local_sutherland(i_bnd)
                                END IF
-                               l_eta(i_bnd) = ((props(i_bnd)/u(i_bnd,n_den))**3/(turb_diss(i_bnd)+floor))**0.25_pr
+                               l_eta(i_bnd) = ((props(i_bnd)/ulocal(i_bnd,n_den))**3/(turb_diss(i_bnd)+floor))**0.25_pr
 
                    END DO
                END DO
@@ -272,9 +300,15 @@ CONTAINS
 
     !CALL print_extrema(turb_k(1:nlocal),nlocal, 'turb_k ')
 
+    !tmp1 = SUM( local_sutherland(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'sutherland sum: ', tmp1
     !tmp1 = SUM( turb_k(1:nlocal))
     !CALL parallel_global_sum( REAL = tmp1 )
     !IF(par_rank .EQ. 0) PRINT *, 'turb_k sum: ', tmp1
+    !tmp1 = SUM( turb_diss(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'turb_diss sum: ', tmp1
 
   END SUBROUTINE length_rans
 

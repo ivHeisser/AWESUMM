@@ -42,8 +42,9 @@ CONTAINS
     
   END SUBROUTINE STG_read_input
 
-  SUBROUTINE STG_aux_vec_fluc(nlocal, aux_vec_fluc, jlev)
+  SUBROUTINE STG_aux_vec_fluc(ulocal, nlocal, aux_vec_fluc, jlev)
     IMPLICIT NONE
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(IN) :: ulocal
     INTEGER, INTENT(IN) :: nlocal, jlev
     REAL (pr), DIMENSION(nlocal,dim) :: aux_vec_fluc
     REAL (pr), DIMENSION(nlocal,dim) :: pos_vec 
@@ -65,7 +66,7 @@ CONTAINS
     REAL (pr), ALLOCATABLE, DIMENSION(:), SAVE :: phi_scalar
 
     CALL length_cut(nlocal, l_cut)
-    CALL length_rans(nlocal, l_e, l_eta, jlev)
+    CALL length_rans(ulocal, nlocal, l_e, l_eta, jlev)
 
     !CALL print_extrema(l_cut(1:nlocal),nlocal, 'l_cut ')
     !CALL print_extrema(l_e(1:nlocal),nlocal, 'l_e ')
@@ -176,9 +177,10 @@ CONTAINS
 
   END SUBROUTINE STG_aux_vec_fluc
 
-  SUBROUTINE length_rans(nlocal, l_e, l_eta, jlev)
+  SUBROUTINE length_rans(ulocal, nlocal, l_e, l_eta, jlev)
     USE vector_util_mod
     IMPLICIT NONE
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(IN) :: ulocal
     INTEGER, INTENT(IN) :: nlocal, jlev
     REAL (pr), DIMENSION(nlocal,dim) :: v
     REAL (pr), DIMENSION(dim, nlocal, dim) :: du, d2u
@@ -210,7 +212,7 @@ CONTAINS
     END IF
     
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-      temp(:) = calc_pressure(u(:,1:n_integrated), nlocal, n_integrated ) / u(:,n_den) / R_in(Nspec) 
+      temp(:) = calc_pressure(ulocal(:,1:n_integrated), nlocal, n_integrated ) / ulocal(:,n_den) / R_in(Nspec) 
       local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nlocal, sutherland_const )
     END IF
 
@@ -237,7 +239,7 @@ CONTAINS
                                IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
                                   props(i_bnd) = props(i_bnd) * local_sutherland(i_bnd)
                                END IF
-                               l_eta(i_bnd) = ((props(i_bnd)/u(i_bnd,n_den))**3/(turb_diss(i_bnd)+floor))**0.25_pr
+                               l_eta(i_bnd) = ((props(i_bnd)/ulocal(i_bnd,n_den))**3/(turb_diss(i_bnd)+floor))**0.25_pr
 
                       END DO
                    END DO
