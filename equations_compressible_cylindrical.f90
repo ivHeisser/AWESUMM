@@ -922,7 +922,7 @@ CONTAINS
              END DO
              DO face_type = 0, 3**dim - 1
                 face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN                !adiabatic bottom wall except the inflow points
                    DO wlt_type = MIN(j-1,1),2**dim-1
                       DO j_df = j, j_lev
                          DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -1196,7 +1196,7 @@ CONTAINS
              END DO
              DO face_type = 0, 3**dim - 1
                 face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN                !adiabatic bottom wall except the inflow points
                    DO wlt_type = MIN(j-1,1),2**dim-1
                       DO j_df = j, j_lev
                          DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length

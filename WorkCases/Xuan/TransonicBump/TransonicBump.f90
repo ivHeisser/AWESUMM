@@ -1787,7 +1787,7 @@ END SUBROUTINE user_initial_conditions
         CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, meth, 10, dim, 1, dim )  
         CALL Sij_velgrad( du(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
 
-        CALL STG_aux_vec_fluc(nlocal, aux_vec_fluc, j_lev)
+        CALL STG_aux_vec_fluc(ulocal, nlocal, aux_vec_fluc, j_lev)
       ELSE 
         call error('synthetic turbulence generator (STG) only works for 3D cases')
       END IF
@@ -1874,7 +1874,7 @@ END SUBROUTINE user_initial_conditions
       !DO i = 1, n_integrated
       ! tmp = SUM( u_aux(:,i))
       ! CALL parallel_global_sum( REAL = tmp )
-      ! IF(par_rank .EQ. 0) PRINT *, 'sum ulocal before STG', tmp
+      ! IF(par_rank .EQ. 0) PRINT *, 'sum u_aux for STG', tmp
       !END DO
                            
       DO i=1,dim

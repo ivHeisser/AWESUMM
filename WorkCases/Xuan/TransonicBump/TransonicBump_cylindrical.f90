@@ -1096,6 +1096,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
     REAL (pr) :: floor, V1, V2, V3, NUT, NUTB, props_loc, tmp
+
         
     floor = 1.0e-12_pr
 
@@ -1242,15 +1243,15 @@ END SUBROUTINE user_initial_conditions
                    !   rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
                    !ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
-                      !rhs(shift+iloc(1:nloc)) = 80.0_pr*mu_in(Nspec)/(delta_n**2)      ! wall level (delta_n, orig by input)
+                   !  !rhs(shift+iloc(1:nloc)) = 80.0_pr*mu_in(Nspec)/(delta_n**2)      ! wall level (delta_n, orig by input)
                    !   rhs(shift+iloc(1:nloc)) = C_delta_n*mu_in(Nspec)/(delta_n**2)      ! wall level (delta_n, orig by input)
-                      ! variable viscosity
-                      IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-                         temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
-                         ! mu_in*(1.0_pr+sutherland_const)/(temp(:)+sutherland_const)*(temp(:))**(1.5_pr)
-                         local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
-                         rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) * local_sutherland( iloc(1:nloc) )
-                      END IF
+                   !  ! variable viscosity
+                   !  IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+                   !     temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
+                   !     ! mu_in*(1.0_pr+sutherland_const)/(temp(:)+sutherland_const)*(temp(:))**(1.5_pr)
+                   !     local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+                   !     rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) * local_sutherland( iloc(1:nloc) )
+                   !  END IF
                    ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                    END IF
@@ -1646,7 +1647,7 @@ END SUBROUTINE user_initial_conditions
            END DO
            DO face_type = 0, 3**dim - 1
               face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-              IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+              IF( face(2) == -1 .AND. face(1) /= -1 ) THEN                !adiabatic bottom wall except the inflow points
                  DO wlt_type = MIN(j-1,1),2**dim-1
                     DO j_df = j, j_lev
                        DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -1686,8 +1687,8 @@ END SUBROUTINE user_initial_conditions
           END DO
           DO face_type = 0, 3**dim - 1
              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN                                 !top wall (slip BC) except the inflow points
-             IF( face(2) == 1 ) THEN                                 !top wall (slip BC) 
+             IF( face(2) == 1 .AND. face(1) /= -1 ) THEN                                 !top wall (slip BC) except the inflow points
+             !IF( face(2) == 1 ) THEN                                 !top wall (slip BC) 
                 DO wlt_type = MIN(j-1,1),2**dim-1
                    DO j_df = j, j_lev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -1833,7 +1834,13 @@ END SUBROUTINE user_initial_conditions
         CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, meth, 10, dim, 1, dim )  
         CALL Sij_velgrad_cylindrical( v(:,1:dim), du(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
 
-        CALL STG_aux_vec_fluc_cylindrical(nlocal, aux_vec_fluc, j_lev)
+        CALL STG_aux_vec_fluc_cylindrical(ulocal, nlocal, aux_vec_fluc, j_lev)
+        !zero out unnecessary fluctuations downstream of the fluctuation inflow plane
+        DO i=1,dim
+          WHERE(u(:,n_map(1)) > (x_stg + 3.0_pr*bndwth))
+            aux_vec_fluc(:,i) = 0.0_pr
+          END WHERE
+        END DO
       ELSE 
         call error('synthetic turbulence generator (STG) only works for 3D cases')
       END IF
@@ -1844,6 +1851,12 @@ END SUBROUTINE user_initial_conditions
       ! perturbation support of the inflow fluctuation centered at x = x_stg
       ! with a half band weight = bndwth
       pert_zone(:) = 1.0_pr/SQRT(2.0_pr*pi*sigma_sq)*EXP(-((u(:,n_map(1))- x_stg)/bndwth)**2/2.0_pr/sigma_sq)
+
+      !!SWHERE(ABS(u(:,n_map(1))-x_stg) .LE. 1.0e-4_pr)
+      !!S  pert_zone(:) = 1.0_pr
+      !!SELSEWHERE
+      !!S  pert_zone(:) = 0.0_pr
+      !!SEND WHERE
 
       DO j = 1, j_lev
         i_p_face(0) = 1
@@ -1925,6 +1938,9 @@ END SUBROUTINE user_initial_conditions
       !END DO
 
       !DO i = 1, dim
+      ! tmp = SUM( aux_vec_fluc(:,i))
+      ! CALL parallel_global_sum( REAL = tmp )
+      ! IF(par_rank .EQ. 0) PRINT *, 'sum aux_vec_fluc for STG', tmp
       ! tmp = SUM( vec_fluc(:,i))
       ! CALL parallel_global_sum( REAL = tmp )
       ! IF(par_rank .EQ. 0) PRINT *, 'sum vec_fluc for STG', tmp
