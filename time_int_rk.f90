@@ -177,7 +177,7 @@ SUBROUTINE time_adv_rk3tvd (u, p,  nwlt_in, ddt, t_local)
   INTEGER :: j, j_p, m, nttl
   REAL (pr), DIMENSION (nwlt_in*n_integrated) :: currhs, curu
   INTEGER, PARAMETER :: meth = 1
-  INTEGER :: alloc_stat 
+  INTEGER :: alloc_stat
 
   told = t_local
   nttl = nwlt_in*n_integrated
@@ -209,7 +209,7 @@ SUBROUTINE time_adv_rk3tvd (u, p,  nwlt_in, ddt, t_local)
   u      = (u_prev_timestep + 2.0_pr*(curu + ddt*currhs))/3.0_pr !1/3.u_n + 2/3.u** + 2/3.dt.f**
   u_for_BCs = u
   CALL project_BC (u, meth)
-
+  
   t_local = t_local + ddt
   CALL user_project (u, p, nwlt_in, meth)
 END SUBROUTINE time_adv_rk3tvd
@@ -271,13 +271,6 @@ SUBROUTINE project_BC (Uvec, meth)
   REAL (pr), DIMENSION (n) :: rhs, RK_diag
   INTEGER :: ie, shift
 
-    REAL (pr) :: tmp1, tmp2, min_w, max_w
-
-    INTEGER :: face_type, nloc, i
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
   rhs = 0.0_pr  
   CALL user_algebraic_BC_rhs (rhs, ne, ng, j_lev)
   RK_diag = 0.0_pr
@@ -294,32 +287,6 @@ SUBROUTINE project_BC (Uvec, meth)
      Uvec(shift+nwlt_intrnl+1:shift+nwlt)  = Uvec(shift+nwlt_intrnl+1:shift+nwlt) + rhs(shift+nwlt_intrnl+1:shift+nwlt)/RK_diag(shift+nwlt_intrnl+1:shift+nwlt)  
      !u_new = u_old + (f-Lu)/diag ... assumes that diagonal term is correct and there is no coupling
   END DO
-
-       min_w = 1.0e+5_pr
-       max_w = 0.0_pr
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(1) == -1 .AND. face(2) == -1  ) THEN  !inflow and viscous wall points
-                  tmp1 = MINVAL(Uvec(iloc(1:nloc)+(n_eng-1)*nwlt_in))
-                  IF (min_w .GT. tmp1) min_w = tmp1
-                  tmp2 = MAXVAL(Uvec(iloc(1:nloc)+(n_eng-1)*nwlt_in))
-                  IF (max_w .LT. tmp2) max_w = tmp2
-                END IF
-             END IF
-          END IF
-       END DO
-
-       CALL parallel_global_sum(REALMINVAL=min_w)
-       CALL parallel_global_sum(REALMAXVAL=max_w)
-       IF (par_rank .EQ. 0) PRINT *, 'min/max eng at corner', min_w, max_w
   
 END SUBROUTINE project_BC
 
