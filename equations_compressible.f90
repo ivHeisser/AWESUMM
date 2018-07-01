@@ -1381,7 +1381,7 @@ CONTAINS
           END DO
        END IF
     END IF
-    IF (par_rank.EQ.0) print *,'drhs...'
+    CALL CHECK_NAN(int_Drhs,'drhs...')
     ! CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "int_Drhs:",ne*ng)
   END SUBROUTINE internal_Drhs
 

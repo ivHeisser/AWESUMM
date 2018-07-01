@@ -9,7 +9,8 @@ MODULE print_array
     PRINT_MINMAX_ARRAY, &
     PRINT_MINMAX_ARRAY_1D_ANY,       &
     PRINT_MINMAX_ARRAY_2D, &
-    PRINT_MINMAX_ARRAY_2D_ANY
+    PRINT_MINMAX_ARRAY_2D_ANY, &
+    CHECK_NAN
 CONTAINS
   SUBROUTINE PRINT_MINMAX_ARRAY(A,S)
     IMPLICIT NONE
@@ -84,13 +85,13 @@ CONTAINS
     REAL (pr):: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN):: S
     INTEGER ::i, j, ncolumn
-    PRINT*, S
+    IF (par_rank.EQ.0) PRINT*, S
     DO i =1,ncolumn
       MinA = MINVAL(A(:,i))
       MaxA = MAXVAL(A(:,i))
       CALL parallel_global_sum( REALMINVAL=MinA )
       CALL parallel_global_sum( REALMAXVAL=MaxA )
-      PRINT*, i, MinA, MaxA
+      IF (par_rank.EQ.0) PRINT*, i, MinA, MaxA
       DO j = 1,nwlt
         IF (ISNAN(A(j,i)).OR.A(j,i).EQ.A(j,i)+1) THEN
           PRINT*,'NAN j=',j, A(j,i)
@@ -100,5 +101,14 @@ CONTAINS
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY
 
-
+  SUBROUTINE CHECK_NAN(A,S)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,ne):: A
+    CHARACTER(LEN=*), INTENT(IN):: S
+    IF (par_rank.EQ.0) PRINT*, S
+    IF (ANY(A.EQ.A+1.0_pr)) THEN
+      PRINT*,'NAN value in ',S
+      STOP
+    END IF
+  END SUBROUTINE CHECK_NAN
 END MODULE print_array

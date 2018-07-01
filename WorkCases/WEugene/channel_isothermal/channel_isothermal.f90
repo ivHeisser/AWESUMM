@@ -59,7 +59,10 @@ MODULE user_case
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field
 ! Velocity BC
-  REAL (pr) :: U_bottom = 0.0_pr, U_top = 0.0_pr
+  INTEGER   :: velocity_profile = 0
+  REAL (pr) :: U_bottom = 0.0_pr, U_top = 0.0_pr, U_front = 0.0_pr
+  INTEGER :: number_of_centers = 0
+  REAL (pr) :: bubble_radius = 0.1, transition_thickness = 0.001
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB )
@@ -171,7 +174,6 @@ CONTAINS
     INTEGER :: i, j, idim, l, ie, ii, k
     INTEGER :: iseedsize, jx, jy, jz, sprt
     INTEGER :: face_type, nloc
-    INTEGER :: number_of_centers
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
@@ -193,6 +195,7 @@ CONTAINS
     REAL (pr) :: a_rndm, b_rndm, c_rndm
     REAL (pr) :: y_pos, width
     REAL (pr) :: min_length
+    REAL (pr) :: floor = 1.0E-10_pr
     REAL (pr), DIMENSION(nlocal) :: u_r
     REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: coord
     ! INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
@@ -232,130 +235,108 @@ CONTAINS
     END DO
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
-     !do nothing
-
-
+     ! do nothing
     IF ( correct_thermo .EQ. 1 .OR. correct_thermo .EQ. 2 ) THEN ! For Ma = 1.5 case
       DO i = 1, dim
-         v(:,i) = u(:,n_mom(i)) / u(:,n_den) ! u_i
+         u(:,n_mom(i)) = u(:,n_mom(i))/u(:,n_den) ! u_i
       END DO
-      ! Store current pressure and velocity field
-      DO l = 1,Nspecm
-         v(:,dim+1+l) = u(:,n_spc(l))/u(:,n_den) !Y_l = rho_i f_i/rho_whole
-         YAll(:,l)    = v(:,dim+1+l)
+      DO i = 1, Nspecm
+         u(:,n_spc(i)) = u(:,n_spc(i))/u(:,n_den) !YAll(1:Nspecm)
       END DO
-      IF(Nspec>1) THEN
-        YAll(:,Nspec) = (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
-      ELSE
-        YAll(:,Nspec) = 1.0_pr
-      END IF
-      call fraction_avg2( props(:,1:2), R_in, cv_in, YAll )
-      v(:,dim+1) = (u(:,n_eng)-0.5_pr*SUM(v(:,1:dim)**2,DIM=2)*u(:,n_den))/ (u(:,n_den)* props(:,2)) !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
-
-      IF (.NOT.ALLOCATED (pressure_prev)) ALLOCATE (pressure_prev(nlocal))
-      pressure_prev = 1.0_pr
-
-      p = calc_pressure(props(:,1), v(:,1:dim+1), YAll, u, nlocal, ne_local)
-      pressure_prev = p
-      DO idim = 1,dim
-        u(:,n_mom(idim)) = u(:,n_mom(idim))/u(:,n_den)
-      END DO
-
+      u(:,n_eng) = u(:,n_eng)/u(:,n_den)
       IF ( correct_thermo .EQ. 1) THEN ! For Ma = 1.5 case
         IF( ABS( Ma - 1.5_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
-        u(:,n_den) = 4.8_pr * x_phys(:,2)* x_phys(:,2) - 7.2_pr * ABS(x_phys(:,2)) + 3.4_pr
         WHERE( ABS(x_phys(:,2)) .LT. 0.75_pr )
           u(:,n_den) = 0.7_pr
+        ELSEWHERE
+          u(:,n_den) = 4.8_pr * x_phys(:,2)* x_phys(:,2) - 7.2_pr * ABS(x_phys(:,2)) + 3.4_pr
         END WHERE
 
       ELSE IF ( correct_thermo .EQ. 2 ) THEN ! For Ma = 3.0 case
         IF( ABS( Ma - 3.0_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
-
-        u(:,n_den) = 6.88888_pr * x_phys(:,2)* x_phys(:,2) - 9.6444444_pr * ABS(x_phys(:,2)) + 3.755555_pr
         WHERE( ABS(x_phys(:,2)) .LT. 0.7_pr )
           u(:,n_den) = 0.38_pr
+        ELSEWHERE
+          u(:,n_den) = 6.88888_pr * x_phys(:,2)* x_phys(:,2) - 9.6444444_pr * ABS(x_phys(:,2)) + 3.755555_pr
         END WHERE
       END IF
-
       CALL renormalize_density( u, nlocal, ne_local )
-
+      ! Resetting of variables
       DO idim = 1,dim
-        u(:,n_mom(idim)) =  u(:,n_den) * u(:,n_mom(idim))
+        u(:,n_mom(idim)) = u(:,n_den)*v(:,idim)
       END DO
-
-      p(:) = p(:)/(R_in(Nspec))/u(:,n_den) ! Calculate temperature ERIC: single species !???????
-      u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * Eu * p(:) !??????????????
-
+      DO i = 1, Nspecm
+         u(:,n_spc(i)) = YAll(:,i)*u(:,n_den)
+      END DO
+      u(:,n_eng) = u(:,n_eng)*u(:,n_den)
     END IF
-
-
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 !===============================================================================
      u(:,n_prs) = 1.0_pr
      u(:,n_temp)= 1.0_pr
      IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
      IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
-     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(rho,'rho',Nspec)
 
      fi = 1.0_pr
 
      IF (Nspec>1) THEN
-       number_of_centers = 1
        ALLOCATE(coord(dim, number_of_centers))
        min_length = 1.0_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
        coor_min(1) = -5.5_pr
        coor_min(2) = -0.5
        coor_max(1) = -1.0_pr
        coor_max(2) = 0.5_pr
-       coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
-       coord(1,1) = -3.0_pr
-       coord(2,1) = 0.0_pr
+
+       coord(:,:) = SPREAD((x_phys_limits(1,:) + x_phys_limits(2,:))/2.0_pr,DIM=2,NCOPIES=number_of_centers)
+
        IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
 
        fi(:,1:Nspecm) = 0.0_pr
-       DO i=1, number_of_centers
-         fi(:,1) = fi(:,1) + 10000.0_pr*EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.01_pr )
-         ! fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
-         ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
+       DO l=1, Nspecm
+         IF (number_of_centers>1) coord = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
+         DO i=1, number_of_centers
+           ! fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.01_pr )
+           fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
+           ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
+         END DO
        END DO
-       ! DO l=1, Nspecm
-       !   DO i=1, number_of_centers
-       !     fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i))**2+(x_phys(:,2)-coord(2,i))**2)/0.01_pr )
-       !     ! fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i), nlocal)
-       !     ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
-       !   END DO
-       ! END DO
-       ! CALL PRINT_MINMAX_ARRAY_2D_ANY(fi,'fi before',Nspec)
+       fi (:,Nspec) = 1.0_pr-SUM(fi(:,1:Nspecm),DIM=2)
        CALL renormalize_Array( fi, nlocal )
-       CALL PRINT_MINMAX_ARRAY_2D_ANY(fi,'fi after',Nspec)
+
        DO i=1, Nspecm
          u(:,n_spc(i)) = rho(:,i)*fi(:,i)
        END DO
      END IF
 
-
-
      u(:,n_den) = SUM(rho(:,:)*fi(:,:),DIM=2)
-     ! DO i=1,Nspec
-       print*,'n_spec=',i
-       CALL PRINT_MINMAX_ARRAY(rho(:,i)*fi(:,i),'n_spc')
-     ! END DO
      DO i=1,Nspec
        YAll(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
      END DO
-     CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll,'YAll',Nspec)
+
      !Set Background Momentum
      DO i=1,dim
-        u(:,n_mom(i)) = 0.0_pr
+       u(:,n_mom(i)) = 0.0_pr
      END DO
-    !Velocity along channel
-     ! u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2) !background flow
-     ! u(:,n_mom(1)) = 0.0_pr
-     ! u(:,n_mom(1)) = u(:,n_den)*(U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )!background flow
-     ! !Set total energy
+     IF (velocity_profile.EQ.1) THEN
+       u(:,n_mom(1)) = U_front
+     ELSEIF (velocity_profile.EQ.2) THEN
+       u(:,n_mom(1)) = u(:,n_den)*(U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )
+     ELSEIF (velocity_profile.EQ.3) THEN
+       u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2)
+     ELSEIF (velocity_profile.EQ.4) THEN !  In a bubble speed is zero
+       WHERE(ANY(YAll(:,1:Nspecm)>0.05_pr,DIM=2))
+         u(:,n_mom(1)) = 0.0_pr
+       ELSEWHERE
+         u(:,n_mom(1)) = U_front
+       END WHERE
+     ELSEIF(velocity_profile<0.AND.velocity_profile>4) THEN
+       call error('There is no such velocity profile. Choose another velocity_profile')
+     END IF
+
+     !Set total energy
      call fraction_avg1( cv_m, cv_in, YAll )
      u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_m*u(:,n_temp)
-     ! print*,'cvbefore',cv_m
+
      IF ( use_os_ic ) THEN
         !******** Orr - Sommerfeld Solution from fourier modes *************
         n_cycles = 0
@@ -471,9 +452,11 @@ CONTAINS
 
      nwlt_max = nwlt
      CALL parallel_global_sum(INTEGERMAXVAL=nwlt_max)
-     IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max
-
-
+     IF(par_rank .EQ. 0 ) THEN
+       PRINT *, 'nwlt_max:', nwlt_max
+     END IF
+     CALL PRINT_MINMAX_ARRAY_2D_ANY(fi,'fi',Nspec)
+     CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll,'YAll',Nspec)
   END IF
 
   !variable thresholding
@@ -489,8 +472,8 @@ CONTAINS
         PRINT *, '* nwlt  = ', nwlt_total,  '  *'
         PRINT *, '********************************************'
   END IF
-
   CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'uinit',ne_local)
+
 
 END SUBROUTINE user_initial_conditions
 
@@ -981,6 +964,11 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_read_input()
     call input_real ('U_top',U_top,'default',' U_top: Velocity of top surface')
     call input_real ('U_bottom',U_bottom,'default',' U_bottom: Velocity of bottom surface')
+    call input_real ('U_front',U_front,'default',' U_front: Velocity of bulk')
+    call input_integer ('velocity_profile',velocity_profile,'default','velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile' )
+    call input_integer ('number_of_centers',number_of_centers,'default',' number of bubbles' )
+    IF (number_of_centers>0) call input_real ('bubble_radius',bubble_radius,'stop','bubble_radius: bubble radius in x_phys terms')
+    IF (number_of_centers>0) call input_real ('transition_thickness',transition_thickness,'stop','transition_thickness: transition thickness between phases for tanh_jump')
     ! CALL set_Eu( 1.0_pr/Ma**2 / gamm(1) ) !
     ! ! Set properties
     ! DO i = 1, Nspec
@@ -1647,11 +1635,9 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: nlocal
     REAL (pr), DIMENSION(nlocal,dim)::coor
     REAL (pr), DIMENSION(dim)::cyl
-    REAL (pr), DIMENSION(nlocal)::r2, mask
-
-    r2=SUM((coor(:,:)-SPREAD(cyl(:), DIM=1, NCOPIES=nlocal))**2,DIM=2)/0.2_pr**2  !0.089_pr**2
-    !conduct=nu1+(nu2-nu1)*TANH(1.0_pr/r2**2)
-    mask=0.5_pr*(1.0_pr-TANH((r2-1.0_pr)/0.1_pr))
+    REAL (pr), DIMENSION(nlocal)::r, mask
+    r = SQRT(SUM((coor(:,:)-SPREAD(cyl(:),DIM=1,NCOPIES=nlocal))**2,DIM=2))/bubble_radius
+    mask = 0.5_pr*(1.0_pr-TANH((r-1.0_pr)/transition_thickness))
 
   END FUNCTION tanh_jump
 
