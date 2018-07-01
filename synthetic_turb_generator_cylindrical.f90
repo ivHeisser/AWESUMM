@@ -213,9 +213,7 @@ CONTAINS
     INTEGER, SAVE :: n_profile = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
-    REAL (pr) :: tmp1, tmp2, floor, min_k, min_w, max_w
-
-    INTEGER, DIMENSION(nwlt) :: iloc
+    REAL (pr) :: tmp1, tmp2, floor, min_k
 
     floor = 1.0e-12
 
@@ -231,23 +229,6 @@ CONTAINS
       temp(:) = calc_pressure(ulocal(:,1:n_integrated), nlocal, n_integrated ) / ulocal(:,n_den) / R_in(Nspec) 
       local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nlocal, sutherland_const )
     END IF
-
-       min_w = MINVAL(temp(:)); tmp1 = min_w
-       max_w = MAXVAL(temp(:)); tmp2 = max_w
-       CALL parallel_global_sum(REALMINVAL=min_w)
-       CALL parallel_global_sum(REALMAXVAL=max_w)
-
-       IF (tmp1 == min_w) THEN
-         i = MINLOC( temp(:), DIM=1)
-         PRINT *, 'min_temp', min_w, ' at', u(i, n_map(1:dim))
-         PRINT *, 'where eng & den', ulocal(i, n_eng), ulocal(i, n_den)
-       END IF
-
-       IF (tmp2 == max_w) THEN
-         i = MAXLOC( temp(:), DIM=1)
-         PRINT *, 'max_temp', max_w, ' at', u(i, n_map(1:dim))
-         PRINT *, 'where eng & den', ulocal(i, n_eng), ulocal(i, n_den)
-       END IF
 
     props(:) = mu_in(Nspec)  
     turb_k(:) = 0.0_pr

@@ -1081,7 +1081,7 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
     REAL (pr) :: delta_min
-    REAL (pr) :: tmp1, tmp2, min_r, max_r
+    REAL (pr) :: tmp1, tmp2
 
     LOGICAL, SAVE :: header_flag = .TRUE.
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: &
@@ -1216,32 +1216,6 @@ END SUBROUTINE user_initial_conditions
     ELSE 
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
-
-       !min_r = 1.0e+5_pr
-       !max_r = 0.0_pr   
-       !!--Go through all Boundary points that are specified
-       !i_p_face(0) = 1
-       !DO i=1,dim
-       !   i_p_face(i) = i_p_face(i-1)*3
-       !END DO
-       !DO face_type = 0, 3**dim - 1
-       !   face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       !   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-       !      CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-       !      IF(nloc > 0 ) THEN 
-       !         IF( face(1) == -1 .AND. face(2) == -1  ) THEN  !inflow and viscous wall points
-       !           tmp1 = MINVAL(rhs(iloc(1:nloc)+(n_eng-1)*nwlt))
-       !           IF (min_r .GT. tmp1) min_r = tmp1
-       !           tmp2 = MAXVAL(rhs(iloc(1:nloc)+(n_eng-1)*nwlt))
-       !           IF (max_r .LT. tmp2) max_r = tmp2
-       !         END IF
-       !      END IF
-       !   END IF
-       !END DO
-
-       !CALL parallel_global_sum(REALMINVAL=min_r)
-       !CALL parallel_global_sum(REALMAXVAL=max_r)
-       !IF (par_rank .EQ. 0) PRINT *, 'min/max eng rhs at corner', min_r, max_r
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
