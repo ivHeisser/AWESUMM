@@ -136,7 +136,7 @@ t_end = 4.00000e+02	#  tend
 dt =   1.0000e-05      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-5	#  dtwrite 1.0000000e-02
+dtwrite = 1.0000000e-10	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e-00 	#  cflmax
@@ -253,7 +253,7 @@ NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F
 NSdiag  = T               # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
 viscmodel = 0             # viscmodel: 0 - const, 1-sutherland
-convcfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
+convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 visccfl = 0.5             # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
