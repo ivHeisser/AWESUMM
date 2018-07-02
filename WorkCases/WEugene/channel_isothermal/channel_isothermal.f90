@@ -193,7 +193,7 @@ CONTAINS
     REAL (pr) :: r_max, PI,v_mean
     REAL (pr) :: fourier_coeff1, fourier_coeff2,fourier_coeff3,L_x, L_y, L_z, x_mid, y_mid, z_mid
     REAL (pr) :: a_rndm, b_rndm, c_rndm
-    REAL (pr) :: y_pos, width
+    REAL (pr) :: y_pos, width, length_of_canal
     REAL (pr) :: min_length
     REAL (pr) :: floor = 1.0E-10_pr
     REAL (pr), DIMENSION(nlocal) :: u_r
@@ -233,7 +233,9 @@ CONTAINS
        CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
        IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)
     END DO
-
+    width = x_phys_limits(2,2)-x_phys_limits(1,2)
+    length_of_canal = x_phys_limits(2,1)-x_phys_limits(1,1)
+    IF (par_rank.EQ.0) PRINT*,'length_of_canal=',length_of_canal,' width=',width
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
      ! do nothing
     IF ( correct_thermo .EQ. 1 .OR. correct_thermo .EQ. 2 ) THEN ! For Ma = 1.5 case
@@ -320,7 +322,7 @@ CONTAINS
      IF (velocity_profile.EQ.1) THEN
        u(:,n_mom(1)) = U_front
      ELSEIF (velocity_profile.EQ.2) THEN
-       u(:,n_mom(1)) = u(:,n_den)*(U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )
+       u(:,n_mom(1)) = (U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )
      ELSEIF (velocity_profile.EQ.3) THEN
        u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2)
      ELSEIF (velocity_profile.EQ.4) THEN !  In a bubble speed is zero
@@ -329,10 +331,17 @@ CONTAINS
        ELSEWHERE
          u(:,n_mom(1)) = U_front
        END WHERE
+     ELSEIF (velocity_profile.EQ.5) THEN ! Zero in the bulk, exponentially attenuates
+       WHERE(x_phys(:,2)<=x_phys_limits(1,2)+0.3_pr*width)
+         u(:,n_mom(1)) = U_bottom*EXP(-(x_phys(:,2)-x_phys_limits(1,2))/(0.04_pr*width))
+       END WHERE
+       WHERE(x_phys(:,2)>=x_phys_limits(2,2)-0.3_pr*width)
+         u(:,n_mom(1)) = U_top*EXP( (x_phys(:,2)-x_phys_limits(2,2))/(0.04_pr*width))
+       END WHERE
      ELSEIF(velocity_profile<0.AND.velocity_profile>4) THEN
        call error('There is no such velocity profile. Choose another velocity_profile')
      END IF
-
+     u(:,n_mom(1)) = u(:,n_den)*u(:,n_mom(1))
      !Set total energy
      call fraction_avg1( cv_m, cv_in, YAll )
      u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_m*u(:,n_temp)
