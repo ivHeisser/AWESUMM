@@ -28,10 +28,10 @@ coord_min = -6, -1,-2.09	#  XMIN, YMIN, ZMIN, etc
 coord_max =  0, 1, 2.09	#  XMAX, YMAX, ZMAX, etc
 
 j_mn_init = 5             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 5          	#  starts adapting IC by having all the points on this level of resolution
+j_lev_init = 6          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 5                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 1         	#  J_MN
-J_MX = 10            	#  J_MX
+J_MX = 12            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 1         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -136,7 +136,7 @@ t_end = 4.00000e+02	#  tend
 dt =   1.0000e-05      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-10	#  dtwrite 1.0000000e-02
+dtwrite = 1.0000000e-5	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e-00 	#  cflmax
@@ -153,13 +153,13 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0032      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/channel_DNS_R3000_Rt200_M1p5_OS.0032.com.res'
+IC_filename = '/Users/weugene/Documents/AWESUMM/wlt_git/WorkCases/WEugene/channel_isothermal/channel_isothermal.0459.com.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
-#IC_from_file        = F         # Do a new run with IC from a restart file
+IC_from_file        = T         # Do a new run with IC from a restart file
 #IC_adapt_grid       = T         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
-#Data_file_format    = F         # T = formatted, F = unformatted
+Data_file_format    = F         # T = formatted, F = unformatted
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -253,7 +253,7 @@ NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F
 NSdiag  = T               # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
 viscmodel = 0             # viscmodel: 0 - const, 1-sutherland
-convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
+convcfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
 visccfl = 0.5             # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
