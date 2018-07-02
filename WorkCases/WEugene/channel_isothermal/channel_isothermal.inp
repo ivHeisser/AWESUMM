@@ -31,7 +31,7 @@ j_mn_init = 5             	#  J_mn_init force J_mn == J_INIT while adapting to I
 j_lev_init = 5          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 5                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 1         	#  J_MN
-J_MX = 9            	#  J_MX
+J_MX = 10            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 1         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -133,10 +133,10 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 t_begin = 0.0000e+0   	#  tbeg
 t_end = 4.00000e+02	#  tend
-dt =   1.0000e-03      #  dt
+dt =   1.0000e-05      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 5.0000000e-2	#  dtwrite 1.0000000e-02
+dtwrite = 1.0000000e-5	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e-00 	#  cflmax
@@ -253,14 +253,19 @@ NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F
 NSdiag  = T               # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
 viscmodel = 0             # viscmodel: 0 - const, 1-sutherland
-convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
-visccfl = 0.5             # visccfl: 0 to use convective cfl, F to use acoustic cfl
-imexcfl = 0               # imexcfl: 0 to use convective cfl, F to use acoustic cfl
+convcfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
+visccfl = 0.5             # convcfl: T to use convective cfl, F to use acoustic cfl
+imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 U_top = 1.0               # U_top: Velocity of the top surface
-U_bottom = -1.0            # U_bottom: Velocity of the bottom surface
+U_bottom = -1.0           # U_bottom: Velocity of the bottom surface
+velocity_profile = 5      # velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile
+
+number_of_centers = 1     # number_of_centers: number of bubbles
+bubble_radius = 0.3     # bubble radius in terms of x_phys
+transition_thickness = 0.1 # transition_thickness: transition thickness between phases for Tanh_jump function
 ################################
 
 
@@ -275,8 +280,8 @@ Re_tau_target  = 1.0000000e+02 #  Re: Reynolds Number
 S1  = 0.3765990e-00            #  S1: Sutherland constant S_1/T_0 for variable viscosity
 Fr  = 1.0000000e+00            #  Fr: Froude Number
 
-Re  = 0.10000000e+2         #  Re: Reynolds Number
-Ma  = 0.05000000e-00          #  Ma: Mach Number
+Re  = 1.00000000e+00         #  Re: Reynolds Number
+Ma  = 0.1000000e-00          #  Ma: Mach Number
 #Ec_cp  = 1.0                #  Eckert number = v^2/(cp*T0)
 #Eu     = 1.0                #  Euler  number = P0/(rho v^2)
 p0     = 1.0e+5              #  Pressure in Pa
@@ -348,7 +353,7 @@ buff_thick = 0.1
        tempScale = 1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
        savetmp =T
     adaptvelonly = T  # adaptvelonly: T to adapt on velocity instead of momentum
-    adaptengonly = 0  # adaptvelonly: T to adapt on velocity instead of momentum
+    adaptengonly = F  # adaptvelonly: T to adapt on velocity instead of momentum
     adaptspconly = T  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
        specScale = 1.0  # specscl: scale for species, set < 0 for default
     adaptbuoy = 0  # adaptbuoy: T to adapt on buoy term
@@ -378,7 +383,7 @@ buff_thick = 0.1
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
     savevisc     = F  #
-    saveReyAvgInt = F          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
+    saveReyAvgInt= F          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
       avg_timestart = 25.0     #   avg_timescale: moving average time window start
       restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
       fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
