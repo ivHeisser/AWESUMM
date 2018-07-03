@@ -2773,7 +2773,7 @@ CONTAINS
     END DO
 
     DO i=1,Nspec
-      Re_in(i)     = Re*mu_0/mu_in(i)
+      Re_in(i)     = Re*(mu_0/rho_0)/(mu_in(i)/rho_in(i))
       Ma_in(i)     = Ma*C_sound_0/C_sound_in(i)
 
       Sc_in(i)     = mu_in(i)/(rho_0*bD_in(i))
@@ -2950,11 +2950,13 @@ CONTAINS
     F = 0.0_pr
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
-        F = F + MIN_ARR(YAll(:,l),nlocal)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)
+        F = F + YAll(:,l)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)
+        ! F = F + MIN_ARR(YAll(:,l),nlocal)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)
       END DO
     END IF
     IF (case_component.NE.2) THEN
-      F = F + VelTemp(:,dim+1)*MIN_ARR(props(:),nlocal)/P/Eu
+      F = F + VelTemp(:,dim+1)*props(:)/P/Eu
+      ! F = F + VelTemp(:,dim+1)*MIN_ARR(props(:),nlocal)/P/Eu
     END IF
     F = F - 1.0_pr/ulocal(:,n_den)
 
@@ -2973,11 +2975,13 @@ CONTAINS
     dF = 0.0_pr
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
-        dF = dF - (MIN_ARR(YAll(:,l),nlocal)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)**2)*Z_P(l)
+        dF = dF - (YAll(:,l)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)**2)*Z_P(l)
+        ! dF = dF - (MIN_ARR(YAll(:,l),nlocal)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)**2)*Z_P(l)
       END DO
     END IF
     IF (case_component.NE.2) THEN
-      dF = dF - VelTemp(:,dim+1)*MIN_ARR(props(:),nlocal)/P**2/Eu
+      dF = dF - VelTemp(:,dim+1)*props(:)/P**2/Eu
+      ! dF = dF - VelTemp(:,dim+1)*MIN_ARR(props(:),nlocal)/P**2/Eu
     END IF
 
   END FUNCTION dFPressure_Linear_Liquid_Arr
