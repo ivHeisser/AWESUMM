@@ -2773,7 +2773,7 @@ CONTAINS
     END DO
 
     DO i=1,Nspec
-      Re_in(i)     = Re*(mu_0/rho_0)/(mu_in(i)/rho_in(i))
+      Re_in(i)     = Re*mu_0/mu_in(i)
       Ma_in(i)     = Ma*C_sound_0/C_sound_in(i)
 
       Sc_in(i)     = mu_in(i)/(rho_0*bD_in(i))
@@ -2803,11 +2803,13 @@ CONTAINS
     Print*, 'Eu = ', Eu
     Print*, 'v0 = ', v0
     CALL Print_dimensionless(Re_in,'Re')
+    CALL Print_dimensionless(Re*(mu_0/rho_0)/(mu_in/rho_in),'Re_real')
     CALL Print_dimensionless(Ma_in,'Ma')
     CALL Print_dimensionless(Ec_cp_in,'Ec_cp_in')
     CALL Print_dimensionless(Ec_cv_in,'Ec_cv_in')
     CALL Print_dimensionless(Ec_R_in,'Ec_R_in')
     CALL Print_dimensionless(Sc_in,'Sc_in')
+    CALL Print_dimensionless(mu_in/(rho_in*bD_in),'Sc_in_real')
     CALL Print_dimensionless(Pr_in,'Pr_in')
     CALL Print_dimensionless(Fr_in,'Fr_in')
     CALL Print_dimensionless(dens_ratio,'dens_ratio')
