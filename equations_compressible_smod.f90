@@ -19,7 +19,8 @@ CONTAINS
     use_default=.TRUE.
 
     pressure(:) = user_pressure(use_default,props, VelT, YAll, ulocal, nlocal, ne_local, Nspec )
-
+    CALL PRINT_MINMAX_ARRAY(props,'p:xi')
+    CALL PRINT_MINMAX_ARRAY(props,'p:YAll')
     IF(use_default) THEN
       IF (case_component.EQ.3) THEN !only gas
         pressure(:) = ulocal(:,n_den)*props*VelT(:,dim+1)/Eu
@@ -37,6 +38,7 @@ CONTAINS
       END IF
     END IF
     pressure_prev = pressure
+    CALL PRINT_MINMAX_ARRAY(pressure,'pressure')
     ! print *, 'res_pressure',pressure
     ! print *, 'end res_pressure'
   END FUNCTION
@@ -72,6 +74,19 @@ CONTAINS
           Denominator = VelT_prev(:,dim+1)*props_prev/pressure_prev**2/Eu &
             +MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2), Z_p(Ngas+1:Nspec))
           pressure_p = Numerator/Denominator
+          ! DO l=1,nlocal
+          !   PRINT*, 'drhs', SUM(YAll(l,Ngas+1:Nspec)/(rho_liq(l,1:Nliq)),DIM=1), &
+          !      SUM(YAll_prev(l,Ngas+1:Nspec)/(rho_liq(l,1:Nliq)**2)*Z_T(Ngas+1:Nspec)) *VelT(l,dim+1), &
+          !      (VelT(l,dim+1)*props_prev(l)+VelT_prev(l,dim+1)*props(l))/(Eu*pressure_prev(l)), &
+          !      ulocal(l,n_den)/ulocal_prev(l,n_den)**2
+          ! END DO
+          ! CALL PRINT_MINMAX_ARRAY(SUM(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)),DIM=2) ,'dY')
+          ! CALL PRINT_MINMAX_ARRAY(MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2), Z_T(Ngas+1:Nspec)) *VelT(:,dim+1) ,'dT')
+          ! CALL PRINT_MINMAX_ARRAY((VelT(:,dim+1)*props_prev(:))/(Eu*pressure_prev(:)) ,'dT')
+          ! CALL PRINT_MINMAX_ARRAY((VelT_prev(:,dim+1)*props(:))/(Eu*pressure_prev(:)) ,'dxi')
+          ! CALL PRINT_MINMAX_ARRAY( ulocal(:,n_den)/ulocal_prev(:,n_den)**2,'drho')
+          ! CALL PRINT_MINMAX_ARRAY( Denominator ,'Denominator')
+          ! CALL PRINT_MINMAX_ARRAY( pressure_p ,'dP')
         END IF
       ELSEIF(flag.EQ.1) THEN !Coefficient before v_i*d(rho_m v_i). props-cv, props_prev-R
         IF (case_component.EQ.3) THEN !only gas

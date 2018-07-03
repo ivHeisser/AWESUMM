@@ -136,7 +136,7 @@ t_end = 4.00000e+02	#  tend
 dt =   1.0000e-05      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-5	#  dtwrite 1.0000000e-02
+dtwrite = 1.0000000e-4	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e-00 	#  cflmax
@@ -217,9 +217,9 @@ W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor
 W_max = 1.00000e-00 	#  W_max correction factor
 
-tol1 = 1.00e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.00e-06 	#  tol2 used to set tolerence for solenoidal half-step
-tol3 = 1.00e-03         #  used to set tolerence for time step
+tol1 = 1.00e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.00e-08 	#  tol2 used to set tolerence for solenoidal half-step
+tol3 = 1.00e-08         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 ###############################################################################################################################################################
@@ -332,7 +332,7 @@ buff_thick = 0.1
    methpd = 0                       # methpd: meth for taking pressure derivative in time, 0=central,1=back,2=forward
    splitFBpress = F                 # splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy
    stepsplit = F                    # stepsplit: T to do Heaviside split, F to use X
-   tol_EOS = 1.0e-8                 # tol_EOS: tolerence of Newton algorithm for defining pressure (from EOS)'
+   tol_EOS = 1.0e-12                 # tol_EOS: tolerence of Newton algorithm for defining pressure (from EOS)'
    max_iter_EOS = 20               # max_iter_EOS of Newton algorithm for defining pressure (from EOS)'
 ########################################
 

@@ -2066,6 +2066,15 @@ CONTAINS
           END DO
        END DO
     END IF
+    ! DO l=1,Nspecm
+    !   CALL PRINT_MINMAX_ARRAY(u(:,n_spc(l)),'End n_spc redefining')
+    !   WHERE(u(:,n_spc(l)).LT.0.0_pr)
+    !     u(:,n_spc(l))=1.0E-10_pr
+    !   END WHERE
+    !   CALL PRINT_MINMAX_ARRAY(u(:,n_spc(l)),'End n_spc redefining')
+    ! END DO
+
+
     !===========================================================================
     IF (.NOT.ALLOCATED (pressure_prev)) THEN
       ALLOCATE (pressure_prev(nwlt))
@@ -2941,11 +2950,11 @@ CONTAINS
     F = 0.0_pr
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
-        F = F + YAll(:,l)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)
+        F = F + MIN_ARR(YAll(:,l),nlocal)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)
       END DO
     END IF
     IF (case_component.NE.2) THEN
-      F = F + VelTemp(:,dim+1)*props(:)/P/Eu
+      F = F + VelTemp(:,dim+1)*MIN_ARR(props(:),nlocal)/P/Eu
     END IF
     F = F - 1.0_pr/ulocal(:,n_den)
 
@@ -2964,14 +2973,27 @@ CONTAINS
     dF = 0.0_pr
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
-        dF = dF - (YAll(:,l)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)**2)*Z_P(l)
+        dF = dF - (MIN_ARR(YAll(:,l),nlocal)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)**2)*Z_P(l)
       END DO
     END IF
     IF (case_component.NE.2) THEN
-      dF = dF - VelTemp(:,dim+1)*props(:)/P**2/Eu
+      dF = dF - VelTemp(:,dim+1)*MIN_ARR(props(:),nlocal)/P**2/Eu
     END IF
 
   END FUNCTION dFPressure_Linear_Liquid_Arr
+
+  FUNCTION MIN_ARR(A, nlocal) RESULT(A_new)
+    IMPLICIT NONE
+    INTEGER       :: l
+    INTEGER,   INTENT(IN):: nlocal
+    REAL (pr), DIMENSION (nlocal), INTENT(IN):: A
+    REAL (pr), DIMENSION (nlocal)            :: A_new
+
+    WHERE (A<0.0_pr)
+      A_new = 0.0_pr
+    END WHERE
+
+  END FUNCTION MIN_ARR
 
   FUNCTION IterativeMethod(X_guess, Fun, props, ulocal, VelTemp, YAll, nlocal, ne_local, eps) RESULT(X_new)
     IMPLICIT NONE

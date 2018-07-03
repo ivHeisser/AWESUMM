@@ -48,7 +48,7 @@ CONTAINS
       CALL parallel_global_sum( REALMAXVAL=MaxA )
       IF (par_rank.EQ.0) PRINT*, 'ie=',i, ', Min=',MinA,', Max=', MaxA
       DO j = 1,nwlt
-        IF (ISNAN(A(j*i)).OR.A(i*j).EQ.A(i*j)+1) THEN
+        IF (ISNAN(A(shift+j)).OR.A(shift+j).EQ.A(shift+j)+1) THEN
           PRINT*,'NAN column=',i,' row', j ,A(j*i)
           STOP
         END IF
