@@ -53,8 +53,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
-eps_run  = 1.0000000e-3  	#  EPS used in run
+eps_init = 5.0000000e-4  	#  EPS used to adapt initial grid
+eps_run  = 5.0000000e-4  	#  EPS used in run
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -133,7 +133,7 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 t_begin = 0.0000e+0   	#  tbeg
 t_end = 4.00000e+02	#  tend
-dt =   1.0000e-05      #  dt
+dt =   1.0000e-04      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-4	#  dtwrite 1.0000000e-02
