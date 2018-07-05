@@ -370,11 +370,11 @@ CONTAINS
       ! Integrated compressible flow variables
      
       ! Density
-      CALL register_var( 'Density_rho  ',  integrated=.TRUE.,  adapt=(/adaptden.GE.0,adaptden.GE.0/),   interpolate=(/.TRUE.,.TRUE./), &
+      CALL register_var( 'Density_rho  ',  integrated=.TRUE.,  adapt=(/adaptden.GT.0,adaptden.GT.0/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Velocity
-      tmp_adapt = (adaptmom .GE. 0) .AND. .NOT. adaptvelonly
+      tmp_adapt = (adaptmom .GT. 0) .AND. .NOT. adaptvelonly
       CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
       IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
@@ -383,13 +383,13 @@ CONTAINS
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Energy
-      tmp_adapt = (adapteng.GE. 0) .AND. .NOT. adaptengonly
+      tmp_adapt = (adapteng.GT. 0) .AND. .NOT. adaptengonly
       CALL register_var( 'E_Total  ',  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),    interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Species
       IF (Nspec>1) THEN
-        tmp_adapt = (adaptspc.GE.0) .AND. .NOT. adaptspconly
+        tmp_adapt = (adaptspc.GT.0) .AND. .NOT. adaptspconly
         DO l=1,Nspecm      
             WRITE (specnum,'(I8)') l          
             WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
@@ -1371,8 +1371,10 @@ CONTAINS
           shift=(n_mom(j)-1)*ng
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,j)/3.0_pr * d2u(j,:,j)
           shift=(n_eng-1)*ng
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
-          DO l = 1, Nspecm
+          !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
+           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
+                    
+	  DO l = 1, Nspecm
              shift=(n_spc(l)-1)*ng
              int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,6)*d2u_diag(:,j)+bD_in(l)*du(l,:,j)) * d2u(2,:,j)
           END DO
@@ -1399,7 +1401,9 @@ CONTAINS
           END DO
        END IF
        shift=(n_eng-1)*ng
-       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
+       !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
+	int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
+       
        IF (Nspec>1) THEN
           DO l = 1, Nspec
              v_prev(:,l) = du(l,:,1)*props_prev(:,6)*u_prev(:,n_den)
@@ -1764,14 +1768,16 @@ CONTAINS
              CALL parallel_global_sum( REALMAXVAL=scl(ie) )
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
              !scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2 )
-             scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2 )
+             !scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2 )
+	      scl(ie)= SUM( (u_loc(1:nlocal,ie))**2 )
              tmpint=nlocal
              CALL parallel_global_sum( REAL=scl(ie) )
              CALL parallel_global_sum(INTEGER=tmpint)
              scl(ie)=SQRT(scl(ie)/REAL(tmpint,pr))
           ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
              !scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2*dA )
-             scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2*dA )
+             !scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2*dA )
+              scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA )
              CALL parallel_global_sum(REAL=scl(ie))
              scl(ie)=SQRT(scl(ie)/sumdA_global)
           ELSE
