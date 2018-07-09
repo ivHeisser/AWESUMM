@@ -180,7 +180,7 @@ LS_delta = 1.8          #  interface thickness parameter divided by dx
 LS_alph = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
 
 N_corr_steps = 1        #  Number of time integration step
-N_corr_steps_init = 100 #  Number of correction steps during initial conditions
+N_corr_steps_init = 1 #  Number of correction steps during initial conditions
 N_loop = 1             #  Number of levelset calls in the pre-process
 
 LS_CFL = 0.01      #  CFL in level set correction

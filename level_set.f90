@@ -67,10 +67,12 @@ CONTAINS
     meth_central  = HIGH_ORDER + BIASING_NONE
     Nwlt_intrnl = Nwlt_lev(j_lev,0)
 
-!!    LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) !! Why do we choose this for epsilon? LS_delta*H/2^2(Jmax-1)
+!!  LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) !! Why do we choose this for epsilon? LS_delta*H/2^2(Jmax-1)
 
     CALL get_all_local_h (h_arr)
     LS_eps =LS_delta*MINVAL(h_arr(1:dim,1:nwlt)) !!
+
+    PRINT*, 'delta = ', LS_eps    
 
     IF(ALLOCATED(normal_vec) .AND. size(normal_vec,DIM=1) /= nwlt)  DEALLOCATE(normal_vec)
     IF(.NOT.ALLOCATED(normal_vec)) ALLOCATE(normal_vec(nwlt,1:dim))
