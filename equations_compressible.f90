@@ -80,7 +80,7 @@ MODULE equations_compressible
   INTEGER, PRIVATE :: kinevisc
 
   INTEGER, PRIVATE :: viscmodel = 0 ! possibly combine with kinevisc
-  INTEGER, PARAMETER, PRIVATE :: &
+  INTEGER, PARAMETER, PUBLIC :: &
     viscmodel_const = 0, & ! Constant viscosity
     viscmodel_sutherland = 1    ! Sutherland's law 
 
@@ -1371,8 +1371,9 @@ CONTAINS
           shift=(n_mom(j)-1)*ng
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,j)/3.0_pr * d2u(j,:,j)
           shift=(n_eng-1)*ng
-          !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
-           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
+
+          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
+          !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
                     
 	  DO l = 1, Nspecm
              shift=(n_spc(l)-1)*ng
@@ -1401,8 +1402,9 @@ CONTAINS
           END DO
        END IF
        shift=(n_eng-1)*ng
-       !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
-	int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
+      
+      int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
+      !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
        
        IF (Nspec>1) THEN
           DO l = 1, Nspec
@@ -1777,7 +1779,7 @@ CONTAINS
           ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
              !scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2*dA )
              !scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2*dA )
-              scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA )
+             scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA )
              CALL parallel_global_sum(REAL=scl(ie))
              scl(ie)=SQRT(scl(ie)/sumdA_global)
           ELSE

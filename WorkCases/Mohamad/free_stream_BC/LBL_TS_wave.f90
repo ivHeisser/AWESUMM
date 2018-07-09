@@ -74,7 +74,7 @@ MODULE user_case
   REAL (pr), DIMENSION(101,6) :: Finp
   LOGICAL :: tvInflow,inflow_perturbed,pressure_pulse !time varying inflow
   REAL (pr), DIMENSION(2,2) :: x_phys_limits
-  REAL (pr) :: p_drop = 0.9999952482_pr !0.999999_pr!1.000_pr!!0.9996_pr
+  REAL (pr) :: p_drop = 0.99997373_pr!!0.9999952482_pr !0.999999_pr!1.000_pr!!0.9996_pr
  !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
  !! inputs associated with the hypersonic BL !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -642,10 +642,10 @@ CONTAINS
 		IF( face(2) == 1) THEN 
  		   IF(ie == n_den) THEN  !density
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-                   !ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
-		   ELSE IF(ie == n_mom(1)) THEN  !Momentums
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-		      !Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !u(shift+iloc(1:nloc))       !Dirichlet conditions
+                   ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
+		   !ELSE IF(ie == n_mom(1)) THEN  !Momentums
+                      !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+		      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !Dirichlet conditions - Isothermal, no slip
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*1.0_pr     !Dirichlet conditions - Isothermal, no slip
@@ -757,9 +757,9 @@ CONTAINS
 		IF(face(2) == 1) THEN 
                    IF(ie == n_den) THEN  !density
                       !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr
-                   !ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
-		   ELSE IF(ie == n_mom(1)) THEN
-                     Lu_diag(shift+iloc(1:nloc)) = 1.0_pr!du_diag(iloc(1:nloc),2)! 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
+		   !ELSE IF(ie == n_mom(1)) THEN
+                     Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)! 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
@@ -881,9 +881,9 @@ CONTAINS
                       !rhs(shift + iloc(1:nloc)) = 1.0_pr
                    !ELSE IF(ie == n_mom(1)) THEN
                       !rhs(shift+iloc(1:nloc)) = Ma_inp !0.0_pr 
-                   !ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
-		   ELSE IF(ie == n_mom(1)) THEN
-                      rhs(shift+iloc(1:nloc)) = 1.0_pr 
+                   ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
+		   !ELSE IF(ie == n_mom(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
                       !rhs(shift+iloc(1:nloc)) = 1.0_pr/gamma_inp/(gamma_inp - 1.0_pr) + MA_inp**2/2.0_pr
                    END IF

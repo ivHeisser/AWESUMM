@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'test_free_stream_BC_Long_Wnormal_NEW_scale.'
+file_gen = 'test_free_stream_BC_Long_Wnormal_NEW_scale_3.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -31,13 +31,13 @@ j_mn_init = 2          #  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2        	#  starts adapting IC by having all the points on this level of resolution
 
 J_MN = 2        	#  J_MN
-J_MX = 9           	#  J_MX
+J_MX = 10           	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 
-M_vector = 110,80,0	#  Mx, etc
+M_vector = 75,80,0	#  Mx, etc
 periodic = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 coordinate_adapt_scale = 0.1 #0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
@@ -49,8 +49,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC orwhatder: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.00000e-03	#  EPS used to adapt initial grid  
-eps_run  = 1.00000e-03   	#  EPS used in run  
+eps_init = 5.00000e-03	#  EPS used to adapt initial grid  
+eps_run  = 5.00000e-03   	#  EPS used in run  
 eps_adapt_steps = 1             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -59,7 +59,7 @@ N_update = 0           	#  N_update
 N_update_low_order = 0  #  N_update_low_order
 N_diff = 2              #  N_diff
 
-Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
+Scale_Meth = 3          # Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.99     	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + (1-scl_fltwt)*scl_new
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
@@ -121,11 +121,11 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 2 # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
+time_integration_method = 3 # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
 RKtype = 3
 
 t_begin = 0.0000e+00   	#  tbeg
-t_end = 1.00000e+03	#  tend    
+t_end = 3.00000e+02	#  tend    
 dt = 5.00000e-03        #  dt
 dtmax = 5.0000000e-03 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -145,9 +145,9 @@ IC_restart_mode     = 0   # 0-new run; 1-hard restart; 2-soft restart; 3-restart
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 36     # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 132     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_free_stream_BC_Long_Wnormal_NEW_scale.0035.p0.res'
+IC_filename = 'results/test_free_stream_BC_Long_Wnormal_NEW_scale_3.0132.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -319,9 +319,9 @@ buff_thick = 0.1
 ############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
 
     adaptden = 2 # adapt on density
-    denScale = 0.1
+    denScale = 1.0
 
-    adaptmom = 1  # adapt on momentum
+    adaptmom = 2  # adapt on momentum
     momScale = 1.0 #0.0100000e+00
 
     adapt_mom_vary = 1
@@ -337,8 +337,8 @@ buff_thick = 0.1
     adaptprs = 0 # adapt on pressure
     prsScale = 1.0
 
-    adapttmp = 0  # adapttmponly: T to adapt on temperature
-    tempScale = 0.1  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
+    adapttmp = 2  # adapttmponly: T to adapt on temperature
+    tempScale = 1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
 
     adaptspc = 0  # adapt on species equations
     spcScale = 1.0
@@ -384,7 +384,7 @@ adaptmom_avg = 1
 adaptden_avg = 1
 adapteng_avg = 0
 adaptspc_avg = 0
-adaptprs_avg = 0
+adaptprs_avg = 1
 adapttmp_avg = 1
 
 mom_Avg_vary = 1
@@ -459,15 +459,15 @@ use_freund_convect = T    # use_freund_convect: use Freund zone convection
 
 damping_target_varying = T # Use varying zone for damping
 
-coeff_damping_vec = 0.2,4.0 # Coef for varying damping 
+coeff_damping_vec = 0.1,4.0 # Coef for varying damping 
 coeff_convect_vec = 4.0,4.0 # Coef vector for convect
 
-zone_thickness =  -10.0, 10.0, 0.0, 20.0, 0.0, 0.0
+zone_thickness =  -10.0, 10.0, 0.0, 10.0, 0.0, 0.0
 #########################################
 tvInflow = F
 inflow_perturbed = F
 transform_dir = 0,1,0
-mesh_cluster_param =2.25      # clustering parameter for hyperbolic tan stretched mesh
+mesh_cluster_param =2.0      # clustering parameter for hyperbolic tan stretched mesh
 pressure_pulse = F
 ################################################
 ###############################################################################################################################################################
