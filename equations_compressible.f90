@@ -157,6 +157,24 @@ INTERFACE
       REAL (pr), DIMENSION (nlocal)       :: a, b, gam, temp
       LOGICAL:: use_default
     END FUNCTION
+    MODULE   FUNCTION calc_temperature_drhs( u_p, u_prev, YAll, YAll_prev, cv_field, cv_field_prev, nlocal, ne_local ) RESULT(temp)
+        IMPLICIT NONE
+        INTEGER, INTENT(IN)                    :: nlocal, ne_local
+        REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: u_p, u_prev
+        REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (IN)    :: YAll_prev
+        REAL (pr), DIMENSION(nlocal),           INTENT (IN)    :: cv_field_prev
+        REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (INOUT) :: YAll
+        REAL (pr), DIMENSION(nlocal),           INTENT (INOUT) :: cv_field
+        REAL (pr), DIMENSION(nlocal)                           :: temp
+    END FUNCTION
+    MODULE FUNCTION calc_temperature( ulocal, YAll, cv_field, nlocal, ne_local ) RESULT(temp)
+      IMPLICIT NONE
+      INTEGER, INTENT(IN)                    :: nlocal, ne_local
+      REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+      REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (INOUT) :: YAll
+      REAL (pr), DIMENSION(nlocal),           INTENT (INOUT) :: cv_field
+      REAL (pr), DIMENSION(nlocal)                           :: temp
+    END FUNCTION
 END INTERFACE
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
@@ -1081,8 +1099,10 @@ CONTAINS
     ! print*,'spc=',int_rhs((n_spc(1)-1)*ng+1:n_spc(Nspecm)*ng+1)
     ! print*,'eng=',int_rhs((n_eng-1)*ng+1:n_eng*ng+1)
     ! print*,'prs=',int_rhs((n_prs-1)*ng+1:n_prs*ng+1)
-    IF (par_rank.EQ.0) print*,'end rhs'
     CALL PRINT_MINMAX_ARRAY_1D_ANY(int_rhs,'int_rhs',ng*ne)
+    IF (par_rank.EQ.0) print*,'end rhs'
+
+    IF (par_rank.EQ.0) PRINT*, 'pressure do not calc in DRHS'
   END SUBROUTINE internal_rhs
 
   SUBROUTINE internal_Drhs (int_Drhs, u_p, u_prev, meth )
@@ -1116,7 +1136,8 @@ CONTAINS
 
     CALL fraction_avg1_Ngas_only( props_prev(:,1), R_in, YAll_prev )
     CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
-    p_prev(:)  = calc_pressure     (props_prev(:,1), v_prev(:,1:dim+1), YAll_prev, u_prev,ng,ne)
+
+    p_prev(:)  = pressure_prev!calc_pressure     (props_prev(:,1), v_prev(:,1:dim+1), YAll_prev, u_prev,ng,ne)
     p(:)       = calc_pressure_drhs(props     (:,1), props_prev(:,1), v_prev(:,vshift+1:vshift+dim+1), v_prev(:,1:dim+1), YAll, YAll_prev, u_p, u_prev, ng, ne, 0)
 
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll, "YAll:",Nspec)
@@ -1746,7 +1767,6 @@ CONTAINS
           END IF
           !END IF
        END DO
-
        ! Fluctuating scales for momenta
        IF ( fluct_scales_vel ) THEN
           DO i=1,dim
@@ -1847,7 +1867,7 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
        WRITE(*,'("************************ SCALES **************************")')
        DO ie=1,ne_local
-          WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(ie), scl(ie)
+          WRITE(*,'("***", A, E12.5, E12.5,"        ***")') u_variable_names(ie), scl(ie), mean(ie)
        END DO
        WRITE(*,'("**********************************************************")')
     END IF
@@ -2260,59 +2280,7 @@ CONTAINS
     first_CALL = .FALSE.
   END SUBROUTINE compressible_additional_vars
 
-  ! Helper function to calculate the temperature from integrated variables
-  FUNCTION calc_temperature( ulocal, YAll, cv_field, nlocal, ne_local ) RESULT(temp)
-    USE precision
-    USE sizes
-    USE pde
-    USE variable_mapping
-    IMPLICIT NONE
-    INTEGER, INTENT(IN)                    :: nlocal, ne_local
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (INOUT) :: YAll
-    REAL (pr), DIMENSION(nlocal),           INTENT (INOUT) :: cv_field
-    REAL (pr), DIMENSION(nlocal)                           :: temp
 
-
-    CALL fraction_avg1_YAll( cv_field, cv_in, YAll, ulocal ) !YAll, cv_field are calculated in func
-    ! temp(:) = 1.0_pr
-    temp(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))&
-    /(cv_field*ulocal(:,n_den))
-
-  END FUNCTION calc_temperature
-
-  FUNCTION calc_temperature_drhs( u_p, u_prev, YAll, YAll_prev, cv_field, cv_field_prev, nlocal, ne_local ) RESULT(temp)
-    USE precision
-    USE sizes
-    USE pde
-    USE variable_mapping
-    IMPLICIT NONE
-    INTEGER :: l
-    INTEGER, INTENT(IN)                    :: nlocal, ne_local
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: u_p, u_prev
-    REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (IN)    :: YAll_prev
-    REAL (pr), DIMENSION(nlocal),           INTENT (IN)    :: cv_field_prev
-    REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (INOUT) :: YAll
-    REAL (pr), DIMENSION(nlocal),           INTENT (INOUT) :: cv_field
-    REAL (pr), DIMENSION(nlocal)                           :: temp
-
-    DO l=1,Nspecm
-       YAll     (:,l) = u_p(:,n_spc(l))/u_prev(:,n_den) - u_prev(:,n_spc(l))*u_p(:,n_den)/u_prev(:,n_den)**2
-    END DO
-
-    IF (Nspec>1) THEN
-      YAll(:,Nspec)      =       -SUM(YAll(:,1:Nspecm),DIM=2)  !Y'_Nspec
-    ELSE
-      YAll(:,Nspec) = 0.0_pr
-    END IF
-
-    CALL fraction_avg1(cv_field, cv_in, YAll)
-    ! temp(:) = 0.0_pr
-    temp(:) =  (u_p(:,n_eng)+0.5_pr*(SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2)*u_p(:,n_den)-SUM(u_p(:,n_mom(1):n_mom(dim))*u_prev(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den)) &
-              / (u_prev(:,n_den)* cv_field_prev(:)) & !Temperature' =(E_tot'-0.5rho' v^2-rhovv')/(rho cv_m)-(E_tot-0.5rho v^2)(rho'cv+rho cv')/(rho cv)^2
-                -(u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))*(u_p(:,n_den)* cv_field_prev(:)+u_prev(:,n_den)* cv_field(:))/ (u_prev(:,n_den)* cv_field_prev(:))**2
-
-  END FUNCTION calc_temperature_drhs
 
 
   ! Helper function to calculate the pressure from integrated variables
@@ -3112,7 +3080,7 @@ CONTAINS
 
   FUNCTION NEWTON_ARR(X_guess, Fun, dFun, props, ulocal, VelTemp, YAll, nlocal, ne_local) RESULT(X_new)
     IMPLICIT NONE
-    INTEGER   :: i, ne_local, nlocal, iter, iterup
+    INTEGER   :: i, ne_local, nlocal, iter
     REAL (pr), DIMENSION (nlocal), INTENT(IN)  :: X_guess
     REAL (pr), DIMENSION (nlocal)  :: X_new, Fun_val
     REAL (pr), DIMENSION (nlocal) :: props !R
@@ -3144,12 +3112,11 @@ CONTAINS
           REAL (pr), DIMENSION (nlocal) :: F
         END FUNCTION dFun
     END INTERFACE
-    iterup = 0
     iter   = 0
     X_new  = X_guess
     ! CALL PRINT_MINMAX_ARRAY(X_new,'X_new')
     Fun_val = Fun(X_new, props, ulocal, VelTemp, YAll, nlocal, ne_local, Nspec)
-    ! CALL PRINT_MINMAX_ARRAY(Fun_val,'Fun_val')
+    ! CALL PRINT_MINMAX_ARRAY(Fun_val,'before:Fun_val')
     maxFun_Val = MAXVAL(ABS(Fun_val))
     CALL parallel_global_sum( REALMAXVAL=maxFun_Val )
     ! print*,maxFun_Val
@@ -3163,8 +3130,7 @@ CONTAINS
       ! print*,maxFun_Val
       iter = iter + 1
     END DO
-    IF (iter>iterup) iterup = iter
-    ! PRINT*, 'Max number of iteration in pressure', iterup
+    ! IF (par_rank.EQ.0) PRINT*, 'Max number of iteration in pressure', iter
   END FUNCTION NEWTON_ARR
 
 
