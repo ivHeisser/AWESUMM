@@ -61,8 +61,11 @@ MODULE user_case
 ! Velocity BC
   INTEGER   :: velocity_profile = 0
   REAL (pr) :: U_bottom = 0.0_pr, U_top = 0.0_pr, U_front = 0.0_pr
-  INTEGER :: number_of_centers = 0
+  INTEGER   :: number_of_centers = 0
   REAL (pr) :: bubble_radius = 0.1, transition_thickness = 0.001
+! Area of bubbles and min lendth between each of them
+  REAL (pr), ALLOCATABLE, DIMENSION(:) :: coor_min, coor_max
+  REAL (pr) :: min_length
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB )
@@ -180,7 +183,6 @@ CONTAINS
 
     REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
-    REAL (pr), DIMENSION(dim) :: coor_min, coor_max
 
     REAL (pr) :: u_max, u_min, v_max, v_min, w_max, w_min
     REAL (pr), DIMENSION(nlocal,1) :: forcing
@@ -194,7 +196,7 @@ CONTAINS
     REAL (pr) :: fourier_coeff1, fourier_coeff2,fourier_coeff3,L_x, L_y, L_z, x_mid, y_mid, z_mid
     REAL (pr) :: a_rndm, b_rndm, c_rndm
     REAL (pr) :: y_pos, width, length_of_canal
-    REAL (pr) :: min_length
+
     REAL (pr) :: floor = 1.0E-10_pr
     REAL (pr), DIMENSION(nlocal) :: u_r
     REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: coord
@@ -969,7 +971,8 @@ END SUBROUTINE user_initial_conditions
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re, ", Ma=", Ma, ", Ec_cp=", Ec_cp
     END IF
-
+    ALLOCATE(coor_min(dim))
+    ALLOCATE(coor_max(dim))
     CALL compressible_read_input()
     call input_real ('U_top',U_top,'default',' U_top: Velocity of top surface')
     call input_real ('U_bottom',U_bottom,'default',' U_bottom: Velocity of bottom surface')
@@ -978,6 +981,10 @@ END SUBROUTINE user_initial_conditions
     call input_integer ('number_of_centers',number_of_centers,'default',' number of bubbles' )
     IF (number_of_centers>0) call input_real ('bubble_radius',bubble_radius,'stop','bubble_radius: bubble radius in x_phys terms')
     IF (number_of_centers>0) call input_real ('transition_thickness',transition_thickness,'stop','transition_thickness: transition thickness between phases for tanh_jump')
+    IF (number_of_centers>0) call input_real_vector ('coor_min',coor_min, dim, 'stop',' coor_min: Min coord where bubble can be')
+    IF (number_of_centers>0) call input_real_vector ('coor_max',coor_max, dim, 'stop',' coor_max: Max coord where bubble can be')
+    IF (number_of_centers>0) call input_real ('min_length',min_length,'stop','min_length: minimum distance between bubbles centers')
+
     ! CALL set_Eu( 1.0_pr/Ma**2 / gamm(1) ) !
     ! ! Set properties
     ! DO i = 1, Nspec

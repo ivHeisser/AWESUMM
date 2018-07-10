@@ -18,7 +18,8 @@ results
 *.bbl
 *.blg
 *.toc
-
+*.avi
+*.mp4
 
 # archives
 *.rar

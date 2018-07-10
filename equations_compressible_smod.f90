@@ -39,7 +39,7 @@ CONTAINS
       END IF
     END IF
     pressure_prev = pressure
-    CALL PRINT_MINMAX_ARRAY(pressure,'pressure')
+    ! CALL PRINT_MINMAX_ARRAY(pressure,'pressure')
     ! print *, 'res_pressure',pressure
     ! print *, 'end res_pressure'
   END FUNCTION
@@ -107,6 +107,7 @@ CONTAINS
         STOP
       END IF
     END IF
+    ! CALL PRINT_MINMAX_ARRAY(pressure_p, "pressure_p")
   END FUNCTION
 
   MODULE FUNCTION calc_sound (ulocal, nlocal, ne_local) RESULT(sound)
@@ -120,7 +121,7 @@ CONTAINS
     LOGICAL:: use_default
     use_default=.TRUE.
     sound(:) = 1.0_pr
-    sound(:) =user_sound_speed(ulocal, nlocal, ne_local, use_default)
+    sound(:) = user_sound_speed(ulocal, nlocal, ne_local, use_default)
     IF(use_default) THEN
       ! Calculating speed of sound
       IF (case_component.EQ.3) THEN
@@ -147,5 +148,59 @@ CONTAINS
     !print *,'calc_sound', calc_sound
 
   END FUNCTION
+
+  ! Helper function to calculate the temperature from integrated variables
+  MODULE FUNCTION calc_temperature( ulocal, YAll, cv_field, nlocal, ne_local ) RESULT(temp)
+    USE precision
+    USE sizes
+    USE pde
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER, INTENT(IN)                    :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
+    REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (INOUT) :: YAll
+    REAL (pr), DIMENSION(nlocal),           INTENT (INOUT) :: cv_field
+    REAL (pr), DIMENSION(nlocal)                           :: temp
+
+
+    CALL fraction_avg1_YAll( cv_field, cv_in, YAll, ulocal ) !YAll, cv_field are calculated in func
+    ! temp(:) = 1.0_pr
+    temp(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))&
+    /(cv_field*ulocal(:,n_den))
+
+  END FUNCTION calc_temperature
+
+  MODULE FUNCTION calc_temperature_drhs( u_p, u_prev, YAll, YAll_prev, cv_field, cv_field_prev, nlocal, ne_local ) RESULT(temp)
+    USE precision
+    USE sizes
+    USE pde
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER :: l
+    INTEGER, INTENT(IN)                    :: nlocal, ne_local
+    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: u_p, u_prev
+    REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (IN)    :: YAll_prev
+    REAL (pr), DIMENSION(nlocal),           INTENT (IN)    :: cv_field_prev
+    REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (INOUT) :: YAll
+    REAL (pr), DIMENSION(nlocal),           INTENT (INOUT) :: cv_field
+    REAL (pr), DIMENSION(nlocal)                           :: temp
+
+    DO l=1,Nspecm
+       YAll     (:,l) = u_p(:,n_spc(l))/u_prev(:,n_den) - u_prev(:,n_spc(l))*u_p(:,n_den)/u_prev(:,n_den)**2
+    END DO
+
+    IF (Nspec>1) THEN
+      YAll(:,Nspec)      =       -SUM(YAll(:,1:Nspecm),DIM=2)  !Y'_Nspec
+    ELSE
+      YAll(:,Nspec) = 0.0_pr
+    END IF
+
+    CALL fraction_avg1(cv_field, cv_in, YAll)
+    ! temp(:) = 0.0_pr
+    temp(:) =  (u_p(:,n_eng)+0.5_pr*(SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2)*u_p(:,n_den)-SUM(u_p(:,n_mom(1):n_mom(dim))*u_prev(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den)) &
+              / (u_prev(:,n_den)* cv_field_prev(:)) & !Temperature' =(E_tot'-0.5rho' v^2-rhovv')/(rho cv_m)-(E_tot-0.5rho v^2)(rho'cv+rho cv')/(rho cv)^2
+                -(u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))*(u_p(:,n_den)* cv_field_prev(:)+u_prev(:,n_den)* cv_field(:))/ (u_prev(:,n_den)* cv_field_prev(:))**2
+
+  END FUNCTION calc_temperature_drhs
 
 END SUBMODULE equations_compressible_smod
