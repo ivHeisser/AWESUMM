@@ -2271,6 +2271,9 @@ CONTAINS
     first_CALL = .FALSE.
   END SUBROUTINE compressible_additional_vars
 
+
+
+
   ! Helper function to calculate the pressure from integrated variables
   PURE FUNCTION calc_dynamic_viscosity( ulocal, nlocal, ne_local )
     USE precision
