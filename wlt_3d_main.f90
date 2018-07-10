@@ -288,6 +288,7 @@ PROGRAM wavelet_transform
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
+     
 
      IF (BTEST(verb_level,3)) THEN
         PRINT *, 'main: after init_DB and set_weights'

@@ -656,7 +656,7 @@ CONTAINS
     END IF
     
     
-    ! res_save_coef=T - save wavelet coefficients in .res file
+    ! res_save_coeff=T - save wavelet coefficients in .res file
     num_4 = 0; IF (res_save_coeff) num_4 = 1
     CALL RES_WRITE( it_2, num_4, 1_4 )
     
@@ -921,7 +921,7 @@ CONTAINS
     END IF
 
 
-    ! res_save_coef=T - save wavelet coefficients in .res file
+    ! res_save_coeff=T - save wavelet coefficients in .res file
     num_4 = 0; IF (res_save_coeff) num_4 = 1
     CALL RES_WRITE( it_2, num_4, 1_4 )
     
@@ -1239,7 +1239,7 @@ CONTAINS
     NULLIFY (utmp)
     NULLIFY (uold)
     NULLIFY (olen)
-
+    
     
     !
     ! read .res file version
@@ -1253,10 +1253,15 @@ CONTAINS
        do_read_all_vars = .TRUE.
     END IF
     len_uvars = 0; IF (ALLOCATED(u_variable_names)) len_uvars = SIZE(u_variable_names(:))
-
-
+    
+    
+    ! set default for old .res file versions
+    ! wavelet coefficients are stored in .res file
+    res_save_coeff_IC = .TRUE.
+    
+    
     !============== GENERAL SECTION END ===========================================================
-
+    
     
     !-----------------------------------------
     ! Read domain decomposition related data:
@@ -1946,12 +1951,14 @@ CONTAINS
     
     
     !
-    ! res_save_coef=T - save wavelet coefficients in .res file
+    ! res_save_coeff=T - save wavelet coefficients in .res file (given in .inp file)
+    ! res_save_coeff_IC - (given in .res file)
     !
-    res_save_coeff = .FALSE.
+    res_save_coeff_IC = .TRUE.  ! all previous versions have coefficients in .res file
+    num_4 = 1
     IF (version_string(1:version_len_4) .EQ. 'VERSION=6 @') &
          CALL RES_READ( it_2, num_4, 1_4 )
-    IF ( num_4.EQ.1 ) res_save_coeff = .TRUE.
+    IF ( num_4.EQ.0 ) res_save_coeff_IC = .FALSE.
     
     
     
@@ -2881,13 +2888,15 @@ CONTAINS
     
     
     !
-    ! res_save_coef=T - save wavelet coefficients in .res file
+    ! res_save_coeff=T - save wavelet coefficients in .res file (given in .inp file)
+    ! res_save_coeff_IC - (given in .res file)
     !
-    res_save_coeff = .FALSE.
+    res_save_coeff_IC = .TRUE.  ! all previous versions have coefficients in .res file
+    num_4 = 1
     IF ( (par_rank.EQ.0) .AND. (version_string(1:version_len_4) .EQ. 'VERSION=7 @') ) &
          CALL RES_READ( it_2, num_4, 1_4 )
     CALL parallel_broadcast_int (num_4)
-    IF ( num_4.EQ.1 ) res_save_coeff = .TRUE.
+    IF ( num_4.EQ.0 ) res_save_coeff = .FALSE.
     
     
     

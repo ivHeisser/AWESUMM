@@ -3345,7 +3345,7 @@ CONTAINS
   !*          SUBROUTINES for wavelet transform                      *
   !*******************************************************************
 
-  SUBROUTINE wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, trnsf_type, flag) !, update_db_from_u)
+  SUBROUTINE wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, trnsf_type, flag, SKIP_TRANSFORM)
     USE precision
     USE wlt_vars
     USE parallel
@@ -3353,9 +3353,17 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in, wlt_fmly, &
          trnsf_type, &       ! NORMAL/INTERNAL transform, internal does not include boundary points
          flag
-    !    LOGICAL, INTENT (IN) :: update_db_from_u
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: ulocal
+
+    LOGICAL, INTENT(IN), OPTIONAL :: SKIP_TRANSFORM
+    LOGICAL                       :: do_skip_transform
     INTEGER  :: j
+    
+    ! default
+    do_skip_transform = .FALSE.
+    IF (PRESENT(SKIP_TRANSFORM)) do_skip_transform = SKIP_TRANSFORM
+    
+    
 !!$    !!INTEGER :: step_in
 !!$    INTEGER, DIMENSION(2*dim)::  ibch
 
@@ -3367,19 +3375,23 @@ CONTAINS
 
     !    IF( update_db_from_u ) CALL  write_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
-    IF (flag > 0) THEN       ! forward transform
-       DO j = j_in,2,-1
-          CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
-       END DO
-    ELSE IF (flag < 0) THEN  ! inverse transform
-       DO j = 2,j_in
-          CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
-       END DO
+    IF (.NOT.do_skip_transform) THEN
+       
+       IF (flag > 0) THEN       ! forward transform
+          DO j = j_in,2,-1
+             CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
+          END DO
+       ELSE IF (flag < 0) THEN  ! inverse transform
+          DO j = 2,j_in
+             CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
+          END DO
+       END IF
+       
     END IF
-
+    
     ! read data from the database
     CALL  read_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
-
+    
   END SUBROUTINE wlt_trns_DB
 
   SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag, proc_l, proc_h)

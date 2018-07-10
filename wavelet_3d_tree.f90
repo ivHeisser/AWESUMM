@@ -145,26 +145,24 @@ CONTAINS
     IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,i_var_trns_mask(1:n_var_trns_mask)), nwlt_in, 1, n_var_trns_mask, j_lev_in)
     
     
-    IF (.NOT.do_skip_transform) THEN
 #ifdef MULTIPROC
-       !var_mask = .FALSE. ! only n_var_trns_mask entries are used in request_known_list() anyway
-       var_mask(1:n_var_trns_mask) = .TRUE.
-       ! request the required nodes from lists already created in init_DB or adapt_grid
-       ! (provide the mask which variables are required)
-       CALL request_known_list (var_mask, n_var_trns_mask, list_sig, j_mx)
-!!$    CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
+    !var_mask = .FALSE. ! only n_var_trns_mask entries are used in request_known_list() anyway
+    var_mask(1:n_var_trns_mask) = .TRUE.
+    ! request the required nodes from lists already created in init_DB or adapt_grid
+    ! (provide the mask which variables are required)
+    CALL request_known_list (var_mask, n_var_trns_mask, list_sig, j_mx)
 #endif
-       
-       
-       ! make the transform inside the DB, using type-level list of DB,
-       ! then copy the transform result into U_TMP from the DB
-       CALL wlt_trns_DB (u_tmp(:,1:n_var_trns_mask), nwlt_out, 1, n_var_trns_mask, j_lev_out, wlt_fmly, NORMAL, flag)
-       
-       DO i=1,n_var_trns_mask
-          u_out(:,i_var_trns_mask(i)) = u_tmp(:,i)
-       END DO
-    END IF ! (.NOT.do_skip_transform)
-
+    
+    
+    ! make the transform inside the DB, using type-level list of DB,
+    ! then copy the transform result into U_TMP from the DB
+    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns_mask), nwlt_out, 1, n_var_trns_mask, j_lev_out, wlt_fmly, NORMAL, &
+         flag, SKIP_TRANSFORM = do_skip_transform)
+    
+    DO i=1,n_var_trns_mask
+       u_out(:,i_var_trns_mask(i)) = u_tmp(:,i)
+    END DO
+    
     
   END SUBROUTINE c_wlt_trns_mask
   
@@ -1833,13 +1831,13 @@ CONTAINS
     INTEGER :: ixyz(dim), nwlt_tmp, &
          n_prdct_inp(0:n_wlt_fmly), &                 ! temporal storage for resetting
          n_updt_inp(0:n_wlt_fmly)                     ! n_prdct and n_updt
+    LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.        !06.20.2011!O+AR!
 
 #ifdef INIT_DBDEBUG
     INTEGER, PARAMETER :: DU = 553
     OPEN (UNIT=DU, FILE='debug.init_db'//par_rank_str)
 #endif
 
-    LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.        !06.20.2011!O+AR!
 
     ! To ensure that set_max_assymetry is properly set up for visualization from restart file 
     is_post_process = .FALSE.
@@ -2002,6 +2000,8 @@ CONTAINS
     END IF
 #endif    
     
+    
+    
     !
     ! make inverse transform in case of restart
     IF (IC_from_restart_file) THEN
@@ -2030,7 +2030,9 @@ CONTAINS
        
        
        
-       IF (.NOT.is_second_call) THEN
+       ! recompute wavelet coefficients if the coefficients are stored in .res file
+       ! and wavelet transform update/predict order in .inp differs from that one in .res
+       IF ( (.NOT.is_second_call) )  THEN
           IF ( BTEST(debug_level,2) ) THEN
              IF (par_rank.EQ.0) PRINT *, 'init_DB: before transform: j_lev=',j_lev,'mask', n_var_interpolate(:,flag)
              DO i=1,n_var
@@ -2051,7 +2053,8 @@ CONTAINS
           !!! OLEG: 07.07.2013  not very efficient way of calucaling, wlt_trns_DB is called multiple times
           DO i = 1,n_var !modify later with flag write_DB ....
              IF( mask(i) ) THEN
-                CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
+                CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV, &
+                     SKIP_TRANSFORM = .NOT.res_save_coeff_IC )
              END IF
           END DO
           !************ Inverse Wavelet Transform ****************
@@ -2087,7 +2090,6 @@ CONTAINS
        
 
     END IF
-    
 
     
     IF(n_var_exact > 0) THEN

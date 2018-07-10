@@ -16,6 +16,7 @@ file_gen = 'IMEX.'
 results_dir = 'res'               # save .res files into this directory instead of results
 results_dir_create = T            # create that directory if not exists
 results_dir_timestep = T          # save each timestep into a separate subdirectory
+res_save_coeff=F
 
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
