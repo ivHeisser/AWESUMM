@@ -2308,7 +2308,6 @@ CONTAINS
        R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
     END DO
     calc_dynamic_viscosity(:) = mu_in(Nspec)
-
   END FUNCTION calc_dynamic_viscosity
 
 

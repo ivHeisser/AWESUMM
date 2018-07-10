@@ -121,7 +121,7 @@ CONTAINS
     LOGICAL:: use_default
     use_default=.TRUE.
     sound(:) = 1.0_pr
-    sound(:) =user_sound_speed(ulocal, nlocal, ne_local, use_default)
+    sound(:) = user_sound_speed(ulocal, nlocal, ne_local, use_default)
     IF(use_default) THEN
       ! Calculating speed of sound
       IF (case_component.EQ.3) THEN
