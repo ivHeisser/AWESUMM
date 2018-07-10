@@ -276,8 +276,8 @@ CONTAINS
 !===============================================================================
      u(:,n_prs) = 1.0_pr
      u(:,n_temp)= 1.0_pr
-     IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
-     IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), ne_local, nlocal)
+     IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), nlocal)
+     IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), nlocal)
 
      fi = 1.0_pr
 
@@ -1609,6 +1609,7 @@ END SUBROUTINE user_initial_conditions
     use_default=.TRUE.
 
     user_sound_speed = 1.0_pr
+    IF (use_default.EQ..TRUE.) user_sound_speed = sound_prev
   END FUNCTION user_sound_speed
 
   FUNCTION user_pressure (use_default,props, VelT, AllY, ulocal, nlocal, ne_local, nspec )
