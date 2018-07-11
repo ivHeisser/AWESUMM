@@ -2959,13 +2959,13 @@ CONTAINS
 !===============================================================================
 
 
-  PURE FUNCTION NEWTON(Fun, dFun, X_guess, R_gas, temp, rho, YAll, nlocal) RESULT(X_new)
+  FUNCTION NEWTON(Fun, dFun, X_guess, R_gas, temp, rho, YAll, nlocal) RESULT(X_new)
     IMPLICIT NONE
     INTEGER    :: i, iter
     INTEGER,   INTENT(IN) :: nlocal
     REAL (pr), DIMENSION(nlocal),       INTENT(IN) :: X_guess, R_gas, temp, rho
     REAL (pr), DIMENSION(nlocal,Nspec), INTENT(IN) :: YAll
-    REAL (pr), DIMENSION(nlocal)                   :: Fun_val, X_new
+    REAL (pr), DIMENSION(nlocal)                   :: Fun_val, X_new, dFun_val
     REAL (pr)                                      :: maxFun_Val
     INTERFACE
         PURE FUNCTION Fun(P, R_gas, temp, rho, YAll, nlocal) RESULT(F)
@@ -2996,15 +2996,18 @@ CONTAINS
     iter   = 0
     X_new  = X_guess
     Fun_val = Fun(X_new, R_gas, temp, rho, YAll, nlocal)
-    maxFun_Val = MAXVAL(ABS(Fun_val))!ABS(Fun_val)!
+    maxFun_Val = MAXVAL(ABS(Fun_val))
     ! CALL parallel_global_sum( REALMAXVAL=maxFun_Val )
     DO WHILE(maxFun_Val>tol_EOS.AND.iter<max_iter_EOS)
-      X_new = X_new - Fun_val/dFun(X_new, R_gas, temp, rho, YAll, nlocal)
+      dFun_val = Fun_val/dFun(X_new, R_gas, temp, rho, YAll, nlocal)
+      X_new = X_new - dFun_val
       Fun_val = Fun(X_new, R_gas, temp, rho, YAll, nlocal)
       maxFun_Val = MAXVAL(ABS(Fun_val))
       ! CALL parallel_global_sum( REALMAXVAL=maxFun_Val )
       iter = iter + 1
     END DO
+    PRINT*,'MaxdFun=', MAXVAL(dFun_val)
+    IF (iter>=max_iter_EOS) PRINT*, 'a lot of iterations'
   END FUNCTION NEWTON
 
   ! densities of liquid and gases

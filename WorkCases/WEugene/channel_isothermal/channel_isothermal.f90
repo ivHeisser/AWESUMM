@@ -4,8 +4,13 @@
 !!$!*  -Only valid for single species 10/7/2011                                *
 !!$!*  -R is scaled to 1.0
 !!$!****************************************************************************
+!!$ c_diff_fast=>wlt_trns_mod in wavelet_3d_tree.f90
 !!$
-!!$
+!defining of type of boundary conditions
+! 1 FREE BC
+! 2 CHANNEL
+#define FREE_BC 1
+
 
 MODULE user_case
 
@@ -14,7 +19,7 @@ MODULE user_case
   USE wavelet_filters_mod
   USE elliptic_mod
   USE elliptic_vars
-  USE wlt_trns_mod
+  USE wlt_trns_mod !c_diff_fast in wavelet_3d_tree.f90
   USE wlt_trns_vars
   USE wlt_trns_util_mod
   USE io_3d_vars
@@ -291,7 +296,7 @@ CONTAINS
        coor_max(1) = -1.0_pr
        coor_max(2) = 0.5_pr
 
-       coord(:,:) = SPREAD((x_phys_limits(1,:) + x_phys_limits(2,:))/2.0_pr,DIM=2,NCOPIES=number_of_centers)
+       coord(:,:) = 0.0_pr!SPREAD((x_phys_limits(1,:) + x_phys_limits(2,:))/2.0_pr,DIM=2,NCOPIES=number_of_centers)
 
        IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
 
@@ -510,7 +515,7 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER :: ie, i, ii, shift, denshift,eshift
     INTEGER, DIMENSION (dim) :: velshift
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neumann BC are used, need to call
     REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev
     REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
     REAL (pr), DIMENSION (nlocal) :: cv_m
@@ -539,35 +544,63 @@ END SUBROUTINE user_initial_conditions
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call
-    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, n_spc(1), n_spc(Nspecm))
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, n_mom(1), n_spc(Nspecm))
+    ! #ifdef FREE_BC == 1
+    !   CALL c_diff_fast (u(:,n_mom(1):n_spc(Nspecm)), du, d2u, jlev, nlocal, meth, 10, ne_local, n_mom(1), n_spc(Nspecm)) ! Free BC
+    ! #else
+    !   CALL c_diff_fast (u(:,n_spc(1):n_spc(Nspecm)), du, d2u, jlev, nlocal, meth, 10, ne_local, n_spc(1), n_spc(Nspecm))  ! not Free BC
+    ! #endif
+
+
 
     DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN
-                IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
-                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN     !Momentums
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-                   ELSE IF(ie == n_eng) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !- u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
-                      ! CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local) !???c_vm???
-                      ! Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
-                   ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !- u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
-                      ! Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
-                   END IF
+      shift = nlocal*(ie-1)
+      !--Go through all Boundary points that are specified
+      i_p_face(0) = 1
+      DO i=1,dim
+        i_p_face(i) = i_p_face(i-1)*3
+      END DO
+      DO face_type = 0, 3**dim - 1
+        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+          IF(nloc > 0 ) THEN
+            #if (FREE_BC == 2)
+              IF( ABS(face(2)) == 1  ) THEN  ! Bottom and Top walls- Full
+                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN     !Momentums
+                  Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
+                ELSE IF(ie == n_eng) THEN
+                  Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !- u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
+                  ! CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local) !???c_vm???
+                  ! Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
+                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
+                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !- u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
+                  ! Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
                 END IF
-             END IF
+              END IF
+            #elif (FREE_BC == 1)
+              IF( ABS(face(1)) == 1  ) THEN  ! Bottom and Top walls- Full
+                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN     !Momentums
+                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neumann conditions. -1 means density
+                ELSE IF(ie == n_eng) THEN
+                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)
+                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
+                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)
+                END IF
+              END IF
+              IF( ABS(face(2)) == 1  ) THEN  ! Bottom and Top walls- Full
+                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN     !Momentums
+                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neumann conditions. -1 means density
+                ELSE IF(ie == n_eng) THEN
+                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)
+                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
+                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)
+                END IF
+              END IF
+            #endif
           END IF
-       END DO
+        END IF
+      END DO
     END DO
 
     !variable thresholding if Evolution eps is used, penalization generally uses interpolation

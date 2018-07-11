@@ -25,16 +25,15 @@ CONTAINS
     IF(use_default) THEN
       IF (case_component.EQ.3) THEN !only gas
         pressure(:) = ulocal(:,n_den)*R_gas*VelT(:,dim+1)/Eu
-      ! ELSEIF(Nliq.EQ.1) THEN
-      !   ! pressure(:) = 1.0_pr
-      !   iliq=Ngas+1
-      !   b = ( Z_rho(iliq) -Z_T(iliq)*VelT(:,dim+1) - ulocal(:,n_den)*(YAll(:,iliq) + Z_P(iliq)*VelT(:,dim+1)*R_gas/Eu))/Z_P(iliq)
-      !   c = (Z_T(iliq)*VelT(:,dim+1)-Z_rho(iliq))*VelT(:,dim+1)*R_gas*ulocal(:,n_den)/(Z_P(iliq)*Eu)
-      !   pressure(:) = (-b+SQRT(b**2-4.0_pr*c))/2.0_pr
+      ELSEIF(Nliq.EQ.1) THEN
+        ! pressure(:) = 1.0_pr
+        iliq = Ngas+1
+        b(:) = ( Z_rho(iliq) -Z_T(iliq)*VelT(:,dim+1) - ulocal(:,n_den)*(YAll(:,iliq) + Z_P(iliq)*VelT(:,dim+1)*R_gas/Eu))/Z_P(iliq)
+        c(:) = (Z_T(iliq)*VelT(:,dim+1)-Z_rho(iliq))*VelT(:,dim+1)*R_gas*ulocal(:,n_den)/(Z_P(iliq)*Eu)
+        pressure(:) = (-b+SQRT(b**2-4.0_pr*c))/2.0_pr
       ELSE
         ! pressure(:) = 1.0_pr
         pressure(:) = NEWTON(FPressure_Linear_Liquid,dFPressure_Linear_Liquid, pressure_prev, R_gas, VelT(:,dim+1), ulocal(:,n_den), YAll, nlocal)
-        ! pressure(:) = NEWTON_ARR(pressure_prev,FPressure_Linear_Liquid_Arr,dFPressure_Linear_Liquid_Arr, R_gas, ulocal, VelT, YAll, nlocal, ne_local)
         ! pressure(:) = IterativeMethod(pressure,FPressure_Linear_Liquid_For_Iterative, R_gas, ulocal, VelT, YAll, nlocal, ne_local, tol_EOS)
       END IF
     END IF
@@ -63,7 +62,7 @@ CONTAINS
     IF(use_default) THEN
       IF (flag.EQ.0) THEN
         IF (case_component.EQ.3) THEN !only gas
-          pressure_p = (ulocal(:,n_den)*R_gas_prev*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*R_gas*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*R_gas_prev*VelT(:,dim+1))/Eu
+          pressure_p(:) = (ulocal(:,n_den)*R_gas_prev*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*R_gas*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*R_gas_prev*VelT(:,dim+1))/Eu
         ELSE
           DO l=Ngas+1, Nspec
             rho_liq(:,l-Ngas) = Density_liquid_for_particular_spc(pressure_prev, VelT_prev(:,dim+1), l)
@@ -74,7 +73,7 @@ CONTAINS
             + ulocal(:,n_den)/ulocal_prev(:,n_den)**2
           Denominator = VelT_prev(:,dim+1)*R_gas_prev/pressure_prev**2/Eu &
             +MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2), Z_p(Ngas+1:Nspec))
-          pressure_p = Numerator/Denominator
+          pressure_p(:) = Numerator/Denominator
           ! DO l=1,nlocal
           !   PRINT*, 'drhs', SUM(YAll(l,Ngas+1:Nspec)/(rho_liq(l,1:Nliq)),DIM=1), &
           !      SUM(YAll_prev(l,Ngas+1:Nspec)/(rho_liq(l,1:Nliq)**2)*Z_T(Ngas+1:Nspec)) *VelT(l,dim+1), &
@@ -96,11 +95,11 @@ CONTAINS
           DO l=Ngas+1, Nspec
             rho_liq(:,l-Ngas) = Density_liquid_for_particular_spc(pressure_prev, VelT_prev(:,dim+1), l)
           END DO
-          Numerator = MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),Z_T(Ngas+1:Nspec)) &
+          Numerator(:) = MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),Z_T(Ngas+1:Nspec)) &
             + R_gas_prev(:)/pressure_prev(:)/Eu
-          Denominator = VelT_prev(:,dim+1)*R_gas_prev/pressure_prev**2/Eu &
+          Denominator(:) = VelT_prev(:,dim+1)*R_gas_prev/pressure_prev**2/Eu &
             + MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),Z_P(Ngas+1:Nspec))
-          pressure_p = Numerator/Denominator/(ulocal_prev(:,n_den)*R_gas) ! here R_gas is cv
+          pressure_p(:) = Numerator/Denominator/(ulocal_prev(:,n_den)*R_gas) ! here R_gas is cv
         END IF
       ELSE
         PRINT*, 'Error flag in calc_pressure_drhs'
