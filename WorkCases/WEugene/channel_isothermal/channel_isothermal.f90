@@ -442,23 +442,41 @@ CONTAINS
            IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
               CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
               IF(nloc > 0 ) THEN
-                 IF(face(2) == -1  ) THEN  !Left and Right - Full
-                   IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                      u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
-                   ELSE IF(ie == n_mom(1)) THEN                    !Momentums
-                      u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_bottom  !slip
-                   ELSE IF(ie == n_eng) THEN
-                      u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(:,n_temp) + 0.5_pr*U_bottom**2)!temperatures
-                   END IF
-                 ELSE IF(face(2) == 1  ) THEN  !Left and Right - Full
-                   IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                      u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
-                   ELSE IF(ie == n_mom(1)) THEN                    !Momentums
-                      u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_top     !slip
-                   ELSE IF(ie == n_eng) THEN
-                      u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(:,n_temp) + 0.5_pr*U_top**2)!temperatures
-                   END IF
-                 END IF
+                #if (FREE_BC == 2) 
+                  IF(face(2) == -1  ) THEN  !Left and Right - Full
+                    IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                       u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
+                    ELSE IF(ie == n_mom(1)) THEN                    !Momentums
+                       u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_bottom  !slip
+                    ELSE IF(ie == n_eng) THEN
+                      u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(iloc(1:nloc),n_temp) + 0.5_pr*U_bottom**2)!temperatures
+                    END IF
+                  ELSE IF(face(2) == 1  ) THEN  !Left and Right - Full
+                    IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                       u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
+                    ELSE IF(ie == n_mom(1)) THEN                    !Momentums
+                       u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_top     !slip
+                    ELSE IF(ie == n_eng) THEN
+                       u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(iloc(1:nloc),n_temp) + 0.5_pr*U_top**2)!temperatures
+                    END IF
+                  END IF
+                #elif (FREE_BC == 1)
+                  IF(face(2) == -1  ) THEN  !Left and Right - Full
+                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                       u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
+                    ELSE IF(ie == n_eng) THEN
+                      u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(iloc(1:nloc),n_temp) + 0.5_pr*U_bottom**2)!temperatures
+                    END IF
+                  ELSE IF(face(2) == 1  ) THEN  !Left and Right - Full
+                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                       u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
+                    ELSE IF(ie == n_eng) THEN
+                       u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(:,n_temp) + 0.5_pr*U_top**2)!temperatures
+                    END IF
+                  END IF      
+                #else
+                  #error Please define correct FREE_BC value
+                #endif
               END IF
            END IF
         END DO
@@ -726,9 +744,9 @@ END SUBROUTINE user_initial_conditions
     p_bc = 1.0_pr  !pressure defined for outflow boundary conditions
 
     denshift=nlocal*(n_den-1)
-
-    CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nwlt), du_prev, d2u, jlev, nwlt, meth, 10, 1, n_den, n_den)
-
+    #if (FREE_BC == 2)
+      CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nwlt), du_prev, d2u, jlev, nwlt, meth, 10, 1, n_den, n_den)
+    #endif
     DO ie = 1, ne_local
       shift = nlocal*(ie-1)
       !--Go through all Boundary points that are specified
@@ -940,27 +958,27 @@ END SUBROUTINE user_initial_conditions
 
 
 
-    CALL c_diff_fast (ulocal(1:nlocal,n_den), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
-    CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
+    !CALL c_diff_fast (ulocal(1:nlocal,n_den), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+    !CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
-    i_p_face(0) = 1
-    DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-          IF(nloc > 0 ) THEN
-             IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
-               DO i=1,Nspecm
-                ulocal(iloc(1:nloc),n_spc(i))=ulocal(iloc(1:nloc),n_spc(i))-ulocal(iloc(1:nloc),n_spc(i))* &
-                (du(1,iloc(1:nloc),2))/(du_diag(iloc(1:nloc),2))/ulocal(iloc(1:nloc),n_den)
-              END DO
-             END IF
-          END IF
-       END IF
-    END DO
+    !i_p_face(0) = 1
+    !DO i=1,dim
+    !   i_p_face(i) = i_p_face(i-1)*3
+    !END DO
+    !DO face_type = 0, 3**dim - 1
+    !   face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+    !   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+    !      CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+    !      IF(nloc > 0 ) THEN
+    !         IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
+    !           DO i=1,Nspecm
+    !            ulocal(iloc(1:nloc),n_spc(i))=ulocal(iloc(1:nloc),n_spc(i))-ulocal(iloc(1:nloc),n_spc(i))* &
+    !            (du(1,iloc(1:nloc),2))/(du_diag(iloc(1:nloc),2))/ulocal(iloc(1:nloc),n_den)
+    !          END DO
+    !         END IF
+    !      END IF
+    !   END IF
+    !END DO
 
 
 
@@ -1698,8 +1716,11 @@ END SUBROUTINE user_initial_conditions
     LOGICAL, INTENT(INOUT),OPTIONAL:: use_default
     use_default=.TRUE.
 
-    user_sound_speed = 1.0_pr
-    IF (use_default.EQ..TRUE.) user_sound_speed = sound_prev
+    IF (use_default.EQ..TRUE.) THEN
+      user_sound_speed = sound_prev
+    ELSE
+      user_sound_speed = 1.0_pr
+    END IF
   END FUNCTION user_sound_speed
 
   FUNCTION user_pressure (use_default,props, VelT, AllY, ulocal, nlocal, ne_local, nspec )

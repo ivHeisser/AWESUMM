@@ -41,13 +41,13 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
 M_vector = 16,16,2	#  Mx, etc
-periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+periodic = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 #transform_dir = 0,1,0
 coordinate_adapt_scale = 1.0  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
-i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
+i_l = 111100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
