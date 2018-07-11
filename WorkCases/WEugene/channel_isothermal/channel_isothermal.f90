@@ -9,7 +9,7 @@
 !defining of type of boundary conditions
 ! 1 FREE BC
 ! 2 CHANNEL
-#define FREE_BC 1
+#define FREE_BC 2
 
 
 MODULE user_case
@@ -442,7 +442,7 @@ CONTAINS
            IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
               CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
               IF(nloc > 0 ) THEN
-                #if (FREE_BC == 2) 
+                #if (FREE_BC == 2)
                   IF(face(2) == -1  ) THEN  !Left and Right - Full
                     IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
                        u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
@@ -461,6 +461,7 @@ CONTAINS
                     END IF
                   END IF
                 #elif (FREE_BC == 1)
+                  ! PRINT*, 'FREE_BC_init=',FREE_BC
                   IF(face(2) == -1  ) THEN  !Left and Right - Full
                     IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
                        u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
@@ -473,7 +474,7 @@ CONTAINS
                     ELSE IF(ie == n_eng) THEN
                        u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(:,n_temp) + 0.5_pr*U_top**2)!temperatures
                     END IF
-                  END IF      
+                  END IF
                 #else
                   #error Please define correct FREE_BC value
                 #endif
@@ -582,8 +583,11 @@ END SUBROUTINE user_initial_conditions
         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
         IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
           CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+          ! PRINT*,'alg_BC nloc=',nloc
           IF(nloc > 0 ) THEN
+            ! PRINT*, 'FREE_BC_alg_BC_before=',FREE_BC
             #if (FREE_BC == 2)
+              ! PRINT*, 'FREE_BC_alg_BC_first=',FREE_BC
               IF( ABS(face(2)) == 1  ) THEN  ! Bottom and Top walls- Full
                 IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN     !Momentums
                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
@@ -597,6 +601,7 @@ END SUBROUTINE user_initial_conditions
                 END IF
               END IF
             #elif (FREE_BC == 1)
+              ! PRINT*, 'FREE_BC_alg_BC=',FREE_BC
               IF( ABS(face(1)) == 1  ) THEN  ! Bottom and Top walls- Full
                 IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN     !Momentums
                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neumann conditions. -1 means density
@@ -679,6 +684,7 @@ END SUBROUTINE user_initial_conditions
         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
         IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
           IF(inloc(face_type) > 0 ) THEN
+            ! PRINT*,'alg_BC_diag nloc=',inloc(face_type)
             #if (FREE_BC == 2)
               IF( ABS(face(2)) == 1  ) THEN
                 IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
@@ -759,7 +765,9 @@ END SUBROUTINE user_initial_conditions
         IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
           CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
           IF(nloc > 0 ) THEN
+            ! PRINT*, 'FREE_BC_rhs=', FREE_BC, 'nloc=',nloc
             #if (FREE_BC == 2)
+              ! PRINT*, 'FREE_BC_rhs_first=', FREE_BC
               IF( face(2) == -1 ) THEN
                 IF(ie == n_mom(1)) THEN
                   rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*U_bottom
@@ -788,6 +796,7 @@ END SUBROUTINE user_initial_conditions
                 END IF
               END IF
             #elif (FREE_BC == 1)
+              ! PRINT*, 'FREE_BC_rhs=',FREE_BC
               IF( ABS(face(1)) == 1 ) THEN
                 IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
                   rhs(shift+iloc(1:nloc)) = 0.0_pr
@@ -872,7 +881,7 @@ END SUBROUTINE user_initial_conditions
        CALL hyperbolic(u_integrated,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
-
+    ! PRINT*, 'FREE_BC_rhs_enddd=',FREE_BC
   END FUNCTION user_rhs
 
   FUNCTION user_rhs_test (u_integrated,press_prev)
@@ -958,27 +967,27 @@ END SUBROUTINE user_initial_conditions
 
 
 
-    !CALL c_diff_fast (ulocal(1:nlocal,n_den), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
-    !CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
+    CALL c_diff_fast (ulocal(1:nlocal,n_den), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+    CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
-    !i_p_face(0) = 1
-    !DO i=1,dim
-    !   i_p_face(i) = i_p_face(i-1)*3
-    !END DO
-    !DO face_type = 0, 3**dim - 1
-    !   face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-    !      CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-    !      IF(nloc > 0 ) THEN
-    !         IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
-    !           DO i=1,Nspecm
-    !            ulocal(iloc(1:nloc),n_spc(i))=ulocal(iloc(1:nloc),n_spc(i))-ulocal(iloc(1:nloc),n_spc(i))* &
-    !            (du(1,iloc(1:nloc),2))/(du_diag(iloc(1:nloc),2))/ulocal(iloc(1:nloc),n_den)
-    !          END DO
-    !         END IF
-    !      END IF
-    !   END IF
-    !END DO
+    i_p_face(0) = 1
+    DO i=1,dim
+      i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+         CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+         IF(nloc > 0 ) THEN
+            IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
+              DO i=1,Nspecm
+               ulocal(iloc(1:nloc),n_spc(i))=ulocal(iloc(1:nloc),n_spc(i))-ulocal(iloc(1:nloc),n_spc(i))* &
+               (du(1,iloc(1:nloc),2))/(du_diag(iloc(1:nloc),2))/ulocal(iloc(1:nloc),n_den)
+             END DO
+            END IF
+         END IF
+      END IF
+    END DO
 
 
 
