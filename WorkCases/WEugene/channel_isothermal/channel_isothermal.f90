@@ -597,6 +597,8 @@ END SUBROUTINE user_initial_conditions
                   Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)
                 END IF
               END IF
+            #else
+              #error Please define correct FREE_BC value
             #endif
           END IF
         END IF
@@ -643,7 +645,7 @@ END SUBROUTINE user_initial_conditions
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
-       i_p_face(i) = i_p_face(i-1)*3
+      i_p_face(i) = i_p_face(i-1)*3
     END DO
     DO face_type = 0, 3**dim - 1
       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
@@ -655,24 +657,47 @@ END SUBROUTINE user_initial_conditions
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
 
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             IF(inloc(face_type) > 0 ) THEN
-                IF( ABS(face(2)) == 1  ) THEN
-                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
-                      Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ie == n_eng) THEN
-                      Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = 1.0_pr  !Dirichlet conditions
-                   ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2) !Neumann conditions
-                      !Below don't forget uncomment c_diff_fast
-                      ! Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)-du_prev(n_den,iloc(1:inloc(face_type),face_type),2)/u_prev_timestep(denshift+iloc(1:inloc(face_type),face_type)) !Neumann conditions
-                   END IF
+      DO face_type = 0, 3**dim - 1
+        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF(inloc(face_type) > 0 ) THEN
+            #if (FREE_BC == 2)
+              IF( ABS(face(2)) == 1  ) THEN
+                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
+                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = 1.0_pr  !Dirichlet conditions
+                ELSE IF(ie == n_eng) THEN
+                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = 1.0_pr  !Dirichlet conditions
+                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
+                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2) !Neumann conditions
+                  !Below don't forget uncomment c_diff_fast
+                  ! Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)-du_prev(n_den,iloc(1:inloc(face_type),face_type),2)/u_prev_timestep(denshift+iloc(1:inloc(face_type),face_type)) !Neumann conditions
                 END IF
-             END IF
+              END IF
+            #elif (FREE_BC == 1)
+              IF( ABS(face(1)) == 1  ) THEN
+                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
+                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),1) !Neumann conditions
+                ELSE IF(ie == n_eng) THEN
+                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),1) !Neumann conditions
+                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
+                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),1) !Neumann conditions
+                END IF
+              END IF
+              IF( ABS(face(2)) == 1  ) THEN
+                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
+                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2) !Neumann conditions
+                ELSE IF(ie == n_eng) THEN
+                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2) !Neumann conditions
+                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
+                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2) !Neumann conditions
+                END IF
+              END IF
+            #else
+              #error Please define correct FREE_BC value
+            #endif
           END IF
-       END DO
+        END IF
+      END DO
     END DO
 
     !varibale thresholding for evolution eps
@@ -705,47 +730,72 @@ END SUBROUTINE user_initial_conditions
     CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nwlt), du_prev, d2u, jlev, nwlt, meth, 10, 1, n_den, n_den)
 
     DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN
-                IF( face(2) == -1 ) THEN
-                   IF(ie == n_mom(1)) THEN
-                         rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*U_bottom
-                   ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   ELSE IF(ie == n_eng) THEN
-                     CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local)
-                      rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_bottom**2)!0.0_pr !define temp in algebraic BC
-                      ! rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
-                   ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      rhs(shift+iloc(1:nloc)) = - (u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)))
-                      ! rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   END IF
-                ELSE IF( face(2) == 1 ) THEN
-                   IF(ie == n_mom(1)) THEN
-                         rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*U_top
-                   ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
-                      rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   ELSE IF(ie == n_eng) THEN
-                     CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local)
-                      rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_top**2)!0.0_pr !define temp in algebraic BC
-                      ! rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
-                   ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                      rhs(shift+iloc(1:nloc)) = (u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)))
-                      ! rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   END IF
+      shift = nlocal*(ie-1)
+      !--Go through all Boundary points that are specified
+      i_p_face(0) = 1
+      DO i=1,dim
+        i_p_face(i) = i_p_face(i-1)*3
+      END DO
+      DO face_type = 0, 3**dim - 1
+        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+          IF(nloc > 0 ) THEN
+            #if (FREE_BC == 2)
+              IF( face(2) == -1 ) THEN
+                IF(ie == n_mom(1)) THEN
+                  rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*U_bottom
+                ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
+                  rhs(shift+iloc(1:nloc)) = 0.0_pr
+                ELSE IF(ie == n_eng) THEN
+                  CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local)
+                  rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_bottom**2)!0.0_pr !define temp in algebraic BC
+                  ! rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
+                  rhs(shift+iloc(1:nloc)) = - (u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)))
+                  ! rhs(shift+iloc(1:nloc)) = 0.0_pr
                 END IF
-             END IF
+              ELSE IF( face(2) == 1 ) THEN
+                IF(ie == n_mom(1)) THEN
+                  rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*U_top
+                ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
+                  rhs(shift+iloc(1:nloc)) = 0.0_pr
+                ELSE IF(ie == n_eng) THEN
+                  CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local)
+                  rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_top**2)!0.0_pr !define temp in algebraic BC
+                  ! rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
+                  rhs(shift+iloc(1:nloc)) = (u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)))
+                  ! rhs(shift+iloc(1:nloc)) = 0.0_pr
+                END IF
+              END IF
+            #elif (FREE_BC == 1)
+              IF( ABS(face(1)) == 1 ) THEN
+                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
+                  rhs(shift+iloc(1:nloc)) = 0.0_pr
+                ELSE IF(ie == n_eng) THEN
+                  rhs(shift+iloc(1:nloc)) = 0.0_pr
+                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
+                  ! rhs(shift+iloc(1:nloc)) = face(1)*(u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),1)/u_prev_timestep(denshift+iloc(1:nloc)))
+                  rhs(shift+iloc(1:nloc)) = 0.0_pr
+                END IF
+              END IF
+              IF( ABS(face(2)) == 1 ) THEN
+                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
+                  rhs(shift+iloc(1:nloc)) = 0.0_pr
+                ELSE IF(ie == n_eng) THEN
+                  rhs(shift+iloc(1:nloc)) = 0.0_pr
+                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
+                  ! rhs(shift+iloc(1:nloc)) = face(2)*(u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)))
+                  rhs(shift+iloc(1:nloc)) = 0.0_pr
+                END IF
+              END IF
+            #else
+              #error Please define correct FREE_BC value
+            #endif
           END IF
-       END DO
+        END IF
+      END DO
     END DO
 
   END SUBROUTINE user_algebraic_BC_rhs

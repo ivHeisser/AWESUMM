@@ -21,7 +21,7 @@ CONTAINS
     pressure(:) = user_pressure(use_default,R_gas, VelT, YAll, ulocal, nlocal, ne_local, Nspec )
     ! CALL PRINT_MINMAX_ARRAY(R_gas,'p:xi')
     ! CALL PRINT_MINMAX_ARRAY(R_gas,'p:YAll')
-    CALL PRINT_MINMAX_ARRAY(pressure_prev,'before-pressure_prev')
+    ! CALL PRINT_MINMAX_ARRAY(pressure_prev,'before-pressure_prev')
     IF(use_default) THEN
       IF (case_component.EQ.3) THEN !only gas
         pressure(:) = ulocal(:,n_den)*R_gas*VelT(:,dim+1)/Eu
