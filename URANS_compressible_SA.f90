@@ -1293,7 +1293,7 @@ CONTAINS
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
                 - SUM(du_diag(:,1:dim)*v_prev(:,1:dim),DIM=2) &
                 + 1.0_pr/C2_RANS*( SUM(du_diag(:,1:dim)*du(dimp3,:,1:dim),DIM=2) &
-                + (props_prev(:) + u_prev(:,n_var_MT))*SUM(d2u_diag(:,:),DIM=2) ) &
+                + (props_prev(:) + u_prev(:,n_var_MT))/u_prev(:,n_den)*SUM(d2u_diag(:,:),DIM=2) ) &
                 + C0_RANS*((-ft2(:,2)*S_hat(:,1) + (1.0_pr-ft2(:,1))*S_hat(:,2))*u_prev(:,n_var_MT) + (1-ft2(:,1))*S_hat(:,1)) &
                 - ( (C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/u(:,n_var_distw))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
                 * 2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT) - u_prev(:,n_var_MT)**2*2.0_pr*distw_p(:)/u(:,n_var_distw)**3 )/u_prev(:,n_den) &

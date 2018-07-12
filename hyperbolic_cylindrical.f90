@@ -30,7 +30,7 @@ MODULE hyperbolic_solver_cyl
   INTEGER, PUBLIC :: n_var_den_hyper
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
-  REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
+  REAL (pr), DIMENSION (:), ALLOCATABLE, PUBLIC :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type

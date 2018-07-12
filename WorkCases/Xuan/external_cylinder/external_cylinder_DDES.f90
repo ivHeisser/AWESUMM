@@ -1437,12 +1437,12 @@ CONTAINS
 
        IF (tmp1_old == tmp1) THEN
          i = MINLOC( u(:,n_den), DIM=1)
-         PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+         PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:2)), x(i,dim)
        END IF
 
        IF (tmp2_old == tmp2) THEN
          i = MAXLOC( u(:,n_den), DIM=1)
-         PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+         PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:2)), x(i,dim)
        END IF
 
        IF(par_rank == 0) THEN 
@@ -1585,12 +1585,12 @@ CONTAINS
 
       IF (tmp1 == min_w) THEN
          i = MINLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
-         PRINT *, 'par_rank', par_rank, 'min_w at', u(i, n_map(1:dim))
+         PRINT *, 'par_rank', par_rank, 'min_w at', u(i, n_map(1:2)), x(i,dim)
        END IF
 
        IF (tmp2 == max_w) THEN
          i = MAXLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
-         PRINT *, 'par_rank', par_rank, 'max_w at', u(i, n_map(1:dim))
+         PRINT *, 'par_rank', par_rank, 'max_w at', u(i, n_map(1:2)), x(i,dim)
        END IF
     END IF
 

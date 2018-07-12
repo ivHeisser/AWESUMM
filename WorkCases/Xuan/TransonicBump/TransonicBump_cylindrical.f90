@@ -1607,7 +1607,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
-    REAL (pr) :: floor, tmp1, tmp2, min_w, max_w
+    REAL (pr) :: floor, tmp1, tmp2
         
     floor = 1.0e-12_pr
 
@@ -1619,6 +1619,8 @@ END SUBROUTINE user_initial_conditions
        !Calculate temperature gradient
        CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
+
+       CALL print_extrema(temp(:), nlocal, 'temp')
 
        !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
        !CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
@@ -1739,32 +1741,6 @@ END SUBROUTINE user_initial_conditions
     ELSE 
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
-
-       min_w = 1.0e+5_pr
-       max_w = 0.0_pr
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(1) == -1 .AND. face(2) == -1  ) THEN  !inflow and viscous wall points
-                  tmp1 = MINVAL(ulocal(iloc(1:nloc),n_eng))
-                  IF (min_w .GT. tmp1) min_w = tmp1
-                  tmp2 = MAXVAL(ulocal(iloc(1:nloc),n_eng))
-                  IF (max_w .LT. tmp2) max_w = tmp2
-                END IF
-             END IF
-          END IF
-       END DO
-
-       CALL parallel_global_sum(REALMINVAL=min_w)
-       CALL parallel_global_sum(REALMAXVAL=max_w)
-       IF (par_rank .EQ. 0) PRINT *, 'min/max eng at corner', min_w, max_w
 
     IF (STG_flag) THEN
 
@@ -1937,14 +1913,14 @@ END SUBROUTINE user_initial_conditions
       ! IF(par_rank .EQ. 0) PRINT *, 'sum u_aux for STG', tmp
       !END DO
 
-      !DO i = 1, dim
-      ! tmp = SUM( aux_vec_fluc(:,i))
-      ! CALL parallel_global_sum( REAL = tmp )
-      ! IF(par_rank .EQ. 0) PRINT *, 'sum aux_vec_fluc for STG', tmp
-      ! tmp = SUM( vec_fluc(:,i))
-      ! CALL parallel_global_sum( REAL = tmp )
-      ! IF(par_rank .EQ. 0) PRINT *, 'sum vec_fluc for STG', tmp
-      !END DO
+      DO i = 1, dim
+       tmp = SUM( aux_vec_fluc(:,i))
+       CALL parallel_global_sum( REAL = tmp )
+       IF(par_rank .EQ. 0) PRINT *, 'sum aux_vec_fluc for STG', tmp
+       tmp = SUM( vec_fluc(:,i))
+       CALL parallel_global_sum( REAL = tmp )
+       IF(par_rank .EQ. 0) PRINT *, 'sum vec_fluc for STG', tmp
+      END DO
                            
       DO i=1,dim
         IF(par_rank .EQ. 0) PRINT *, 'dim = ', i
@@ -2899,11 +2875,12 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_sound_speed
 
-  SUBROUTINE  user_pre_process
+  SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
     IMPLICIT NONE
+    INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
-    INTEGER :: i
+    INTEGER :: i, flag_tmp
 
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
 
@@ -2979,6 +2956,18 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
+    IF (PRESENT(flag)) THEN
+      flag_tmp = flag
+    ELSE
+      flag_tmp = 0
+    END IF
+
+    !zero out visc at the wall and the upstream of the leading edge of the bump 
+    IF(flag_tmp .EQ. 1) THEN
+    IF(hypermodel .NE. 0 ) THEN
+      visc(:) = (1.0_pr - EXP(-(distw_t(:)/1.0e-04_pr)**3))*(0.5_pr - 0.5_pr*TANH(10.0_pr*(-u(:,n_map(1)))/0.01_pr))*visc(:)
+    END IF
+    END IF
 
   END SUBROUTINE user_pre_process
 

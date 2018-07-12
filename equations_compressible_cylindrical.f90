@@ -1102,20 +1102,6 @@ CONTAINS
        v_prev(:,i) = u_prev(:,n_mom(i)) / u_prev(:,n_den) ! u_i
        v_prev(:,vshift+i) = u_p(:,n_mom(i))/u_prev(:,n_den) - u_prev(:,n_mom(i))*u_p(:,n_den)/u_prev(:,n_den)**2  !u_i_prime
     END DO
-!    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN
-!       du(1,:,1) = p(:)
-!       du(1,:,2) = p_prev(:)
-!       CALL dpdx (du(1,:,1),ng,v_prev(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
-!       shift = (n_mom(1)-1)*ng
-!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)
-!       CALL dpdx (du(1,:,2),ng,v_prev(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
-!       shift = (n_eng-1)*ng
-!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*v_prev(:,1)-du(1,:,2)*v_prev(:,vshift+1) !u0*dp'/dx+u'*dp0/dx
-!       CALL c_diff_fast(v_prev(:,vshift+1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du'/dx
-!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*p_prev(:)   !p0*du'/dx
-!       CALL c_diff_fast(v_prev(:,1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
-!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*p(:)   !p'*du0/dx
-!    END IF
     !
     !--Form right hand side of Euler Equations
     !
@@ -1242,8 +1228,8 @@ CONTAINS
        CALL Sij_velgrad_cylindrical( v_prev(:,1:dim), du(1:dim,:,1:dim), ng, S0_ij(:,1:nStress), Smod(:,1), .TRUE.)       ! zero-trace strain-rate       
        CALL Sij_velgrad_cylindrical( v_prev(:,vshift+1:vshift+dim), du(vshift+1:vshift+dim,:,1:dim), ng, S0_ij(:,nStress+1:2*nStress), Smod(:,2), .TRUE.)    !S0'_ij
        DO idim = 1, nStress
-          tau_ij(:,idim) = 2.0_pr*props(:,1)*S0_ij(:,idim)
-          tau_ij(:,nStress+idim) = 2.0_pr*(props(:,1)*S0_ij(:,nStress+idim) + props(:,2)*S0_ij(:,idim))
+          tau_ij(:,idim) = 2.0_pr*props_prev(:,1)*S0_ij(:,idim)
+          tau_ij(:,nStress+idim) = 2.0_pr*(props_prev(:,1)*S0_ij(:,nStress+idim) + props(:,1)*S0_ij(:,idim))
        END DO
 
        ! mapping from (i,j) to 1:nStress
@@ -1266,7 +1252,7 @@ CONTAINS
              F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - tau_ij(:,nStress+ij2k(i,j))   ! (tau_ij)'
           END DO
           DO i = 1, dim
-             F(:,n_eng+jshift) =  F(:,n_eng+jshift) - ( v_prev(:,vshift+i) * tau_ij(:,ij2k(i,j)) + v_prev(:,i) * tau_ij(:,nStress+ij2k(i,j)) )  !(u_i*rho*tau_ij)'
+             F(:,n_eng+jshift) =  F(:,n_eng+jshift) - ( v_prev(:,vshift+i) * tau_ij(:,ij2k(i,j)) + v_prev(:,i) * tau_ij(:,nStress+ij2k(i,j)) )  !(u_i*tau_ij)'
           END DO
           F(:,n_eng+jshift) =  F(:,n_eng+jshift) - F_compress * ( props_prev(:,2)*gradT(:,dim+j) + props(:,2)*gradT(:,j) ) !  (q_j)' = - F_compress*(kk*gradT' + kk'*gradT)
        END DO
@@ -1280,7 +1266,7 @@ CONTAINS
        int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + 2.0_pr*tau_ij(:,nStress+ij2k(3,2)) !2*(tau_32)'
        shift = (n_eng-1)*ng   
        DO i = 1, dim
-          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + ( v_prev(:,vshift+i) * tau_ij(:,ij2k(i,2)) + v_prev(:,i) * tau_ij(:,nStress+ij2k(i,2)) )  !(u_i*rho*tau_i2)'
+          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + ( v_prev(:,vshift+i) * tau_ij(:,ij2k(i,2)) + v_prev(:,i) * tau_ij(:,nStress+ij2k(i,2)) )  !(u_i*tau_i2)'
        END DO
        int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + F_compress * ( props_prev(:,2)*gradT(:,dim+2) + props(:,2)*gradT(:,2) ) ! -(q_2)' = F_compress*(kk*gradT' + kk'*gradT)
 
@@ -1347,23 +1333,25 @@ CONTAINS
     !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
     REAL (pr) :: floor
+
+    ! ============= SANITY CHECKS =======================================
+    IF(Nspec > 1) THEN
+       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is not set up for multiple species, requires modification'
+       STOP
+    END IF 
+    IF(dim .NE. 3) THEN
+       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+       STOP
+    END IF 
+    !===================================================================
         
     floor = 1.0e-12_pr
 
     int_diag = 0.0_pr
-    DO l=1,Nspecm
-       v_prev(:,l) = u_prev(:,n_spc(l))/u_prev(:,n_den)  ! Y0
-    END DO
-    v_prev(:,Nspec) = 1.0_pr-SUM(v_prev(:,1:Nspecm),DIM=2)  !Y0_Nspec
-    props_prev(:,:)=0.0_pr
-    DO l=1,Nspec
-       props_prev(:,1) = props_prev(:,1) + v_prev(:,l)*cp_in(l)  !cp0
-       props_prev(:,2) = props_prev(:,2) + v_prev(:,l)*R_in(l)  !R0
-       !props_prev(:,2) = props_prev(:,2) + v_prev(:,l)/MW_in(l)  !R0
-       props_prev(:,4) = props_prev(:,4) + v_prev(:,l)*mu_in(l)  !mu0
-       props_prev(:,5) = props_prev(:,5) + v_prev(:,l)*kk_in(l)  !kk0
-       props_prev(:,6) = props_prev(:,6) + v_prev(:,l)*bD_in(l)  !bD0
-    END DO
+    props_prev(:,1) = cp_in(l)  !cp0
+    props_prev(:,2) = R_in(l)  !R0
+    props_prev(:,4) = mu_in(l)  !mu0
+    props_prev(:,5) = kk_in(l)  !kk0
     IF (kinevisc .GT. 0) THEN
        CALL buffkine (props_prev(:,3), u_prev(:,n_den), ng)
        props_prev(:,4) = props_prev(:,4)*props_prev(:,3)
@@ -1374,18 +1362,10 @@ CONTAINS
        props_prev(:,3) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/( u_prev(:,n_den) * (props_prev(:,1) - props_prev(:,2)) ) / F_compress)   !temperature
       !CALL print_extrema(props_prev(:,3), nwlt, 'temperature check in NS_diag')       
 
-       props_prev(:,4) = props_prev(:,4) * calc_nondim_sutherland_visc( props_prev(:,3), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
-       props_prev(:,5) = props_prev(:,5) * calc_nondim_sutherland_visc( props_prev(:,3), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
+       props_prev(:,4) = props_prev(:,4) * calc_nondim_sutherland_visc( props_prev(:,3), nwlt, sutherland_const ) 
+       props_prev(:,5) = props_prev(:,5) * calc_nondim_sutherland_visc( props_prev(:,3), nwlt, sutherland_const ) 
     END IF 
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)  ERIC: better to just average?
-!    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN
-!       CALL c_diff_fast(u_prev(:,n_mom(1))/u_prev(:,n_den), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
-!       CALL dpdx_diag (du_diag(:,1),ng,v_prev(:,1:Nspecm),2*methpd+meth,j_lev,splitFBpress)
-!       shift = (n_mom(1)-1)*ng
-!       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + du_diag(:,1)*u_prev(:,n_mom(1))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)  !pd_rhou*diagFB_x
-!       shift = (n_eng-1)*ng
-!       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (du(1,:,1) + du_diag(:,1)*u_prev(:,n_mom(1))/u_prev(:,n_den))*(props_prev(:,3)-1.0_pr) !pd_rhoe*(du0/dx+u0*diagFB_x)
-!    END IF
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
     !
     !--Form right hand side of Euler Equations
@@ -1397,20 +1377,19 @@ CONTAINS
        DO i = 1, dim ! (rho*u_i*u_j)' = (rho*u_i)'* (rho*u_j)/rho + (rho*u_i)*(rho*u_j)'/rho - rho'*u_i*u_j
           F(:,n_mom(i),j) = F(:,n_mom(i),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
        END DO
-       !F(:,n_mom(j),j) = F(:,n_mom(j),j) + F_compress * u_prev(:,n_mom(j))/u_prev(:,n_den)*(1.0_pr-props_prev(:,3)) 
        F(:,n_mom(j),j) = F(:,n_mom(j),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)*(1.0_pr-props_prev(:,3)) ! + u_j*(1-gamma) 
-       !F(:,n_eng,j) = F(:,n_eng,j) + F_compress * props_prev(:,3)*u_prev(:,n_mom(j))/u_prev(:,n_den) 
-       F(:,n_eng,j) = F(:,n_eng,j) + props_prev(:,3)*u_prev(:,n_mom(j))/u_prev(:,n_den) ! + gamma*u_j 
-       DO l=1,Nspecm
-          F(:,n_spc(l),j) = F(:,n_spc(l),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
-       END DO
+       F(:,n_eng,j) = F(:,n_eng,j) + props_prev(:,3)*u_prev(:,n_mom(j))/u_prev(:,n_den) ! + u_j + (gamma - 1) * u_j =  + gamma*u_j 
     END DO
-    IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-       !F(:,n_mom(1),1) = F(:,n_mom(1),1) + F_compress * u_prev(:,n_mom(j))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)
-       F(:,n_mom(1),1) = F(:,n_mom(1),1) + u_prev(:,n_mom(j))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)
-       !F(:,n_eng,1) = F(:,n_eng,1) - F_compress * (props_prev(:,3)-1.0_pr)*u_prev(:,n_mom(1))/u_prev(:,n_den)
-       F(:,n_eng,1) = F(:,n_eng,1) - (props_prev(:,3)-1.0_pr)*u_prev(:,n_mom(1))/u_prev(:,n_den)
-    END IF
+
+    !source terms derived from the cylindrical system
+    shift = (n_mom(1)-1)*ng   
+    int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - u_prev(:,n_mom(2))/u_prev(:,n_den)/u(:,n_map(2)) !(rho*u_x*u_r)' -> take term(s) (rho*u_x)'*u_r
+    shift = (n_mom(2)-1)*ng   
+    int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - 2.0_pr*u_prev(:,n_mom(2))/u_prev(:,n_den)/u(:,n_map(2)) !(rho*u_r*u_r - rho*u_th*u_th)' -> take term(s) (rho*u_r)'*u_r + (rho*u_r)*u_r'
+    shift = (n_mom(3)-1)*ng   
+    int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - 2.0_pr*u_prev(:,n_mom(2))/u_prev(:,n_den)/u(:,n_map(2)) !2*(rho*u_th*u_r)' -> take term(s) (rho*u_th)'*u_r
+    shift = (n_eng-1)*ng   
+    int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,3)*u_prev(:,n_mom(2))/u_prev(:,n_den)/u(:,n_map(2)) !((rho*e+p)*u_r)' -> take terms contains (rho*e)' -> u_r + (gamma - 1) * u_r = gamma * u_r
   END IF
     !
     !-- Form right hand side of Navier-Stokes Equations
@@ -1472,66 +1451,29 @@ CONTAINS
        !   END DO
        !END IF
 
-       CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
-       IF (dervFlux==1) THEN
-          CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
-       ELSE
-          d2u(:,:,:) = 1.0_pr
-       END IF
-       DO j = 1, dim
-          DO l=1,Nspec
-             F(:,n_eng,j) =  F(:,n_eng,j) - props_prev(:,6)*du(l,:,j)*cp_in(l)/(props_prev(:,1)-props_prev(:,2))*d2u(2,:,j)
-          END DO 
-       END DO
-       DO j = 1, dim
-          DO i = 1, dim
-             shift=(n_mom(i)-1)*ng
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,j) * d2u(i,:,j)
-          END DO
-          shift=(n_mom(j)-1)*ng
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,j)/3.0_pr * d2u(j,:,j)
-          shift=(n_eng-1)*ng
-          !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j) 
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j) ! kk_in/rho/(cp-R)*d2u_diag(:,j) 
-          !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag_aux(:,j) * d2u(2,:,j) ! kk_in/rho/(cp-R)*d2u_diag(:,j) 
-          DO l = 1, Nspecm
-             shift=(n_spc(l)-1)*ng
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,6)*d2u_diag(:,j)+bD_in(l)*du(l,:,j)) * d2u(2,:,j)
-          END DO
-       END DO
+       shift=(n_mom(1)-1)*ng
+       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*( 4.0_pr/3.0_pr*d2u_diag(:,1) + d2u_diag(:,2) + d2u_diag(:,3)/(u(:,n_map(2)))**2 + du_diag(:,2)/u(:,n_map(2)) )
+       shift=(n_mom(2)-1)*ng
+       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*( d2u_diag(:,1) + 4.0_pr/3.0_pr*d2u_diag(:,2) - 2.0_pr/3.0_pr*du_diag(:,2)/u(:,n_map(2)) &
+                                                                 + d2u_diag(:,3)/(u(:,n_map(2)))**2 + (4.0_pr/3.0_pr*du_diag(:,2) - 2.0_pr/3.0_pr/u(:,n_map(2)))/u(:,n_map(2)) &
+                                                                 - (4.0_pr/3.0_pr/u(:,n_map(2)) - 2.0_pr/3.0_pr*du_diag(:,2))/u(:,n_map(2)) ) 
+       shift=(n_mom(3)-1)*ng
+       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*( d2u_diag(:,1) + ( -du_diag(:,2)/u(:,n_map(2)) + d2u_diag(:,2) ) + 4.0_pr/3.0_pr*d2u_diag(:,3)/(u(:,n_map(2)))**2 &
+                                                                 + 2.0_pr*( -1.0_pr/u(:,n_map(2)) + du_diag(:,2) )/u(:,n_map(2)) )
+       shift=(n_eng-1)*ng
+       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*( d2u_diag(:,1) + d2u_diag(:,2) + d2u_diag(:,3)/(u(:,n_map(2)))**2 + du_diag(:,2)/u(:,n_map(2)) )
     END IF
-    DO j = 1, dim
+    DO j = 1, 2
        DO i = 1, dim+1+Nspec
           shift=(i-1)*ng
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
        END DO
     END DO
+    DO i = 1, dim+1+Nspec
+       shift=(i-1)*ng
+       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,3)*du_diag(:,3)/u(:,n_map(2)) ! -dF_i3/d(th)/r
+    END DO
 
-    IF (NS .AND. NSdiag .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
-       CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
-       d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
-       DO i = 2, dim
-          shift=(n_mom(i)-1)*ng
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,1) * d2u(2,:,1)
-       END DO
-       IF (Nspec>1) THEN
-          DO l = 1, Nspecm
-             shift=(n_spc(l)-1)*ng
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (props_prev(:,6)*d2u_diag(:,1)+bD_in(l)*du(l,:,1)) * d2u(2,:,1)
-          END DO
-       END IF
-       shift=(n_eng-1)*ng
-       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
-       IF (Nspec>1) THEN
-          DO l = 1, Nspec
-             v_prev(:,l) = du(l,:,1)*props_prev(:,6)*u_prev(:,n_den)
-          END DO
-          CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! d/dx_j(rho0*D0*dY_l/dx)
-          DO l = 1, Nspec
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - cp_in(l)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*du(l,:,1) * d2u(2,:,1)
-          END DO
-       END IF
-    END IF
   END SUBROUTINE internal_Drhs_diag
 
   SUBROUTINE compressible_rhs_cylindrical (comp_rhs, u_integrated, meth)

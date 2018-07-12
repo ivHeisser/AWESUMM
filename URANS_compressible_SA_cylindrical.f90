@@ -1178,6 +1178,8 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
+    REAL (pr), DIMENSION (ng,dim)   :: grad_diag, gradRho, gradNut 
+
      ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multple species, requires modification'
@@ -1232,15 +1234,18 @@ CONTAINS
 
     CALL cal_magvort_velgrad_cylindrical( v_prev(:,1:dim), du(1:dim,:,1:dim), Wmod, ng )            ! |W| magnitude of rotation-rate or vorticity
 
+    grad_diag(1:ng, 1:dim)   = grad_velgrad_cylindrical(du_diag(:,1:dim),ng) 
+    gradRho(1:ng, 1:dim) = grad_velgrad_cylindrical(du(dimp2,:,1:dim),ng)
+    gradNut(1:ng, 1:dim) = grad_velgrad_cylindrical(du(dimp3,:,1:dim),ng)
     ! cross1 term for mu_til equation
-    cross1(:,1) = SUM(du(dimp3,:,1:dim)*du(dimp3,:,1:dim),DIM=2)
-    cross1(:,2) = C1_RANS/C2_RANS*2.0_pr*SUM(du_diag(:,1:dim)*du(dimp3,:,1:dim), DIM=2)
+    cross1(:,1) = SUM(gradNut(:,1:dim)*gradNut(:,1:dim),DIM=2)
+    cross1(:,2) = C1_RANS/C2_RANS*2.0_pr*SUM(grad_diag(:,1:dim)*gradNut(:,1:dim), DIM=2)
     cross1(:,1) = C1_RANS/C2_RANS*cross1(:,1)*u_prev(:,n_den)
 
     !cross2 term for mu_til equation
-    cross2(:,1) = SUM(du(dimp2,:,1:dim)*du(dimp3,:,1:dim), DIM=2)
+    cross2(:,1) = SUM(gradRho(:,1:dim)*gradNut(:,1:dim), DIM=2)
     cross2(:,2) = 1.0_pr/(u_prev(:,n_den)*C2_RANS)*( cross2(:,1) &
-        + (props_prev(:) + u_prev(:,n_var_MT))*(SUM(du(dimp2,:,1:dim)*du_diag(:,1:dim), DIM=2))/u_prev(:,n_den) )
+        + (props_prev(:) + u_prev(:,n_var_MT))*(SUM(gradRho(:,1:dim)*grad_diag(:,1:dim), DIM=2))/u_prev(:,n_den) )
     cross2(:,1) = ( props_prev(:) + u_prev(:,n_var_MT) )/(u_prev(:,n_den)*C2_RANS)*cross2(:,1)
 
     ! chi, distw, fv1, fv2, S_hat, rfunc, gfunc, fw,  ft2, mu_t
@@ -1266,6 +1271,10 @@ CONTAINS
        IF (.NOT. user_DDES) THEN
          distw_p = 0.0_pr
        ELSE 
+
+         DO idim = 1, dim
+           du(idim,:,1:dim) = grad_velgrad_cylindrical(du(idim,:,1:dim),ng)
+         END DO
 
          gradUsqr = 0.0_pr
          DO idim = 1, dim
@@ -1351,23 +1360,35 @@ CONTAINS
 !------------------- End special treatments for inviscid top, not a generalized implementation. Needs improvement!------------------
 
     ! momentum
-    DO i = 1, dim
-       shift=(n_mom(i)-1)*ng
-       int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
-                                       + mu_t(:)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/REAL(dim,pr)*d2u_diag(:,i))     
-    END DO
+    !DO i = 1, dim
+    !   shift=(n_mom(i)-1)*ng
+    !   int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
+    !                                   + mu_t(:)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/REAL(dim,pr)*d2u_diag(:,i))     
+    !END DO
 
     ! energy
+    !shift=(n_eng-1)*ng
+    !int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
+    !                                + cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag(:,:),DIM=2)
+
+    shift=(n_mom(1)-1)*ng
+    int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) + mu_t(:)/u_prev(:,n_den)*( 4.0_pr/3.0_pr*d2u_diag(:,1) + d2u_diag(:,2) + d2u_diag(:,3)/(u(:,n_map(2)))**2 + du_diag(:,2)/u(:,n_map(2)) )
+    shift=(n_mom(2)-1)*ng
+    int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) + mu_t(:)/u_prev(:,n_den)*( d2u_diag(:,1) + 4.0_pr/3.0_pr*d2u_diag(:,2) - 2.0_pr/3.0_pr*du_diag(:,2)/u(:,n_map(2)) &
+                                                              + d2u_diag(:,3)/(u(:,n_map(2)))**2 + (4.0_pr/3.0_pr*du_diag(:,2) - 2.0_pr/3.0_pr/u(:,n_map(2)))/u(:,n_map(2)) &
+                                                              - (4.0_pr/3.0_pr/u(:,n_map(2)) - 2.0_pr/3.0_pr*du_diag(:,2))/u(:,n_map(2)) ) 
+    shift=(n_mom(3)-1)*ng
+    int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) + mu_t(:)/u_prev(:,n_den)*( d2u_diag(:,1) + ( -du_diag(:,2)/u(:,n_map(2)) + d2u_diag(:,2) ) + 4.0_pr/3.0_pr*d2u_diag(:,3)/(u(:,n_map(2)))**2 &
+                                                              + 2.0_pr*( -1.0_pr/u(:,n_map(2)) + du_diag(:,2) )/u(:,n_map(2)) )
     shift=(n_eng-1)*ng
-    int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
-                                    + cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag(:,:),DIM=2)
+    int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) + cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*( d2u_diag(:,1) + d2u_diag(:,2) + d2u_diag(:,3)/(u(:,n_map(2)))**2 + du_diag(:,2)/u(:,n_map(2)) )
 
     ! mu_til
     shift=(n_var_MT-1)*ng
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
-                - SUM(du_diag(:,1:dim)*v_prev(:,1:dim),DIM=2) &
-                + 1.0_pr/C2_RANS*( SUM(du_diag(:,1:dim)*du(dimp3,:,1:dim),DIM=2) &
-                + (props_prev(:) + u_prev(:,n_var_MT))*SUM(d2u_diag(:,:),DIM=2) ) &
+                - ( du_diag(:,1)*v_prev(:,1) + du_diag(:,2)*v_prev(:,2) + du_diag(:,3)*v_prev(:,3)/u(:,n_map(2)) + v_prev(:,2)/u(:,n_map(2)) ) &
+                + 1.0_pr/C2_RANS*( du_diag(:,1)*gradNut(:,1) + du_diag(:,2)*gradNut(:,2) + du_diag(:,3)*gradNut(:,3)/u(:,n_map(2)) + gradNut(:,2)/u(:,n_map(2)) &
+                + (props_prev(:) + u_prev(:,n_var_MT))/u_prev(:,n_den)*( d2u_diag(:,1) + d2u_diag(:,2) + d2u_diag(:,3)/(u(:,n_map(2)))**2 + du_diag(:,2)/u(:,n_map(2)) ) ) &
                 + C0_RANS*((-ft2(:,2)*S_hat(:,1) + (1.0_pr-ft2(:,1))*S_hat(:,2))*u_prev(:,n_var_MT) + (1-ft2(:,1))*S_hat(:,1)) &
                 - ( (C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/u(:,n_var_distw))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
                 * 2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT) - u_prev(:,n_var_MT)**2*2.0_pr*distw_p(:)/u(:,n_var_distw)**3 )/u_prev(:,n_den) &
