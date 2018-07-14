@@ -1,9 +1,11 @@
 MODULE print_array
   USE sizes
+  USE wlt_vars
   USE share_kry
   USE precision
   USE parallel
   USE error_handling
+
 
   PUBLIC :: &
     PRINT_MINMAX_ARRAY, &
@@ -100,6 +102,60 @@ CONTAINS
       END DO
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY
+
+
+  SUBROUTINE PRINT_MINMAX_ARRAY_FACE (A,S,ncolumn)
+    USE wlt_trns_util_mod
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN):: A
+    CHARACTER(LEN=*),          INTENT(IN) :: S
+    REAL (pr):: MinA, MaxA
+    INTEGER :: i, ie, j, ncolumn
+    INTEGER :: face_type, nloc, shift
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+    IF (par_rank.EQ.0) PRINT*, S
+
+    i_p_face(0) = 1
+    DO i=1,dim
+      i_p_face(i) = i_p_face(i-1)*3
+    END DO
+
+    DO ie = 1, ncolumn
+      shift = nwlt*(ie-1)
+      !--Go through all Boundary points that are specified
+      DO face_type = 0, 3**dim - 1
+        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          ! PRINT*,'alg_BC nloc=',nloc
+          IF(nloc > 0 ) THEN
+            MinA = MINVAL(A(iloc,ie))
+            MaxA = MAXVAL(A(iloc,ie))
+            CALL parallel_global_sum( REALMINVAL=MinA )
+            CALL parallel_global_sum( REALMAXVAL=MaxA )
+            IF(face(1)==-1) THEN
+              IF(par_rank.EQ.0) PRINT*,'left=',' Min=',MinA,' Max=',MaxA
+            ELSEIF(face(1)== 1) THEN
+              IF(par_rank.EQ.0) PRINT*,'right=',' Min=',MinA,' Max=',MaxA
+            ELSEIF(face(2)==-1) THEN
+              IF(par_rank.EQ.0) PRINT*,'bottom=',' Min=',MinA,' Max=',MaxA
+            ELSEIF(face(2)== 1) THEN
+              IF(par_rank.EQ.0) PRINT*,'top=',' Min=',MinA,' Max=',MaxA
+            ELSEIF(dim.EQ.3) THEN
+              IF     (face(3)==-1) THEN
+                IF(par_rank.EQ.0) PRINT*,'behind=',' Min=',MinA,' Max=',MaxA
+              ELSEIF (face(3)== 1) THEN
+                IF(par_rank.EQ.0) PRINT*,'front=',' Min=',MinA,' Max=',MaxA
+              ENDIF
+            END IF
+          END IF
+        END IF
+      END DO
+    END DO
+  END SUBROUTINE PRINT_MINMAX_ARRAY_FACE
 
   SUBROUTINE CHECK_NAN(A,S)
     IMPLICIT NONE

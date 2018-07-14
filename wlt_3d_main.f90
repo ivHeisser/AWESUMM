@@ -65,7 +65,7 @@ PROGRAM wavelet_transform
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
 
-  !DIR$ NAME (release_cache="_f90a_free_all")
+  ! DIR$ NAME (release_cache="_f90a_free_all")
 
   !  USE test_routines
 

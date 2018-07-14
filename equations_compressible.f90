@@ -629,7 +629,7 @@ CONTAINS
         DO i=1,Nspecm
           WRITE (specnum,'(I8)') i
           WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG '
-          n_spc_avg(l) = get_index(specname)
+          n_spc_avg(i) = get_index(specname)
         END DO
       END IF
 
@@ -1121,8 +1121,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng) :: p, p_prev
     REAL (pr), DIMENSION (ng,3) :: props, props_prev
     REAL (pr), DIMENSION (ng,Nspec):: YAll,YAll_prev
-    ! CALL PRINT_MINMAX_ARRAY_2D(u_prev, "u_prev:")
-    ! CALL PRINT_MINMAX_ARRAY_2D(u_p, "u_p:")
+    CALL PRINT_MINMAX_ARRAY_2D(u_prev, "u_prev:")
+    CALL PRINT_MINMAX_ARRAY_2D(u_p, "u_p:")
 
 
     int_Drhs = 0.0_pr
@@ -1143,18 +1143,18 @@ CONTAINS
     p_prev(:)  = pressure_prev!calc_pressure     (props_prev(:,1), v_prev(:,1:dim+1), YAll_prev, u_prev,ng,ne)
     p(:)       = calc_pressure_drhs(props     (:,1), props_prev(:,1), v_prev(:,vshift+1:vshift+dim+1), v_prev(:,1:dim+1), YAll, YAll_prev, u_p, u_prev, ng, ne, 0)
 
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll, "YAll:",Nspec)
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, "YAll_prev:",Nspec)
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2), "props1-2:",2)
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props_prev(:,1:2), "props_prev1-2:",2)
-    ! CALL PRINT_MINMAX_ARRAY(pressure_prev, "pressure_prev")
-    ! CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
-    ! CALL PRINT_MINMAX_ARRAY(p, "p")
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll, "YAll:",Nspec)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, "YAll_prev:",Nspec)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2), "props1-2:",2)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(props_prev(:,1:2), "props_prev1-2:",2)
+    CALL PRINT_MINMAX_ARRAY(pressure_prev, "pressure_prev")
+    CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
+    CALL PRINT_MINMAX_ARRAY(p, "p")
 
 
 
 
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v_prev, "v_prev+dist",(dim+Nspec)*2)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(v_prev, "v_prev+dist",(dim+Nspec)*2)
 
     ! CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
     ! CALL PRINT_MINMAX_ARRAY(p, "p")
@@ -1418,7 +1418,7 @@ CONTAINS
        END IF
     END IF
     CALL CHECK_NAN(int_Drhs,'drhs...')
-    ! CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "int_Drhs:",ne*ng)
+    CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "int_Drhs:",ne*ng)
   END SUBROUTINE internal_Drhs
 
   SUBROUTINE internal_Drhs_diag (int_diag,u_prev,meth)
@@ -2186,12 +2186,13 @@ CONTAINS
     ! print*,'minY=',MINVAL(YAll),'maxY',MAXVAL(YAll), nwlt
 
     IF ((adapttmp .GT. 0 .OR. savetmp).AND.IC_loop.EQ..FALSE.) u(:,n_temp) = VelTemp(:,dim+1)
-    CALL PRINT_MINMAX_ARRAY(u(:,n_prs),'u(:,n_prs)')
-    CALL PRINT_MINMAX_ARRAY(u(:,n_temp),'u(:,n_temp)')
+    CALL PRINT_MINMAX_ARRAY(u(:,n_prs),'addit_u(:,n_prs)')
+    CALL PRINT_MINMAX_ARRAY(u(:,n_temp),'addit_u(:,n_temp)')
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
        DO i=1,dim
           u(:,n_vel(i)) = u(:,n_mom(i))/u(:,n_den)
        END DO
+       !CALL PRINT_MINMAX_ARRAY_FACE (u,'addit_vel',n_var)
     END IF
     IF (adapteng  .GT. 0 .AND.  adaptengonly ) THEN
        u(:,n_eon) = u(:,n_eng)/u(:,n_den) !specific energy

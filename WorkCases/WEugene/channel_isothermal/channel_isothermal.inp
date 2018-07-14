@@ -147,13 +147,13 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0032      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0320      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/home/weugene/wlt_git/WorkCases/WEugene/channel_isothermal/results/channel_isothermal.1819.com.res'
+IC_filename = '/home/weugene/wlt_git/WorkCases/WEugene/channel_isothermal/results/channel_isothermal.0320.com.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -260,7 +260,7 @@ bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic 
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 U_top = 0.0               # U_top: Velocity of the top surface
-U_bottom = -0.0           # U_bottom: Velocity of the bottom surface
+U_bottom = 0.0           # U_bottom: Velocity of the bottom surface
 velocity_profile = 5      # velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile
 
 number_of_centers = 1     # number_of_centers: number of bubbles
