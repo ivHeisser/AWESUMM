@@ -6,34 +6,32 @@ SUBMODULE (equations_compressible) equations_compressible_smod
   USE variable_mapping
   USE user_case!, ONLY : user_pressure,user_pressure_drhs
 CONTAINS
-  MODULE FUNCTION calc_pressure (R_gas, VelT, YAll, ulocal, nlocal, ne_local ) RESULT(pressure)
+  MODULE FUNCTION calc_pressure (R_gas, temp, rho, YAll, nlocal) RESULT(pressure)
     IMPLICIT NONE
-    INTEGER, INTENT(IN)                    :: nlocal, ne_local
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-    REAL (pr), DIMENSION (nlocal) :: R_gas, b, c !cp,R,nothing
-    REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
-    REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
-    REAL (pr)  :: pressure (nlocal)
-    INTEGER    :: iliq = 0, i
+    INTEGER, INTENT(IN)                              :: nlocal
+    REAL (pr), DIMENSION (nlocal),       INTENT (IN) :: R_gas, temp, rho
+    REAL (pr), DIMENSION (nlocal,Nspec), INTENT (IN) :: YAll
+    REAL (pr), DIMENSION (nlocal)                    :: b, c, pressure
+    INTEGER                                          :: iliq = 0, i
     LOGICAL:: use_default
     use_default=.TRUE.
 
-    pressure(:) = user_pressure(use_default,R_gas, VelT, YAll, ulocal, nlocal, ne_local, Nspec )
+    pressure(:) = user_pressure(use_default, R_gas, temp, rho, YAll, nlocal)
     ! CALL PRINT_MINMAX_ARRAY(R_gas,'p:xi')
     ! CALL PRINT_MINMAX_ARRAY(R_gas,'p:YAll')
     ! CALL PRINT_MINMAX_ARRAY(pressure_prev,'before-pressure_prev')
     IF(use_default) THEN
       IF (case_component.EQ.3) THEN !only gas
-        pressure(:) = ulocal(:,n_den)*R_gas*VelT(:,dim+1)/Eu
+        pressure(:) = rho*R_gas*temp/Eu
       ELSEIF(Nliq.EQ.1) THEN
         ! pressure(:) = 1.0_pr
         iliq = Ngas+1
-        b(:) = ( Z_rho(iliq) -Z_T(iliq)*VelT(:,dim+1) - ulocal(:,n_den)*(YAll(:,iliq) + Z_P(iliq)*VelT(:,dim+1)*R_gas/Eu))/Z_P(iliq)
-        c(:) = (Z_T(iliq)*VelT(:,dim+1)-Z_rho(iliq))*VelT(:,dim+1)*R_gas*ulocal(:,n_den)/(Z_P(iliq)*Eu)
+        b(:) = ( Z_rho(iliq) -Z_T(iliq)*temp - rho*(YAll(:,iliq) + Z_P(iliq)*temp*R_gas/Eu))/Z_P(iliq)
+        c(:) = (Z_T(iliq)*temp-Z_rho(iliq))*temp*R_gas*rho/(Z_P(iliq)*Eu)
         pressure(:) = (-b+SQRT(b**2-4.0_pr*c))/2.0_pr
       ELSE
         ! pressure(:) = 1.0_pr
-        pressure(:) = NEWTON(FPressure_Linear_Liquid,dFPressure_Linear_Liquid, pressure_prev, R_gas, VelT(:,dim+1), ulocal(:,n_den), YAll, nlocal)
+        pressure(:) = NEWTON(FPressure_Linear_Liquid,dFPressure_Linear_Liquid, pressure_prev, R_gas, temp, rho, YAll, nlocal)
         ! pressure(:) = IterativeMethod(pressure,FPressure_Linear_Liquid_For_Iterative, R_gas, ulocal, VelT, YAll, nlocal, ne_local, tol_EOS)
       END IF
     END IF
@@ -43,35 +41,33 @@ CONTAINS
     ! print *, 'end res_pressure'
   END FUNCTION
 
-  MODULE FUNCTION calc_pressure_drhs (R_gas, R_gas_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local, flag) RESULT(pressure_p)
+  MODULE FUNCTION calc_pressure_drhs (R_gas, R_gas_prev, temp, temp_prev, rho, rho_prev, YAll, YAll_prev, nlocal, flag) RESULT(pressure_p)
     IMPLICIT NONE
-    INTEGER, INTENT(IN) :: nlocal, ne_local
-    REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
-    REAL (pr), DIMENSION (nlocal) :: pressure_p
-    REAL (pr), DIMENSION (nlocal) :: R_gas,R_gas_prev
-    REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
-    REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, YAll_prev
+    INTEGER, INTENT(IN)                              :: nlocal
+    REAL (pr), DIMENSION (nlocal),       INTENT (IN) :: R_gas, temp, rho, R_gas_prev, temp_prev, rho_prev
+    REAL (pr), DIMENSION (nlocal,Nspec), INTENT (IN) :: YAll, YAll_prev
+    REAL (pr), DIMENSION (nlocal)       :: pressure_p
     REAL (pr), DIMENSION (nlocal,Nliq ) :: rho_liq
     REAL (pr), DIMENSION (nlocal)       :: Numerator, Denominator
     INTEGER                             :: flag ! 0 - full derivative, 1 - rho*v_i, 2 - rho*e
     INTEGER                             :: l
     LOGICAL:: use_default
     use_default=.TRUE.
-    pressure_p(:) = user_pressure_drhs(use_default, R_gas, R_gas_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local, Nspec)
-    ! print*,"R_gas",R_gas, "R_gas_prev",R_gas_prev,"VelT", VelT,"VelT_prev", VelT_prev,"YAll", YAll, "YAll_prev",YAll_prev, "ulocalden",ulocal(:,n_den), "ulocal_prev",ulocal_prev(:,n_den),'nlocal', nlocal,'ne_local', ne_local
+    pressure_p(:) = user_pressure_drhs(use_default, R_gas, R_gas_prev, temp, temp_prev, rho, rho_prev, YAll, YAll_prev, nlocal)
+    ! print*,"R_gas",R_gas, "R_gas_prev",R_gas_prev,"VelT", VelT,"VelT_prev", VelT_prev,"YAll", YAll, "YAll_prev",YAll_prev, "ulocalden",ulocal(:,n_den), "ulocal_prev",rho_prev,'nlocal', nlocal,'ne_local', ne_local
     IF(use_default) THEN
       IF (flag.EQ.0) THEN
         IF (case_component.EQ.3) THEN !only gas
-          pressure_p(:) = (ulocal(:,n_den)*R_gas_prev*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*R_gas*VelT_prev(:,dim+1) + ulocal_prev(:,n_den)*R_gas_prev*VelT(:,dim+1))/Eu
+          pressure_p(:) = (rho*R_gas_prev*temp_prev + rho_prev*R_gas*temp_prev + rho_prev*R_gas_prev*temp)/Eu
         ELSE
           DO l=Ngas+1, Nspec
-            rho_liq(:,l-Ngas) = Density_liquid_for_particular_spc(pressure_prev, VelT_prev(:,dim+1), l)
+            rho_liq(:,l-Ngas) = Density_liquid_for_particular_spc(pressure_prev, temp_prev, l)
           END DO
           Numerator = SUM(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)),DIM=2) &
-            + MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2), Z_T(Ngas+1:Nspec)) *VelT(:,dim+1) &
-            + (VelT(:,dim+1)*R_gas_prev(:)+VelT_prev(:,dim+1)*R_gas(:))/(Eu*pressure_prev(:)) &
-            + ulocal(:,n_den)/ulocal_prev(:,n_den)**2
-          Denominator = VelT_prev(:,dim+1)*R_gas_prev/pressure_prev**2/Eu &
+            + MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2), Z_T(Ngas+1:Nspec))*temp &
+            + (temp*R_gas_prev(:)+temp_prev*R_gas(:))/(Eu*pressure_prev(:)) &
+            + rho/rho_prev**2
+          Denominator = temp_prev*R_gas_prev/pressure_prev**2/Eu &
             +MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2), Z_p(Ngas+1:Nspec))
           pressure_p(:) = Numerator/Denominator
           ! DO l=1,nlocal
@@ -81,10 +77,10 @@ CONTAINS
           !      ulocal(l,n_den)/ulocal_prev(l,n_den)**2
           ! END DO
           ! CALL PRINT_MINMAX_ARRAY(SUM(YAll(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)),DIM=2) ,'dY')
-          ! CALL PRINT_MINMAX_ARRAY(MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2), Z_T(Ngas+1:Nspec)) *VelT(:,dim+1) ,'dT')
-          ! CALL PRINT_MINMAX_ARRAY((VelT(:,dim+1)*R_gas_prev(:))/(Eu*pressure_prev(:)) ,'dT')
-          ! CALL PRINT_MINMAX_ARRAY((VelT_prev(:,dim+1)*R_gas(:))/(Eu*pressure_prev(:)) ,'dxi')
-          ! CALL PRINT_MINMAX_ARRAY( ulocal(:,n_den)/ulocal_prev(:,n_den)**2,'drho')
+          ! CALL PRINT_MINMAX_ARRAY(MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2), Z_T(Ngas+1:Nspec)) *temp ,'dT')
+          ! CALL PRINT_MINMAX_ARRAY((temp*R_gas_prev(:))/(Eu*pressure_prev(:)) ,'dT')
+          ! CALL PRINT_MINMAX_ARRAY((temp_prev*R_gas(:))/(Eu*pressure_prev(:)) ,'dxi')
+          ! CALL PRINT_MINMAX_ARRAY( rho/rho_prev**2,'drho')
           ! CALL PRINT_MINMAX_ARRAY( Denominator ,'Denominator')
           ! CALL PRINT_MINMAX_ARRAY( pressure_p ,'dP')
         END IF
@@ -93,13 +89,13 @@ CONTAINS
           pressure_p = (R_gas_prev/R_gas)/Eu
         ELSE
           DO l=Ngas+1, Nspec
-            rho_liq(:,l-Ngas) = Density_liquid_for_particular_spc(pressure_prev, VelT_prev(:,dim+1), l)
+            rho_liq(:,l-Ngas) = Density_liquid_for_particular_spc(pressure_prev, temp_prev, l)
           END DO
           Numerator(:) = MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),Z_T(Ngas+1:Nspec)) &
             + R_gas_prev(:)/pressure_prev(:)/Eu
-          Denominator(:) = VelT_prev(:,dim+1)*R_gas_prev/pressure_prev**2/Eu &
+          Denominator(:) = temp_prev*R_gas_prev/pressure_prev**2/Eu &
             + MATMUL(YAll_prev(:,Ngas+1:Nspec)/(rho_liq(:,1:Nliq)**2),Z_P(Ngas+1:Nspec))
-          pressure_p(:) = Numerator/Denominator/(ulocal_prev(:,n_den)*R_gas) ! here R_gas is cv
+          pressure_p(:) = Numerator/Denominator/(rho_prev*R_gas) ! here R_gas is cv
         END IF
       ELSE
         PRINT*, 'Error flag in calc_pressure_drhs'
@@ -111,26 +107,25 @@ CONTAINS
 
   MODULE FUNCTION calc_sound (ulocal, nlocal, ne_local) RESULT(sound)
     IMPLICIT NONE
-    INTEGER                       :: nlocal, ne_local, l
-    REAL (pr), DIMENSION (nlocal)               :: sound
+    INTEGER,                               INTENT(IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local),INTENT(IN) :: ulocal
-    REAL (pr), DIMENSION (nlocal,2) :: props_t !cp,cv
+    REAL (pr), DIMENSION (nlocal)       :: sound
+    REAL (pr), DIMENSION (nlocal,2)     :: props_t !cp,cv
     REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, rho
     REAL (pr), DIMENSION (nlocal)       :: a, b, gam, temp
-    LOGICAL:: use_default
+    LOGICAL :: use_default
     use_default=.TRUE.
     sound(:) = 1.0_pr
     sound(:) = user_sound_speed(ulocal, nlocal, ne_local, use_default)
     IF(use_default) THEN
       ! Calculating speed of sound
       IF (case_component.EQ.3) THEN
-        CALL fraction_avg1_YAll(props_t(:,1), cv_in, YAll, ulocal)
-        CALL fraction_avg1(props_t(:,2), cp_in, YAll)
+        CALL fraction_avg2(props_t, cv_in, cp_in, YAll, U_LOCAL=ulocal)
         gam(:) = props_t(:,2)/props_t(:,1)
         sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), Eu cancels
       ELSE
-        CALL fraction_avg1_YAll(props_t(:,1), cv_in, YAll, ulocal)
-        CALL fraction_avg1_Ngas_only(props_t(:,2), R_in, YAll)
+        CALL fraction_avg1(props_t(:,1), cv_in, YAll, U_LOCAL=ulocal) !props_t(:,1) and YAll are calculated
+        CALL fraction_avg1(props_t(:,2), R_in, YAll, N_GAS_ONLY_FLAG=.TRUE.)
 
         temp = (ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ (ulocal(:,n_den)* props_t(:,1))
         IF (Ngas>0) rho(:,1:Ngas)       = Density_gas(pressure_prev, temp, nwlt)
@@ -149,34 +144,33 @@ CONTAINS
   END FUNCTION
 
   ! Helper function to calculate the temperature from integrated variables
-  MODULE FUNCTION calc_temperature( ulocal, YAll, cv_field, nlocal, ne_local ) RESULT(temp)
+  MODULE FUNCTION calc_temperature(ulocal, YAll, cv_field, nlocal, ne_local) RESULT(temp)
     USE precision
     USE sizes
     USE pde
     USE variable_mapping
     IMPLICIT NONE
-    INTEGER, INTENT(IN)                    :: nlocal, ne_local
+    INTEGER,                                INTENT (IN)    :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
     REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (INOUT) :: YAll
     REAL (pr), DIMENSION(nlocal),           INTENT (INOUT) :: cv_field
     REAL (pr), DIMENSION(nlocal)                           :: temp
 
-
-    CALL fraction_avg1_YAll( cv_field, cv_in, YAll, ulocal ) !YAll, cv_field are calculated in func
+    CALL fraction_avg1(cv_field, cv_in, YAll, U_LOCAL=ulocal) !YAll, cv_field are calculated in func
     ! temp(:) = 1.0_pr
     temp(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))&
     /(cv_field*ulocal(:,n_den))
 
   END FUNCTION calc_temperature
 
-  MODULE FUNCTION calc_temperature_drhs( u_p, u_prev, YAll, YAll_prev, cv_field, cv_field_prev, nlocal, ne_local ) RESULT(temp)
+  MODULE FUNCTION calc_temperature_drhs(u_p, u_prev, YAll, YAll_prev, cv_field, cv_field_prev, nlocal, ne_local) RESULT(temp)
     USE precision
     USE sizes
     USE pde
     USE variable_mapping
     IMPLICIT NONE
     INTEGER :: l
-    INTEGER, INTENT(IN)                    :: nlocal, ne_local
+    INTEGER,                                INTENT (IN)    :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: u_p, u_prev
     REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (IN)    :: YAll_prev
     REAL (pr), DIMENSION(nlocal),           INTENT (IN)    :: cv_field_prev

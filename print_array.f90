@@ -14,21 +14,25 @@ MODULE print_array
     PRINT_MINMAX_ARRAY_2D_ANY, &
     CHECK_NAN
 CONTAINS
-  SUBROUTINE PRINT_MINMAX_ARRAY(A, S, MinA, MaxA)
+  SUBROUTINE PRINT_MINMAX_ARRAY(A, S, MinA_opt, MaxA_opt)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT(IN):: A
-    REAL (pr),        OPTIONAL   :: MinA, MaxA
+    REAL (pr), OPTIONAL   :: MinA_opt, MaxA_opt
+    REAL (pr)             :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN) :: S
     IF (par_rank.EQ.0) PRINT*, S
     CALL MAX_ARR(A, nwlt, MaxA, MinA)
+    IF (PRESENT(MinA_opt)) MinA_opt=MinA
+    IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
     IF (par_rank.EQ.0) PRINT*, MinA, MaxA
     CALL CHECK_NAN_ARR(A)
   END SUBROUTINE PRINT_MINMAX_ARRAY
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY(A,S,nrows,MinA,MaxA)
+  SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY(A, S, nrows, MinA_opt, MaxA_opt)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nrows),           INTENT(IN) :: A
-    REAL (pr), DIMENSION (INT(nrows/nwlt)), OPTIONAL   :: MinA, MaxA
+    REAL (pr), DIMENSION (INT(nrows/nwlt)), OPTIONAL   :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION (INT(nrows/nwlt))             :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN) :: S
     INTEGER,          INTENT(IN) :: nrows
     INTEGER :: ie, shift
@@ -37,46 +41,56 @@ CONTAINS
     DO ie = 1, INT(nrows/nwlt)
       shift = (ie-1)*nwlt
       CALL MAX_ARR(A(shift+1:shift+nwlt), nwlt, MaxA(ie), MinA(ie))
+      IF (PRESENT(MinA_opt)) MinA_opt=MinA
+      IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
       IF (par_rank.EQ.0) PRINT*, 'ie=', ie, ', Min=', MinA(ie), ', Max=', MaxA(ie)
       CALL CHECK_NAN_ARR(A(shift+1:shift+nwlt))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_2D(A,S,MinA,MaxA)
+  SUBROUTINE PRINT_MINMAX_ARRAY_2D(A, S, MinA_opt, MaxA_opt)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,ne), INTENT(IN) :: A
-    REAL (pr), DIMENSION (ne),      OPTIONAL   :: MinA, MaxA
+    REAL (pr), DIMENSION (ne),      OPTIONAL   :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION (ne)                  :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN):: S
     INTEGER ::ie
     IF (par_rank.EQ.0) PRINT*, S
     DO ie =1,ne
       CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
+      IF (PRESENT(MinA_opt)) MinA_opt=MinA
+      IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
       IF (par_rank.EQ.0) PRINT*, ie, MinA(ie), MaxA(ie)
       CALL CHECK_NAN_ARR(A(:,ie))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY(A,S,ncolumn, MinA, MaxA)
+  SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY(A,S,ncolumn, MinA_opt, MaxA_opt)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN):: A
-    REAL (pr), DIMENSION (ne),           OPTIONAL  :: MinA, MaxA
-    CHARACTER(LEN=*), INTENT(IN):: S
-    INTEGER ::ie, ncolumn
+    REAL (pr), DIMENSION (ne),           OPTIONAL  :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION (ne)                      :: MinA, MaxA
+    CHARACTER(LEN=*), INTENT(IN) :: S
+    INTEGER,          INTENT(IN) ::ncolumn
+    INTEGER ::ie
     IF (par_rank.EQ.0) PRINT*, S
     DO ie =1,ncolumn
       CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
+      IF (PRESENT(MinA_opt)) MinA_opt=MinA
+      IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
       IF (par_rank.EQ.0) PRINT*, ie, MinA(ie), MaxA(ie)
       CALL CHECK_NAN_ARR(A(:,ie))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY
 
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_FACE (A,S,ncolumn, MinA, MaxA)
+  SUBROUTINE PRINT_MINMAX_ARRAY_FACE (A,S,ncolumn, MinA_opt, MaxA_opt)
     USE wlt_trns_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN):: A
     CHARACTER(LEN=*), INTENT(IN) :: S
-    REAL (pr),        OPTIONAL   :: MinA(ncolumn), MaxA(ncolumn)
+    REAL (pr), DIMENSION(ncolumn), OPTIONAL :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION(ncolumn)           :: MinA, MaxA
     INTEGER,          INTENT(IN) :: ncolumn
     INTEGER :: face_type, nloc, shift, ie, i
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -100,6 +114,8 @@ CONTAINS
           ! PRINT*,'alg_BC nloc=',nloc
           IF(nloc > 0 ) THEN
             CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
+            IF (PRESENT(MinA_opt)) MinA_opt=MinA
+            IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
             MinA = MINVAL(A(iloc,ie))
             MaxA = MAXVAL(A(iloc,ie))
             CALL parallel_global_sum( REALMINVAL=MinA(ie) )
