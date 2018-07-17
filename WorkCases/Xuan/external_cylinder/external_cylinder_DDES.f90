@@ -1569,6 +1569,12 @@ CONTAINS
        CALL compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        CALL compressible_mean_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        CALL curv_mesh_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
+       IF (radius_adapt) THEN
+         scl(n_rad) = scaleCoeff(n_rad)
+         IF (par_rank.EQ.0) THEN
+             WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(n_rad), scl(n_rad)
+         END IF
+       END IF
        startup_init = .FALSE.
     END IF
 
