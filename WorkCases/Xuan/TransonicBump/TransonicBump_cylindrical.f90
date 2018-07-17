@@ -1622,6 +1622,10 @@ END SUBROUTINE user_initial_conditions
 
        CALL print_extrema(temp(:), nlocal, 'temp')
 
+       !tmp1 = SUM( temp(:))
+       !CALL parallel_global_sum( REAL = tmp1 )
+       !IF(par_rank .EQ. 0) PRINT *, 'sum temp in project', tmp1
+
        !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
        !CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
        !DO idim = 1, dim
@@ -1913,14 +1917,14 @@ END SUBROUTINE user_initial_conditions
       ! IF(par_rank .EQ. 0) PRINT *, 'sum u_aux for STG', tmp
       !END DO
 
-      DO i = 1, dim
-       tmp = SUM( aux_vec_fluc(:,i))
-       CALL parallel_global_sum( REAL = tmp )
-       IF(par_rank .EQ. 0) PRINT *, 'sum aux_vec_fluc for STG', tmp
-       tmp = SUM( vec_fluc(:,i))
-       CALL parallel_global_sum( REAL = tmp )
-       IF(par_rank .EQ. 0) PRINT *, 'sum vec_fluc for STG', tmp
-      END DO
+      !DO i = 1, dim
+      ! tmp = SUM( aux_vec_fluc(:,i))
+      ! CALL parallel_global_sum( REAL = tmp )
+      ! IF(par_rank .EQ. 0) PRINT *, 'sum aux_vec_fluc for STG', tmp
+      ! tmp = SUM( vec_fluc(:,i))
+      ! CALL parallel_global_sum( REAL = tmp )
+      ! IF(par_rank .EQ. 0) PRINT *, 'sum vec_fluc for STG', tmp
+      !END DO
                            
       DO i=1,dim
         IF(par_rank .EQ. 0) PRINT *, 'dim = ', i

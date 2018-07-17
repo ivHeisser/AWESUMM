@@ -64,6 +64,10 @@ MODULE user_case
 
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: h_phys ! grid spacing in the physical domain
 
+  INTEGER :: n_rad
+  LOGICAL :: radius_adapt, saveradius
+  REAL (pr) :: radius_adapt_scale
+
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
@@ -92,6 +96,12 @@ CONTAINS
         CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+      IF (radius_adapt) THEN
+        CALL register_var( 'radius',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=saveradius, req_restart=.FALSE. )
+      END IF
+    END IF
+
     !Use variable thresholding
     CALL setup_VT
 
@@ -112,6 +122,9 @@ CONTAINS
 
     nmsk = get_index('Mask') 
     n_util = get_index('Utility') 
+
+    n_rad = get_index('radius')
+    scaleCoeff(n_rad) = radius_adapt_scale
     
     IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
@@ -800,6 +813,7 @@ CONTAINS
       DO i = 1, nlocal
         tmp1 = user_mapping(i,1) * COS(user_mapping(i,2))
         tmp2 = user_mapping(i,1) * SIN(user_mapping(i,2))
+        IF (radius_adapt) u(i,n_rad) = user_mapping(i,1)
         user_mapping(i,1) = tmp1
         user_mapping(i,2) = tmp2
       END DO
@@ -1242,6 +1256,14 @@ CONTAINS
 
     spanwiseAvg = .FALSE.
     call input_logical ('spanwiseAvg',spanwiseAvg,'default', 'spanwiseAvg: Extract data from prescribed curvs') 
+
+    radius_adapt = .FALSE. 
+    call input_logical ('radius_adapt',radius_adapt,'default', 'radius_adapt: if T, then adapt on radius coord in physical domain') 
+
+    IF (radius_adapt) THEN 
+      call input_real ('radius_adapt_scale',radius_adapt_scale,'stop', 'radius_adapt_scale: radius coord scale in physical domain') 
+      call input_logical ('saveradius',saveradius,'stop', 'saveradius: if T, then save the radius coord in physical domain') 
+    END IF
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     

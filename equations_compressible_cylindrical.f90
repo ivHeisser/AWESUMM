@@ -1332,7 +1332,7 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
-    REAL (pr) :: floor
+    REAL (pr) :: floor, tmp1
 
     ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -1348,15 +1348,10 @@ CONTAINS
     floor = 1.0e-12_pr
 
     int_diag = 0.0_pr
-    props_prev(:,1) = cp_in(l)  !cp0
-    props_prev(:,2) = R_in(l)  !R0
-    props_prev(:,4) = mu_in(l)  !mu0
-    props_prev(:,5) = kk_in(l)  !kk0
-    IF (kinevisc .GT. 0) THEN
-       CALL buffkine (props_prev(:,3), u_prev(:,n_den), ng)
-       props_prev(:,4) = props_prev(:,4)*props_prev(:,3)
-       props_prev(:,5) = props_prev(:,5)*props_prev(:,3)
-    END IF
+    props_prev(:,1) = cp_in(Nspec)  !cp0
+    props_prev(:,2) = R_in(Nspec)  !R0
+    props_prev(:,4) = mu_in(Nspec)  !mu0
+    props_prev(:,5) = kk_in(Nspec)  !kk0
 
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN ! ERIC: Only approximate, since it is slowly varying (consistent with DRHS)
        props_prev(:,3) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/( u_prev(:,n_den) * (props_prev(:,1) - props_prev(:,2)) ) / F_compress)   !temperature
@@ -1367,6 +1362,7 @@ CONTAINS
     END IF 
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)  ERIC: better to just average?
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
+
     !
     !--Form right hand side of Euler Equations
     !

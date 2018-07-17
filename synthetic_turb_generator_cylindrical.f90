@@ -76,12 +76,12 @@ CONTAINS
     !CALL print_extrema(l_e(1:nlocal),nlocal, 'l_e ')
     !CALL print_extrema(l_eta(1:nlocal),nlocal, 'l_eta ')
 
-    tmp1 = SUM( l_e(1:nlocal))
-    CALL parallel_global_sum( REAL = tmp1 )
-    IF(par_rank .EQ. 0) PRINT *, 'l_e sum: ', tmp1
-    tmp1 = SUM( l_eta(1:nlocal))
-    CALL parallel_global_sum( REAL = tmp1 )
-    IF(par_rank .EQ. 0) PRINT *, 'l_eta sum: ', tmp1
+    !tmp1 = SUM( l_e(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'l_e sum: ', tmp1
+    !tmp1 = SUM( l_eta(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'l_eta sum: ', tmp1
 
     IF (header_flag) THEN
 
@@ -213,7 +213,7 @@ CONTAINS
     INTEGER, SAVE :: n_profile = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
-    REAL (pr) :: tmp1, tmp2, floor, min_k
+    REAL (pr) :: tmp1, tmp2, floor, min_k, tmp1_old, tmp2_old
 
     floor = 1.0e-12
 
@@ -271,26 +271,33 @@ CONTAINS
       END DO
     END IF
 
-    !min_k = MINVAL(turb_k(:)); tmp1 = min_k
-    !CALL parallel_global_sum(REALMINVAL=min_k)
+    !tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
+    !tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
+    !CALL parallel_global_sum( REALMINVAL = tmp1 )
+    !CALL parallel_global_sum( REALMAXVAL = tmp2 )
 
-    !IF (tmp1 == min_k) THEN
-    !  i = MINLOC( turb_k(:), DIM=1)
-    !  PRINT *, 'par_rank', par_rank, 'min_k at', u(i, n_map(1:dim))
+    !IF (tmp1_old == tmp1) THEN
+    !  i = MINLOC( temp(:), DIM=1)
+    !  PRINT *, 'temp min ', tmp1, ' at', u(i, n_map(1:dim))
     !END IF
 
-    !CALL print_extrema(turb_k(1:nlocal),nlocal, 'turb_k ')
-    CALL print_extrema((props(:)/ulocal(:,n_den))**3/(turb_diss(:)+floor), nlocal, 'l_eta**4')
+    !IF (tmp2_old == tmp2) THEN
+    !  i = MAXLOC( temp(:), DIM=1)
+    !  PRINT *, 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
+    !END IF
 
-    tmp1 = SUM( local_sutherland(1:nlocal))
-    CALL parallel_global_sum( REAL = tmp1 )
-    IF(par_rank .EQ. 0) PRINT *, 'sutherland sum: ', tmp1
-    tmp1 = SUM( turb_k(1:nlocal))
-    CALL parallel_global_sum( REAL = tmp1 )
-    IF(par_rank .EQ. 0) PRINT *, 'turb_k sum: ', tmp1
-    tmp1 = SUM( turb_diss(1:nlocal))
-    CALL parallel_global_sum( REAL = tmp1 )
-    IF(par_rank .EQ. 0) PRINT *, 'turb_diss sum: ', tmp1
+    !tmp1 = SUM( temp(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'temp sum: ', tmp1
+    !tmp1 = SUM( local_sutherland(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'sutherland sum: ', tmp1
+    !tmp1 = SUM( turb_k(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'turb_k sum: ', tmp1
+    !tmp1 = SUM( turb_diss(1:nlocal))
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'turb_diss sum: ', tmp1
 
   END SUBROUTINE length_rans
 
