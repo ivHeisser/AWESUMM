@@ -47,7 +47,7 @@ uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 coordinate_adapt_scale = 1.0  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
-i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
+i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -136,7 +136,7 @@ t_end = 4.00000e+02	#  tend
 dt =   1.0000e-04      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-5	#  dtwrite 1.0000000e-02
+dtwrite = 5.0000000e-3	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.8000000e-00 	#  cflmax
@@ -147,13 +147,13 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0320      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0300      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/home/weugene/wlt_git/WorkCases/WEugene/channel_isothermal/results/channel_isothermal.0320.com.res'
+IC_filename = '/home/weugene/wlt_git/WorkCases/WEugene/channel_isothermal/results/channel_isothermal.0300.com.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -351,7 +351,7 @@ buff_thick = 0.1
     adaptspc = 1  # adapt on species equations
       spcScale = 1.0
     adaptprs = 1  # adapt on pressure
-      prsScale = 0.01
+      prsScale = 0.1
 
     adapttmp = 0  # adapttmponly: T to adapt on temperature
        tempScale = 1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale

@@ -403,31 +403,7 @@ CONTAINS
 
      END IF
 
-     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 23423, DEFINE_Z = 1.0_pr )
-     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
-     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
-     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
-     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
-     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
-     !IF( dim .EQ. 3 ) THEN
-     !   CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
-     !   CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
-     !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
-     !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
-     !END IF
 
-     !Set Energy for constant temperature
-     ! ERIC: different nondimensionalization
-     !u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*(cp_in(Nspec)-1.0_pr/MW_in(Nspec)/Ma**2.0_pr)*Tconst
-
-
-     ! DO i = 1,dim + 2 + Nspecm ! Density, Momentum(dim), Energy, Species = rho_i*fi_i
-     !    tmp1 = MINVAL(u(:,i))
-     !    tmp2 = MAXVAL(u(:,i))
-     !    CALL parallel_global_sum( REALMINVAL=tmp1 )
-     !    CALL parallel_global_sum( REALMAXVAL=tmp2 )
-     !    IF(par_rank .EQ. 0) PRINT *, 'Initialize var', i, tmp1,tmp2
-     ! END DO
 
      !introduce boundary conditions so that the code will adapt on IC's if
      !necessary
@@ -552,7 +528,6 @@ END SUBROUTINE user_initial_conditions
     END DO
     eshift    = nlocal*(n_eng-1)
 
-    PRINT*,'algrebr_BC'
     !IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN
     !   lowvar = n_var_k
     !   highvar = n_var_k
@@ -655,7 +630,7 @@ END SUBROUTINE user_initial_conditions
     !   highvar = n_var_k
     !   IF (lagrangian_avg .EQ. 1) highvar = n_var_compressible_Inn
     !END IF
-    PRINT*, 'diag_BC'
+    ! PRINT*, 'diag_BC'
     !if Neuman BC are used, need to call
     CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
     ! CALL c_diff_fast (u_prev_timestep, du_prev, d2u, jlev, nlocal, meth, 10, ne_local, n_den, n_den)
@@ -743,7 +718,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: lowvar, highvar
 
     p_bc = 1.0_pr  !pressure defined for outflow boundary conditions
-    print*,'BC_rhs'
+    ! print*,'BC_rhs'
     denshift=nlocal*(n_den-1)
     !#if (FREE_BC == 2)
     CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nwlt), du_prev, d2u, jlev, nwlt, meth, 10, 1, n_den, n_den)
@@ -975,8 +950,8 @@ END SUBROUTINE user_initial_conditions
          IF(nloc > 0 ) THEN
             IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
               DO i=1,Nspecm
-               ulocal(iloc(1:nloc),n_spc(i))=ulocal(iloc(1:nloc),n_spc(i))-ulocal(iloc(1:nloc),n_spc(i))* &
-               (du(1,iloc(1:nloc),2))/(du_diag(iloc(1:nloc),2))/ulocal(iloc(1:nloc),n_den)
+               ulocal(iloc(1:nloc),n_spc(i))=ulocal(iloc(1:nloc),n_spc(i))*(1.0_pr- &
+               (du(1,iloc(1:nloc),2))/(du_diag(iloc(1:nloc),2))/ulocal(iloc(1:nloc),n_den))
              END DO
             END IF
          END IF

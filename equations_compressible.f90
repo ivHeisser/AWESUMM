@@ -891,10 +891,9 @@ CONTAINS
     REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
     REAL (pr), DIMENSION (dim+Nspec,ng,dim) :: dv, d2v
     REAL (pr) :: usej
-    REAL (pr), DIMENSION (ng) :: p, press_prev
+    REAL (pr), DIMENSION (ng)   :: p, press_prev
     REAL (pr), DIMENSION (ng,3) :: props! R0,cv0.  viscosity, conductivity, diffusion
     REAL (pr), DIMENSION (ng,Nspec):: YAll
-
     int_rhs = 0.0_pr
     DO i = 1, dim
         v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
@@ -904,7 +903,7 @@ CONTAINS
     CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
 
     p(:) =  calc_pressure(props(:,1), v(:,1:dim+1), YAll, u_integrated, ng, ne)
-    CALL PRINT_MINMAX_ARRAY_2D(u_integrated,'u_integrated in rhs')
+    CALL PRINT_MINMAX_ARRAY_2D(u_integrated, 'u_integrated in rhs')
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2),'R and cv in rhs',2)
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v,'velTY in rhs',dim+Nspec)
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll,'YAll in rhs',Nspec)
@@ -1121,8 +1120,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng) :: p, p_prev
     REAL (pr), DIMENSION (ng,3) :: props, props_prev
     REAL (pr), DIMENSION (ng,Nspec):: YAll,YAll_prev
-    CALL PRINT_MINMAX_ARRAY_2D(u_prev, "u_prev:")
-    CALL PRINT_MINMAX_ARRAY_2D(u_p, "u_p:")
+    ! CALL PRINT_MINMAX_ARRAY_2D(u_prev, "u_prev:")
+    ! CALL PRINT_MINMAX_ARRAY_2D(u_p, "u_p:")
 
 
     int_Drhs = 0.0_pr
@@ -1143,18 +1142,18 @@ CONTAINS
     p_prev(:)  = pressure_prev!calc_pressure     (props_prev(:,1), v_prev(:,1:dim+1), YAll_prev, u_prev,ng,ne)
     p(:)       = calc_pressure_drhs(props     (:,1), props_prev(:,1), v_prev(:,vshift+1:vshift+dim+1), v_prev(:,1:dim+1), YAll, YAll_prev, u_p, u_prev, ng, ne, 0)
 
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll, "YAll:",Nspec)
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, "YAll_prev:",Nspec)
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2), "props1-2:",2)
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(props_prev(:,1:2), "props_prev1-2:",2)
-    CALL PRINT_MINMAX_ARRAY(pressure_prev, "pressure_prev")
-    CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
-    CALL PRINT_MINMAX_ARRAY(p, "p")
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll, "YAll:",Nspec)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, "YAll_prev:",Nspec)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2), "props1-2:",2)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props_prev(:,1:2), "props_prev1-2:",2)
+    ! CALL PRINT_MINMAX_ARRAY(pressure_prev, "pressure_prev")
+    ! CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
+    ! CALL PRINT_MINMAX_ARRAY(p, "p")
 
 
 
 
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(v_prev, "v_prev+dist",(dim+Nspec)*2)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v_prev, "v_prev+dist",(dim+Nspec)*2)
 
     ! CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
     ! CALL PRINT_MINMAX_ARRAY(p, "p")
@@ -1681,7 +1680,7 @@ CONTAINS
   ! Note the order of the components in the scl array
   ! correspond to u_tn, v_tn, w_tn, u_tn-1, v_tn-1, w_tn-1, u_tn-2, v_tn-2, w_tn-2
   !
-  SUBROUTINE compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
+  SUBROUTINE compressible_scales(flag, use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, &
        scl, scl_fltwt) !add
     USE variable_mapping
     IMPLICIT NONE
@@ -1891,10 +1890,10 @@ CONTAINS
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
-    REAL (pr), DIMENSION(nwlt,dim) :: v, stretch
+    REAL (pr), DIMENSION(nwlt,dim) :: v_phys, v_comp, stretch
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
-    REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3
+    REAL (pr), DIMENSION(nwlt) :: den_array, props1, props2, props3
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr), DIMENSION (nwlt,Nspec)     :: YAll
@@ -1905,56 +1904,28 @@ CONTAINS
 
     flor = 1e-12_pr
     cfl_out = flor
-
     CALL get_all_local_h (h_arr)
+    v_comp(:,:) = ulocal(:,n_mom(1:dim))/SPREAD(ulocal(:,n_den),DIM=2, NCOPIES=dim)
+    CALL calc_mesh_stretching( v_phys, stretch, v_comp, MESH_STRETCHING_PHYS ) ! Calculate contravarient of momentum vector to align with local computational coordinates
+    CALL PRINT_MINMAX_ARRAY(sound_prev, 'sound_prev_cal_cfl', minsos, maxsos)  ! minsos, maxsos are calculated
 
-    ! Calculate contravarient of momentum vector to align with local computational coordinates
-    CALL calc_mesh_stretching( v, stretch, ulocal(:,n_mom(1:dim)), MESH_STRETCHING_PHYS )
-
-    ! Calculating speed of sound ! ERIC: wrap this in a helper function
-    !gam(:) = cp_in(Nspec)
-    !sos(:) = R_in(Nspec)
-    !!sos(:) = 1.0_pr/MW_in(Nspec)
-    !IF (Nspec>1) gam(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
-    !IF (Nspec>1) sos(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
-    !!IF (Nspec>1) sos(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))/MW_in(Nspec) !R_Nspec
-    !DO l=1,Nspecm
-    !   gam(:) = gam(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
-    !   sos(:) = sos(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
-    !   !sos(:) = sos(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)/MW_in(l) !R
-    !END DO
-    !gam(:) = gam(:)/(gam(:)-sos(:))
-    !sos(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), Eu cancels
-
-    ! sos(:) = 1.0_pr
-    sos(:) = sound_prev!calc_sound(ulocal, nwlt, ne)
-
-    maxsos = MAXVAL(sos(:))
-    minsos = MINVAL(sos(:))
-    CALL parallel_global_sum(REALMAXVAL=maxsos)
-    CALL parallel_global_sum(REALMAXVAL=minsos)
-    IF ( par_rank .EQ. 0 ) PRINT*, 'minsos=', minsos, ', maxsos=', maxsos
-    ! Termination check, to kill jobs that have blown up
-    IF( ABS(maxsos) .GT. HUGE(maxsos) ) CALL error('Speed of sound out of bounds')
-
-    ! ERIC: why is there a multiplication by sqrt(gamma), if it is legit, why isn't it done above?
-    !maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sos(:)*SQRT(gam(:)))
-    maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sos(:) )
+    ! maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sound_prev(:) )
+    maxMa = MAXVAL(NORM2(v_comp(:,:),DIM=2)/sound_prev(:) )
     CALL parallel_global_sum(REALMAXVAL=maxMa)
 
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = sos(:) * stretch(:,i) * dt/h_arr(i,:)
+          cfl_acou(:,i) = sound_prev(:) * stretch(:,i) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
-          cfl_acou(:,i) = sos(:) * dt/h_arr(i,:)
+          cfl_acou(:,i) = sound_prev(:) * dt/h_arr(i,:)
        END DO
     END IF
 
     DO i=1,dim
-       cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
+       cfl_conv(:,i)  = ABS(v_phys(:,i)) * dt/h_arr(i,:)
        cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i)
     END DO
     CFLnonl = MAXVAL(cfl_local(:,:))
@@ -1964,8 +1935,8 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLconv)
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
     CFLreport = CFLnonl
-
-    ! Von Neuman analysis
+    CALL
+    ! Von Neumann analysis
     props1(:) = mu_in(Nspec) !mu_Nspec
     props2(:) = bD_in(Nspec) !bD_Nspec
     props3(:) = kk_in(Nspec)/cv_in(Nspec) !kk_Nspec
@@ -2052,7 +2023,6 @@ CONTAINS
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
        PRINT *, 'max Ma = ', maxMa
-       PRINT *, 'max SozS = ', maxsos
        PRINT *, 'CFL    = ', cfl_out,        '  CFLacou = ', CFLacou
        PRINT *, 'CFLconv= ', cflconv,        '  CFLnonl = ', CFLnonl
        PRINT *, 'CFLvisc= ', cflvisc,        '  CFLthrm = ', CFLthrm
@@ -2089,7 +2059,7 @@ CONTAINS
           END DO
        END DO
     END IF
-
+    ! IF(par_rank.EQ.0)print*, 'compressible_pre_process'
     !===========================================================================
     IF (.NOT.ALLOCATED (pressure_prev)) THEN
       ALLOCATE (pressure_prev(nwlt))
@@ -2107,8 +2077,17 @@ CONTAINS
     END IF
 
     IF (IC_loop.EQ..FALSE.) THEN
+      ! DO i = 1, dim
+      !     VelTemp(:,i) = u(:,n_mom(i)) / u(:,n_den) ! u_i
+      ! END DO
+      ! u(:,n_temp) = calc_temperature( u, YAll, R_m, nwlt, ne ) ! T, YAll, Cv are calculated in it
+      ! CALL fraction_avg1_Ngas_only( R_m, R_in, YAll )
+      ! u(:,n_prs) =  calc_pressure(R_m, VelTemp, YAll, u, nwlt, ne)
+
       pressure_prev = u(:,n_prs)  !after interpolation of pressure
       sound_prev = calc_sound(u, nwlt, ne)
+      CALL PRINT_MINMAX_ARRAY(pressure_prev,'pressure_prev')
+      CALL PRINT_MINMAX_ARRAY(sound_prev,'sound_prev')
     END IF
   END SUBROUTINE compressible_pre_process
 
@@ -2394,28 +2373,11 @@ CONTAINS
     END IF
   END SUBROUTINE set_diffusivity
 
-  ! Routines for species averaging
-  PURE SUBROUTINE fraction_avg1( avg, qty_in1, YAll )
-    USE variable_mapping
+  PURE SUBROUTINE YAll_calc(ulocal, YAll)
     IMPLICIT NONE
-    REAL (pr), DIMENSION(Nspec), INTENT(IN) :: qty_in1
-    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN)    :: YAll
-    REAL (pr), DIMENSION(nwlt),INTENT(INOUT) :: avg
-    INTEGER :: l
-    avg(:) = qty_in1(Nspec)*YAll(:,Nspec)
-    DO l=1,Nspecm
-       avg(:) = avg(:) + YAll(:,l) * qty_in1(l)
-    END DO
-  END SUBROUTINE fraction_avg1
-
-  PURE SUBROUTINE fraction_avg1_YAll( avg, qty_in1, YAll, ulocal )
-    USE variable_mapping
-    IMPLICIT NONE
-    REAL (pr), DIMENSION (Nspec),   INTENT (IN) :: qty_in1
-    REAL (pr), DIMENSION (nwlt,ne), INTENT (IN) :: ulocal
-    REAL (pr), DIMENSION (nwlt),    INTENT(INOUT) :: avg
-    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (INOUT) :: YAll
-    INTEGER :: l
+    REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN) :: ulocal
+    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN) :: YAll
+    INTEGER                                        :: l
     DO l = 1,Nspecm
        YAll(:,l) = ulocal(:,n_spc(l))/ulocal(:,n_den) !Y_l = rho_i f_i/rho_whole
     END DO
@@ -2424,23 +2386,44 @@ CONTAINS
     ELSE
       YAll(:,Nspec) = 1.0_pr
     END IF
+  END SUBROUTINE YAll_calc
+
+  ! Routines for species averaging. If ulocal is send then YAll will be calculated
+  PURE SUBROUTINE fraction_avg1(avg, qty_in1, YAll, U_LOCAL, N_GAS_ONLY_FLAG)
+    USE variable_mapping
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt),       INTENT (INOUT):: avg
+    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (INOUT):: YAll
+    REAL (pr), DIMENSION (Nspec),      INTENT (IN)   :: qty_in1
+    REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN), OPTIONAL :: U_LOCAL
+    LOGICAL,                           INTENT (IN), OPTIONAL :: N_GAS_ONLY_FLAG
+    INTEGER :: l
+
+    IF (PRESENT(U_LOCAL)) CALL YAll_calc(U_LOCAL, YAll)
+    IF (PRESENT(N_GAS_ONLY_FLAG)) THEN
+      avg = 0.0_pr
+      IF (Ngas>0) THEN
+        DO l=1,Ngas
+           avg(:) = avg(:) + YAll(:,l)*qty_in1(l)
+        END DO
+      END IF
+    ELSE
     avg(:) = qty_in1(Nspec)*YAll(:,Nspec)
     DO l=1,Nspecm
-       avg(:) = avg(:) + YAll(:,l) * qty_in1(l)
+       avg(:) = avg(:) + YAll(:,l)*qty_in1(l)
     END DO
-  END SUBROUTINE fraction_avg1_YAll
+    END IF
+  END SUBROUTINE fraction_avg1
 
   PURE SUBROUTINE fraction_avg1_YAll_1D_Array_u( avg, qty_in1, YAll, ulocal, nlocal, ne_local )
     USE variable_mapping
     IMPLICIT NONE
     INTEGER,   INTENT(IN) :: nlocal, ne_local
-    REAL (pr), DIMENSION (Nspec), INTENT (IN) :: qty_in1
-    REAL (pr), DIMENSION (nlocal*ne_local   ), INTENT (IN) :: ulocal
-    REAL (pr), DIMENSION (nlocal),INTENT(INOUT) :: avg
-    REAL (pr), DIMENSION (nlocal,Nspec), INTENT (INOUT) :: YAll
-    INTEGER :: l
-
-    INTEGER :: spc_shift(Nspecm), denshift
+    REAL (pr), DIMENSION (Nspec),              INTENT (IN)    :: qty_in1
+    REAL (pr), DIMENSION (nlocal*ne_local   ), INTENT (IN)    :: ulocal
+    REAL (pr), DIMENSION (nlocal),             INTENT (INOUT) :: avg
+    REAL (pr), DIMENSION (nlocal,Nspec),       INTENT (INOUT) :: YAll
+    INTEGER :: l, spc_shift(Nspecm), denshift
     spc_shift = nlocal*(n_spc(1:Nspecm)-1)
     denshift  = nlocal*(n_den-1)
     DO l = 1,Nspecm
@@ -2505,6 +2488,7 @@ CONTAINS
     END DO
 
   END SUBROUTINE fraction_avg3
+
 
   SUBROUTINE Read_species()
     IMPLICIT NONE

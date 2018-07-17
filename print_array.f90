@@ -14,104 +14,71 @@ MODULE print_array
     PRINT_MINMAX_ARRAY_2D_ANY, &
     CHECK_NAN
 CONTAINS
-  SUBROUTINE PRINT_MINMAX_ARRAY(A,S)
+  SUBROUTINE PRINT_MINMAX_ARRAY(A, S, MinA, MaxA)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt):: A
-    REAL (pr):: MinA, MaxA
-    CHARACTER(LEN=*), INTENT(IN):: S
-    INTEGER:: i
-    MinA = MINVAL(A)
-    MaxA = MAXVAL(A)
-    CALL parallel_global_sum( REALMINVAL=MinA )
-    CALL parallel_global_sum( REALMAXVAL=MaxA )
+    REAL (pr), DIMENSION (nwlt), INTENT(IN):: A
+    REAL (pr),        OPTIONAL   :: MinA, MaxA
+    CHARACTER(LEN=*), INTENT(IN) :: S
     IF (par_rank.EQ.0) PRINT*, S
+    CALL MAX_ARR(A, nwlt, MaxA, MinA)
     IF (par_rank.EQ.0) PRINT*, MinA, MaxA
-    DO i = 1,nwlt
-      IF (ISNAN(A(i)).OR.A(i).EQ.A(i)+1) THEN
-        PRINT*,'NAN i=',i, A(i)
-        STOP
-      END IF
-    END DO
+    CALL CHECK_NAN_ARR(A)
   END SUBROUTINE PRINT_MINMAX_ARRAY
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY(A,S,nrows)
+  SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY(A,S,nrows,MinA,MaxA)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nrows):: A
-    REAL (pr):: MinA, MaxA
-    CHARACTER(LEN=*), INTENT(IN):: S
-    INTEGER:: nrows, i, j, shift
+    REAL (pr), DIMENSION (nrows),           INTENT(IN) :: A
+    REAL (pr), DIMENSION (INT(nrows/nwlt)), OPTIONAL   :: MinA, MaxA
+    CHARACTER(LEN=*), INTENT(IN) :: S
+    INTEGER,          INTENT(IN) :: nrows
+    INTEGER :: ie, shift
 
     IF (par_rank.EQ.0) PRINT*, S
-    DO i = 1, INT(nrows/nwlt)
-      shift = (i-1)*nwlt
-      MinA = MINVAL(A(shift+1:shift+nwlt))
-      MaxA = MAXVAL(A(shift+1:shift+nwlt))
-      CALL parallel_global_sum( REALMINVAL=MinA )
-      CALL parallel_global_sum( REALMAXVAL=MaxA )
-      IF (par_rank.EQ.0) PRINT*, 'ie=',i, ', Min=',MinA,', Max=', MaxA
-      DO j = 1,nwlt
-        IF (ISNAN(A(shift+j)).OR.A(shift+j).EQ.A(shift+j)+1) THEN
-          PRINT*,'NAN column=',i,' row', j ,A(j*i)
-          STOP
-        END IF
-      END DO
+    DO ie = 1, INT(nrows/nwlt)
+      shift = (ie-1)*nwlt
+      CALL MAX_ARR(A(shift+1:shift+nwlt), nwlt, MaxA(ie), MinA(ie))
+      IF (par_rank.EQ.0) PRINT*, 'ie=', ie, ', Min=', MinA(ie), ', Max=', MaxA(ie)
+      CALL CHECK_NAN_ARR(A(shift+1:shift+nwlt))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_2D(A,S)
+  SUBROUTINE PRINT_MINMAX_ARRAY_2D(A,S,MinA,MaxA)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ne):: A
-    REAL (pr):: MinA, MaxA
+    REAL (pr), DIMENSION (nwlt,ne), INTENT(IN) :: A
+    REAL (pr), DIMENSION (ne),      OPTIONAL   :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN):: S
-    INTEGER ::i,j
-
-    DO i =1,ne
-      MinA = MINVAL(A(:,i))
-      MaxA = MAXVAL(A(:,i))
-      CALL parallel_global_sum( REALMINVAL=MinA )
-      CALL parallel_global_sum( REALMAXVAL=MaxA )
-      IF (par_rank.EQ.0) PRINT*, S
-      IF (par_rank.EQ.0) PRINT*, i, MinA, MaxA
-      DO j = 1,nwlt
-        IF (ISNAN(A(j,i)).OR.A(j,i).EQ.A(j,i)+1) THEN
-          PRINT*,'NAN j=',j, A(j,i)
-          STOP
-        END IF
-      END DO
+    INTEGER ::ie
+    IF (par_rank.EQ.0) PRINT*, S
+    DO ie =1,ne
+      CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
+      IF (par_rank.EQ.0) PRINT*, ie, MinA(ie), MaxA(ie)
+      CALL CHECK_NAN_ARR(A(:,ie))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY(A,S,ncolumn)
+  SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY(A,S,ncolumn, MinA, MaxA)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ncolumn):: A
-    REAL (pr):: MinA, MaxA
+    REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN):: A
+    REAL (pr), DIMENSION (ne),           OPTIONAL  :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN):: S
-    INTEGER ::i, j, ncolumn
+    INTEGER ::ie, ncolumn
     IF (par_rank.EQ.0) PRINT*, S
-    DO i =1,ncolumn
-      MinA = MINVAL(A(:,i))
-      MaxA = MAXVAL(A(:,i))
-      CALL parallel_global_sum( REALMINVAL=MinA )
-      CALL parallel_global_sum( REALMAXVAL=MaxA )
-      IF (par_rank.EQ.0) PRINT*, i, MinA, MaxA
-      DO j = 1,nwlt
-        IF (ISNAN(A(j,i)).OR.A(j,i).EQ.A(j,i)+1) THEN
-          PRINT*,'NAN j=',j, A(j,i)
-          STOP
-        END IF
-      END DO
+    DO ie =1,ncolumn
+      CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
+      IF (par_rank.EQ.0) PRINT*, ie, MinA(ie), MaxA(ie)
+      CALL CHECK_NAN_ARR(A(:,ie))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY
 
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_FACE (A,S,ncolumn)
+  SUBROUTINE PRINT_MINMAX_ARRAY_FACE (A,S,ncolumn, MinA, MaxA)
     USE wlt_trns_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN):: A
-    CHARACTER(LEN=*),          INTENT(IN) :: S
-    REAL (pr):: MinA, MaxA
-    INTEGER :: i, ie, j, ncolumn
-    INTEGER :: face_type, nloc, shift
+    CHARACTER(LEN=*), INTENT(IN) :: S
+    REAL (pr),        OPTIONAL   :: MinA(ncolumn), MaxA(ncolumn)
+    INTEGER,          INTENT(IN) :: ncolumn
+    INTEGER :: face_type, nloc, shift, ie, i
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
@@ -132,23 +99,24 @@ CONTAINS
           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
           ! PRINT*,'alg_BC nloc=',nloc
           IF(nloc > 0 ) THEN
+            CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
             MinA = MINVAL(A(iloc,ie))
             MaxA = MAXVAL(A(iloc,ie))
-            CALL parallel_global_sum( REALMINVAL=MinA )
-            CALL parallel_global_sum( REALMAXVAL=MaxA )
+            CALL parallel_global_sum( REALMINVAL=MinA(ie) )
+            CALL parallel_global_sum( REALMAXVAL=MaxA(ie) )
             IF(face(1)==-1) THEN
-              IF(par_rank.EQ.0) PRINT*,'left=',' Min=',MinA,' Max=',MaxA
+              IF(par_rank.EQ.0) PRINT*,'left=',' Min=',MinA(ie),' Max=',MaxA(ie)
             ELSEIF(face(1)== 1) THEN
-              IF(par_rank.EQ.0) PRINT*,'right=',' Min=',MinA,' Max=',MaxA
+              IF(par_rank.EQ.0) PRINT*,'right=',' Min=',MinA(ie),' Max=',MaxA(ie)
             ELSEIF(face(2)==-1) THEN
-              IF(par_rank.EQ.0) PRINT*,'bottom=',' Min=',MinA,' Max=',MaxA
+              IF(par_rank.EQ.0) PRINT*,'bottom=',' Min=',MinA(ie),' Max=',MaxA(ie)
             ELSEIF(face(2)== 1) THEN
-              IF(par_rank.EQ.0) PRINT*,'top=',' Min=',MinA,' Max=',MaxA
+              IF(par_rank.EQ.0) PRINT*,'top=',' Min=',MinA(ie),' Max=',MaxA(ie)
             ELSEIF(dim.EQ.3) THEN
               IF     (face(3)==-1) THEN
-                IF(par_rank.EQ.0) PRINT*,'behind=',' Min=',MinA,' Max=',MaxA
+                IF(par_rank.EQ.0) PRINT*,'behind=',' Min=',MinA(ie),' Max=',MaxA(ie)
               ELSEIF (face(3)== 1) THEN
-                IF(par_rank.EQ.0) PRINT*,'front=',' Min=',MinA,' Max=',MaxA
+                IF(par_rank.EQ.0) PRINT*,'front=',' Min=',MinA(ie),' Max=',MaxA(ie)
               ENDIF
             END IF
           END IF
@@ -159,12 +127,36 @@ CONTAINS
 
   SUBROUTINE CHECK_NAN(A,S)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ne):: A
-    CHARACTER(LEN=*), INTENT(IN):: S
+    REAL (pr), DIMENSION (nwlt,ne), INTENT(IN):: A
+    CHARACTER(LEN=*), INTENT(IN) :: S
+    INTEGER :: ie
     IF (par_rank.EQ.0) PRINT*, S
-    IF (ANY(A.EQ.A+1.0_pr)) THEN
-      PRINT*,'NAN value in ',S
-      STOP
-    END IF
+    DO ie=1,ne
+      CALL CHECK_NAN_ARR(A(:,ie))
+    END DO
   END SUBROUTINE CHECK_NAN
+
+  SUBROUTINE CHECK_NAN_ARR(A)
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: A(:)
+    INTEGER :: i
+    DO i = 1,SIZE(A)
+      IF (ISNAN(A(i)).OR.A(i).EQ.A(i)+1) THEN
+        PRINT*,'NAN i=', i, A(i)
+        STOP
+      END IF
+    END DO
+  END SUBROUTINE CHECK_NAN_ARR
+
+  SUBROUTINE MAX_ARR(A, nlocal, MaxA, MinA)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: A
+    REAL (pr),                     INTENT(OUT):: MaxA, MinA
+    INTEGER                                   :: nlocal
+    MinA = MINVAL(A(:))
+    MaxA = MAXVAL(A(:))
+    CALL parallel_global_sum( REALMINVAL=MinA )
+    CALL parallel_global_sum( REALMAXVAL=MaxA )
+  END SUBROUTINE MAX_ARR
+
 END MODULE print_array
