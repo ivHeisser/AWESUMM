@@ -79,6 +79,7 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
     INTEGER :: n_int_comp, n_add_comp
+    INTEGER :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
 
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -117,9 +118,10 @@ CONTAINS
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
+       n_var_hyper(n_prs) = .TRUE.
        !n_var_hyper(n_den) = .TRUE.
-       n_var_hyper(n_mom(1:dim)) = .TRUE.
-       n_var_hyper(n_eng) = .TRUE.
+       ! n_var_hyper(n_mom(1:dim)) = .TRUE.
+       ! n_var_hyper(n_eng) = .TRUE.
        IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
        !n_var_hyper = .TRUE.
 
@@ -146,6 +148,33 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
 
+
+!================ Assymetry is put here to ensure that the same assymery is used all the time whetehr curvilinbear module is used or not
+!**************** Predefine maximum assymetry allowed
+!***********************************
+         !CALL set_max_assymetry   ! from wlt_vars module
+
+         nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high
+         nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 %
+         nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high
+         nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                %
+         nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low
+         nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low
+         nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low
+         nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low
+         !**********************************************************************************
+
+         nd_assym = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+         nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/)
+         nd2_assym = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+         nd2_assym_bnd = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+
+         DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+           n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
+           n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
+           n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
+           n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+         END DO
   END SUBROUTINE  user_setup_pde
 
 
@@ -722,7 +751,8 @@ END SUBROUTINE user_initial_conditions
     denshift=nlocal*(n_den-1)
     !#if (FREE_BC == 2)
     CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nwlt), du_prev, d2u, jlev, nwlt, meth, 10, 1, n_den, n_den)
-    CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local)
+    ! CALL fraction_avg1_YAll_1D_Array_u( cv_m, cv_in, YAll, u_prev_timestep, nlocal, ne_local)
+    CALL fraction_avg1( cv_m, cv_in, YAll, U_LOCAL=RESHAPE(u_prev_timestep, (/nlocal,ne_local/)))
     !#endif
     DO ie = 1, ne_local
       shift = nlocal*(ie-1)
@@ -1701,32 +1731,26 @@ END SUBROUTINE user_initial_conditions
     END IF
   END FUNCTION user_sound_speed
 
-  FUNCTION user_pressure (use_default,props, VelT, AllY, ulocal, nlocal, ne_local, nspec )
+  FUNCTION user_pressure (use_default, R_gas, temp, rho, YAll, nlocal) RESULT(p)
    IMPLICIT NONE
-   INTEGER, INTENT(IN) :: nlocal, ne_local, nspec
-   REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal
-   REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
-   REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
-   REAL (pr), DIMENSION (nlocal) :: user_pressure,sound
-   REAL (pr), DIMENSION (nlocal) :: props !cp,cv
-   LOGICAL, INTENT(INOUT) :: use_default
+   INTEGER,                             INTENT (IN)    :: nlocal
+   REAL (pr), DIMENSION (nlocal),       INTENT (IN)    :: R_gas, temp, rho
+   REAL (pr), DIMENSION (nlocal,Nspec), INTENT (IN)    :: YAll
+   LOGICAL,                             INTENT (INOUT) :: use_default
+   REAL (pr), DIMENSION (nlocal)                       :: p
    use_default=.TRUE.
-
-   user_pressure = 1.0_pr
+   p = 1.0_pr
   END FUNCTION user_pressure
 
-  FUNCTION user_pressure_drhs (use_default,props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local, nspec)
+  FUNCTION user_pressure_drhs (use_default, R_gas, R_gas_prev, temp, temp_prev, rho, rho_prev, YAll, YAll_prev, nlocal) RESULT(p_p)
    IMPLICIT NONE
-   INTEGER, INTENT(IN) :: nlocal, ne_local, nspec
-   REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal,ulocal_prev
-   REAL (pr), DIMENSION (nlocal) :: user_pressure_drhs
-   REAL (pr), DIMENSION (nlocal) :: props,props_prev
-   REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
-   REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, YAll_prev
-   LOGICAL, INTENT(INOUT)  :: use_default
+   INTEGER,                             INTENT (IN)    :: nlocal
+   REAL (pr), DIMENSION (nlocal),       INTENT (IN)    :: R_gas, temp, rho, R_gas_prev, temp_prev, rho_prev
+   REAL (pr), DIMENSION (nlocal,Nspec), INTENT (IN)    :: YAll, YAll_prev
+   LOGICAL,                             INTENT (INOUT) :: use_default
+   REAL (pr), DIMENSION (nlocal)                       :: p_p
    use_default=.TRUE.
-
-   user_pressure_drhs = 0.0_pr
+   p_p = 0.0_pr
   END FUNCTION user_pressure_drhs
 
   FUNCTION tanh_jump (coor, cyl, nlocal) RESULT(mask)

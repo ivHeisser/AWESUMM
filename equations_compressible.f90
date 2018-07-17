@@ -129,40 +129,32 @@ MODULE equations_compressible
 
 INTERFACE
      ! Helper function to calculate the pressure from integrated variables
-    MODULE FUNCTION calc_pressure (R_gas, VelT, YAll, ulocal, nlocal, ne_local ) RESULT(pressure)
+     MODULE FUNCTION calc_pressure (R_gas, temp, rho, YAll, nlocal) RESULT(pressure)
        IMPLICIT NONE
-       INTEGER, INTENT(IN)                    :: nlocal, ne_local
-       REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-       REAL (pr), DIMENSION (nlocal) :: R_gas, b, c !cp,R,nothing
-       REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
-       REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
-       REAL (pr)  :: pressure (nlocal)
+       INTEGER, INTENT(IN)                              :: nlocal
+       REAL (pr), DIMENSION (nlocal),       INTENT (IN) :: R_gas, temp, rho
+       REAL (pr), DIMENSION (nlocal,Nspec), INTENT (IN) :: YAll
+       REAL (pr), DIMENSION (nlocal)                    :: pressure
     END FUNCTION
-    MODULE FUNCTION calc_pressure_drhs (R_gas, R_gas_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local, flag) RESULT(pressure_p)
-      IMPLICIT NONE
-      INTEGER, INTENT(IN) :: nlocal, ne_local
-      REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN)::ulocal,ulocal_prev
-      REAL (pr), DIMENSION (nlocal) :: pressure_p
-      REAL (pr), DIMENSION (nlocal) :: R_gas,R_gas_prev
-      REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
-      REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, YAll_prev
-      INTEGER                             :: flag ! 0 - full derivative, 1 - rho*v_i, 2 - rho*e
-      LOGICAL:: use_default
+
+    MODULE FUNCTION calc_pressure_drhs (R_gas, R_gas_prev, temp, temp_prev, rho, rho_prev, YAll, YAll_prev, nlocal, flag) RESULT(pressure_p)
+        IMPLICIT NONE
+        INTEGER, INTENT(IN)                              :: nlocal
+        REAL (pr), DIMENSION (nlocal),       INTENT (IN) :: R_gas, temp, rho, R_gas_prev, temp_prev, rho_prev
+        REAL (pr), DIMENSION (nlocal,Nspec), INTENT (IN) :: YAll, YAll_prev
+        REAL (pr), DIMENSION (nlocal)       :: pressure_p
+        INTEGER                             :: flag ! 0 - full derivative, 1 - rho*v_i, 2 - rho*e
     END FUNCTION
 
     MODULE FUNCTION calc_sound (ulocal, nlocal, ne_local) RESULT(sound)
       IMPLICIT NONE
-      INTEGER                       :: nlocal, ne_local, l
-      REAL (pr), DIMENSION (nlocal)               :: sound
+      INTEGER,                               INTENT(IN) :: nlocal, ne_local
       REAL (pr), DIMENSION (nlocal,ne_local),INTENT(IN) :: ulocal
-      REAL (pr), DIMENSION (nlocal,2) :: props_t !cp,cv
-      REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, rho
-      REAL (pr), DIMENSION (nlocal)       :: a, b, gam, temp
-      LOGICAL:: use_default
+      REAL (pr), DIMENSION (nlocal)       :: sound
     END FUNCTION
-    MODULE   FUNCTION calc_temperature_drhs( u_p, u_prev, YAll, YAll_prev, cv_field, cv_field_prev, nlocal, ne_local ) RESULT(temp)
+    MODULE   FUNCTION calc_temperature_drhs(u_p, u_prev, YAll, YAll_prev, cv_field, cv_field_prev, nlocal, ne_local) RESULT(temp)
         IMPLICIT NONE
-        INTEGER, INTENT(IN)                    :: nlocal, ne_local
+        INTEGER,                                INTENT (IN)    :: nlocal, ne_local
         REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: u_p, u_prev
         REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (IN)    :: YAll_prev
         REAL (pr), DIMENSION(nlocal),           INTENT (IN)    :: cv_field_prev
@@ -170,9 +162,9 @@ INTERFACE
         REAL (pr), DIMENSION(nlocal),           INTENT (INOUT) :: cv_field
         REAL (pr), DIMENSION(nlocal)                           :: temp
     END FUNCTION
-    MODULE FUNCTION calc_temperature( ulocal, YAll, cv_field, nlocal, ne_local ) RESULT(temp)
+    MODULE FUNCTION calc_temperature(ulocal, YAll, cv_field, nlocal, ne_local) RESULT(temp)
       IMPLICIT NONE
-      INTEGER, INTENT(IN)                    :: nlocal, ne_local
+      INTEGER,                                INTENT (IN)    :: nlocal, ne_local
       REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
       REAL (pr), DIMENSION (nlocal,Nspec),    INTENT (INOUT) :: YAll
       REAL (pr), DIMENSION(nlocal),           INTENT (INOUT) :: cv_field
@@ -203,7 +195,6 @@ END INTERFACE
     set_dynamic_viscosity, &
     set_conductivity, &
     set_diffusivity, &
-    fraction_avg1_Ngas_only, &
     fraction_avg1_YAll_1D_Array_u, &
     fraction_avg1, &
     fraction_avg2, &
@@ -900,9 +891,9 @@ CONTAINS
     END DO
     v(:,dim+1) = calc_temperature( u_integrated, YAll, props(:,2), ng, ne ) ! T, YAll, Cv are calculated in it
     v(:,dim+2:dim+Nspec) = YAll(:,1:Nspecm)
-    CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
+    CALL fraction_avg1( props(:,1), R_in, YAll, N_GAS_ONLY_FLAG =.TRUE. )
 
-    p(:) =  calc_pressure(props(:,1), v(:,1:dim+1), YAll, u_integrated, ng, ne)
+    p(:) =  calc_pressure (props(:,1), v(:,dim+1), u_integrated(:,n_den), YAll, ng)
     CALL PRINT_MINMAX_ARRAY_2D(u_integrated, 'u_integrated in rhs')
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(props(:,1:2),'R and cv in rhs',2)
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v,'velTY in rhs',dim+Nspec)
@@ -950,24 +941,10 @@ CONTAINS
   IF (IMEXswitch .GE. 0) THEN
     IF(NS) THEN
        CALL c_diff_fast(v, dv, d2v, j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-       CALL fraction_avg3( props, mu_in, kk_in, bD_in, YAll )
-       ! DO i=1,dim+Nspec
-       !   DO j=1,dim
-       !     ! PRINT*,'velTY i=',i,' dim j=',j
-       !     ! CALL PRINT_MINMAX_ARRAY(dv(i,:,j), 'dvij')
-       !    END DO
-       !  END DO
-       ! props(:,1)=Y_Nspec(:)*mu_in(Nspec)  !mu_Nspec  kinetic viscosity  ??dynamic
-       ! props(:,2)=Y_Nspec(:)*kk_in(Nspec)  !kk_Nspec  conductivity
-       ! props(:,3)=Y_Nspec(:)*bD_in(Nspec)  !bD_Nspec  diffusivity
-       ! DO l=1,Nspecm
-       !    props(:,1)=props(:,1)+v(:,dim+1+l)*mu_in(l)  !mu
-       !    props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
-       !    props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
-       ! END DO
+       CALL fraction_avg3( props, mu_in, kk_in, bD_in, YAll)
 
        IF (kinevisc .GT. 0) THEN
-          CALL buffkine (p, u_integrated(:,n_den), ng)
+          CALL buffkine (p, u_integrated(:,n_den), ng)  !?????????????? what is it?
           props(:,1) = props(:,1)*YAll(:,Nspec)
           props(:,2) = props(:,2)*YAll(:,Nspec)
        END IF
@@ -1136,11 +1113,11 @@ CONTAINS
     v_prev(:,vshift+dim+1) = calc_temperature_drhs( u_p, u_prev, YAll, YAll_prev, props(:,2), props_prev(:,2), ng, ne ) !T', YAll, props(:,2) are calculated in it
     v_prev(:,vshift+dim+2:vshift+dim+Nspec) = YAll(:,1:Nspecm)
 
-    CALL fraction_avg1_Ngas_only( props_prev(:,1), R_in, YAll_prev )
-    CALL fraction_avg1_Ngas_only( props(:,1), R_in, YAll )
+    CALL fraction_avg1( props_prev(:,1), R_in, YAll_prev, N_GAS_ONLY_FLAG=.TRUE. )
+    CALL fraction_avg1( props(:,1), R_in, YAll, N_GAS_ONLY_FLAG=.TRUE. )
 
-    p_prev(:)  = pressure_prev!calc_pressure     (props_prev(:,1), v_prev(:,1:dim+1), YAll_prev, u_prev,ng,ne)
-    p(:)       = calc_pressure_drhs(props     (:,1), props_prev(:,1), v_prev(:,vshift+1:vshift+dim+1), v_prev(:,1:dim+1), YAll, YAll_prev, u_p, u_prev, ng, ne, 0)
+    p_prev(:)  = pressure_prev! calc_pressure (props_prev(:,1), v_prev(:,dim+1), u_prev(:,n_den), YAll_prev, ng)
+    p(:)       = calc_pressure_drhs(props(:,1), props_prev(:,1), v_prev(:,vshift+dim+1), v_prev(:,dim+1), u_p(:,n_den), u_prev(:,n_den), YAll, YAll_prev, ng, 0)
 
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll, "YAll:",Nspec)
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, "YAll_prev:",Nspec)
@@ -1151,30 +1128,6 @@ CONTAINS
     ! CALL PRINT_MINMAX_ARRAY(p, "p")
 
 
-
-
-    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v_prev, "v_prev+dist",(dim+Nspec)*2)
-
-    ! CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
-    ! CALL PRINT_MINMAX_ARRAY(p, "p")
-
-!    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0 .AND. Nspec>1 ) THEN
-!       du(1,:,1) = p(:)
-!       du(1,:,2) = p_prev(:)
-!       CALL dpdx (du(1,:,1),ng,v_prev(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
-!       shift = (n_mom(1)-1)*ng
-!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)
-!       CALL dpdx (du(1,:,2),ng,v_prev(:,dim+2:dim+Nspec),2*methpd+meth,j_lev,splitFBpress)
-!       shift = (n_eng-1)*ng
-!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*v_prev(:,1)-du(1,:,2)*v_prev(:,vshift+1) !u0*dp'/dx+u'*dp0/dx
-!       CALL c_diff_fast(v_prev(:,vshift+1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du'/dx
-!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*p_prev(:)   !p0*du'/dx
-!       CALL c_diff_fast(v_prev(:,1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
-!       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-du(1,:,1)*p(:)   !p'*du0/dx
-!    END IF
-    !
-    !--Form right hand side of Euler Equations
-    !
     F(:,:) = 0.0_pr
   IF (IMEXswitch .LE. 0) THEN
     DO j = 1, dim
@@ -1434,13 +1387,12 @@ CONTAINS
     REAL (pr), DIMENSION (ng, Nspec) :: YAll_prev, rho_liq
     REAL (pr), DIMENSION (ng,6) :: props_prev
     REAL (pr), DIMENSION (ng) :: press_util
-    REAL (pr), DIMENSION (ng,dim+1) :: VelT
+    REAL (pr), DIMENSION (ng,dim) :: vel
+    REAL (pr), DIMENSION (ng) :: temp
 
     int_diag = 0.0_pr
-    DO i=1,dim
-      VelT(:,i) = u_prev(:,n_mom(i))/u_prev(:,n_den)
-    END DO
-    VelT(:,dim+1) = calc_temperature( u_prev, YAll_prev, props_prev(:,2), ng, ne ) !T_prev, YAll_prev, cv are calculated in it
+    vel = u_prev(:,n_mom(1:dim))/SPREAD(u_prev(:,n_den),DIM=2,NCOPIES=dim)
+    temp(:) = calc_temperature( u_prev, YAll_prev, props_prev(:,2), ng, ne ) !T_prev, YAll_prev, cv are calculated in it
     props_prev(:,:)=0.0_pr
     DO l=1,Nspec
        props_prev(:,1) = props_prev(:,1) + YAll_prev(:,l)*cp_in(l)  !cp0
@@ -1458,12 +1410,11 @@ CONTAINS
        props_prev(:,5) = props_prev(:,5)*props_prev(:,3)
     END IF
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN ! ERIC: Only approximate, since it is slowly varying (consistent with DRHS)
-       props_prev(:,4) = props_prev(:,4) * calc_nondim_sutherland_visc( VelT(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
-       props_prev(:,5) = props_prev(:,5) * calc_nondim_sutherland_visc( VelT(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
+       props_prev(:,4) = props_prev(:,4) * calc_nondim_sutherland_visc( temp, nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
+       props_prev(:,5) = props_prev(:,5) * calc_nondim_sutherland_visc( temp, nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
     END IF
 
-
-    press_util = calc_pressure_drhs(props_prev(:,2), props_prev(:,3), VelT, VelT, YAll_prev, YAll_prev, u_prev, u_prev, ng, ne, 1)
+    press_util = calc_pressure_drhs(props_prev(:,2), props_prev(:,3), temp, temp, u_prev(:,n_den), u_prev(:,n_den), YAll_prev, YAll_prev,  ng, 1) !  R_gas-cv, R_gas_prev-R
 !    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN
 !       CALL c_diff_fast(u_prev(:,n_mom(1))/u_prev(:,n_den), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
 !       CALL dpdx_diag (du_diag(:,1),ng,v_prev(:,1:Nspecm),2*methpd+meth,j_lev,splitFBpress)
@@ -1484,15 +1435,15 @@ CONTAINS
          DO i = 1, dim
             F(:,n_mom(i),j) = F(:,n_mom(i),j) + u_prev(:,n_mom(j))/u_prev(:,n_den) ! { (rho*u_i)' } * (rho*u_j)/rho
          END DO
-         F(:,n_mom(j),j) = F(:,n_mom(j),j) - Eu * VelT(:,j)*press_util    !??????????????
-         F(:,n_eng,j)    = F(:,n_eng,j)    + Eu * VelT(:,j)*press_util    !??????????????
+         F(:,n_mom(j),j) = F(:,n_mom(j),j) - Eu * vel(:,j)*press_util    !??????????????
+         F(:,n_eng,j)    = F(:,n_eng,j)    + Eu * vel(:,j)*press_util    !??????????????
          DO l=1,Nspecm
             F(:,n_spc(l),j) = F(:,n_spc(l),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
          END DO
       END DO
       IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-         F(:,n_mom(1),1) = F(:,n_mom(1),1) + Eu * VelT(:,1)*press_util      !??????
-         F(:,n_eng,1)    = F(:,n_eng,1)    - Eu * VelT(:,1)*press_util      !???????
+         F(:,n_mom(1),1) = F(:,n_mom(1),1) + Eu * vel(:,1)*press_util      !??????
+         F(:,n_eng,1)    = F(:,n_eng,1)    - Eu * vel(:,1)*press_util      !???????
       END IF
     END IF
     !
@@ -1889,11 +1840,12 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
-    REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
-    REAL (pr), DIMENSION(nwlt,dim) :: v_phys, v_comp, stretch
-    REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-    REAL (pr), DIMENSION(dim) :: delxyz
-    REAL (pr), DIMENSION(nwlt) :: den_array, props1, props2, props3
+    REAL (pr), DIMENSION (nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
+    REAL (pr), DIMENSION (nwlt,dim) :: v_phys, v_comp, stretch
+    REAL (pr), DIMENSION (dim,nwlt) :: h_arr
+    REAL (pr), DIMENSION (dim) :: delxyz
+    REAL (pr), DIMENSION (nwlt) :: den_array
+    REAL (pr), DIMENSION (nwlt,3) :: props
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
     REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr), DIMENSION (nwlt,Nspec)     :: YAll
@@ -1912,21 +1864,20 @@ CONTAINS
     ! maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sound_prev(:) )
     maxMa = MAXVAL(NORM2(v_comp(:,:),DIM=2)/sound_prev(:) )
     CALL parallel_global_sum(REALMAXVAL=maxMa)
-
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = sound_prev(:) * stretch(:,i) * dt/h_arr(i,:)
+          cfl_acou(:,i) = sound_prev(:)*stretch(:,i)*dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
-          cfl_acou(:,i) = sound_prev(:) * dt/h_arr(i,:)
+          cfl_acou(:,i) = sound_prev(:)*dt/h_arr(i,:)
        END DO
     END IF
 
     DO i=1,dim
-       cfl_conv(:,i)  = ABS(v_phys(:,i)) * dt/h_arr(i,:)
-       cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i)
+       cfl_conv(:,i)  = ABS(v_phys(:,i))*dt/h_arr(i,:)
+       cfl_local(:,i) = cfl_conv(:,i)+cfl_acou(:,i)
     END DO
     CFLnonl = MAXVAL(cfl_local(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
@@ -1935,51 +1886,32 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLconv)
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
     CFLreport = CFLnonl
-    CALL
     ! Von Neumann analysis
-    props1(:) = mu_in(Nspec) !mu_Nspec
-    props2(:) = bD_in(Nspec) !bD_Nspec
-    props3(:) = kk_in(Nspec)/cv_in(Nspec) !kk_Nspec
-    IF (Nspec>1) props1(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*mu_in(Nspec) !mu_Nspec
-    IF (Nspec>1) props2(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*bD_in(Nspec) !bD_Nspec
-    IF (Nspec>1) props3(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*kk_in(Nspec)/cv_in(Nspec) !kk_Nspec
-    DO l=1,Nspecm
-       props1(:) = props1(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*mu_in(l) !mu
-       props2(:) = props2(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*bD_in(l) !bD
-       props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l)/cv_in(l) !kk
-    END DO
+    CALL fraction_avg3(props, mu_in, bD_in, kk_in/cv_in, YAll, U_LOCAL=ulocal)
+
     ! ERIC: and check kinevisc and division by density and cv, see below
     IF (kinevisc .GT. 0) THEN
        CALL buffkine (den_array(:), ulocal(:,n_den), ng)
-       props1(:) = props1(:)*den_array(:)
+       props(:,1) = props(:,1)*den_array(:)
     END IF
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-         tmpArray = calc_temperature(ulocal,  YAll, cv_field, nwlt, n_integrated)
-         !CALL print_extrema(tmpArray,nwlt,'calc_temperature function check in CFL')
-         tmpArray = calc_nondim_sutherland_visc( tmpArray, nwlt, sutherland_const )
-         !CALL print_extrema(tmpArray,nwlt,'Sutherland Scaling in CFL')
-         props1(:) = props1(:) * tmpArray
-         props2(:) = props2(:) * tmpArray
-         !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
+         tmpArray = calc_temperature           (ulocal, YAll, cv_field, nwlt, n_integrated)
+         tmpArray = calc_nondim_sutherland_visc(tmpArray, nwlt, sutherland_const)
+         props(:,1) = props(:,1)*tmpArray
+         props(:,2) = props(:,2)*tmpArray
     END IF
-    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! ERIC: verify? ERIC: cv?
-      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+    IF ( ANY( transform_dir(1:dim) .EQ. 1) ) THEN  ! ERIC: verify? ERIC: cv?
+      CFLvisc = MAXVAL( 2.0_pr*dt*props(:,1)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+      CFLspec = MAXVAL( 2.0_pr*dt*props(:,2)                *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props(:,3)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
     ELSE
-      CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
+      CFLvisc = MAXVAL( 2.0_pr*dt*props(:,1)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      CFLspec = MAXVAL( 2.0_pr*dt*props(:,2)                *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
+      CFLthrm = MAXVAL( 2.0_pr*dt*props(:,3)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
     END IF
     CALL parallel_global_sum(REALMAXVAL=CFLvisc)
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
     CALL parallel_global_sum(REALMAXVAL=CFLthrm)
-
-    !ERIC: what is the point of this?
-    !delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr)
-    !CFLvisc = 2.0_pr*dt/Re*MAX(1.0_pr/(1.0_pr-At),Ma**2*MAXVAL(gamm-1.0_pr))*SUM(1.0_pr/(delxyz**2))
-    !CFLspec = 2.0_pr*dt/Re/Sc*MAXVAL(gamm)*SUM(1.0_pr/(delxyz**2))
-    !CFLthrm = 2.0_pr*dt/Re/Pra*MAXVAL(gamm-1.0_pr)*SUM(1.0_pr/(delxyz**2))
 
     ! ERIC: remove these
     CFLbffv = flor
@@ -2045,7 +1977,6 @@ CONTAINS
     INTEGER :: i, l, ie, shift
     CHARACTER(LEN=8):: numstrng
     CHARACTER(LEN=100):: commandstrng
-    REAL (pr), DIMENSION(nwlt,dim+1) :: VelTemp
     REAL (pr), DIMENSION(nwlt,Nspec) :: YAll
     REAL (pr), DIMENSION(nwlt) :: cv_m, R_m
 
@@ -2061,28 +1992,13 @@ CONTAINS
     END IF
     ! IF(par_rank.EQ.0)print*, 'compressible_pre_process'
     !===========================================================================
-    IF (.NOT.ALLOCATED (pressure_prev)) THEN
-      ALLOCATE (pressure_prev(nwlt))
-    END IF
-    IF (.NOT.ALLOCATED (sound_prev)) THEN
-      ALLOCATE (sound_prev(nwlt))
-    END IF
-    IF (SIZE(pressure_prev).NE.nwlt) THEN
-      DEALLOCATE(pressure_prev)
-      ALLOCATE(pressure_prev(nwlt))
-    END IF
-    IF (SIZE(sound_prev).NE.nwlt) THEN
-      DEALLOCATE(sound_prev)
-      ALLOCATE(sound_prev(nwlt))
-    END IF
+    CALL allocate_arr(pressure_prev, nwlt)
+    CALL allocate_arr(sound_prev,    nwlt)
 
     IF (IC_loop.EQ..FALSE.) THEN
-      ! DO i = 1, dim
-      !     VelTemp(:,i) = u(:,n_mom(i)) / u(:,n_den) ! u_i
-      ! END DO
-      ! u(:,n_temp) = calc_temperature( u, YAll, R_m, nwlt, ne ) ! T, YAll, Cv are calculated in it
-      ! CALL fraction_avg1_Ngas_only( R_m, R_in, YAll )
-      ! u(:,n_prs) =  calc_pressure(R_m, VelTemp, YAll, u, nwlt, ne)
+      ! u(:,n_temp) = calc_temperature(u, YAll, R_m, nwlt, ne) ! T, YAll, Cv are calculated in it
+      ! CALL fraction_avg1(R_m, R_in, YAll,  N_GAS_ONLY_FLAG=.TRUE.)
+      ! u(:,n_prs) =  calc_pressure (R_m, u(:,n_temp), u(:,n_den), YAll, ng)
 
       pressure_prev = u(:,n_prs)  !after interpolation of pressure
       sound_prev = calc_sound(u, nwlt, ne)
@@ -2096,6 +2012,33 @@ CONTAINS
     IMPLICIT NONE
   END SUBROUTINE compressible_post_process
 
+  SUBROUTINE allocate_arr(arr, length)
+    IMPLICIT NONE
+    INTEGER,                             INTENT(IN)    :: length
+    REAL(pr), DIMENSION(:), ALLOCATABLE, INTENT(INOUT) :: arr
+    IF (.NOT.ALLOCATED (arr)) THEN
+      ALLOCATE (arr(length))
+    END IF
+    IF (SIZE(arr).NE.length) THEN
+      DEALLOCATE(arr)
+      ALLOCATE(arr(length))
+    END IF
+
+  END SUBROUTINE allocate_arr
+
+  SUBROUTINE reallocate_scalar (var)
+      IMPLICIT NONE
+      REAL (pr), DIMENSION (:), ALLOCATABLE, INTENT(INOUT) :: var
+      IF (ALLOCATED(var)) DEALLOCATE(var)
+      ALLOCATE(var(nwlt))
+    END SUBROUTINE reallocate_scalar
+
+    SUBROUTINE reallocate_vector (var)
+      IMPLICIT NONE
+      REAL (pr), DIMENSION (:,:), ALLOCATABLE, INTENT(INOUT) :: var
+      IF (ALLOCATED(var)) DEALLOCATE(var)
+      ALLOCATE(var(nwlt,dim))
+    END SUBROUTINE reallocate_vector
   !
   ! calculate any additional variables
   !
@@ -2109,14 +2052,14 @@ CONTAINS
     USE variable_mapping
     IMPLICIT NONE
 
-    REAL (pr), INTENT (IN) ::  t_local
-    INTEGER , INTENT(IN) :: flag ! 0- CALLed during adaption to IC, 1 CALLed during main integration loop
+    REAL(pr), INTENT (IN) ::  t_local
+    INTEGER , INTENT (IN) :: flag ! 0- CALLed during adaption to IC, 1 CALLed during main integration loop
     REAL (pr) :: cp, R, mygr, cmax, uval
     INTEGER :: l, i, j
     REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspecm)) :: du, d2u
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
-    REAL (pr), DIMENSION(nwlt,dim+1) :: VelTemp
     REAL (pr), DIMENSION(nwlt,Nspec) :: YAll
+    REAL (pr), DIMENSION(nwlt)       :: R_gas
     INTEGER, PARAMETER :: meth=1
     CHARACTER(LEN=8):: numstrng
     REAL (pr) :: exp_avg
@@ -2135,15 +2078,6 @@ CONTAINS
           u(:,n_spc_avg(i)) = u(:,n_spc(i))
         END DO
       END IF
-      !exp_avg = dt / avg_timescale
-      !u(:,n_den_avg) = ( 1.0_pr - exp_avg ) * u(:,n_den_avg) + ( exp_avg ) * u(:,n_den)
-      !DO i = 1,dim
-      !  u(:,n_mom_avg(i)) = ( 1.0_pr -  exp_avg ) * u(:,n_mom_avg(i)) + ( exp_avg ) * u(:,n_mom(i))
-      !END DO
-      !u(:,n_eng_avg) = ( 1.0_pr -  exp_avg ) * u(:,n_eng_avg) + ( exp_avg ) * u(:,n_eng)
-      !DO i=1,Nspecm
-      !  u(:,n_spc_avg(i)) = ( 1.0_pr -  exp_avg ) * u(:,n_spc_avg(i)) + ( exp_avg ) * u(:,n_spc(i))
-      !END DO
       u(:,n_den_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_den_avg) + dt * u(:,n_den) ) / ( ABS( t_local - avg_timestart  ) + dt)
       DO i = 1,dim
         u(:,n_mom_avg(i)) = ( ABS(  t_local - avg_timestart  ) * u(:,n_mom_avg(i)) + dt * u(:,n_mom(i)) ) / ( ABS( t_local - avg_timestart  ) + dt)
@@ -2154,17 +2088,12 @@ CONTAINS
       END DO
     END IF !saveReyAvgInt
 !===============================================================================
-    YAll = 0.0_pr
-    DO i = 1, dim
-       VelTemp(:,i) = u(:,n_mom(i)) / u(:,n_den) ! u_i
-    END DO
-    VelTemp(:,dim+1) = calc_temperature( u, YAll, d2u(1,:,2), nwlt, n_var )!T, YAll, Cvm are calculated in it   !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
-    CALL fraction_avg1_Ngas_only( d2u(1,:,1), R_in, YAll)
 
-    IF (IC_loop.EQ..FALSE.)  u(:,n_prs) = calc_pressure(d2u(1,:,1), VelTemp, YAll, u, nwlt, n_var)  !new pressure value
-    ! print*,'minY=',MINVAL(YAll),'maxY',MAXVAL(YAll), nwlt
+    u(:,n_temp) = calc_temperature( u, YAll, R_gas, nwlt, n_var )! T, YAll, Cvm are calculated in it   !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
+    CALL fraction_avg1( R_gas, R_in, YAll,  N_GAS_ONLY_FLAG=.TRUE.)
 
-    IF ((adapttmp .GT. 0 .OR. savetmp).AND.IC_loop.EQ..FALSE.) u(:,n_temp) = VelTemp(:,dim+1)
+    IF (IC_loop.EQ..FALSE.)  u(:,n_prs) = calc_pressure (R_gas, u(:,n_temp), u(:,n_den), YAll, nwlt)  !new pressure value
+
     CALL PRINT_MINMAX_ARRAY(u(:,n_prs),'addit_u(:,n_prs)')
     CALL PRINT_MINMAX_ARRAY(u(:,n_temp),'addit_u(:,n_temp)')
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
@@ -2184,34 +2113,7 @@ CONTAINS
     END IF
 
     IF ( adaptbuoy .GT. 0 .OR. savebuoys ) THEN
-       !u(:,n_dpdx) = u(:,n_prs)
-       u(:,n_buoy) = u(:,n_prs)  ! ERIC: dummy var, since pulling the calcs below
-!       IF (Nspec>1) THEN
-!          DO i=1,Nspecm
-!             u(:,n_spc(i)) = u(:,n_spc(i))/u(:,n_den)
-!          END DO
-!          CALL dpdx (u(:,n_dpdx),nwlt,u(:,n_spc(1):n_spc(Nspecm)),2*methpd+meth,j_lev,splitFBpress)
-!          DO i=1,Nspecm
-!             u(:,n_spc(i)) = u(:,n_spc(i))*u(:,n_den)
-!          END DO
-!       ELSE
-!          CALL dpdx (u(:,n_dpdx),nwlt,u(:,1),2*methpd+meth,j_lev,.FALSE.)
-!       END IF
-!       IF (Nspec>1) THEN
-!          DO i=1,nwlt
-!             mygr=gr_in(Nspec)*(1.0_pr-SUM(u(i,n_spc(1):n_spc(Nspecm)))   /u(i,n_den)   )
-!             DO j=1,Nspecm
-!                mygr=mygr+gr_in(j)*u(i,n_spc(j))   /u(i,n_den)
-!             END DO
-!             u(i,n_buoy) =  u(i,n_dpdx) + mygr*u(i,n_den)
-!          END DO
-!       ELSE
-!          DO i=1,nwlt
-!             mygr=gr_in(Nspec)
-!             u(i,n_buoy) =  u(i,n_dpdx) + mygr*u(i,n_den)
-!          END DO
-!       END IF
-!       IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,n_buoy)))
+       u(:,n_buoy) = u(:,n_prs)
     END IF
     IF( adaptMagVort .GT. 0  .OR. saveMagVort &
         .OR. adaptComVort .GT. 0  .OR. saveComVort &
@@ -2231,7 +2133,7 @@ CONTAINS
     END IF
     IF (bonusCFL) THEN   !--Updating cfl
        CFLvort = MAXVAL(u(:,n_mvort))*dt
-       CFLmods = MAXVAL(u(:,n_mods))*dt
+       CFLmods = MAXVAL(u(:,n_mods ))*dt
        CALL parallel_global_sum(REALMAXVAL=CFLvort)
        CALL parallel_global_sum(REALMAXVAL=CFLmods)
        cfl = MAX(cfl,CFLvort,CFLmods)
@@ -2375,9 +2277,9 @@ CONTAINS
 
   PURE SUBROUTINE YAll_calc(ulocal, YAll)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN) :: ulocal
-    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN) :: YAll
-    INTEGER                                        :: l
+    REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)  :: ulocal
+    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (OUT) :: YAll
+    INTEGER                                         :: l
     DO l = 1,Nspecm
        YAll(:,l) = ulocal(:,n_spc(l))/ulocal(:,n_den) !Y_l = rho_i f_i/rho_whole
     END DO
@@ -2389,6 +2291,7 @@ CONTAINS
   END SUBROUTINE YAll_calc
 
   ! Routines for species averaging. If ulocal is send then YAll will be calculated
+  ! Add N_GAS_ONLY_FLAG if it is TRUE
   PURE SUBROUTINE fraction_avg1(avg, qty_in1, YAll, U_LOCAL, N_GAS_ONLY_FLAG)
     USE variable_mapping
     IMPLICIT NONE
@@ -2440,28 +2343,17 @@ CONTAINS
     END DO
   END SUBROUTINE fraction_avg1_YAll_1D_Array_u
 
-  PURE SUBROUTINE fraction_avg1_Ngas_only( avg, qty_in1, YAll )
-    USE variable_mapping
-    IMPLICIT NONE
-    REAL (pr), DIMENSION(Nspec),       INTENT(IN) :: qty_in1
-    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (INOUT)    :: YAll
-    REAL (pr), DIMENSION(nwlt),      INTENT(INOUT) :: avg
-    INTEGER :: l
-    avg = 0.0_pr
-    IF (Ngas>0) THEN
-      DO l=1,Ngas
-         avg(:) = avg(:) + YAll(:,l) * qty_in1(l)
-      END DO
-    END IF
-  END SUBROUTINE fraction_avg1_Ngas_only
 
-  PURE SUBROUTINE fraction_avg2( avg, qty_in1, qty_in2, YAll )
+  PURE SUBROUTINE fraction_avg2(avg, qty_in1, qty_in2, YAll, U_LOCAL)
     USE variable_mapping
     IMPLICIT NONE
-    REAL (pr), DIMENSION(Nspec), INTENT(IN) :: qty_in1, qty_in2
-    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (INOUT)    :: YAll
-    REAL (pr), DIMENSION(nwlt,2), INTENT (INOUT) :: avg
+    REAL (pr), DIMENSION(Nspec),       INTENT(IN)     :: qty_in1, qty_in2
+    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (INOUT) :: YAll
+    REAL (pr), DIMENSION(nwlt,2),      INTENT (INOUT) :: avg
+    REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN), OPTIONAL :: U_LOCAL
     INTEGER :: l
+    IF (PRESENT(U_LOCAL)) CALL YAll_calc(U_LOCAL, YAll)
+
     avg(:,1) = qty_in1(Nspec)*YAll(:,Nspec)
     avg(:,2) = qty_in2(Nspec)*YAll(:,Nspec)
     DO l=1,Nspecm
@@ -2470,13 +2362,16 @@ CONTAINS
     END DO
   END SUBROUTINE fraction_avg2
 
-  PURE SUBROUTINE fraction_avg3( avg, qty_in1, qty_in2, qty_in3, YAll)
+  PURE SUBROUTINE fraction_avg3(avg, qty_in1, qty_in2, qty_in3, YAll, U_LOCAL)
     USE variable_mapping
     IMPLICIT NONE
-    REAL (pr), DIMENSION(Nspec), INTENT(IN) :: qty_in1, qty_in2, qty_in3
-    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN)    :: YAll
-    REAL (pr), DIMENSION(nwlt,3), INTENT (INOUT) :: avg
+    REAL (pr), DIMENSION (Nspec),      INTENT (IN)    :: qty_in1, qty_in2, qty_in3
+    REAL (pr), DIMENSION (nwlt,Nspec), INTENT (INOUT) :: YAll
+    REAL (pr), DIMENSION (nwlt,3),     INTENT (INOUT) :: avg
+    REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN), OPTIONAL :: U_LOCAL
     INTEGER :: l
+
+    IF (PRESENT(U_LOCAL)) CALL YAll_calc(U_LOCAL, YAll)
 
     avg(:,1) = qty_in1(Nspec)*YAll(:,Nspec)
     avg(:,2) = qty_in2(Nspec)*YAll(:,Nspec)
@@ -2848,12 +2743,12 @@ CONTAINS
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
         F = F + YAll(:,l)/Density_liquid_for_particular_spc (P, temp,l)
-        ! F = F + MIN_ARR(YAll(:,l),nlocal)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)
+        ! F = F + MIN_ARR(YAll(:,l),nlocal)/Density_liquid_for_particular_spc (P, temp,l)
       END DO
     END IF
     IF (case_component.NE.2) THEN
       F = F + temp*R_gas/P/Eu
-      ! F = F + VelTemp(:,dim+1)*MIN_ARR(props(:),nlocal)/P/Eu
+      ! F = F + temp*MIN_ARR(props(:),nlocal)/P/Eu
     END IF
     F = F - 1.0_pr/rho
 
@@ -2871,12 +2766,12 @@ CONTAINS
     IF (case_component.NE.3) THEN
       DO l = Ngas+1, Nspec
         dF = dF - (YAll(:,l)/Density_liquid_for_particular_spc (P, temp, l)**2)*Z_P(l)
-        ! dF = dF - (MIN_ARR(YAll(:,l),nlocal)/Density_liquid_for_particular_spc (P, VelTemp(:,dim+1), l, ne_local, nlocal)**2)*Z_P(l)
+        ! dF = dF - (MIN_ARR(YAll(:,l),nlocal)/Density_liquid_for_particular_spc (P, temp, l)*Z_P(l)
       END DO
     END IF
     IF (case_component.NE.2) THEN
       dF = dF - temp*R_gas/P**2/Eu
-      ! dF = dF - VelTemp(:,dim+1)*MIN_ARR(props(:),nlocal)/P**2/Eu
+      ! dF = dF - temp*MIN_ARR(props(:),nlocal)/P**2/Eu
     END IF
 
   END FUNCTION dFPressure_Linear_Liquid

@@ -5,7 +5,7 @@ MODULE error_handling
 
   PUBLIC :: error, print_extrema
 
-CONTAINS  
+CONTAINS
   !--------------------------------------------------------------------------------------------
   ! ERROR:
   !    error (msg,...)
@@ -28,15 +28,15 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: IW                 ! present in warnings calls
     LOGICAL, INTENT(IN), OPTIONAL :: F                  ! forced ignoring of warnings (if .TRUE.)
     LOGICAL :: terminate, forced_ignore
-    
+
     terminate = .TRUE.                                       ! default: terminate
     forced_ignore = .FALSE.                                  ! and do not ignore
     IF (PRESENT(IW)) terminate = .NOT.IW                     !
     IF (PRESENT(F)) forced_ignore = F
 
     IF (forced_ignore) terminate = .FALSE.                   ! forced ignoring of warnings
-    
-    
+
+
     IF (par_rank.EQ.0) THEN
        WRITE (*,'(" ")')
        IF (PRESENT(IW)) THEN
@@ -79,7 +79,7 @@ CONTAINS
        CALL parallel_finalize
        STOP
     END IF
-    
+
   END SUBROUTINE error
 
 
