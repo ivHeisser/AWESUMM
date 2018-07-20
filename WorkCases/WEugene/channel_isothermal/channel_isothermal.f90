@@ -312,8 +312,7 @@ CONTAINS
 !===============================================================================
      u(:,n_prs) = 1.0_pr
      u(:,n_temp)= 1.0_pr
-     IF (Ngas>0) rho(:,1:Ngas) = Density_gas(u(:,n_prs), u(:,n_temp), nlocal)
-     IF (Nliq>0) rho(:,Ngas+1:Nspec) = Density_liquid(u(:,n_prs), u(:,n_temp), nlocal)
+     rho(:,:)   = Density(u(:,n_prs), u(:,n_temp), nlocal)
 
      fi = 1.0_pr
 
@@ -1731,10 +1730,10 @@ END SUBROUTINE user_initial_conditions
     END IF
   END FUNCTION user_sound_speed
 
-  FUNCTION user_pressure (use_default, R_gas, temp, rho, YAll, nlocal) RESULT(p)
+  FUNCTION user_pressure (use_default, R_gas, Temp, rho, YAll, nlocal) RESULT(p)
    IMPLICIT NONE
    INTEGER,                             INTENT (IN)    :: nlocal
-   REAL (pr), DIMENSION (nlocal),       INTENT (IN)    :: R_gas, temp, rho
+   REAL (pr), DIMENSION (nlocal),       INTENT (IN)    :: R_gas, Temp, rho
    REAL (pr), DIMENSION (nlocal,Nspec), INTENT (IN)    :: YAll
    LOGICAL,                             INTENT (INOUT) :: use_default
    REAL (pr), DIMENSION (nlocal)                       :: p
@@ -1742,10 +1741,10 @@ END SUBROUTINE user_initial_conditions
    p = 1.0_pr
   END FUNCTION user_pressure
 
-  FUNCTION user_pressure_drhs (use_default, R_gas, R_gas_prev, temp, temp_prev, rho, rho_prev, YAll, YAll_prev, nlocal) RESULT(p_p)
+  FUNCTION user_pressure_drhs (use_default, R_gas, R_gas_prev, Temp, Temp_prev, rho, rho_prev, YAll, YAll_prev, nlocal) RESULT(p_p)
    IMPLICIT NONE
    INTEGER,                             INTENT (IN)    :: nlocal
-   REAL (pr), DIMENSION (nlocal),       INTENT (IN)    :: R_gas, temp, rho, R_gas_prev, temp_prev, rho_prev
+   REAL (pr), DIMENSION (nlocal),       INTENT (IN)    :: R_gas, Temp, rho, R_gas_prev, Temp_prev, rho_prev
    REAL (pr), DIMENSION (nlocal,Nspec), INTENT (IN)    :: YAll, YAll_prev
    LOGICAL,                             INTENT (INOUT) :: use_default
    REAL (pr), DIMENSION (nlocal)                       :: p_p

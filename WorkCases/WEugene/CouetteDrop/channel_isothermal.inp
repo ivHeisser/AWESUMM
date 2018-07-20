@@ -151,9 +151,9 @@ IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0002      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/home/weugene/wlt_git/WorkCases/WEugene/CouetteDrop/results/channel_isothermal.0000.com.res'
+IC_filename = '/Users/weugene/Documents/AWESUMM/wlt_git/WorkCases/WEugene/CouetteDrop/results/channel_isothermal.0001.com.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
