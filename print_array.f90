@@ -16,9 +16,9 @@ MODULE print_array
 CONTAINS
   SUBROUTINE PRINT_MINMAX_ARRAY(A, S, MinA_opt, MaxA_opt)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt), INTENT(IN):: A
-    REAL (pr), OPTIONAL   :: MinA_opt, MaxA_opt
-    REAL (pr)             :: MinA, MaxA
+    REAL (pr), DIMENSION (nwlt), INTENT(IN)              :: A
+    REAL (pr),                   INTENT(INOUT), OPTIONAL :: MinA_opt, MaxA_opt
+    REAL (pr) :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN) :: S
     IF (par_rank.EQ.0) PRINT*, S
     CALL MAX_ARR(A, nwlt, MaxA, MinA)
@@ -30,9 +30,9 @@ CONTAINS
 
   SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY(A, S, nrows, MinA_opt, MaxA_opt)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nrows),           INTENT(IN) :: A
-    REAL (pr), DIMENSION (INT(nrows/nwlt)), OPTIONAL   :: MinA_opt, MaxA_opt
-    REAL (pr), DIMENSION (INT(nrows/nwlt))             :: MinA, MaxA
+    REAL (pr), DIMENSION (nrows),           INTENT(IN)              :: A
+    REAL (pr), DIMENSION (INT(nrows/nwlt)), INTENT(INOUT), OPTIONAL :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION (INT(nrows/nwlt))                          :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN) :: S
     INTEGER,          INTENT(IN) :: nrows
     INTEGER :: ie, shift
@@ -51,7 +51,7 @@ CONTAINS
   SUBROUTINE PRINT_MINMAX_ARRAY_2D(A, S, MinA_opt, MaxA_opt)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,ne), INTENT(IN) :: A
-    REAL (pr), DIMENSION (ne),      OPTIONAL   :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION (ne),      INTENT(INOUT), OPTIONAL :: MinA_opt, MaxA_opt
     REAL (pr), DIMENSION (ne)                  :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN):: S
     INTEGER ::ie
@@ -65,11 +65,11 @@ CONTAINS
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY(A,S,ncolumn, MinA_opt, MaxA_opt)
+  SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY(A, S, ncolumn, MinA_opt, MaxA_opt)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN):: A
-    REAL (pr), DIMENSION (ne),           OPTIONAL  :: MinA_opt, MaxA_opt
-    REAL (pr), DIMENSION (ne)                      :: MinA, MaxA
+    REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN) :: A
+    REAL (pr), DIMENSION (ncolumn),           INTENT(INOUT), OPTIONAL  :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION (ncolumn) :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN) :: S
     INTEGER,          INTENT(IN) ::ncolumn
     INTEGER ::ie
@@ -87,11 +87,11 @@ CONTAINS
   SUBROUTINE PRINT_MINMAX_ARRAY_FACE (A,S,ncolumn, MinA_opt, MaxA_opt)
     USE wlt_trns_util_mod
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN):: A
-    CHARACTER(LEN=*), INTENT(IN) :: S
-    REAL (pr), DIMENSION(ncolumn), OPTIONAL :: MinA_opt, MaxA_opt
-    REAL (pr), DIMENSION(ncolumn)           :: MinA, MaxA
-    INTEGER,          INTENT(IN) :: ncolumn
+    INTEGER,                             INTENT(IN) :: ncolumn
+    REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN) :: A
+    CHARACTER(LEN=*),                    INTENT(IN) :: S
+    REAL (pr), DIMENSION(ncolumn),       INTENT(INOUT), OPTIONAL :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION(ncolumn) :: MinA, MaxA
     INTEGER :: face_type, nloc, shift, ie, i
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face

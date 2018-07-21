@@ -19,7 +19,7 @@ CONTAINS
 
   !OLD!  PRINT *, 'Input file used for this run '
   !OLD!  PRINT *, '######################################################################'
-  !OLD!  DO 
+  !OLD!  DO
   !OLD!     READ (UNIT=1,FMT='(A256)',IOSTAT=io_stat) buf
   !OLD!    IF( io_stat < 0 ) THEN !eof has been reached
   !OLD!       WRITE(*,*) TRIM(buf)
@@ -57,7 +57,7 @@ CONTAINS
   END FUNCTION wlt_comp
 
   !
-  ! same thing but for integers 
+  ! same thing but for integers
   ! Need sepearate routine to define the INTERFACE for integer argument
   !
   !in progress! SUBROUTINE reverse_endian_real( buff, n )
@@ -66,11 +66,11 @@ CONTAINS
   !in progress!   INTEGER   ,INTENT(IN)     :: n
   !in progress!   REAL(pr)   ,INTENT(INOUT) :: buff(1:n)
   !in progress!   INTEGER                   :: the_real, size, i
-  !in progress! 
+  !in progress!
   !in progress!   COMMON /rev_ind/ the_real
-  !in progress! 
+  !in progress!
   !in progress!   size = pr ! get size of REAL in bytes
-  !in progress!      
+  !in progress!
   !in progress!   DO i = 1, n
   !in progress!       the_real = buff(i)
   !in progress!       CALL reverse_endian(size)  !swaps bytes in COMMON BLOCK
@@ -79,7 +79,7 @@ CONTAINS
   !in progress! END SUBROUTINE reverse_endian_real
 
   !
-  ! same thing but for integers 
+  ! same thing but for integers
   ! Need sepearate routine to define the INTERFACE for integer argument
   !
   !in progress! SUBROUTINE reverse_endian_int( buff, n )
@@ -88,11 +88,11 @@ CONTAINS
   !in progress!   INTEGER   ,INTENT(IN)    :: n
   !in progress!   INTEGER   ,INTENT(INOUT) :: buff(1:n)
   !in progress!   INTEGER                  :: the_int, size, i
-  !in progress! 
+  !in progress!
   !in progress!   COMMON /rev_ind/ the_int
-  !in progress! 
+  !in progress!
   !in progress!   size = BIT_SIZE(the_int)/8 ! get size of int in bytes
-  !in progress! 
+  !in progress!
   !in progress!   DO i = 1, n
   !in progress!       the_int = buff(i)
   !in progress!       CALL reverse_endian(size)  !swaps bytes in COMMON BLOCK
@@ -114,7 +114,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER :: j
     REAL(pr) :: sum_dA_tmp, sum_dA_level_tmp
-    
+
 
 
     !--Set weights for area/volume associated with each wlt collocation point
@@ -122,18 +122,18 @@ CONTAINS
     ALLOCATE (dA(1:nwlt))
     IF(ALLOCATED(dA_level)) DEALLOCATE (dA_level)
     ALLOCATE (dA_level(1:nwlt,1:j_lev))
-    
+
     CALL weights
-    
-    
-    
+
+
+
     ! debugging weight information
     IF (verb_level.GT.1) THEN
-       
+
        sum_dA_tmp = SUM(dA)
        CALL parallel_global_sum (REAL=sum_dA_tmp)
        IF (par_rank.EQ.0) PRINT *,'TEST sum dA = ', sum_dA_tmp
-       
+
        DO j =1, j_lev
           sum_dA_level_tmp = SUM(dA_level(1:Nwlt_lev(j,1),j))
           CALL parallel_global_sum (REAL=sum_dA_level_tmp)
@@ -168,14 +168,14 @@ CONTAINS
 !!$  SUBROUTINE resolved_stats ( u ,j_mn, startup_flag)
 !!$    IMPLICIT NONE
 !!$    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-!!$    INTEGER , INTENT (IN) :: j_mn 
+!!$    INTEGER , INTENT (IN) :: j_mn
 !!$    INTEGER , INTENT (IN) :: startup_flag
 !!$    CHARACTER (LEN=256)  :: filename
 !!$    INTEGER outputfileUNIT
 !!$    REAL (pr) :: area !area of domain to normalize dA
 !!$    REAL (pr) :: ttke
-!!$	REAL (pr), DIMENSION (1:nlocal,6) :: S_ij 
-!!$    REAL (pr), DIMENSION (nlocal)     :: twoSijSij !turbulent eddy viscosity 
+!!$	REAL (pr), DIMENSION (1:nlocal,6) :: S_ij
+!!$    REAL (pr), DIMENSION (nlocal)     :: twoSijSij !turbulent eddy viscosity
 !!$    REAL (pr) :: total_resolved_diss_loc
 !!$	LOGICAL , SAVE :: start = .TRUE.
 !!$
@@ -185,13 +185,13 @@ CONTAINS
 !!$    IF( ALLOCATED(dA) ) THEN
 !!$       area =  (xyzlimits(2,1)- xyzlimits(1,1)) * &
 !!$            (xyzlimits(2,2)- xyzlimits(1,2)) * &
-!!$            (xyzlimits(2,3)- xyzlimits(1,3)) 
+!!$            (xyzlimits(2,3)- xyzlimits(1,3))
 !!$
 !!$       ttke = 0.5_pr * SUM( (dA(:)/area)*(u(:,1)**2 + u(:,2)**2 + u(:,3)**2 ))
-!!$       
-!!$ 
+!!$
+!!$
 !!$    CALL Sij( u(1:nlocal,1:dim) ,nlocal, S_ij(:,1:6), twoSijSij, .TRUE. )
-!!$ 
+!!$
 !!$
 !!$    total_resolved_diss_loc = SUM( dA*nu* twoSijSij**2 )
 !!$
@@ -203,23 +203,23 @@ CONTAINS
 !!$       PRINT *,' total_resolved_diss = ',total_resolved_diss
 !!$       PRINT *,'***********************************************'
 !!$       PRINT *,''
-  
+
 !!$       outputfileUNIT = 157
 !!$       OPEN (UNIT = outputfileUNIT, FILE =filename, STATUS='unknown',&
 !!$            POSITION='APPEND')
-!!$ 
+!!$
 !!$	   IF( start ) THEN
 !!$       write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
 !!$            '% Time tke Cs total_resolved_diss_loc '
-!!$            
+!!$
 !!$	   END IF
 !!$	   start = .FALSE.
 !!$	   write(UNIT=outputfileUNIT,ADVANCE='YES' , &
 !!$            FMT='(  3(e15.7 , '' '') )' ) &
-!!$            t, ttke , total_resolved_diss 
+!!$            t, ttke , total_resolved_diss
 !!$       CLOSE(UNIT = outputfileUNIT)
 !!$    END IF
-  
+
 !!$ END SUBROUTINE resolved_stats
 
 SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,delta_loc,deltadel_loc,j_sm_in,j_st_in,BCtype,boundit)
@@ -262,7 +262,7 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nlocal) :: iloc
-    
+
 !        PRINT *, 'diffsmooth: start'
         IF (boundit) THEN
           DO i=1,ne_local
@@ -338,4 +338,61 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
 !       PRINT *,'diffsmooth: finish',tstp,diffdt,curt,difft
   END SUBROUTINE diffsmooth
 
+  PURE FUNCTION ISPRESENT(FLAG) RESULT(RES)
+    LOGICAL,   OPTIONAL, INTENT (IN) :: FLAG
+    LOGICAL                          :: RES
+    IF (PRESENT(FLAG)) THEN
+      IF (FLAG.EQ..TRUE.) THEN
+        RES = .TRUE.
+      ELSE
+        RES = .FALSE.
+      END IF
+    ELSE
+      RES = .FALSE.
+    END IF
+  END FUNCTION
+
+  PURE FUNCTION NOTPRESENT(FLAG) RESULT(RES)
+    LOGICAL,   OPTIONAL, INTENT (IN) :: FLAG
+    LOGICAL                          :: RES
+    IF (PRESENT(FLAG)) THEN
+      IF (FLAG.EQ..TRUE.) THEN
+        RES = .FALSE.
+      ELSE
+        RES = .TRUE.
+      END IF
+    ELSE
+      RES = .TRUE.
+    END IF
+  END FUNCTION
+
+
+
+  SUBROUTINE reallocate_scalar (arr, length)
+    IMPLICIT NONE
+    INTEGER,                             INTENT(IN)    :: length
+    REAL(pr), DIMENSION(:), ALLOCATABLE, INTENT(INOUT) :: arr
+
+    IF (.NOT.ALLOCATED (arr)) THEN
+      ALLOCATE (arr(length))
+    END IF
+    IF (SIZE(arr).NE.length) THEN
+      DEALLOCATE(arr)
+      ALLOCATE(arr(length))
+    END IF
+
+  END SUBROUTINE reallocate_scalar
+
+  SUBROUTINE reallocate_vector (arr, length, width)
+    IMPLICIT NONE
+    INTEGER,                               INTENT(IN)    :: length, width
+    REAL(pr), DIMENSION(:,:), ALLOCATABLE, INTENT(INOUT) :: arr
+    IF (.NOT.ALLOCATED (arr)) THEN
+      ALLOCATE (arr(length, width))
+    END IF
+    IF (SIZE(arr).NE.length*width) THEN
+      DEALLOCATE(arr)
+      ALLOCATE(arr(length, width))
+    END IF
+  END SUBROUTINE reallocate_vector
 END MODULE util_mod

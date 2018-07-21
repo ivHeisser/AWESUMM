@@ -275,6 +275,7 @@ OBJ     =  ${SHARED_OBJ} \
 		$(DATA_STRUCT_SPECIFIC_VT) \
 		$(addsuffix .o, $(USER_MODULES) ) $(CASE).o \
 		equations_compressible_smod.o \
+		equations_compressible_source_terms_smod.o \
 		io.cc.o io_3d.o \
 		default_util.o time_int_cn.o read_data_wray.o read_init.o \
 		time_int_krylov_3d.o time_int_rk.o time_int_imex.o

@@ -259,8 +259,8 @@ imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic 
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
-U_top = 0.0               # U_top: Velocity of the top surface
-U_bottom = -0.0           # U_bottom: Velocity of the bottom surface
+U_top = 1.0               # U_top: Velocity of the top surface
+U_bottom = -1.0           # U_bottom: Velocity of the bottom surface
 velocity_profile = 5      # velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile
 
 number_of_centers = 1     # number_of_centers: number of bubbles
