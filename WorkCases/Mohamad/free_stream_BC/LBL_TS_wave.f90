@@ -1408,25 +1408,30 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     ALLOCATE( freund_damping_target_varying(nwlt,2,dim,n_integrated) )
     freund_damping_target_varying = 0.0_pr 
 
-    !! ************ XMAX Region: Outflow stream ********* !!
-    !outflow target fields: no density or momentum
-    freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-                                                         + p_drop/(gamma_inp - 1.0_pr)*F_compress
+!    !! ************ XMAX Region: Outflow stream ********* !!
+!    !outflow target fields: no density or momentum
+!    freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+!                                                         + p_drop/(gamma_inp - 1.0_pr)*F_compress
     !! ************ XMIN Region: Inflow stream ********* !!
     CALL map_freund_inflow(freund_damping_target_varying(1:nwlt,1,1,n_den:n_mom(2)), nwlt, 3)
    						         
     freund_damping_target_varying(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
-                                                         + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
+                                                       + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
+!/! ************ XMAX Region: Outflow stream ********* !!
+    !outflow target fields: no density or momentum
+    freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+                                                         + p_drop/(gamma_inp - 1.0_pr)*F_compress
+
     !! ************ YMAX Region: free stream ********* !!
     !freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                          !+ 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
 
 
-    !freund_damping_target_varying(1:nwlt,2,2,n_mom(1)) = freund_damping_target_varying(1:nwlt,1,1,n_mom(1))
-    !freund_damping_target_varying(1:nwlt,2,2,n_mom(2)) = freund_damping_target_varying(1:nwlt,1,1,n_mom(2))
+!    freund_damping_target_varying(1:nwlt,2,2,n_mom(1)) = freund_damping_target_varying(1:nwlt,1,1,n_mom(1))
+!    freund_damping_target_varying(1:nwlt,2,2,n_mom(2)) = freund_damping_target_varying(1:nwlt,1,1,n_mom(2))
     
-!freund_damping_target_varying(1:nwlt,2,2,n_eng) = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
-!                                                 + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
+    !freund_damping_target_varying(1:nwlt,2,2,n_eng) = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
+    !                                             + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
 
     freund_damping_target_varying(1:nwlt,2,2,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                     + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
@@ -1783,7 +1788,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     maxval_v = MAXVAL(Finp(:,3))	
     edge_shift  = Rel0_inp**2/Re_inp	
     
-    DO jj=1,nwlt
+    DO jj=1,nlocal
 
        !! Find the similarity length (at x=0)       
        !eta_temp(jj) = x_phys(jj,2)*SQRT(Re_inp)/SQRT(edge_shift)
@@ -1794,7 +1799,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        
           IF (eta_temp(jj) .LE. 16.92_pr .AND. eta_temp(jj) .GE. 0.0_pr) THEN
              DO ii=2,99
-                IF(ABS(eta_temp(jj) -  Finp(ii,1)) .LE. 1e-6) THEN !!! Exactly equal
+                IF(ABS(eta_temp(jj) -  Finp(ii,1)) .LE. 1e-8) THEN !!! Exactly equal
                 
 		   type_u = 2
                    u_freund(jj,type_u) = Finp(ii,type_u) 
