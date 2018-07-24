@@ -2,8 +2,8 @@
 \section{Appendix C: Output .res file}
 \label{subsec:res_file}
 
-The description of Version 4 and 5 of .res file is provided.
-Version 1-3 of 09/01/2011 .res format are obsolete.
+The description of Versions 4 and 5 of .res file is provided.
+Versions 1-3 of 09/01/2011 .res format are obsolete.
 
 The following information is stored inside .res file and
 can be read by \verb|read_solution| subroutine with various parameters.
@@ -13,7 +13,7 @@ In front of each vector it's size is stored as an integer.
 \begin{longtable}{ll}
 
     \hline\hline
-    Parameter stored in .res & Comments \& exit points of some subroutines\\
+    Parameter stored in .res & Comments and exit points of some subroutines\\
     or .com.res files        & \\
     \hline\hline
     \verb|version_string(:)| & $'VERSION=4 @'$ for .res file or\\
@@ -22,6 +22,7 @@ In front of each vector it's size is stored as an integer.
                              & reads .res file and broadcasts the data.\\
     \verb|dim|& dimension\\
                              & Exit point for \verb|read_solution_aux_1(PART_READ=1)|\\
+                             & Exit point for \verb|read_solution_aux_2common(PART_READ=1)|\\
                              
     \verb|par_size|& the total number of processors (non-parallel code writes 1)\\
     
@@ -34,7 +35,7 @@ In front of each vector it's size is stored as an integer.
     
     \verb|prd(dim)|&\\
                              & Exit point for \verb|read_solution_aux_1(PART_READ=4)|\\
-                             & Exit point for \verb|read_solution_aux_1(PART_READ=2)|\\
+                             & Exit point for \verb|read_solution_aux_2common(PART_READ=4)|\\
     
     \verb|n_wlt_fmly|&\\
     

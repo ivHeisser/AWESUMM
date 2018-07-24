@@ -18,8 +18,8 @@ CGNSLIBDIR = /usr/lib/
 CGNSINC = /usr/include/
 
 # MPI library (standard compilation)
-MPIINC  =       -I/usr/lib/mpich/include/
-MPILIB  =        -pthread -L/usr/lib/mpich/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
+MPIINC  =       #-I/usr/lib/mpich/include/
+MPILIB  =        #-pthread -L/usr/lib/mpich/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
 MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
@@ -29,9 +29,9 @@ ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 
 ############################
-FC	=	mpif90 
+FC	=	ifort #mpif90 
 FC77    =       $(FC)
-CC	=	c++
+CC	=	icpc
 LINK	=	$(FC)
 LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
@@ -56,9 +56,9 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
 #CCFLAG   =	-O3 -unroll3 -tpp7
 
-FFLAGS   =      -DPTR_INTEGER8 -O1 -cpp -ffree-line-length-none #-fpp -w95  -cm -Vaxlib
-F77FLAGS =	-O3 -cpp #-fpp -w95 -w90  -cm -O3
-CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+FFLAGS   =      -DPTR_INTEGER8 -g -cpp #-ffree-line-length-none #-fpp -w95  -cm -Vaxlib
+F77FLAGS =	-g -cpp #-fpp -w95 -w90  -cm -O3
+CCFLAG   =	-g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 #
 #unoptimized with debugging

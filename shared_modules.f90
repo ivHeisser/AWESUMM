@@ -221,7 +221,6 @@ MODULE unused ! module of variables NO LONGER IN USE, but left for backward coma
   IMPLICIT NONE
   INTEGER   :: n0 = 1, n1=0 , n2=0               !NO LONGER USED, left as dummy argument for backward case compatibility
   INTEGER :: n_time_levels=1  !--number of time levels in time integration (NO LONGER USED, left as dummy argument for backward case compatibility)
-  INTEGER :: n_var_time_levels !--number of integrated variables for all time levels !no longer in use, left for backward compatibility        
 END MODULE unused
 
 MODULE shared_functions

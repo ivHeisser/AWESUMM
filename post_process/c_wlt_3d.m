@@ -19,10 +19,10 @@
 %   n0 - array of vectors normal to the slice planes, e.g. n0=[[0 1 1]' [0 1 -1]']; 
 %   spm:        's' - read single file 'results/FILE.STATION_NUM.res'
 %               'p' - read parallel files: 'results/FILE.STATION_NUM.p0.res', etc.
-%
+%   curv        0 or 1 - use curvilinear coordinates
 %
 function pl = c_wlt_3d(file,j_range,eps,bounds,fig_type,plot_type, ...
-		       obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0, spm)
+		       obstacle,az,el,slev,plot_comp,station_num,fignum,x0,n0, spmarker, curv)
 global RYB
 global Umn
 global Zmn Zmx
@@ -44,11 +44,17 @@ color_scheme = 0;                                  % 0 standard, 1 - for vortici
 mrkcl = 'k';
 mrksz = 1.0;
 
-if nargin == 16      % s/p marker present
-  spmarker = spm;
-elseif nargin == 15  % default single processor file
-  spmarker = 's';
+%if nargin == 16      % s/p marker present
+%  spmarker = spm;
+%elseif nargin == 15  % default single processor file
+%  spmarker = 's';
+%end
+
+curvilinear = 0      % default no curvilinear coordinates
+if nargin == 17
+  curvilinear = 1
 end
+
 
 
 if size(j_range,2) == 1                           % set j_min and j_max
@@ -119,7 +125,7 @@ fprintf(1,'  figure : %d         (number to use for output)\n', fignum );
 if( strcmp(fig_type , 'coeff') )
   
   [xstm,ystm,cstm,stm_indx,dim,nz,xmin, xmax, ymin, ymax, zmin, zmax, time, np] ...
-      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spmarker);
+    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spmarker,curvilinear);
   
   
   fprintf('time = %12.8f\n', time); % 6/7/07 addition
@@ -165,7 +171,7 @@ end %if( strcmp(fig_type , 'coeff') )
 if( strcmp(fig_type , 'grid') )
   
   [xstm,ystm,zstm,cstm,stm_indx,dim,nz,xmin,xmax,ymin,ymax,zmin,zmax,time,np] ...
-      = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spmarker);
+    = res2matlab(file,eps,bounds,plot_component,j_min,j_max,station_num,x0,n0,spmarker,curvilinear);
 
   fprintf('time = %12.8f\n', time);     % 6/7/07 addition
   
@@ -216,7 +222,11 @@ if( strcmp(fig_type , 'grid') )
       plotdim = 3;
       for zslice = 1:nz
 	[aaa] = find(stm_indx(:,plotdim) == zslice );
-	set(cla,'nextplot','replace')
+  if (isOctave)
+    cla;
+  else
+    set(cla,'nextplot','replace')
+  end
 	clf;
 	plot(xstm(aaa),ystm(aaa),'o','Markersize',mrksz,'MarkerEdgeColor',mrkcl,'MarkerFaceColor',mrkcl);
 	set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax]);
@@ -227,7 +237,11 @@ if( strcmp(fig_type , 'grid') )
 	%              view(0,90);
 	%              shading interp;
 	view(az,el);
-	set(gcf,'renderer','zbuffer');
+  if (isOctave)
+    set(gcf,'renderer','opengl');
+   else
+    set(gcf,'renderer','zbuffer');
+  end
 	if( nz ~= 1 )
 	  title(['Grid, zSlice =' , num2str(zslice) ])
 	  fprintf(' Grid = %d\n', zslice );            
@@ -336,7 +350,11 @@ if( strcmp(fig_type , 'solution') )
     end
 
     for zslice = 1:nz
-      set(cla,'nextplot','replace')
+      if (isOctave)
+        cla;
+      else
+        set(cla,'nextplot','replace');
+      end
       clf;
       l1=0.1;b1=0.1;w1=0.75;h1=0.75;
       ax1 = axes('position',[l1,b1,w1,h1]);
@@ -362,7 +380,11 @@ if( strcmp(fig_type , 'solution') )
       caxis([zmin zmax]);
       %ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
       %set(ax2,'fontsize',16);
-      set(gcf,'renderer','zbuffer');
+      if (isOctave)
+        set(gcf,'renderer','opengl')
+      else
+        set(gcf,'renderer','zbuffer');
+      end
       set(gca,'xlim',[xmin,xmax],'ylim',[ymin,ymax],'zlim',[zmin,zmax]);
       set(gca,'PlotBoxAspectRatio',[(xmax-xmin),(ymax-ymin),(zmax-zmin)])
       %set(gca,'PlotBoxAspectRatio',[1 1 1])
@@ -389,7 +411,11 @@ if( strcmp(fig_type , 'solution') )
     
   elseif( strcmp(plot_type , 'contour'))
     for zslice = 1:nz
-      set(cla,'nextplot','replace')
+      if (isOctave)
+        cla;
+      else
+        set(cla,'nextplot','replace');
+      end
       clf;
       l1=0.1;b1=0.1;w1=0.75;h1=0.75;
       ax1 = axes('position',[l1,b1,w1,h1]);
@@ -409,7 +435,11 @@ if( strcmp(fig_type , 'solution') )
       ax2 = axes('position',[l1+w1+0.02,b1+0.02,0.03,h1*0.92]);
       set(ax2,'fontsize',16);
       colorbar(ax2,'peer',ax1);
-      set(gcf,'renderer','zbuffer');
+      if (isOctave)
+        set(gcf,'renderer','opengl');
+      else
+        set(gcf,'renderer','zbuffer');
+      end
       if( nz ~= 1 )
 	title(['Solution, zSlice =' , num2str(zslice) ])
 	fprintf(' zSlice = %d\n', zslice );            
