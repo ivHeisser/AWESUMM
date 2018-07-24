@@ -611,8 +611,8 @@ CONTAINS
     meth2 = meth + BIASING_FORWARD
 
     norm = 0.0_pr
-    norm(:,1) = COS(PI*x(:,2))
-    norm(:,2) = SIN(PI*x(:,2))
+    norm(:,1) = COS(PI*x(1:nlocal,2))
+    norm(:,2) = SIN(PI*x(1:nlocal,2))
 
 !!$    du = 0.0_pr
 !!$    d2u = 0.0_pr
@@ -727,8 +727,8 @@ CONTAINS
     meth2 = meth + BIASING_FORWARD
 
     norm = 0.0_pr
-    norm(:,1) = COS(PI*x(:,2))
-    norm(:,2) = SIN(PI*x(:,2))
+    norm(:,1) = COS(PI*x(1:nlocal,2))
+    norm(:,2) = SIN(PI*x(1:nlocal,2))
 
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
@@ -966,7 +966,8 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: xlocal, user_mapping, xh
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping, xh
     REAL (pr), DIMENSION (nlocal) :: RR, theta, CSN, SN, scale_factor
     REAL (pr) :: R1, R2
     REAL (pr) :: a = -0.5_pr                ! MUST BE -1 < a < 3
@@ -991,9 +992,8 @@ CONTAINS
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('disk'))) THEN
           PI = 2.0_pr*ASIN(1.0_pr)
           
-          R1 = MINVAL(xlocal(:,1))
-          R2 = MAXVAL(xlocal(:,1))
-          
+          R1 = xyzlimits(1,1)
+          R2 = xyzlimits(2,1)          
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
     
           user_mapping(:,1) =  COS(PI*xlocal(:,2)) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
@@ -1009,9 +1009,8 @@ CONTAINS
 !!$       user_mapping(:,1) =  xlocal(:,1)*COS(PI*xlocal(:,2))
 !!$       user_mapping(:,2) =  xlocal(:,1)*SIN(PI*xlocal(:,2))
 
-          R1 = MINVAL(xlocal(:,1))
-          R2 = MAXVAL(xlocal(:,1))
-
+          R1 = xyzlimits(1,1)
+          R2 = xyzlimits(2,1)          
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
           
           user_mapping(:,1) =  COS(theta) * (1.0_pr-RR+RR/MAX(ABS(COS(theta)),ABS(SIN(theta)))) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
@@ -1020,8 +1019,8 @@ CONTAINS
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('ellipse'))) THEN
           
           PI = 2.0_pr*ASIN(1.0_pr)
-          R1 = MINVAL(xlocal(:,1))
-          R2 = MAXVAL(xlocal(:,1))
+          R1 = xyzlimits(1,1)
+          R2 = xyzlimits(2,1)          
           RR(:) = (xlocal(:,1)-R1)/(R2-R1)          ! 0 <= RR <= 1
           BB = 4.0_pr
           AA = 0.5_pr/BB*LOG((1.0_pr+EXP(BB))/(1.0_pr+EXP(-BB)))

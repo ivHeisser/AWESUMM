@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'shock_propagation_n.'
+file_gen = 'shock_propagation_penal.'
 #results_dir = './results_shock_propagation/'
 ###############################################################################################################################################################
 
@@ -75,8 +75,14 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 3  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
-RKtype = 3
+time_integration_method = 3 # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
+RKtype = 2                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
+IMEXtype = 6                # 1=(111)L(T2), 2=(121)L(T1), 3=(122)A(1.0)(T1), 4=(233)A(0.732)(T1), 5=(232)L(T1), 6=(222)L(T2), 7=(343)L(T1), 8=(443)L(T2), 
+                            # 9=(122)A(1.0)TVD(T1), 10=(232)A(0.5)TVD(T1), 11=(332)LTVD(T2)
+                            # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
+                            # A = A-stable implicit method (R_inf follows in parentheses); L = L-stable implicit method (R_inf = 0)
+                            # TVD = explicit scheme is TVD
+                            # (T1) = Type 1 where bim=bex, (T2) = Type 2 where bim(j)=aim(s,j) and bex(j)=aex(s+1,j) - good for very stiff problems 
 
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.50000e+01	#  tend  
@@ -86,7 +92,7 @@ dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
-cflmax = 3.0000000e-02 	#  cflmax
+cflmax = 5.0000000e-02 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -164,9 +170,9 @@ W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-tol1 = 1.00e-04 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.00e-04 	#  tol2 used to set tolerence for solenoidal half-step
-tol3 = 1.00e-04         #  used to set tolerence for time step
+tol1 = 1.00e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.00e-06 	#  tol2 used to set tolerence for solenoidal half-step
+tol3 = 1.00e-06         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 ###############################################################################################################################################################
@@ -237,7 +243,7 @@ use_freund_damping = F    # use_freund_damping: use Freund zone damping
   coeff_damping = 0.5     # coeff_damping: damping coefficient for Freund BC
 use_freund_convect = T    # use_freund_convect: use Freund zone convection
   coeff_convect = 1.2     # coeff_damping: damping coefficient for Freund BC 
-zone_thickness = 0.0, 0.1, 0.0, 0.0, 0.0, 0.0
+zone_thickness = 1.0, 0.1, 0.0, 0.0, 0.0, 0.0
 #########################################
 
 ########## COORDZONE ##########
@@ -330,7 +336,7 @@ zone_thickness = 0.0, 0.1, 0.0, 0.0, 0.0, 0.0
 ###########Hyperbolic Module############
     hypermodel = 1	       # hypermodel: flag to turn on hyperbolic module     
     eps_high   = 2.000e-03     # eps_high: error upper bound
-    eps_low    = 2.000e-04     # eps_low:  error lower bound
+    eps_low    = 1.000e-04     # eps_low:  error lower bound
     hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 
     min_wall_type =  0,1,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
     max_wall_type =  0,1,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary

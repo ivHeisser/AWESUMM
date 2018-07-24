@@ -34,10 +34,12 @@ PROGRAM NMP
   REAL(pr), ALLOCATABLE :: u_tmp(:,:)
   INTEGER :: nwlt_tmp, length
   
-  INTEGER   :: out_num, i, iargc,           &
+  INTEGER   :: out_num, i, ii, iargc,           &
        j, wlt_type, face_type, j_df, k,     &
-       ii, out_num_counter
-  INTEGER, ALLOCATABLE :: i_p(:), i_pt(:), ixyz(:)
+       out_num_counter
+  INTEGER*8 :: i_INTEGER8
+  INTEGER, ALLOCATABLE :: ixyz(:), i_pt(:)
+  INTEGER*8, ALLOCATABLE :: i_p(:)
   
   INTEGER, PARAMETER :: MAXLEN = 512                         ! maximum length of command line argument
   CHARACTER(LEN=MAXLEN) :: input_file, &                     ! file names
@@ -187,8 +189,8 @@ PROGRAM NMP
                  length = 0                                                   ! length of p() to be written
                  
                  DO k=1,indx_DB_tmp(j_df,wlt_type,face_type,j)%length
-                    ii = indx_DB_tmp(j_df,wlt_type,face_type,j)%p(k)%ixyz     ! 1D coordinate (at j_lev)
-                    ixyz(1:dim) = (INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))) &
+                    i_INTEGER8 = indx_DB_tmp(j_df,wlt_type,face_type,j)%p(k)%ixyz     ! 1D coordinate (at j_lev)
+                    ixyz(1:dim) = (INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))) &
                          / 2**(j_lev-j_tree_root)
                     ii = 1+SUM(ixyz(1:dim)*i_pt(0:dim-1))                     ! 1D coordinate (at j_mn)
                     

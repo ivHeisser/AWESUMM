@@ -184,7 +184,7 @@ CONTAINS
 
     REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
 
-    x_phys(:,:) = user_mapping(x, nlocal, t )
+    x_phys(:,:) = user_mapping( x, nlocal, t )
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -434,7 +434,8 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: xlocal, user_mapping
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     REAL (pr) :: R1, R2
     REAL (pr), DIMENSION (nlocal) :: theta_0_field,theta_1_field 
@@ -624,7 +625,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm 
 
     ! Calculate the surface normal    
-    x_phys(:,:) = user_mapping(x, nwlt, t )
+    x_phys(:,:) = user_mapping( x, nwlt, t )
 
     ! Outward facing normal
     rad = SQRT( SUM( x_phys(:,1:2)*x_phys(:,1:2), DIM = 2 ) ) + 1.0e-10_pr

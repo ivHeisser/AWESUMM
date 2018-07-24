@@ -1283,19 +1283,15 @@ CONTAINS
     CALL compressible_setup_pde
 
     IF (imask_obstacle) THEN
-        CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
-     END IF
+       CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    END IF
 
     IF ( saveUtil) THEN 
         CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
-    CALL setup_VT
-
     CALL setup_mapping() 
     scaleCoeff = 1.0_pr
-
-    CALL finalize_setup_VT
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
@@ -1413,7 +1409,7 @@ CONTAINS
     pL =    1.0_pr
     shock_delta = 0.01_pr
     j_shock = j_mx
-    shock_position = 0.25_pr
+    shock_position = 0.0_pr
 
     EL = rhoL*uL**2/2.0_pr + pL/(gamm(1) - 1.0_pr)
     hypdelta = shock_delta*h(1, 1)/2.0_pr**(j_shock - 1) ! sometimes hypdelta is too high. NURLYBEK
@@ -1478,9 +1474,6 @@ CONTAINS
         PRINT *, '********************************************'
   END IF
 
-  !variable thresholding
-  IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
- 
 END SUBROUTINE user_initial_conditions
 
   !--********************************  
@@ -1722,7 +1715,8 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim) :: xlocal, user_mapping
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
     INTEGER :: idim 
 
     user_mapping(:,1:dim) = xlocal(:,1:dim)
@@ -1754,9 +1748,6 @@ END SUBROUTINE user_initial_conditions
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
 
-    !Use variable thresholding
-    IF ( do_Adp_Eps_Spatial_Evol ) CALL user_rhs_VT (user_rhs, u_integrated, meth) ! Cf: OPTIONAL
-
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
@@ -1775,9 +1766,6 @@ END SUBROUTINE user_initial_conditions
       CALL hyperbolic(u_p,ng,user_Drhs)
     END IF
 
-    !Use variable thresholding
-    IF ( do_Adp_Eps_Spatial_Evol ) CALL user_Drhs_VT (user_Drhs, u_p, u_prev, meth)
-    
   END FUNCTION user_Drhs
 
   FUNCTION user_Drhs_diag (meth)
@@ -1801,8 +1789,6 @@ END SUBROUTINE user_initial_conditions
       !hyper_mask = set_hyper_mask(ng) 
       CALL hyperbolic_diag(user_Drhs_diag, ng)
     END IF
-
-    IF( do_Adp_Eps_Spatial_Evol ) CALL user_Drhs_diag_VT (user_Drhs_diag, u_prev, meth)
 
   END FUNCTION user_Drhs_diag
 
@@ -1944,9 +1930,6 @@ END SUBROUTINE user_initial_conditions
        call input_real ('w_freq',w_freq,'stop', 'frequency')
        w_freq = 4*ASIN(1.0_pr)*w_freq
     END IF
-
-    !variable thresholding
-    CALL user_read_input__VT
 
   END SUBROUTINE user_read_input
 
@@ -2171,9 +2154,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_post_process() 
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
-
-    !variable thresholding
-    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
 
   END SUBROUTINE user_post_process
 

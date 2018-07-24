@@ -22,12 +22,15 @@ MODULE user_case
   USE vector_util_mod
   USE field
   USE input_file_reader
+  USE variable_mapping
 
   !
   ! case specific variables
   !
-  INTEGER n_var_vorticity ! start of vorticity in u array
-  INTEGER n_var_pressure  ! start of pressure in u array
+  INTEGER :: &
+       n_var_velocity, &  ! start of velocity in u array
+       n_var_pressure, &  ! start of pressure in u array
+       n_var_vorticity    ! start of vorticity in u array
 
   REAL (pr) :: nu ! kinematic viscosity (1/Re)
 
@@ -69,33 +72,8 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    n_integrated = dim
-    n_time_levels = 1  !--3 time levels
 
-    n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
-
-    n_var_additional = 1 + dim !--1 pressure at one time level +  vorticity (2 to dim+1)
-    n_var = n_var_time_levels + n_var_additional !--Total number of variables
-
-    n_var_exact = dim !--One exact solution for u,v,w
-
-    n_var_vorticity = n_var_time_levels + 2
-    n_var_pressure  = n_var_time_levels + 1 !pressure
-
-    !
-	! max number of reals needed per node
-	! This is determiend by the maximum number of derivatives that are needed to be done
-	! in parallel (across a node, not across processors!)
-	! This value must be >= n_var
-    !!n_var_db = 10
-
-
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    CALL alloc_variable_mappings
+    
 
 
     !
@@ -105,99 +83,53 @@ CONTAINS
     !
     ! In integrated variables (3D)
     IF( dim == 3 ) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'Pressure  '
-       WRITE (u_variable_names(5), u_variable_names_fmt) 'Vorticity_u  '
-       WRITE (u_variable_names(6), u_variable_names_fmt) 'Vorticity_v  '
-       WRITE (u_variable_names(7), u_variable_names_fmt) 'Vorticity_w  '
+       CALL register_var( 'Velocity_u_@t  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE.) 
+       CALL register_var( 'Velocity_v_@t  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE.) 
+       CALL register_var( 'Velocity_w_@t  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.FALSE.,.TRUE./),  exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE.)
+       CALL register_var( 'Pressure  ', &
+            integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.TRUE./),  exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE.)
+       CALL register_var( 'Vorticity_u  ', &
+            integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./),  exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE.)
+       CALL register_var( 'Vorticity_v  ', &
+            integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./),  exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE.)
+       CALL register_var( 'Vorticity_w  ', &
+            integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./),  exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE.)
+       
     ELSE IF(dim == 2) THEN
-       WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
-       WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
-       WRITE (u_variable_names(3), u_variable_names_fmt) 'Pressure  '
-       WRITE (u_variable_names(4), u_variable_names_fmt) 'Vorticity_u  '
-       WRITE (u_variable_names(5), u_variable_names_fmt) 'Vorticity_v  '
+       CALL register_var( 'Velocity_u_@t  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE.) 
+       CALL register_var( 'Velocity_v_@t  ', &
+            integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.TRUE.,.TRUE./),   saved=.TRUE., req_restart=.TRUE.) 
+       CALL register_var( 'Pressure  ', &
+            integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./),  exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE.)
+       CALL register_var( 'Vorticity_u  ', &
+            integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./),  exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE.)
+       CALL register_var( 'Vorticity_v  ', &
+            integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.FALSE.,.FALSE./),  exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE.)
+       
     ELSE
        PRINT *, 'this dimensionality has not been setup: dim=',dim
        CALL parallel_finalize; STOP 'in user_setup_pde'
     END IF
 
 
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
+    CALL setup_mapping()
+    CALL print_variable_registery( FULL=.TRUE.)
+
+    n_var_velocity  = get_index('Velocity_u_@t  ')
+    n_var_pressure  = get_index('Pressure  ')
+    n_var_vorticity = get_index('Vorticity_u  ')
 
 
-    !
-    ! setup which components we will base grid adaptation on.
-    ! Adapt on the 3 velocity components
-    !
-	n_var_adapt = .FALSE. !intialize
-    n_var_adapt(1:2,0)     = .TRUE. !--Initially adapt on u,v integrated variables at first time level
-
-    n_var_adapt(1:2,1)     = .TRUE. !--After first time step adapt on 
-
-    !--integrated variables at first time level
-
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-	n_var_interpolate        = .FALSE. !intialize
-    n_var_interpolate(1:2,0) = .TRUE.  
-
-	!Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
-
-    !
-    ! setup which components we have an exact solution for
-    !
-	n_var_exact_soln = .FALSE. !intialize
-    n_var_exact_soln(1:dim,0:1) = .TRUE.
- 
-
-    ! variables required for restart
-    !
-    n_var_req_restart = .FALSE.
-    n_var_req_restart(1:n_integrated)	= .TRUE. !restart without pressure to begin with!! TMP
-
-
-    !
-    ! setup which variables we will save the solution
-    !
-	n_var_save = .FALSE. !intialize 
-    n_var_save(1:n_var) = .TRUE. ! save all for restarting code
-
-    !
-    !--Time level counters for NS integration
-    !   Used for integration meth2
-    ! n0 is current time step
-    ! n1 is t_n-1 time step
-    ! n2 is t_n-2 time step
-    !
-    n0 = 1; n1 = n0+dim; n2 = n1+dim
-
-
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
-
-
-    !
-	! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-	! ( if scaleCoeff < 1.0 then more points will be added to grid 
-	!
-    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
-    scaleCoeff = 1.0_pr
-
-
+    ALLOCATE ( Umn(1:dim) )
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
+    
     
     IF (verb_level.GT.0.AND.do_verb) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-       PRINT *, 'n_time_levels = ',n_time_levels
-       PRINT *, 'n_var_time_levels = ',n_var_time_levels 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'
@@ -846,8 +778,10 @@ CONTAINS
 	!
     IF (flag == 1 .AND. t  > twrite ) THEN 
 
+ 
 
-       CALL cal_vort (u(:,n0:n0+dim-1), u(:,n_var_vorticity:n_var_vorticity+3-MOD(dim,3)-1), nwlt)
+
+       CALL cal_vort (u(:,n_var_velocity:n_var_velocity+dim), u(:,n_var_vorticity:n_var_vorticity+3-MOD(dim,3)-1), nwlt)
 
     END IF
     IF (debug_level.GT.1) PRINT * ,'Calc Vort '
@@ -903,6 +837,7 @@ CONTAINS
     USE precision
     USE sizes
     USE pde
+    USE variable_mapping
     USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
@@ -922,7 +857,7 @@ CONTAINS
     CALL get_all_local_h (h_arr)
     
     DO i = 1, nwlt
-       cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+       cfl(1:dim) = DABS (u(i,n_var_velocity:n_var_velocity+dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
     CALL parallel_global_sum( REALMAXVAL=cfl_out )
@@ -1099,5 +1034,18 @@ CONTAINS
     IMPLICIT NONE
     
   END SUBROUTINE user_post_process
+
+
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
+
+  END FUNCTION user_mapping
 
 END MODULE user_case

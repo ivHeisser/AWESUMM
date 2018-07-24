@@ -290,7 +290,7 @@ else
    LINKFLAGS:=${CCFLAG}
 endif
 
-all: wlt_3d vis $(NMP_OUT) #inter convert spectrum spectrum_adaptive int
+all: wlt_3d vis #$(NMP_OUT) #inter convert spectrum spectrum_adaptive int
 wlt_3d: wlt_3d_  #$(NMP_OUT)
 
 wlt_3d_ : theDB theCase   ${SHARED_OBJ} $(READNETCDF) $(OBJ) $(WLT3D_OBJ) $(LAPACK_OBJ)
@@ -449,4 +449,9 @@ tar:
 # fix dos linefeed/return -> linefeed to compile correctly on unix
 dos2unix:
 	find .   \( -name '*.f90' -o -name '*.f'  \)  -exec  echo {} \; -exec dos2unix --dos2unix {} \;
+
+#
+# edit machine-specific makefile
+make:
+	@vi makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 
