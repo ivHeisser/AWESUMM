@@ -1297,7 +1297,7 @@ CONTAINS
 
     INTEGER :: i, j, l, ll, ie, shift
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
-    REAL (pr), DIMENSION (Nspec,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim+Nspec,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng, Nspec) :: v_prev
     REAL (pr), DIMENSION (ng,6) :: props_prev
