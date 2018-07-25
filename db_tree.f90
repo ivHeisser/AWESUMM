@@ -2023,9 +2023,9 @@ CONTAINS
     END DO
     DO i_INTEGER8 = 1,i_p(dim)
        ixyz = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
-        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
-       ixyz = ixyz / 2**(j_mx-j_out)
+       CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
        IF (proc.EQ.par_rank) THEN
+          ixyz = ixyz / 2**(j_mx-j_out)
           check=.TRUE.
           DO idim = 1, dim
              check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
