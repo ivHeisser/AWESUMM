@@ -124,7 +124,9 @@ CONTAINS
     n_util = get_index('Utility') 
 
     n_rad = get_index('radius')
-    scaleCoeff(n_rad) = radius_adapt_scale
+    IF (radius_adapt) THEN
+      scaleCoeff(n_rad) = radius_adapt_scale
+    END IF
     
     IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
