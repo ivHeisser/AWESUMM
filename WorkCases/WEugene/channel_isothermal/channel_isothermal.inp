@@ -125,22 +125,22 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 2 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
-RKtype = 1                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
-IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD
-                            # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
-                            # A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
-                            # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
-t_begin = 0.0000e+0   	#  tbeg
-t_end = 4.00000e+02	#  tend
-dt =   1.0000e-04      #  dt
-dtmax = 1.0000000e-02 	#  dtmax
-dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 5.0000000e-3	#  dtwrite 1.0000000e-02
-t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
+time_integration_method = 2 #  1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
+RKtype = 1                  #  1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
+IMEXtype = 9                #  1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD
+                            #  (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
+                            #  A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
+                            #  if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
+t_begin = 0.0000e+0   	    #  tbeg
+t_end = 4.00000e+02	        #  tend
+dt =   1.0000e-05           #  dt
+dtmax = 1.0000000e-02     	#  dtmax
+dtmin = 1.0000000e-8 	      #  dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite = 5.0000000e-4    	#  dtwrite 1.0000000e-02
+t_adapt = 1.0000000e+10     #  0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.8000000e-00 	#  cflmax
-cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
+cflmax = 0.8000000e-00 	    #  cflmax
+cflmin = 1.0000000e-08 	    #  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -219,7 +219,7 @@ W_max = 1.00000e-00 	#  W_max correction factor
 
 tol1 = 1.00e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
 tol2 = 1.00e-08 	#  tol2 used to set tolerence for solenoidal half-step
-tol3 = 1.00e-08         #  used to set tolerence for time step
+tol3 = 1.00e-03         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 ###############################################################################################################################################################
@@ -270,6 +270,7 @@ coor_min = -1, -1
 coor_max =  1, 1
 min_length = 0.5
 
+debug_eq_compr = T       # debugging of equation compressible module
 ################################
 
 
@@ -351,7 +352,7 @@ buff_thick = 0.1
     adaptspc = 1  # adapt on species equations
       spcScale = 1.0
     adaptprs = 1  # adapt on pressure
-      prsScale = 0.1
+      prsScale = 10
 
     adapttmp = 0  # adapttmponly: T to adapt on temperature
        tempScale = 1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale

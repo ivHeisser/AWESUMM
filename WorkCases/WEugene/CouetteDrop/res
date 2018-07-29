@@ -1,0 +1,745 @@
+ Process station_num            0
+Reading Solution file(s):        results/channel_isothermal.0000.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4762 4821 4883 4342 4188
+Opening binary file results/channel_isothermal.0000.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num            1
+Reading Solution file(s):        results/channel_isothermal.0001.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0001.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num            2
+Reading Solution file(s):        results/channel_isothermal.0002.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0002.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num            3
+Reading Solution file(s):        results/channel_isothermal.0003.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0003.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num            4
+Reading Solution file(s):        results/channel_isothermal.0004.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0004.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num            5
+Reading Solution file(s):        results/channel_isothermal.0005.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4803 4764 4097 4468 4864
+Opening binary file results/channel_isothermal.0005.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num            6
+Reading Solution file(s):        results/channel_isothermal.0006.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4825 5016 4260 4800 4784
+Opening binary file results/channel_isothermal.0006.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18262 cells
+ Process station_num            7
+Reading Solution file(s):        results/channel_isothermal.0007.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4788 4821 4849 4342 4196
+Opening binary file results/channel_isothermal.0007.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num            8
+Reading Solution file(s):        results/channel_isothermal.0008.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4998 4801 4849 4462 3886
+Opening binary file results/channel_isothermal.0008.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num            9
+Reading Solution file(s):        results/channel_isothermal.0009.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4636 4957 4921 5050 3432
+Opening binary file results/channel_isothermal.0009.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           10
+Reading Solution file(s):        results/channel_isothermal.0010.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5004 4857 4733 4626 3776
+Opening binary file results/channel_isothermal.0010.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           11
+Reading Solution file(s):        results/channel_isothermal.0011.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4880 4901 4733 4790 3692
+Opening binary file results/channel_isothermal.0011.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           12
+Reading Solution file(s):        results/channel_isothermal.0012.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4832 5029 4733 4626 3776
+Opening binary file results/channel_isothermal.0012.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           13
+Reading Solution file(s):        results/channel_isothermal.0013.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5044 4873 4803 4964 3312
+Opening binary file results/channel_isothermal.0013.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           14
+Reading Solution file(s):        results/channel_isothermal.0014.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0014.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           15
+Reading Solution file(s):        results/channel_isothermal.0015.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0015.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           16
+Reading Solution file(s):        results/channel_isothermal.0016.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0016.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           17
+Reading Solution file(s):        results/channel_isothermal.0017.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0017.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           18
+Reading Solution file(s):        results/channel_isothermal.0018.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0018.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           19
+Reading Solution file(s):        results/channel_isothermal.0019.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0019.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           20
+Reading Solution file(s):        results/channel_isothermal.0020.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0020.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           21
+Reading Solution file(s):        results/channel_isothermal.0021.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0021.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           22
+Reading Solution file(s):        results/channel_isothermal.0022.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0022.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           23
+Reading Solution file(s):        results/channel_isothermal.0023.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0023.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           24
+Reading Solution file(s):        results/channel_isothermal.0024.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0024.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           25
+Reading Solution file(s):        results/channel_isothermal.0025.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0025.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           26
+Reading Solution file(s):        results/channel_isothermal.0026.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0026.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           27
+Reading Solution file(s):        results/channel_isothermal.0027.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0027.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           28
+Reading Solution file(s):        results/channel_isothermal.0028.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0028.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           29
+Reading Solution file(s):        results/channel_isothermal.0029.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0029.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           30
+Reading Solution file(s):        results/channel_isothermal.0030.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0030.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           31
+Reading Solution file(s):        results/channel_isothermal.0031.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0031.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           32
+Reading Solution file(s):        results/channel_isothermal.0032.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0032.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           33
+Reading Solution file(s):        results/channel_isothermal.0033.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0033.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           34
+Reading Solution file(s):        results/channel_isothermal.0034.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0034.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           35
+Reading Solution file(s):        results/channel_isothermal.0035.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0035.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           36
+Reading Solution file(s):        results/channel_isothermal.0036.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0036.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           37
+Reading Solution file(s):        results/channel_isothermal.0037.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0037.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           38
+Reading Solution file(s):        results/channel_isothermal.0038.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0038.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           39
+Reading Solution file(s):        results/channel_isothermal.0039.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0039.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           40
+Reading Solution file(s):        results/channel_isothermal.0040.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0040.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           41
+Reading Solution file(s):        results/channel_isothermal.0041.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0041.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           42
+Reading Solution file(s):        results/channel_isothermal.0042.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0042.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           43
+Reading Solution file(s):        results/channel_isothermal.0043.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0043.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           44
+Reading Solution file(s):        results/channel_isothermal.0044.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0044.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           45
+Reading Solution file(s):        results/channel_isothermal.0045.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0045.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           46
+Reading Solution file(s):        results/channel_isothermal.0046.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0046.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           47
+Reading Solution file(s):        results/channel_isothermal.0047.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0047.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           48
+Reading Solution file(s):        results/channel_isothermal.0048.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0048.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           49
+Reading Solution file(s):        results/channel_isothermal.0049.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0049.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           50
+Reading Solution file(s):        results/channel_isothermal.0050.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0050.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           51
+Reading Solution file(s):        results/channel_isothermal.0051.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0051.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           52
+Reading Solution file(s):        results/channel_isothermal.0052.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0052.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           53
+Reading Solution file(s):        results/channel_isothermal.0053.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0053.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           54
+Reading Solution file(s):        results/channel_isothermal.0054.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0054.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           55
+Reading Solution file(s):        results/channel_isothermal.0055.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0055.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           56
+Reading Solution file(s):        results/channel_isothermal.0056.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0056.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           57
+Reading Solution file(s):        results/channel_isothermal.0057.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0057.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           58
+Reading Solution file(s):        results/channel_isothermal.0058.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0058.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           59
+Reading Solution file(s):        results/channel_isothermal.0059.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0059.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           60
+Reading Solution file(s):        results/channel_isothermal.0060.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0060.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           61
+Reading Solution file(s):        results/channel_isothermal.0061.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0061.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           62
+Reading Solution file(s):        results/channel_isothermal.0062.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0062.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           63
+Reading Solution file(s):        results/channel_isothermal.0063.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0063.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           64
+Reading Solution file(s):        results/channel_isothermal.0064.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0064.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           65
+Reading Solution file(s):        results/channel_isothermal.0065.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0065.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           66
+Reading Solution file(s):        results/channel_isothermal.0066.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0066.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           67
+Reading Solution file(s):        results/channel_isothermal.0067.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0067.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           68
+Reading Solution file(s):        results/channel_isothermal.0068.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0068.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           69
+Reading Solution file(s):        results/channel_isothermal.0069.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0069.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           70
+Reading Solution file(s):        results/channel_isothermal.0070.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0070.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           71
+Reading Solution file(s):        results/channel_isothermal.0071.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0071.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           72
+Reading Solution file(s):        results/channel_isothermal.0072.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0072.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           73
+Reading Solution file(s):        results/channel_isothermal.0073.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0073.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           74
+Reading Solution file(s):        results/channel_isothermal.0074.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0074.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           75
+Reading Solution file(s):        results/channel_isothermal.0075.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0075.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           76
+Reading Solution file(s):        results/channel_isothermal.0076.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0076.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           77
+Reading Solution file(s):        results/channel_isothermal.0077.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0077.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           78
+Reading Solution file(s):        results/channel_isothermal.0078.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0078.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           79
+Reading Solution file(s):        results/channel_isothermal.0079.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0079.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           80
+Reading Solution file(s):        results/channel_isothermal.0080.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0080.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           81
+Reading Solution file(s):        results/channel_isothermal.0081.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0081.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           82
+Reading Solution file(s):        results/channel_isothermal.0082.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0082.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           83
+Reading Solution file(s):        results/channel_isothermal.0083.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0083.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           84
+Reading Solution file(s):        results/channel_isothermal.0084.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0084.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           85
+Reading Solution file(s):        results/channel_isothermal.0085.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0085.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           86
+Reading Solution file(s):        results/channel_isothermal.0086.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0086.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           87
+Reading Solution file(s):        results/channel_isothermal.0087.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0087.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           88
+Reading Solution file(s):        results/channel_isothermal.0088.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0088.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           89
+Reading Solution file(s):        results/channel_isothermal.0089.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0089.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           90
+Reading Solution file(s):        results/channel_isothermal.0090.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0090.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           91
+Reading Solution file(s):        results/channel_isothermal.0091.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0091.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           92
+Reading Solution file(s):        results/channel_isothermal.0092.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0092.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           93
+Reading Solution file(s):        results/channel_isothermal.0093.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0093.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           94
+Reading Solution file(s):        results/channel_isothermal.0094.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0094.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           95
+Reading Solution file(s):        results/channel_isothermal.0095.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0095.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           96
+Reading Solution file(s):        results/channel_isothermal.0096.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0096.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           97
+Reading Solution file(s):        results/channel_isothermal.0097.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0097.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           98
+Reading Solution file(s):        results/channel_isothermal.0098.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0098.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num           99
+Reading Solution file(s):        results/channel_isothermal.0099.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0099.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          100
+Reading Solution file(s):        results/channel_isothermal.0100.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0100.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          101
+Reading Solution file(s):        results/channel_isothermal.0101.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0101.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          102
+Reading Solution file(s):        results/channel_isothermal.0102.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0102.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          103
+Reading Solution file(s):        results/channel_isothermal.0103.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0103.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          104
+Reading Solution file(s):        results/channel_isothermal.0104.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0104.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          105
+Reading Solution file(s):        results/channel_isothermal.0105.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0105.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          106
+Reading Solution file(s):        results/channel_isothermal.0106.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0106.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          107
+Reading Solution file(s):        results/channel_isothermal.0107.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0107.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          108
+Reading Solution file(s):        results/channel_isothermal.0108.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0108.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          109
+Reading Solution file(s):        results/channel_isothermal.0109.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0109.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          110
+Reading Solution file(s):        results/channel_isothermal.0110.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0110.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          111
+Reading Solution file(s):        results/channel_isothermal.0111.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0111.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          112
+Reading Solution file(s):        results/channel_isothermal.0112.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0112.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          113
+Reading Solution file(s):        results/channel_isothermal.0113.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0113.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          114
+Reading Solution file(s):        results/channel_isothermal.0114.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0114.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          115
+Reading Solution file(s):        results/channel_isothermal.0115.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0115.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          116
+Reading Solution file(s):        results/channel_isothermal.0116.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0116.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          117
+Reading Solution file(s):        results/channel_isothermal.0117.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0117.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          118
+Reading Solution file(s):        results/channel_isothermal.0118.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0118.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          119
+Reading Solution file(s):        results/channel_isothermal.0119.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0119.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          120
+Reading Solution file(s):        results/channel_isothermal.0120.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0120.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          121
+Reading Solution file(s):        results/channel_isothermal.0121.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0121.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          122
+Reading Solution file(s):        results/channel_isothermal.0122.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0122.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          123
+Reading Solution file(s):        results/channel_isothermal.0123.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0123.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          124
+Reading Solution file(s):        results/channel_isothermal.0124.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0124.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          125
+Reading Solution file(s):        results/channel_isothermal.0125.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0125.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          126
+Reading Solution file(s):        results/channel_isothermal.0126.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0126.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          127
+Reading Solution file(s):        results/channel_isothermal.0127.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0127.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          128
+Reading Solution file(s):        results/channel_isothermal.0128.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0128.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          129
+Reading Solution file(s):        results/channel_isothermal.0129.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0129.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          130
+Reading Solution file(s):        results/channel_isothermal.0130.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0130.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          131
+Reading Solution file(s):        results/channel_isothermal.0131.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0131.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          132
+Reading Solution file(s):        results/channel_isothermal.0132.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0132.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          133
+Reading Solution file(s):        results/channel_isothermal.0133.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0133.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          134
+Reading Solution file(s):        results/channel_isothermal.0134.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0134.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          135
+Reading Solution file(s):        results/channel_isothermal.0135.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0135.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          136
+Reading Solution file(s):        results/channel_isothermal.0136.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0136.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          137
+Reading Solution file(s):        results/channel_isothermal.0137.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0137.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          138
+Reading Solution file(s):        results/channel_isothermal.0138.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0138.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          139
+Reading Solution file(s):        results/channel_isothermal.0139.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0139.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          140
+Reading Solution file(s):        results/channel_isothermal.0140.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0140.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          141
+Reading Solution file(s):        results/channel_isothermal.0141.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0141.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          142
+Reading Solution file(s):        results/channel_isothermal.0142.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0142.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          143
+Reading Solution file(s):        results/channel_isothermal.0143.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0143.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          144
+Reading Solution file(s):        results/channel_isothermal.0144.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0144.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          145
+Reading Solution file(s):        results/channel_isothermal.0145.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0145.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          146
+Reading Solution file(s):        results/channel_isothermal.0146.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0146.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          147
+Reading Solution file(s):        results/channel_isothermal.0147.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0147.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          148
+Reading Solution file(s):        results/channel_isothermal.0148.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0148.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          149
+Reading Solution file(s):        results/channel_isothermal.0149.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0149.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          150
+Reading Solution file(s):        results/channel_isothermal.0150.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0150.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          151
+Reading Solution file(s):        results/channel_isothermal.0151.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0151.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          152
+Reading Solution file(s):        results/channel_isothermal.0152.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0152.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          153
+Reading Solution file(s):        results/channel_isothermal.0153.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0153.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          154
+Reading Solution file(s):        results/channel_isothermal.0154.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0154.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          155
+Reading Solution file(s):        results/channel_isothermal.0155.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0155.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          156
+Reading Solution file(s):        results/channel_isothermal.0156.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0156.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          157
+Reading Solution file(s):        results/channel_isothermal.0157.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0157.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          158
+Reading Solution file(s):        results/channel_isothermal.0158.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0158.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          159
+Reading Solution file(s):        results/channel_isothermal.0159.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0159.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          160
+Reading Solution file(s):        results/channel_isothermal.0160.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4834 4815 4803 4818 3726
+Opening binary file results/channel_isothermal.0160.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          161
+Reading Solution file(s):        results/channel_isothermal.0161.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4896 4871 4883 5074 3432
+Opening binary file results/channel_isothermal.0161.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17980 cells
+ Process station_num          162
+Reading Solution file(s):        results/channel_isothermal.0162.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4993 4858 4947 4910 3580
+Opening binary file results/channel_isothermal.0162.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18088 cells
+ Process station_num          163
+Reading Solution file(s):        results/channel_isothermal.0163.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4839 4932 4899 5050 3472
+Opening binary file results/channel_isothermal.0163.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18016 cells
+ Process station_num          164
+Reading Solution file(s):        results/channel_isothermal.0164.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5010 5122 4624 3774 5110
+Opening binary file results/channel_isothermal.0164.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18292 cells
+ Process station_num          165
+Reading Solution file(s):        results/channel_isothermal.0165.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5054 5199 4865 3490 5032
+Opening binary file results/channel_isothermal.0165.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18292 cells
+ Process station_num          166
+Reading Solution file(s):        results/channel_isothermal.0166.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4672 4909 4767 4390 4258
+Opening binary file results/channel_isothermal.0166.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          167
+Reading Solution file(s):        results/channel_isothermal.0167.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4749 4876 4849 4342 4180
+Opening binary file results/channel_isothermal.0167.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          168
+Reading Solution file(s):        results/channel_isothermal.0168.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5087 4525 5118 4480 4426
+Opening binary file results/channel_isothermal.0168.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18352 cells
+ Process station_num          169
+Reading Solution file(s):        results/channel_isothermal.0169.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4477 4538 4957 4470 4750
+Opening binary file results/channel_isothermal.0169.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18016 cells
+ Process station_num          170
+Reading Solution file(s):        results/channel_isothermal.0170.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4850 4580 4346 4470 4750
+Opening binary file results/channel_isothermal.0170.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          171
+Reading Solution file(s):        results/channel_isothermal.0171.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4893 4480 4587 4470 4750
+Opening binary file results/channel_isothermal.0171.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17980 cells
+ Process station_num          172
+Reading Solution file(s):        results/channel_isothermal.0172.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4968 5105 4179 4470 4750
+Opening binary file results/channel_isothermal.0172.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18220 cells
+ Process station_num          173
+Reading Solution file(s):        results/channel_isothermal.0173.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5086 4389 4873 4470 4750
+Opening binary file results/channel_isothermal.0173.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18292 cells
+ Process station_num          174
+Reading Solution file(s):        results/channel_isothermal.0174.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4933 4247 4860 4470 4750
+Opening binary file results/channel_isothermal.0174.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18100 cells
+ Process station_num          175
+Reading Solution file(s):        results/channel_isothermal.0175.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5273 4240 4989 4784 4750
+Opening binary file results/channel_isothermal.0175.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18592 cells
+ Process station_num          176
+Reading Solution file(s):        results/channel_isothermal.0176.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5134 4349 4675 4784 4750
+Opening binary file results/channel_isothermal.0176.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18352 cells
+ Process station_num          177
+Reading Solution file(s):        results/channel_isothermal.0177.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4491 4122 4849 4784 4750
+Opening binary file results/channel_isothermal.0177.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 17884 cells
+ Process station_num          178
+Reading Solution file(s):        results/channel_isothermal.0178.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 4914 4921 3823 4784 4750
+Opening binary file results/channel_isothermal.0178.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18016 cells
+ Process station_num          179
+Reading Solution file(s):        results/channel_isothermal.0179.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5090 4825 4095 4784 4750
+Opening binary file results/channel_isothermal.0179.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18304 cells
+ Process station_num          180
+Reading Solution file(s):        results/channel_isothermal.0180.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5061 4707 4050 4784 4750
+Opening binary file results/channel_isothermal.0180.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18244 cells
+ Process station_num          181
+Reading Solution file(s):        results/channel_isothermal.0181.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5293 5056 4245 4784 4750
+Opening binary file results/channel_isothermal.0181.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18688 cells
+ Process station_num          182
+Reading Solution file(s):        results/channel_isothermal.0182.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5030 4870 4186 4784 4750
+Opening binary file results/channel_isothermal.0182.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18256 cells
+ Process station_num          183
+Reading Solution file(s):        results/channel_isothermal.0183.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5106 4890 4218 4784 4750
+Opening binary file results/channel_isothermal.0183.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18352 cells
+ Process station_num          184
+Reading Solution file(s):        results/channel_isothermal.0184.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5304 5008 4326 4784 4750
+Opening binary file results/channel_isothermal.0184.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18664 cells
+ Process station_num          185
+Reading Solution file(s):        results/channel_isothermal.0185.p*.res   by      1 processes
+  number of nodes at domain 0 -     4 is: 5082 4897 4215 4784 4750
+Opening binary file results/channel_isothermal.0185.vtk ...  (1 processes). Proc0: points ... about to set cells on proc 0/nFINISH set cells on proc 0cells ... data ... Proc 0/1 wrote 18436 cells
+ Process station_num          186

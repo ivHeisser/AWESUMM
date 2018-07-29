@@ -6,7 +6,7 @@ SUBMODULE (equations_compressible) equations_compressible_source_terms_smod
   USE variable_mapping
   USE error_handling
   USE input_file_reader
-
+  USE user_case, ONLY: user_mapping
 
   REAL (pr) :: tau_inject, Time_inject
 
@@ -14,10 +14,11 @@ CONTAINS
   MODULE SUBROUTINE input_source_terms()
     IMPLICIT NONE
 
-    call input_logical ('inject_source_term',inject_source_term,'default', 'inject_source_term: injection terms are added ')
-    CALL input_real    ('tau_inject',tau_inject,'stop',       '   tau_inject: characteristic injection time')
-    CALL input_real    ('Time_inject',Time_inject,'stop',       '   Time_inject: Duration of injection time')
-
+    CALL input_logical ('inject_source_term',inject_source_term,'default', 'inject_source_term: injection terms are added ')
+    IF (inject_source_term.EQ..TRUE.) THEN
+      CALL input_real    ('tau_inject',tau_inject,'stop',       '   tau_inject: characteristic injection time')
+      CALL input_real    ('Time_inject',Time_inject,'stop',       '   Time_inject: Duration of injection time')
+    END IF
 
   END SUBROUTINE input_source_terms
 
@@ -74,14 +75,14 @@ CONTAINS
     INTEGER :: shift, denshift, engshift, i, l
     denshift = (n_den-1)*nwlt
     engshift = (n_eng-1)*nwlt
-
-    v                     = u_prev(:,n_mom(1:dim))/SPREAD(u_prev(:,n_den), DIM=2,NCOPIES=dim)
+    rho_mix  = u_prev(:,n_den)
+    v                     = u_prev(:,n_mom(1:dim))/SPREAD(rho_mix, DIM=2,NCOPIES=dim)
 
     drho_m                = u_p(:,n_den)
     dmom                  = u_p(:,n_mom(1:dim))
     dE_tot                = u_p(:,n_eng)
     drho_spc (:,1:Nspecm) = u_p(:,n_spc(1:Nspecm))
-    dv                    = u_prev(:,n_mom(1:dim))/SPREAD(u_prev(:,n_den), DIM=2,NCOPIES=dim)
+    dv                    = dmom/SPREAD(rho_mix, DIM=2,NCOPIES=dim)- u_prev(:,n_mom(1:dim))*SPREAD(drho_m/rho_mix**2, DIM=2,NCOPIES=dim)
 
     rho_v                     = Density (pressure_prev, Temp_prev)
     rho_m_tar                 = SUM( rho_v*fi_inj, DIM=2)
@@ -94,7 +95,7 @@ CONTAINS
     dmom_tar                  = SPREAD(rho_m_tar, DIM=2, NCOPIES=dim)*dv + v*SPREAD(drho_m_tar, DIM=2, NCOPIES=dim)
     dYAll_tar                 = fi_inj*(drho_v/SPREAD(rho_m_tar(:), DIM=2, NCOPIES=Nspec)-rho_v*SPREAD(drho_m_tar/rho_m_tar(:)**2, DIM=2, NCOPIES=Nspec))
     CALL fraction_avg1 (dcv_tar, cv_in, dYAll_tar)
-    dE_tot_tar(:)              = drho_m_tar(:)*(cv_tar*Temp_prev + 0.5_pr*SUM(v**2,DIM=2))+&
+    dE_tot_tar(:)             = drho_m_tar(:)*(cv_tar*Temp_prev + 0.5_pr*SUM(v**2,DIM=2))+&
                                 rho_m_tar(:)*(dcv_tar*Temp_prev + cv_tar*Temp_p + SUM(v*dv,DIM=2))
     user_Drhs(denshift+1:denshift+nwlt) = user_Drhs(denshift+1:denshift+nwlt) - (drho_m-drho_m_tar)/tau_inject
     DO i=1,dim
@@ -108,6 +109,21 @@ CONTAINS
       shift = (n_spc(l)-1)*nwlt
       user_Drhs(shift+1:shift+nwlt) = user_Drhs(shift+1:shift+nwlt) - (drho_spc(:,l)-drho_spc_tar(:,l))/tau_inject
     END DO
+    ! IF (par_rank.EQ.0) PRINT*,'tau_inject=',tau_inject
+    ! CALL PRINT_MINMAX_ARRAY(drho_m,'drho_m')
+    ! CALL PRINT_MINMAX_ARRAY(dE_tot,'dE_tot')
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(dmom,'dmom',dim)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(drho_spc,'drho_spc',Nspec)
+    !
+    ! CALL PRINT_MINMAX_ARRAY(drho_m_tar,'drho_m_tar')
+    ! CALL PRINT_MINMAX_ARRAY(dE_tot_tar,'dE_tot_tar')
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(dmom_tar,'dmom_tar',dim)
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(drho_spc_tar,'drho_spc_tar',Nspec)
+    !
+    ! CALL PRINT_MINMAX_ARRAY((drho_m-drho_m_tar)/tau_inject,'drho/dt')
+    ! CALL PRINT_MINMAX_ARRAY((dmom(:,i)-dmom_tar(:,i))/tau_inject,'dmom/dt')
+    ! CALL PRINT_MINMAX_ARRAY((dE_tot-dE_tot_tar)/tau_inject,'dE_tot/dt')
+    ! CALL PRINT_MINMAX_ARRAY((drho_spc(:,l)-drho_spc_tar(:,l))/tau_inject,'drhoY/dt')
   END SUBROUTINE generation_ic_Drhs
 
   MODULE SUBROUTINE generation_ic_Drhs_diag(user_Drhs_diag, u_prev, fi_inj, meth)
@@ -168,12 +184,10 @@ CONTAINS
     ! END DO
   END SUBROUTINE generation_ic_Drhs_diag
 
-  MODULE FUNCTION volume_fraction_amplitude() RESULT(a)
+  MODULE FUNCTION volume_fraction_amplitude () RESULT(a)
     IMPLICIT NONE
     REAL (pr) :: a
     a = MIN(1.0_pr,MAX(0.0_pr,MAX(t,0.0_pr)/Time_inject))
   END FUNCTION
-
-
 
 END SUBMODULE equations_compressible_source_terms_smod

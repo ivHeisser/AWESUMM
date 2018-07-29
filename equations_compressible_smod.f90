@@ -20,10 +20,10 @@ CONTAINS
     ELSE
       CALL fraction_avg1(R_gas_prev, R_in, YAll_prev, N_GAS_ONLY_FLAG =.TRUE.)
     END IF
-    CALL PRINT_MINMAX_ARRAY        (R_gas_prev, 'R_gas_p in calc_pressure')
-    CALL PRINT_MINMAX_ARRAY_2D_ANY (YAll_prev, 'YAll_p in calc_pressure', Nspec)
-    CALL PRINT_MINMAX_ARRAY        (Temp_prev, 'Temp_prev in calc_pressure')
-    CALL PRINT_MINMAX_ARRAY        (pressure_prev, 'pressure_prev in calc_pressure')
+    ! CALL PRINT_MINMAX_ARRAY        (R_gas_prev, 'R_gas_p in calc_pressure')
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY (YAll_prev, 'YAll_p in calc_pressure', Nspec)
+    ! CALL PRINT_MINMAX_ARRAY        (Temp_prev, 'Temp_prev in calc_pressure')
+    ! CALL PRINT_MINMAX_ARRAY        (pressure_prev, 'pressure_prev in calc_pressure')
     IF (case_component.EQ.3) THEN !only gas
       pressure(:) = rho_mix*R_gas_prev*Temp_prev/Eu
     ELSEIF(Nliq.EQ.1) THEN
@@ -54,18 +54,18 @@ CONTAINS
     ELSE
       CALL fraction_avg1 (R_gas_prev, R_in, YAll_prev, N_GAS_ONLY_FLAG =.TRUE.)
     END IF
-    CALL PRINT_MINMAX_ARRAY        (R_gas_prev, 'R_gas_prev in p_drhs')
-    CALL PRINT_MINMAX_ARRAY_2D_ANY (YAll_prev, 'YAll_prev in p_drhs', Nspec)
+    ! CALL PRINT_MINMAX_ARRAY        (R_gas_prev, 'R_gas_prev in p_drhs')
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY (YAll_prev, 'YAll_prev in p_drhs', Nspec)
     IF (NOTPRESENT(CALC_DIAG)) THEN
       IF (ISPRESENT(CALC_YALL_P)) THEN
         CALL fraction_avg1 (R_gas_p, R_in, YAll_p, U_LOCAL=ulocal_p, N_GAS_ONLY_FLAG =.TRUE.)
       ELSE
         CALL fraction_avg1 (R_gas_p, R_in, YAll_p, N_GAS_ONLY_FLAG =.TRUE.)
       END IF
-      CALL PRINT_MINMAX_ARRAY        (R_gas_p, 'R_gas_p in p_drhs')
-      CALL PRINT_MINMAX_ARRAY_2D_ANY (YAll_p, 'YAll_p in p_drhs', Nspec)
-      CALL PRINT_MINMAX_ARRAY        (Temp_prev, 'Temp_prev in p_drhs')
-      CALL PRINT_MINMAX_ARRAY        (pressure_prev, 'pressure_prev in p_drhs')
+      ! CALL PRINT_MINMAX_ARRAY        (R_gas_p, 'R_gas_p in p_drhs')
+      ! CALL PRINT_MINMAX_ARRAY_2D_ANY (YAll_p, 'YAll_p in p_drhs', Nspec)
+      ! CALL PRINT_MINMAX_ARRAY        (Temp_prev, 'Temp_prev in p_drhs')
+      ! CALL PRINT_MINMAX_ARRAY        (pressure_prev, 'pressure_prev in p_drhs')
       IF (case_component.EQ.3) THEN !only gas
         prs_p(:) = (rho_m_p*R_gas_prev*Temp_prev + rho_mix*R_gas_p*Temp_prev + rho_mix*R_gas_prev*Temp_p)/Eu
       ELSE
@@ -150,15 +150,15 @@ CONTAINS
     ELSEIF (ISPRESENT(CALC_CV_P)) THEN
       CALL fraction_avg1 (Cv_mix_p, cv_in, YAll_p, U_LOCAL_P=ULOCAL_P)
     END IF
-    CALL PRINT_MINMAX_ARRAY (Cv_mix_prev, 'Cv_mix_prev in calc_temperature')
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, 'YAll_prev in calc_temperature', Nspec)
+    ! CALL PRINT_MINMAX_ARRAY (Cv_mix_prev, 'Cv_mix_prev in calc_temperature')
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, 'YAll_prev in calc_temperature', Nspec)
 
     IF (NOTPRESENT(is_D)) THEN
       Temp(:) = ( ulocal_prev(:,n_eng)-0.5_pr*SUM(ulocal_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal_prev(:,n_den))&
       /(Cv_mix_prev*ulocal_prev(:,n_den))
     ELSE
-      CALL PRINT_MINMAX_ARRAY (Cv_mix_p, 'Cv_mix_p in calc_temperature')
-      CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_p, 'YAll_p in calc_temperature', Nspec)
+      ! CALL PRINT_MINMAX_ARRAY (Cv_mix_p, 'Cv_mix_p in calc_temperature')
+      ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_p, 'YAll_p in calc_temperature', Nspec)
       Temp(:) = (ULOCAL_P(:,n_eng)+0.5_pr*(SUM(ulocal_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal_prev(:,n_den)**2)*ULOCAL_P(:,n_den)-SUM(ULOCAL_P(:,n_mom(1):n_mom(dim))*ulocal_prev(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal_prev(:,n_den)) &
                 / (ulocal_prev(:,n_den)* Cv_mix_prev(:)) & !Temperature' =(E_tot'-0.5rho' v^2-rhovv')/(rho cv_m)-(E_tot-0.5rho v^2)(rho'cv+rho cv')/(rho cv)^2
                   -(ulocal_prev(:,n_eng)-0.5_pr*SUM(ulocal_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal_prev(:,n_den))*(ULOCAL_P(:,n_den)*Cv_mix_prev(:)+ulocal_prev(:,n_den)*Cv_mix_p(:))/ (ulocal_prev(:,n_den)* Cv_mix_prev(:))**2
