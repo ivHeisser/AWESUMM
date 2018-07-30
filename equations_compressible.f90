@@ -315,6 +315,7 @@ CONTAINS
 
     saveReyAvgInt = .FALSE.
     call input_logical ('saveReyAvgInt',saveReyAvgInt,'default',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
+    saveReyAvgFlt = .FALSE.
     call input_logical ('saveReyAvgFlt',saveReyAvgFlt,'default',         'saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars')
     IF (saveReyAvgInt) THEN
       call input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging') 
