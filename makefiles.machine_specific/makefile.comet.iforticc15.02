@@ -33,7 +33,7 @@ ZOLTANINC		=	-I/home/xgewlt/wlt_xge/Zoltan_v3.83/BUILD_DIR/include
 
 
 ############################
-FC	=	mpif90 #ifort
+FC	=	mpif90 #mpiifort #ifort
 FC77	=	$(FC)
 CC      =	mpicc #icc
 LINK    =	$(FC)
