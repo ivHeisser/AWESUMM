@@ -313,6 +313,7 @@ CONTAINS
     call input_real    ('divUScale',divUScale,'stop',       '   divUScale: scale/coefficient for divergence of velocity')
     call input_logical ('saveDivU',saveDivU,'stop',         'saveDivU: if T adds and saves Divergence of Velocity')
 
+    saveReyAvgInt = .FALSE.
     call input_logical ('saveReyAvgInt',saveReyAvgInt,'default',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
     call input_logical ('saveReyAvgFlt',saveReyAvgFlt,'default',         'saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars')
     IF (saveReyAvgInt) THEN
@@ -646,7 +647,7 @@ CONTAINS
       n_eng = get_index('E_Total') 
       IF (Nspec>1) THEN
         DO i=1,Nspecm
-          WRITE (specnum,'(I8)') l          
+          WRITE (specnum,'(I8)') i          
           WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
           n_spc(i) = get_index(specname) 
         END DO
@@ -676,7 +677,7 @@ CONTAINS
       n_eng_flt_rms = get_index('E_Total_FLT_MS') 
       IF (Nspec>1) THEN
         DO i=1,Nspecm
-          WRITE (specnum,'(I8)') l          
+          WRITE (specnum,'(I8)') i          
           WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG '
           n_spc_avg(i) = get_index(specname) 
         END DO
@@ -1464,7 +1465,7 @@ CONTAINS
 
     INTEGER :: i, j, l, ll, ie, shift
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
-    REAL (pr), DIMENSION (Nspec,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim+Nspec,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng, Nspec) :: v_prev
     REAL (pr), DIMENSION (ng,6) :: props_prev
@@ -1911,7 +1912,7 @@ CONTAINS
           CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
           u(:,n_qcrit) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
           CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), Smod, .TRUE. )
-          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) + Smod * Smod )
+          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) - Smod * Smod )
        END IF
        ! Calculate the Divergence of U 
        IF( adaptDivU .GT. 0  .OR. saveDivU) THEN
@@ -2187,7 +2188,7 @@ CONTAINS
     INTEGER                    :: i
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
-    REAL (pr), DIMENSION(nwlt,dim) :: v 
+    REAL (pr), DIMENSION(nwlt,dim) :: v, stretch 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3, props4
@@ -2203,9 +2204,9 @@ CONTAINS
 
     CALL get_all_local_h (h_arr)
 
-    ! Calculate contravarient of momentum vector to alighn with local computational coordinates
-    v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
- 
+    ! Calculate contravarient of momentum vector to align with local computational coordinates
+    CALL calc_mesh_stretching( v, stretch, ulocal(:,n_mom(1:dim)), MESH_STRETCHING_PHYS )
+     
     ! Calculating speed of sound ! ERIC: wrap this in a helper function 
     !gam(:) = cp_in(Nspec)
     !sos(:) = R_in(Nspec)
@@ -2236,7 +2237,7 @@ CONTAINS
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          cfl_acou(:,i) = sos(:) * stretch(:,i) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
@@ -2246,6 +2247,7 @@ CONTAINS
 
     DO i=1,dim
        cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
+
        cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i) ! bound per directions |a+b|<|a|+|b|
     END DO
     CFLnonl = MAXVAL(cfl_local(:,:))

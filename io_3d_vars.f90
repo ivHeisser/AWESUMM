@@ -38,12 +38,18 @@ MODULE io_3D_vars
   INTEGER   :: IC_file_fmt            ! Format of restart file
   INTEGER   :: IC_restart_station     ! Station # to use when restarting from a restart file
   INTEGER   :: j_IC                   ! Limits resolution of IC
+
+  LOGICAL :: res_save_coeff, &        ! Function or wavelet coefficient (TRUE - default) are stored in .res file
+       res_save_coeff_IC              ! (res_save_coeff - read from .inp file, res_save_coeff_IC - read from .res file)
   
   INTEGER, POINTER :: IC_mxyz_global(:), IC_prd_global(:)
 
-  CHARACTER(LEN=6) ,PARAMETER :: FILE_NUM_FMT = '(i4.4)'  ! format for making file number (some_case.XXXX.res)
-  INTEGER   ,PARAMETER :: FILE_NUM_LEN = 4       ! number of digits in saves file #, (MATCH FMT above!)
-  
+  CHARACTER(LEN=6) ,PARAMETER :: FILE_NUM_FMT = '(i4.4)'       ! format for making file number (some_case.XXXX.res)
+  INTEGER   ,PARAMETER :: FILE_NUM_LEN = 4                     ! number of digits in saves file #, (MATCH FMT above!)
+  CHARACTER(LEN=4) ,PARAMETER :: IT_STRING_PLACEHOLDER = '####'
+  CHARACTER*1, PARAMETER :: slash = '/'
+
+
   !                                                        ! file units and names:
   INTEGER, PARAMETER :: UNIT_USER_STATS             = 11   ! ..._user_stats
   INTEGER, PARAMETER :: UNIT_LOG                    = 12   ! ..._log
@@ -60,10 +66,12 @@ MODULE io_3D_vars
   CHARACTER (LEN=FLEN)  ::  file_gen, &  ! base of most of the output files, .inp parameter
        file_wlt, &                       ! base of .res filename as defined in io_3d.f90
        res_path, &                       ! results path (default './results')
+       res_path_timestep, &              ! path to store timestep file ... 0000.res (default './results')
        file_name, &
        file_geom
 
-  CHARACTER (LEN=4)   ::  it_string !string version of current iteration
+  INTEGER, PARAMETER :: IT_STRING_LEN = 4
+  CHARACTER (LEN=IT_STRING_LEN)   ::  it_string !string version of current iteration
   LOGICAL :: datafile_formatted ! set formated vs unformattred writes.
   INTEGER ,PARAMETER :: hdr_buf_len = 1024 !length of ascii solution file header
 

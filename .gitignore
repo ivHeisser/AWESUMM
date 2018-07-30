@@ -13,6 +13,11 @@
 *.eps
 *.ps
 *.gif
+*.aux
+*.bbl
+*.blg
+*.toc
+
 
 # archives
 *.rar
