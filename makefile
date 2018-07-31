@@ -259,7 +259,7 @@ OBJ     =  ${SHARED_OBJ} \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o curvilinear_mesh.o distance.o \
 		geometry_helper.o \
-		freundBC.o equations_compressible.o equations_compressible_utils.o compressible_mean_vars.o\
+		freundBC.o equations_compressible.o equations_compressible_utils.o compressible_mean_vars.o disturbance_func.o\
 		sgs_util.o sgs_incompressible.o sgs_compressible.o\
 		URANS_compressible_KOME.o URANS_compressible_SA.o URANS_compressible.o synthetic_turb_generator.o\
 		hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \

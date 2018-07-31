@@ -260,7 +260,7 @@ OBJ     =  ${SHARED_OBJ} \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o curvilinear_mesh.o vector_util_cylindrical.o distance.o \
 		geometry_helper.o \
 		freundBC.o equations_compressible.o equations_compressible_cylindrical.o equations_compressible_utils.o\
-		compressible_mean_vars.o compressible_mean_vars_cylindrical.o\
+		compressible_mean_vars.o compressible_mean_vars_cylindrical.o disturbance_func.o\
 		sgs_util.o sgs_incompressible.o sgs_compressible.o\
 		URANS_compressible_KOME.o URANS_compressible_SA.o URANS_compressible.o synthetic_turb_generator.o\
 		URANS_compressible_SA_cylindrical.o URANS_compressible_cylindrical.o synthetic_turb_generator_cylindrical.o\

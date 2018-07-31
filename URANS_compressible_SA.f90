@@ -16,6 +16,7 @@ MODULE URANS_compressible_SA
   USE SGS_util 
   USE equations_compressible 
   USE compressible_mean_vars
+  USE disturbance_func
   USE curvilinear
   USE curvilinear_mesh !physical coordinates
   USE field !u
@@ -685,6 +686,14 @@ CONTAINS
 
   END SUBROUTINE SA_compressible_rhs
 
+  SUBROUTINE SA_disturbance_band_calc_rhs ( u_integrated)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
+
+    disturbance_band_rhs(:, n_var_MT) = disturbance_band_rhs(:,n_den)*u_target(:,n_var_MT) - u_integrated(:,n_var_MT)*u_integrated(:,n_mom(1))/u_integrated(:,n_den)
+
+  END SUBROUTINE SA_disturbance_band_calc_rhs
+
   SUBROUTINE SA_compressible_Drhs (int_Drhs, u_p, u_prev, meth )
     !
     !-- Form DRHS of SA model equations
@@ -1064,6 +1073,14 @@ CONTAINS
 
   END SUBROUTINE SA_compressible_Drhs
 
+  SUBROUTINE SA_disturbance_band_calc_Drhs ( u_p, u_prev)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev         ! u_prev           - previous, u_p                         - perturbation                            
+
+    disturbance_band_Drhs(:, n_var_MT) = - u_p(:,n_var_MT)*u_prev(:,n_mom(1))/u_prev(:,n_den) - u_prev(:,n_var_MT)*( 1.0_pr/u_prev(:,n_den)*(u_p(:,n_mom(1)) - u_prev(:,n_mom(1))*u_p(:,n_den)/u_prev(:,n_den)) ) ! - (mu)'*u_x - mu*(u_x)'
+
+  END SUBROUTINE SA_disturbance_band_calc_Drhs
+
   SUBROUTINE SA_compressible_Drhs_diag (int_Drhs_diag,u_prev,meth)
     !-- Form DRHS_diag of SA model equations
     !
@@ -1303,6 +1320,14 @@ CONTAINS
     !IF(verb_level .GT. 0) PRINT *,'tmp1: int_Drhs_diag', tmp1
    
   END SUBROUTINE SA_compressible_Drhs_diag
+
+  SUBROUTINE SA_disturbance_band_calc_Drhs_diag ( u_prev)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+
+    disturbance_band_Drhs_diag(:, n_var_MT) = - u_prev(:,n_mom(1))/u_prev(:,n_den) 
+
+  END SUBROUTINE SA_disturbance_band_calc_Drhs_diag
 
   SUBROUTINE cal_fd(nlocal, distance_t, mut, u_local, ne_local, fd, props)
     IMPLICIT NONE

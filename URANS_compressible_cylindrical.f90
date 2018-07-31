@@ -16,6 +16,7 @@ MODULE URANS_compressible_cyl
   USE SGS_util 
   USE equations_comp_cyl
   USE compressible_mean_vars_cyl
+  USE disturbance_func
   USE curvilinear
   USE curvilinear_mesh !physical coordinates
   USE field !u
@@ -194,6 +195,16 @@ CONTAINS
 
   END SUBROUTINE URANS_compressible_rhs_cylindrical
 
+  SUBROUTINE URANS_disturbance_band_calc_rhs_cylindrical(u_integrated)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
+
+    IF( sgsmodel == compressible_SA ) THEN
+       CALL SA_disturbance_band_calc_rhs_cylindrical ( u_integrated)
+    END IF
+
+  END SUBROUTINE URANS_disturbance_band_calc_rhs_cylindrical
+
   SUBROUTINE URANS_compressible_Drhs_cylindrical (urans_Drhs, u_p, u_prev, meth )
     !
     !-- Form DRHS of URANS equations
@@ -211,6 +222,16 @@ CONTAINS
     END IF
 
   END SUBROUTINE URANS_compressible_Drhs_cylindrical
+
+  SUBROUTINE URANS_disturbance_band_calc_Drhs_cylindrical(u_p, u_prev)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev         ! u_prev           - previous, u_p                         - perturbation                            
+
+    IF( sgsmodel == compressible_SA ) THEN
+       CALL SA_disturbance_band_calc_Drhs_cylindrical(u_p, u_prev)
+    END IF
+
+  END SUBROUTINE URANS_disturbance_band_calc_Drhs_cylindrical
 
   SUBROUTINE URANS_compressible_Drhs_diag_cylindrical (urans_Drhs_diag,u_prev,meth)
     !
@@ -231,6 +252,16 @@ CONTAINS
     END IF
 
   END SUBROUTINE URANS_compressible_Drhs_diag_cylindrical
+
+  SUBROUTINE URANS_disturbance_band_calc_Drhs_diag_cylindrical(u_prev)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+
+    IF( sgsmodel == compressible_SA ) THEN
+       CALL SA_disturbance_band_calc_Drhs_diag_cylindrical(u_prev)
+    END IF
+
+  END SUBROUTINE URANS_disturbance_band_calc_Drhs_diag_cylindrical
 
   SUBROUTINE URANS_compressible_stats ( u_in ,j_mn, startup_flag)
     USE util_vars        ! dA

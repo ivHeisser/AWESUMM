@@ -48,6 +48,7 @@ MODULE user_case
   USE hyperbolic_solver
   USE equations_compressible
   USE freundBC 
+  USE disturbance_func
   USE URANS_compressible 
   USE synthetic_turb_generator
   USE VT                      ! Spatial Adaptive Epsilon
@@ -1491,7 +1492,20 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: meth0
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
-    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+    IF (use_disturbance_band) THEN
+       CALL disturbance_band_calc_rhs(u_integrated)
+    END IF
+
+    IF ( sgsmodel > sgsmodel_max ) THEN 
+       CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+       IF (use_disturbance_band) THEN
+          CALL URANS_disturbance_band_calc_rhs(u_integrated)
+       END IF
+    END IF
+
+    IF (use_disturbance_band) THEN
+       CALL disturbance_band_func(user_rhs,0)
+    END IF
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
@@ -1514,7 +1528,20 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: meth0
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
-    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
+    IF (use_disturbance_band) THEN
+       CALL disturbance_band_calc_Drhs(u_p, u_prev)
+    END IF
+
+    IF ( sgsmodel > sgsmodel_max ) THEN 
+       CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
+       IF (use_disturbance_band) THEN
+          CALL URANS_disturbance_band_calc_Drhs(u_p, u_prev)
+       END IF
+    END IF
+
+    IF (use_disturbance_band) THEN
+       CALL disturbance_band_func(user_Drhs,1)
+    END IF
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -1542,7 +1569,20 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
-    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
+    IF (use_disturbance_band)  THEN
+       CALL disturbance_band_calc_Drhs_diag(u_prev)
+    END IF
+
+    IF ( sgsmodel > sgsmodel_max ) THEN
+       CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
+       IF (use_disturbance_band) THEN
+          CALL URANS_disturbance_band_calc_Drhs_diag(u_prev)
+       END IF
+    END IF
+
+    IF (use_disturbance_band)  THEN
+       CALL disturbance_band_func(user_Drhs_diag,2)
+    END IF
 
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
@@ -1719,7 +1759,7 @@ END SUBROUTINE user_initial_conditions
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
 
-    IF (STG_flag) THEN
+    IF (STG_flag .AND. .NOT. use_disturbance_band) THEN
 
       CALL STG_project(ulocal, nlocal, meth)
 
@@ -1728,8 +1768,58 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE user_project
 
   SUBROUTINE STG_project(ulocal, nlocal, meth)
+    IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
+
+    INTEGER :: i, j
+    INTEGER :: face_type 
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
+
+    REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
+    REAL (pr), DIMENSION (nlocal) :: pert_zone
+    REAL (pr) :: sigma_sq = 0.159155_pr
+
+    CALL user_disturbance_target(ulocal, u_aux, nlocal, meth)
+
+    ! perturbation support of the inflow fluctuation centered at x = x_stg
+    ! with a half band weight = bndwth
+    pert_zone(:) = 1.0_pr/SQRT(2.0_pr*pi*sigma_sq)*EXP(-((u(:,n_map(1))- x_stg)/bndwth)**2/2.0_pr/sigma_sq)
+
+    DO j = 1, j_lev
+      i_p_face(0) = 1
+      DO i=1,dim
+         i_p_face(i) = i_p_face(i-1)*3
+      END DO
+      DO face_type = 0, 3**dim - 1
+        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+        IF( ABS(face(2)) /= 1 ) THEN  ! internal points excluding walls
+          DO wlt_type = MIN(j-1,1),2**dim-1
+              DO j_df = j, j_lev
+                 DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                      i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                      DO i = 1, n_integrated
+                        ulocal(i_bnd, i) = ulocal(i_bnd, i) + (u_aux(i_bnd, i) - ulocal(i_bnd, i)) * pert_zone(i_bnd)
+                      END DO
+
+                 END DO
+             END DO
+          END DO
+        END IF
+      END DO
+    END DO
+
+  END SUBROUTINE STG_project
+
+  SUBROUTINE user_disturbance_target(ulocal, u_aux, nlocal, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: meth, nlocal
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(IN) :: ulocal
+    REAL (pr), DIMENSION (nlocal,n_integrated) :: u_aux
     REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
@@ -1756,11 +1846,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: R_normal, R_shear
     REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: a_ij
 
-    REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
     REAL (pr), DIMENSION(nlocal, 1:dim) :: aux_vec_fluc, vec_fluc
     REAL (pr) :: V1, V2, V3, NUT, NUTB, props_loc, tmp
-    REAL (pr), DIMENSION (nlocal) :: pert_zone
-    REAL (pr) :: sigma_sq = 0.159155_pr
 
       IF (header_flag) THEN
         IF (prd(1) .EQ. 0) THEN
@@ -1792,12 +1879,18 @@ END SUBROUTINE user_initial_conditions
         call error('synthetic turbulence generator (STG) only works for 3D cases')
       END IF
 
+      ! Initialize u_target (primitive variables)
+      IF (use_disturbance_band) THEN
+        u_target(:,n_den) = u(:,n_den)
+        DO i=1,dim
+          u_target(:,n_mom(i)) = u(:,n_mom(i))/u(:,n_den)
+        END DO
+        u_target(:,n_eng) = (u(:,n_eng) - 0.5_pr*SUM(u(:,n_mom(1:dim))**2, DIM=2)/u(:,n_den))/cv_in(Nspec)/F_compress/u(:,n_den) ! Temperature
+        IF (sgsmodel == compressible_SA) u_target(:,n_var_MT) = u(:,n_var_MT)/u(:,n_den)
+      END IF
+
       vec_fluc = 0.0_pr
-
-      ! perturbation support of the inflow fluctuation centered at x = x_stg
-      ! with a half band weight = bndwth
-      pert_zone(:) = 1.0_pr/SQRT(2.0_pr*pi*sigma_sq)*EXP(-((u(:,n_map(1))- x_stg)/bndwth)**2/2.0_pr/sigma_sq)
-
+      u_aux = 0.0_pr
       DO j = 1, j_lev
         i_p_face(0) = 1
         DO i=1,dim
@@ -1860,9 +1953,12 @@ END SUBROUTINE user_initial_conditions
                           u_aux(i_bnd,n_var_MT) = u_aux(i_bnd,n_den) * NUT
                         END IF
 
-                        DO i = 1, n_integrated
-                          ulocal(i_bnd, i) = ulocal(i_bnd, i) + (u_aux(i_bnd, i) - ulocal(i_bnd, i)) * pert_zone(i_bnd)
-                        END DO
+                        IF (use_disturbance_band) THEN
+                          u_target(i_bnd,n_den) = u_aux(i_bnd,n_den)
+                          u_target(i_bnd,n_mom(1:dim)) = u_aux(i_bnd,n_mom(1:dim))/u_aux(i_bnd,n_den)
+                          u_target(i_bnd,n_eng) = tmp1
+                          IF( sgsmodel == compressible_SA ) u_target(i_bnd,n_var_MT) = NUT
+                        END IF
 
                    END DO
                END DO
@@ -1877,13 +1973,7 @@ END SUBROUTINE user_initial_conditions
       ! IF(par_rank .EQ. 0) PRINT *, 'sum u_aux for STG', tmp
       !END DO
                            
-      DO i=1,dim
-        IF(par_rank .EQ. 0) PRINT *, 'dim = ', i
-        CALL print_extrema(vec_fluc(:,i)*pert_zone(:), nlocal, 'vec_fluc')
-      END DO
-
-
-  END SUBROUTINE STG_project
+  END SUBROUTINE user_disturbance_target
 
 
   !
@@ -2063,6 +2153,7 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_mean_read_input()
     CALL freund_read_input()  
     CALL STG_read_input()
+    CALL disturbance_read_input()
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
@@ -2132,7 +2223,7 @@ END SUBROUTINE user_initial_conditions
     user_domain_size = .FALSE.
     call input_logical ('user_domain_size',user_domain_size,'default', 'user_domain_size: T to define domain size from inside user_read_input' )
 
-    IF(STG_flag) THEN
+    IF(STG_flag .AND. .NOT. use_disturbance_band) THEN
       call input_real    ('x_stg',x_stg,'stop',       '   x_stg: stream-wise location of the flucuation injection plane for STG ') 
       call input_real    ('bndwth',bndwth,'stop',       '   bndwth: band width parameter for the gaussian distribution for STG ') 
     END IF
@@ -2866,6 +2957,11 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
+    IF (use_disturbance_band) THEN
+      CALL disturbance_band_setup()
+      CALL user_disturbance_target(u(1:nwlt,1:n_integrated), u_aux, nwlt, 1)
+    END IF
+
 
   END SUBROUTINE user_pre_process
 
@@ -3454,6 +3550,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION calc_boundary_support
 
   SUBROUTINE inflow_aux_fields(u_aux, distance, nlocal, ne_local, jlev)
+    IMPLICIT NONE
     REAL (pr), DIMENSION(nlocal, ne_local) :: u_aux
     REAL (pr), DIMENSION(nlocal), INTENT(IN) :: distance
     INTEGER, INTENT(IN) :: nlocal, ne_local, jlev
@@ -3466,7 +3563,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
-    INTEGER              :: j_df, wlt_type, j, k, imin, i_field
+    INTEGER              :: j_df, wlt_type, j, k, imin, i_field, i
     REAL(pr) :: V1, V2, NUT, tmp1, tmp2, props_loc
 
       IF (header_flag) THEN
