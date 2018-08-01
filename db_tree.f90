@@ -2017,6 +2017,9 @@ CONTAINS
                          DO idim = 1, dim
                             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
                          END DO
+			 !!!!!!!!!!! Cap the jmax level to jzone in the zone area "Used for BL simulations only"
+                         IF( .NOT. check .AND. j .LE. j_zone) check = .TRUE.
+
                          IF (check) THEN
                             num1p = num1p + 1
                             !PRINT *, 'i_mask==true',ixyz
@@ -2045,29 +2048,35 @@ CONTAINS
        END DO
     END DO
 
+
+!!!!!!!!!!! Commented this to have adaptive grid (with limited jamx) in the zone"
+
     !---------- include all points  j <= j_zone ------------------
-    step = MAX(1,2**(j_mx - j_zone))
-    i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
-    DO i =1, dim
-       i_p(i) = i_p(i-1)*i_p(i)
-    END DO
-    DO i = 1,i_p(dim)
-       ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
-        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
-       ixyz = ixyz / 2**(j_mx-j_out)
-       IF (proc.EQ.par_rank) THEN
-          check=.TRUE.
-          DO idim = 1, dim
-             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
-          END DO
-          IF(.NOT.check) THEN
-             CALL set_id(ixyz,j_out,pos_adj,end_list)
-             num2 = num2 + 1
-          END IF
-       END IF
-    END DO
+!    step = MAX(1,2**(j_mx - j_zone))
+!    i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
+!    DO i =1, dim
+!       i_p(i) = i_p(i-1)*i_p(i)
+!    END DO
+!    DO i = 1,i_p(dim)
+!       ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+!        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+!       ixyz = ixyz / 2**(j_mx-j_out)
+!       IF (proc.EQ.par_rank) THEN
+!          check=.TRUE.
+!          DO idim = 1, dim
+!             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
+!          END DO
+!          IF(.NOT.check) THEN
+!             CALL set_id(ixyz,j_out,pos_adj,end_list)
+!             num2 = num2 + 1
+!          END IF
+!       END IF
+!    END DO
+
+
+
     
-    !CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
+    CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
     
     IF ( BTEST(debug_level,3) ) THEN
        PRINT *, 'ajacent points set            =', num1p
@@ -3663,6 +3672,12 @@ CONTAINS
                                DO ixpm = i_l(idim),i_h(idim)
                                   ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
                                   ! next line is the slowest
+
+
+
+
+
+
                                   ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
                                   
                                   CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict) ! 0 if node not present

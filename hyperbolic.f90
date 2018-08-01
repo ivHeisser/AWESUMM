@@ -380,6 +380,7 @@ CONTAINS
     USE parallel
     USE curvilinear
     USE curvilinear_mesh
+    USE util_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: nlocal, ieq
     REAL (pr), DIMENSION (nlocal, ieq), INTENT (IN) :: u
@@ -497,9 +498,17 @@ CONTAINS
           visc(1:nlocal) = MAX(exp(-q_wght)*u(1:nlocal,n_visc),visc)
           IF ( use_visc_zone ) visc(:) = visc(:) * set_visc_zone(nlocal)
           IF (imask_obstacle) visc(:) = visc(:)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
+
        END IF
 
     END IF
+
+
+!!!!!!!! ADDED TO MASK DIFFUSION INSIDE THE INFLOW/OUTFLOW REGION
+    WHERE (x(:,1) .GT. 0.0_pr .AND. x(:,1) .LT. 100.0_pr) 
+       	  visc(:) = 0.0_pr
+    END WHERE
+!!!!!!!!!!! ***************************************
 
     DO i=1,dim
        vMask(1:nlocal,i) = visc(1:nlocal)
