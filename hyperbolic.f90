@@ -676,10 +676,10 @@ CONTAINS
     INTEGER, INTENT(IN) :: j_in, nlocal, filter_type
     REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (1:nlocal) :: u_tmp
-    INTEGER :: i,j,k
-    INTEGER*8 :: ii
+    INTEGER :: i,ii,j,k
 
-    INTEGER*8, DIMENSION (0:dim) :: i_p, i_p_nxyz
+    INTEGER, DIMENSION (0:dim) :: i_p
+    INTEGER*8, DIMENSION (0:dim) :: i_p_nxyz
     INTEGER, DIMENSION (1:dim) :: ixyz,lxyz, ixyz_l, ixyz_h
     INTEGER :: j_df, wlt_type, face_type, step, jj
 !!$    INTEGER, DIMENSION(:), ALLOCATABLE :: i_nbhd
@@ -758,8 +758,7 @@ CONTAINS
                 DO j_df = j, j_in
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                      ixyz(1:dim) = INT(MOD(ii-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
+                      ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
                       ! check if point on the boundary
                       ixyz_l=0; ixyz_h=0
                       ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-step)
