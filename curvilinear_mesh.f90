@@ -416,7 +416,7 @@ CONTAINS
     INTEGER :: idim, i, j
     REAL (pr), INTENT(IN) :: t_local
     REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)  :: x_comp
-    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: x_comp_low, x_comp_high, x_phys_low, x_phys_high
+    REAL (pr), DIMENSION(1:nlocal,1:dim)              :: x_low, x_high
     REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal)        :: form_linear_coordgrad
     INTERFACE
        FUNCTION mapping_function ( xlocal, nlocal, t_local )
@@ -434,14 +434,14 @@ CONTAINS
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
           IF(prd(j) .EQ. 1) THEN
-             x_comp_low       = x_comp
-             x_comp_high      = x_comp
-             x_comp_low(:,j)  = xyzlimits(1,j)
-             x_comp_high(:,j) = xyzlimits(2,j)
-             x_phys_low  = mapping_function ( x_comp_low, nlocal, t_local )
-             x_phys_high = mapping_function ( x_comp_high, nlocal, t_local )
+             x_low       = x_comp
+             x_high      = x_comp
+             x_low(:,j)  = xyzlimits(1,j)
+             x_high(:,j) = xyzlimits(2,j)
+             x_low  = mapping_function ( x_low, nlocal, t_local )
+             x_high = mapping_function ( x_high, nlocal, t_local )
              DO i = 1, dim
-                form_linear_coordgrad(i,j,:) = ( x_phys_high(:,i) - x_phys_low(:,i) ) / ( xyzlimits(2,j)-xyzlimits(1,j) )
+                form_linear_coordgrad(i,j,:) = ( x_high(:,i) - x_low(:,i) ) / ( xyzlimits(2,j)-xyzlimits(1,j) )
              END DO
           END IF
        END DO
