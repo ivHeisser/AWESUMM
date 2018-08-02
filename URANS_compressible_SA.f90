@@ -27,8 +27,11 @@ MODULE URANS_compressible_SA
        SA_compressible_finalize_setup, &
        SA_compressible_read_input, &
        SA_compressible_rhs, &
+       SA_disturbance_band_calc_rhs, &
        SA_compressible_Drhs, &
+       SA_disturbance_band_calc_Drhs, &
        SA_compressible_Drhs_diag, &
+       SA_disturbance_band_calc_Drhs_diag, &
        DDES_length_scale, &
        cal_fd, &
        cal_psi, &

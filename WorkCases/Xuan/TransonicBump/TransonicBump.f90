@@ -2876,11 +2876,12 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_sound_speed
 
-  SUBROUTINE  user_pre_process
+  SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
     IMPLICIT NONE
+    INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
-    INTEGER :: i
+    INTEGER :: i, flag_tmp
 
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
 
@@ -2957,9 +2958,20 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
+    IF (PRESENT(flag)) THEN
+      flag_tmp = flag
+    ELSE
+      flag_tmp = 0
+    END IF
+
+    !This should be done during the main loop after URANS_compressible_model_setup. However, in initializing stage,
+    !URANS_compressible_model_setup won't be called for IC_restart_mode == 3. 
+    !While in the time iteration loop, user_pre_process is indeed called after URANS_compressible_model_setup.
+    IF(flag_tmp .EQ. 1) THEN
     IF (use_disturbance_band) THEN
       CALL disturbance_band_setup()
       CALL user_disturbance_target(u(1:nwlt,1:n_integrated), u_aux, nwlt, 1)
+    END IF
     END IF
 
 

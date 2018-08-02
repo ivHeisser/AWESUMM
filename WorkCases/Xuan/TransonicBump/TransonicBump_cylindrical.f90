@@ -2966,7 +2966,10 @@ END SUBROUTINE user_initial_conditions
       flag_tmp = 0
     END IF
 
-    !zero out visc at the wall and the upstream of the leading edge of the bump 
+    !Zero out visc at the wall and the upstream of the leading edge of the bump 
+    !This should be done after hyper_pre_process. However, in initializing stage,
+    !user_pre_process is called before hyper_pre_process. While in time iteration
+    !loop, user_pre_process is indeed called after hyper_pre_process.
     IF(flag_tmp .EQ. 1) THEN
     IF(hypermodel .NE. 0 ) THEN
       visc(:) = (1.0_pr - EXP(-(distw_t(:)/1.0e-04_pr)**3))*(0.5_pr - 0.5_pr*TANH(10.0_pr*(-u(:,n_map(1)))/0.01_pr))*visc(:)

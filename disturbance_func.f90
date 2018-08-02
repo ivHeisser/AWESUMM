@@ -13,7 +13,8 @@ MODULE disturbance_func
 
 !!! ************* Manual for disturbance_func ********* !!!
 !! To use this module properly you need to:
-!! 1- Define a subroutine in user_case like "SUBROUTINE user_disturbance_target()" to define u_target
+!! 1- Define a subroutine in user_case like "SUBROUTINE user_disturbance_target()" to define u_target = <u> + u'.
+!!    Note that u_target are primitive variables, i.e. rho, u_i, T (and turbulent equation varibales if applicable).
 
 !! 2- Add the following to the user_rhs:    
 !!    IF (use_disturbance_band) THEN
