@@ -655,7 +655,7 @@ END SUBROUTINE user_initial_conditions
 
     ! channel boundary layer stretching 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
-       user_mapping(:,:) = channel_tanh( x, nlocal, mesh_cluster_param, 2 )
+       user_mapping(:,:) = channel_tanh( xlocal, nlocal, mesh_cluster_param, 2 )
     END IF
 
     IF( transform_dir(1) .NE. 0 &
