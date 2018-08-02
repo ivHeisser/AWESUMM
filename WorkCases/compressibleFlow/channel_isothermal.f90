@@ -308,7 +308,7 @@ CONTAINS
         !u(:,n_mom(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.085_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
         n_cycles = 0
         IF ( par_rank .EQ. 0 ) THEN 
-           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', ACTION='READ', POSITION='REWIND')
            READ(20,'(I20)') n_cycles
         END IF
         CALL parallel_global_sum( INTEGER = n_cycles )
@@ -641,14 +641,14 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_chi
 
-  FUNCTION user_mapping ( xlocal, nlocal, t_local )
+  FUNCTION user_mapping (  xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
     USE error_handling 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
-    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     user_mapping(:,1:dim) = xlocal(:,1:dim)
@@ -764,7 +764,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION (:), ALLOCATABLE :: plane_ids 
     CHARACTER (LEN=u_variable_name_len), DIMENSION(:), ALLOCATABLE  :: var_names 
 
-    IF ( startup_flag .AND. add_extract_planes ) THEN
+    IF ( (startup_flag .EQ. 1) .AND. add_extract_planes ) THEN !statistics accumulation
       x_phys(:,:) = user_mapping( x, nwlt, t )
 
       ALLOCATE(plane_ids(n_additional_planes-2), var_names(n_var) )
@@ -894,7 +894,7 @@ END SUBROUTINE user_initial_conditions
     Re_bulk_hist = Re
     Re_tau_hist = Re_tau_target 
     
-     IF (NOT(ALLOCATED(Lxyz))) ALLOCATE(Lxyz(1:dim))
+     IF ( .NOT. ALLOCATED(Lxyz) ) ALLOCATE(Lxyz(1:dim))
 
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
@@ -1256,7 +1256,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: iseedsize
     REAL (pr), DIMENSION(nwlt) :: rand_array
     INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
-    INTEGER, SAVE :: add_noise=.TRUE.
+    LOGICAL, SAVE :: add_noise=.TRUE.
 
     REAL (pr), DIMENSION(1:nwlt,1:n_integrated) :: u_tmp 
     INTEGER :: i, l
