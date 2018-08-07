@@ -192,7 +192,6 @@ CONTAINS
   END SUBROUTINE STG_aux_vec_fluc_cylindrical
 
   SUBROUTINE length_rans(ulocal, nlocal, l_e, l_eta, jlev)
-    USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(IN) :: ulocal
     INTEGER, INTENT(IN) :: nlocal, jlev

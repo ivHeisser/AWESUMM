@@ -6,8 +6,13 @@ MODULE disturbance_func
   USE pde
   USE sizes 
   USE input_file_reader
+#ifdef CYLINDRICAL
+  USE equations_comp_cyl
+  USE compressible_mean_vars_cyl
+#else
   USE equations_compressible
   USE compressible_mean_vars 
+#endif
 
   IMPLICIT NONE
 
