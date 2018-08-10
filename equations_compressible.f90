@@ -1761,6 +1761,7 @@ CONTAINS
           END IF
           !END IF
        END DO
+ 
        DO ie=1,ne_local
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
              !scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) - mean(ie) ) )

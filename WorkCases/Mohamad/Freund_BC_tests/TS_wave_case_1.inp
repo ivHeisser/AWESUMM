@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'mean_flow_test_Freund_zone_case2.'
+file_gen = 'mean_flow_test_Freund_zone_case2_modified.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -27,7 +27,7 @@ dimension = 2		#  dim (2,3), # of dimensions
 coord_min = -50.000,0.000,-0	#  XMIN, YMIN, ZMIN, etc
 coord_max = 350.000,110.000,0	#  XMAX, YMAX, ZMAX, etc
 
-j_zn = 6                #  j_zone
+j_zn = 7                #  j_zone
 coord_zone_min = -10.00, -5e+5,-5e+05		# XMINzone, etc
 coord_zone_max = 310.00, 5e+05, 5e+05		# XMAXzone, etc
 
@@ -136,7 +136,7 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.45000e-00 	#  cflmax
+cflmax = 0.95000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 hybridcfl = 0
 ###############################################################################################################################################################
@@ -149,9 +149,9 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 1000     # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 1740     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/mean_flow_test_Freund_zone_case2.1000.p0.res'
+IC_filename = 'results/mean_flow_test_Freund_zone_case2_modified.1740.p0.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)

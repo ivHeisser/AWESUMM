@@ -60,7 +60,7 @@ MODULE disturbance_func
 
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: pert_zone
   LOGICAL, PUBLIC ::  use_disturbance_band = .FALSE.
-  REAL (pr) :: sigma_sq = 0.159155_pr,pert_center = 25.0_pr
+  REAL (pr) :: sigma_sq = 0.159155_pr,pert_center = 0.0_pr
  
 CONTAINS
 

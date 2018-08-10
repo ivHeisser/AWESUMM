@@ -30,6 +30,7 @@ MODULE user_case
   USE equations_compressible
   USE freundBC 
   USE compressible_mean_vars 
+  USE disturbance_func
 
   !
   ! case specific variables
@@ -61,9 +62,9 @@ MODULE user_case
 
  !! THESE variables are for distrubance band function
 
- REAL (pr), DIMENSION(:,:), ALLOCATABLE, PUBLIC :: disturbance_band_source
- LOGICAL ::  use_disturbance_band = .FALSE.
- PUBLIC :: disturbance_band_setup, disturbance_band_rhs
+ !REAL (pr), DIMENSION(:,:), ALLOCATABLE, PUBLIC :: disturbance_band_source
+ !LOGICAL ::  use_disturbance_band = .FALSE.
+ !PUBLIC :: disturbance_band_setup, disturbance_band_rhs
 
  !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
  !! inputs associated with the hypersonic BL !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -74,7 +75,7 @@ MODULE user_case
   REAL (pr) :: Rel0_inp = 867.252691018
   REAL (pr) :: Twall_inp = 1.01527351_pr
   REAL (pr) :: eta_inlet,len_scl = 0.001473233310618_pr
-  REAL (pr) :: t0_perturb = 0.0_pr, pert_center = 10.0_pr, sigma_sq = 0.159155_pr
+  REAL (pr) :: t0_perturb = 0.0_pr!, pert_center = 10.0_pr, sigma_sq = 0.159155_pr
   REAL (pr) :: perturb_amp = 0.0005_pr, perturb_freq = 0.0399952861_pr   !450 Hz converted to non dim variables for angular speed
   REAL (pr) :: r_wave_num = 0.1263_pr
   REAL (pr), DIMENSION(81) ::temp_image,temp_real
@@ -95,6 +96,7 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
     INTEGER :: n_int_comp, n_add_comp
+    INTEGER :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
     
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -152,6 +154,35 @@ CONTAINS
        END DO
        PRINT *, '****************************************************'
     END IF
+
+
+!================ Assymetry is put here to ensure that the same assymery is used all the time whetehr curvilinbear module is used or not
+
+     !**************** Predefine maximum assymetry allowed
+     !***********************************
+     !CALL set_max_assymetry   ! from wlt_vars module
+
+     nd_assym_high        = 0 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high
+     nd_assym_bnd_high    = 1 !n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 %
+     nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high
+     nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                %
+     nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low
+     nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low
+     nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low
+     nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low
+     !**********************************************************************************
+
+     nd_assym = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/)
+     nd2_assym = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+     nd2_assym_bnd = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+
+     DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %
+       n_assym_prdct_bnd(:,i) = 1 !  N_assym_prdct_bnd for regualr wavelet transform   %
+       n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
+       n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+     END DO
     
   END SUBROUTINE  user_setup_pde
   
@@ -1001,7 +1032,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     !END DO
 
     !!!! for disturbance band RHS function       
-    IF (use_disturbance_band) CALL disturbance_band_rhs(user_rhs)
+    !IF (use_disturbance_band) CALL disturbance_band_rhs(user_rhs)
 
     !!! Freund buffer layer
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
@@ -1458,7 +1489,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     ALLOCATE( disturbance_band_source(nwlt,n_integrated) )
     disturbance_band_source = 0.0_pr 
 
-    IF(use_disturbance_band)  CALL disturbance_band_calc(u(1:nwlt,:))
+    !IF(use_disturbance_band)  CALL disturbance_band_calc(u(1:nwlt,:))
 
      
   END SUBROUTINE user_pre_process
