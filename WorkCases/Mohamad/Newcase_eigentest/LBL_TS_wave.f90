@@ -443,6 +443,8 @@ CONTAINS
 	  !! MAXIMUM VALUE Of U to normalize velocity to one
 	  tmpMaxval = MAXVAL(ABS(Fpert(:,3)))
 
+          CALL parallel_global_sum( REALMAXVAL=tmpMaxval )
+
           !! pressure
           !tmpMaxval = MAXVAL(ABS(Fpert(:,2)))
           Fpert(:,2) = Fpert(:,2)/tmpMaxval
@@ -813,6 +815,8 @@ CONTAINS
 
     !!-- Aux. vars for BL problem
     REAL (pr), DIMENSION (nlocal) :: ppert,f_v,f_u,S_eng
+  
+    REAL (pr), DIMENSION (nwlt) :: eigen_p,eigen_u,eigen_v,eigen_T,eigen_rho
     !REAL (pr), DIMENSION(nlocal,dim) :: x_phys 
 
     !x_phys(:,:) = user_mapping(x, nlocal, t)
@@ -821,9 +825,28 @@ CONTAINS
     f_v(:)   = map_initial_inflow(3) !! V velocity
     S_eng(:) = map_initial_inflow(5) !! Density
     
-    f_u(:) = f_u(:)*S_eng(:) !! U mom
-    f_v(:) = f_v(:)*S_eng(:) !! V mom
+    eigen_p = 0.0_pr
+    eigen_u = 0.0_pr
+    eigen_v = 0.0_pr
+    eigen_T = 0.0_pr
+    eigen_rho = 0.0_pr
 
+     IF (tvInflow) THEN
+       !! Eigen functions are stored in f_Variable
+       eigen_p(1:nwlt) = map_perturb_inflow(2) !! Pressure
+       eigen_u(1:nwlt) = map_perturb_inflow(3) !! U velocity
+       eigen_v(1:nwlt) = map_perturb_inflow(4) !! V velocity
+       eigen_T(1:nwlt) = map_perturb_inflow(5) !! Temprature
+       !! calculate density prime from temperature and pressure	
+       eigen_rho = S_eng(:)*(eigen_p - S_eng(:)*eigen_T(:))
+    END IF
+
+    S_eng(:) = S_eng(:) + eigen_rho
+
+    f_u(:) = (f_u(:) + eigen_u(:))*S_eng(:)  !! U mom
+    f_v(:) = (f_v(:) + eigen_v(:))*S_eng(:)  !! U mom
+    
+   
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -841,13 +864,13 @@ CONTAINS
                 !! !! Left Boundary or X_min: Inflow boundary considtions [Similarity Solution given initial thickness]
                 IF(face(1) == -1 .AND. face(2) /= -1) THEN
 		  IF(ie == n_den) THEN  !density
-                     rhs(shift + iloc(1:nloc)) = S_eng(iloc(1:nloc))
+                     rhs(shift + iloc(1:nloc)) = S_eng(iloc(1:nloc)) 
                   ELSE IF(ie == n_mom(1)) THEN
                      rhs(shift + iloc(1:nloc)) = f_u(iloc(1:nloc))
                   ELSE IF(ie == n_mom(2)) THEN
                      rhs(shift + iloc(1:nloc)) = f_v(iloc(1:nloc))
                   ELSE IF(ie == n_eng) THEN
-                     rhs(shift+iloc(1:nloc)) = 1.0_pr/(gamma_inp-1.0_pr)*F_compress + 0.5_pr*(f_u(iloc(1:nloc))**2 + f_v(iloc(1:nloc))**2)/S_eng(iloc(1:nloc))
+                     rhs(shift+iloc(1:nloc)) = (1.0_pr + eigen_p(iloc(1:nloc)))/(gamma_inp-1.0_pr)*F_compress + 0.5_pr*(f_u(iloc(1:nloc))**2 + f_v(iloc(1:nloc))**2)/S_eng(iloc(1:nloc))
      		  END IF
   	        END IF
   !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -1930,7 +1953,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        
        eta_temp(jj) = x_phys(jj,2)
        
-       IF (eta_temp(jj) .LE. 50.0_pr .AND. eta_temp(jj) .GE. 0.0_pr) THEN
+       IF (eta_temp(jj) .GE. 0.0_pr) THEN
           DO ii=2,79
              IF(eta_temp(jj) .EQ. Fpert(ii,1)) THEN !!! Exactly equal
                 
@@ -2041,7 +2064,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 
           END IF
 
-          IF(ABS(eta_temp(jj) - Fpert(1,1)) .LE. 1e-6) THEN !!! y=0 points
+          IF(ABS(eta_temp(jj) - Fpert(1,1)) .LE. 1e-6) THEN !!! y~0 points
                    perturb_R(jj) = Fpert(1,type_p)
 	           perturb_I(jj) = Ipert(1,type_p)
           END IF
@@ -2055,9 +2078,9 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
           
     END DO
 
-	map_perturb_inflow(:) =                         perturb_R(:)*perturb_amp*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*t)
-        map_perturb_inflow(:) = map_perturb_inflow(:) - perturb_I(:)*perturb_amp*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*t)
-        map_perturb_inflow(:) = map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(2.0_pr*(t - (t0_perturb + PI/perturb_freq))/PI/perturb_freq))
+	map_perturb_inflow(:) =                         perturb_R(:)*perturb_amp*COS(perturb_freq*t)!*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*t)
+        map_perturb_inflow(:) = map_perturb_inflow(:) - perturb_I(:)*perturb_amp*SIN(perturb_freq*t)!*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*t)
+        map_perturb_inflow(:) = map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(2.0_pr*(t - (t0_perturb + PI/perturb_freq))/(PI/perturb_freq)))
     
   END FUNCTION map_perturb_inflow
 
