@@ -138,6 +138,7 @@ MODULE user_case
   !INTEGER :: n_jacaux, n_djacaux
 
   LOGICAL :: user_domain_size
+  LOGICAL :: freestreamTop
 
 CONTAINS
 
@@ -369,12 +370,9 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: temp, local_sutherland, props
     REAL (pr), DIMENSION(nlocal) :: zone !Freund's zone support
 
-    LOGICAL, SAVE :: header_flag = .TRUE., init_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_profileU, bnd_profileV, bnd_profileT, bnd_profileP, bnd_profileNUTB, bnd_profileNUT
-    INTEGER, SAVE :: n_profileUV = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    LOGICAL, SAVE :: init_flag = .TRUE.
     REAL (pr) :: R3, R4
-    REAL (pr) :: floor, props_loc
+    REAL (pr) :: floor
 
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: xx_phys ! 2D external coords w/ number of grid points equals to nxyz(1:2) at j_mx. 
     INTEGER, SAVE :: nxyz_j_mx(1:2)
@@ -400,30 +398,6 @@ CONTAINS
     !IF ( viscmodel .EQ. viscmodel_sutherland ) THEN  ! mu_in*(1.0_pr+sutherland_const)/(v(:,dimp1)+sutherland_const)*(v(:,dimp1))**(1.5_pr)
     !   props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
     !END IF
-
-    IF (header_flag) THEN
-      IF (prd(1) .EQ. 0) THEN
-      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileU, 'profiles_RANS_U')
-      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
-      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
-      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
-      IF (sgsmodel == compressible_SA) THEN
-        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileNUTB,'profiles_RANS_nu_t')
-        ALLOCATE(bnd_profileNUT(n_profileUV, 2))
-        bnd_profileNUT(1,1) = 0.0_pr 
-        bnd_profileNUT(1,2) = 0.0_pr 
-        DO i=2, n_profileUV
-          props_loc = mu_in(Nspec)/(bnd_profileP(i,2)/R_in(Nspec)/bnd_profileT(i,2))
-          IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-            props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
-          END IF
-          bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
-          CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
-        END DO
-      END IF
-      END IF
-      header_flag = .FALSE.
-    END IF
 
     x_phys(:,:) = user_mapping(x, nlocal, t )
     DO idim = 1,dim
@@ -478,7 +452,7 @@ CONTAINS
        IF ( sgsmodel == compressible_SA) THEN
         u(:,n_var_MT) = u(:,n_var_MT_avg)
        END IF
-      END IF 
+       END IF 
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
      IF (init_user) THEN
@@ -570,45 +544,8 @@ CONTAINS
      !u(:,n_mom(1)) = 1.0_pr !background flow
      !u(:,n_mom(1)) = u(:,n_mom(1))*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
 
-     !zone(1:nlocal) = calc_boundary_support( 1, 1, nlocal )
      !Inflow profiles
-     IF (dim .GE. 2) THEN
-      IF (prd(1) .EQ. 0) THEN
-
-         !!SANITY CHECKS
-         !IF(par_rank .EQ. 0) PRINT *,'ERROR! Fresh start for the 2D hump case is invalid for non-periodic BC since the initial condition is unknown.'
-         !STOP
-
-         DO j = 1, j_lev
-            DO wlt_type = MIN(j-1,1),2**dim-1
-               DO face_type = 0, 3**dim - 1
-                  DO j_df = j, j_lev
-                     DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                        i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                              imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
-                              tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileT, distance(i_field)) 
-                              tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distance(i_field)) 
-                              u(i_field,n_den) = tmp2/R_in(Nspec)/tmp1
-                              IF (.NOT. tvInflow) THEN
-                                u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) 
-                                u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) 
-                                !u(i_field,n_mom(1)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field)) * zone(i_field)
-                                !u(i_field,n_mom(2)) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field)) * zone(i_field)
-                              END IF
-                              u(i_field,n_eng) = 0.5_pr*SUM(u(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u(i_field,n_den) + cv_in(Nspec) * F_compress * tmp2 / R_in(Nspec)
-                              IF ( sgsmodel == compressible_SA ) &
-                              u(i_field,n_var_MT) = u(i_field,n_den) * interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field)) 
-                        
-                     END DO
-                  END DO
-               END DO
-            END DO
-         END DO
-      END IF !prd
-     ELSE 
-       CALL error('Dimension is invalid. It should be either 2D or 3D')
-     END IF
+     CALL inflow_aux_fields(u(1:nlocal,1:n_integrated), distance(1:nlocal), nlocal, n_integrated, j_lev)
 
      END IF ! init_user
  
@@ -767,7 +704,7 @@ END SUBROUTINE user_initial_conditions
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
-     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. inviscidTop) THEN
+     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. (inviscidTop .OR. freestreamTop)) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
           DO i=1,dim
@@ -857,10 +794,10 @@ END SUBROUTINE user_initial_conditions
                    END IF
                 ELSE IF( face(2) == 1  ) THEN  ! upper wall
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                      IF (.NOT. inviscidTop) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       ! For multi species implementation, will need to average for cv
-                      IF (.NOT. inviscidTop) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
@@ -939,7 +876,7 @@ END SUBROUTINE user_initial_conditions
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
-     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. inviscidTop) THEN
+     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. (inviscidTop .OR. freestreamTop)) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
           DO i=1,dim
@@ -1027,9 +964,9 @@ END SUBROUTINE user_initial_conditions
                    END IF
                 ELSE IF( face(2) == 1  ) THEN  ! upper wall
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
-                      IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. inviscidTop) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
@@ -1183,7 +1120,7 @@ END SUBROUTINE user_initial_conditions
     vec_fluc = 0.0_pr
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
-     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. inviscidTop) THEN
+     IF(prd(1) .EQ. 0 .AND. hardInflow .AND. (inviscidTop .OR. freestreamTop)) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
           DO i=1,dim
@@ -1209,9 +1146,14 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                            V1 = bnd_profileU(n_profileUV,2)
+                           V2 = bnd_profileV(n_profileUV,2)
                            rhs(denshift+i_bnd) = bnd_profileP(n_profileUV,2)/R_in(Nspec)/bnd_profileT(n_profileUV,2)  !Dirichlet conditions
                            rhs(velshift(1)+i_bnd) = rhs(denshift+i_bnd) * V1                                          !Dirichlet conditions
-                           rhs(velshift(2)+i_bnd) = 0.0_pr                                                            !Dirichlet conditions
+                           IF (inviscidTop) THEN 
+                             rhs(velshift(2)+i_bnd) = 0.0_pr                                                          !Dirichlet conditions
+                           ELSE IF (freestreamTop) THEN
+                             rhs(velshift(2)+i_bnd) = V2                                                              !Dirichlet conditions
+                           END IF
                            IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                                          !Dirichlet conditions
                            rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress *  bnd_profileP(n_profileUV,2) / R_in(Nspec) &
                                             + 0.5_pr*rhs(denshift+i_bnd)*(V1**2)                                      !Dirichlet conditions
@@ -1365,22 +1307,22 @@ END SUBROUTINE user_initial_conditions
                    END IF
                 ELSE IF( face(2) == 1  ) THEN  ! upper wall
                    IF(ie == n_mom(1)) THEN
-                      IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
-                      IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. inviscidTop) rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
-                      IF (.NOT. inviscidTop) THEN
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) THEN
                         rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                       ELSE 
                         rhs(shift+iloc(1:nloc)) = Ksgs_init                    ! freestream level
                       END IF
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_W) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_W) THEN
-                      IF (.NOT. inviscidTop) THEN
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) THEN
                         rhs(shift+iloc(1:nloc)) = C_delta_n*mu_in(Nspec)/(delta_n**2)      ! wall level (delta_n, orig by input)
                         ! variable viscosity
                         IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
@@ -1393,7 +1335,7 @@ END SUBROUTINE user_initial_conditions
                         rhs(shift+iloc(1:nloc)) = Kdiss_init      ! freestream level
                       END IF
                    ELSE IF( sgsmodel == compressible_SA .AND. ie == n_var_MT) THEN
-                      IF (.NOT. inviscidTop) THEN
+                      IF (.NOT. (inviscidTop .OR. freestreamTop)) THEN
                         rhs(shift+iloc(1:nloc)) = 0.0_pr                   ! wall level
                       ELSE
                         rhs(shift+iloc(1:nloc)) = mutil_init !u(iloc(1:nloc),n_den) * bnd_profileNUT(n_profileUV,2)*EXP(-1.0_pr*(distw_t(iloc(1:nloc))-R2)/R2)                    ! freestream level
@@ -1699,16 +1641,16 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy, dun_dummy
 
     INTEGER :: i, j
-    INTEGER :: face_type 
+    INTEGER :: face_type
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
     INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
 
-    LOGICAL, SAVE :: header_flag_btm = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
-    INTEGER, SAVE :: n_coords_btm = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    !LOGICAL, SAVE :: header_flag_btm = .TRUE.
+    !REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    !INTEGER, SAVE :: n_coords_btm = 0
+    !REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
@@ -1846,7 +1788,6 @@ END SUBROUTINE user_initial_conditions
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
 
-    !no projection for compressible flow
   END SUBROUTINE user_project
 
 
@@ -2096,6 +2037,9 @@ END SUBROUTINE user_initial_conditions
     user_domain_size = .FALSE.
     call input_logical ('user_domain_size',user_domain_size,'default', 'user_domain_size: T to define domain size from inside user_read_input' )
 
+    freestreamTop = .FALSE.
+    call input_logical ('freestreamTop',freestreamTop,'default', 'freestreamTop: T to use freestreamTop boundary condition with Freund zone' )
+
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
     END IF
@@ -2113,7 +2057,7 @@ END SUBROUTINE user_initial_conditions
     !gr_in(:) = 0.0_pr  !g's by species, then dimension
     !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
     grav_coeff_hist = grav_coeff
-    Re_bulk_hist = Re*0.72_pr
+    Re_bulk_hist = Re
     !Re_tau_hist = Re_tau_target 
     IF (par_rank .EQ. 0) PRINT *, 'Re_bulk_target = ', Re_bulk_hist(1)
 
@@ -2226,7 +2170,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: ne_extract
     INTEGER, ALLOCATABLE, DIMENSION(:) :: n_var_extract
     CHARACTER (LEN=15), ALLOCATABLE, DIMENSION(:) :: var_string
-    REAL (pr), DIMENSION(nwlt, 1:dim) :: x_phys
+    !REAL (pr), DIMENSION(nwlt, 1:dim) :: x_phys
 
     REAL (pr), DIMENSION (nwlt,dim) :: normal_vec
     REAL (pr), DIMENSION (dim, nwlt, dim) :: dun
@@ -2421,7 +2365,7 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
-    IF (IC_restart_mode > 0) THEN
+    IF (IC_restart_mode > 0 .OR. (IC_restart_mode == 0 .AND. .NOT. tvInflow)) THEN
       IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
          CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
       END IF
@@ -2685,7 +2629,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nwlt,dim) :: cfl
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr)                  :: min_h
-    REAL (pr) :: min_w, max_w
+    REAL (pr) :: min_w, max_w, tmp1, tmp2
     REAL (pr) :: inv_vortex_timescale, cfl_vortex
 
     use_default = .FALSE.
@@ -2697,10 +2641,20 @@ END SUBROUTINE user_initial_conditions
 
 
     IF(dim .EQ. 3) THEN
-       min_w = MINVAL(ulocal(:,n_mom(3))/ulocal(:,n_den))
-       max_w = MAXVAL(ulocal(:,n_mom(3))/ulocal(:,n_den))
+       min_w = MINVAL(ulocal(:,n_mom(3))/ulocal(:,n_den)); tmp1 = min_w
+       max_w = MAXVAL(ulocal(:,n_mom(3))/ulocal(:,n_den)); tmp2 = max_w
        CALL parallel_global_sum(REALMINVAL=min_w)
        CALL parallel_global_sum(REALMAXVAL=max_w)
+
+      IF (tmp1 == min_w) THEN
+         i = MINLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
+         PRINT *, 'par_rank', par_rank, 'min_w at', u(i, n_map(1:dim))
+       END IF
+
+       IF (tmp2 == max_w) THEN
+         i = MAXLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
+         PRINT *, 'par_rank', par_rank, 'max_w at', u(i, n_map(1:dim))
+       END IF
     END IF
 
     IF (par_rank.EQ.0) THEN
@@ -2734,24 +2688,14 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_sound_speed
 
-  SUBROUTINE  user_pre_process
+  SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
     IMPLICIT NONE
+    INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
     INTEGER :: i
 
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
-    REAL (pr), DIMENSION(nwlt) :: distance
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_profileU, bnd_profileV, bnd_profileT, bnd_profileP, bnd_profileNUTB, bnd_profileNUT
-    INTEGER, SAVE :: n_profileUV = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
-    LOGICAL, SAVE :: header_flag = .TRUE.
-
-    INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER              :: j_df, wlt_type, j, k, imin, i_field
-    REAL(pr) :: V1, V2, NUT, tmp1, tmp2, props_loc
 
     CALL compressible_pre_process() 
 
@@ -2765,12 +2709,12 @@ END SUBROUTINE user_initial_conditions
     CALL get_local_h_phys (nwlt)
 
     IF (sgsmodel == compressible_SA ) THEN
-
-      IF (user_DDES) THEN
         CALL determine_h_phys_max(nwlt, h_phys_max)
         IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
         ALLOCATE( h_max(1:nwlt) )
         h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+
+      IF (user_DDES) THEN
 
         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
         !DO i = 1, nwlt
@@ -2779,10 +2723,6 @@ END SUBROUTINE user_initial_conditions
         !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
       ELSE IF (user_IDDES) THEN
-        CALL determine_h_phys_max(nwlt, h_phys_max)
-        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
-        ALLOCATE( h_max(1:nwlt) )
-        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
 
         CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
         !DO i = 1, nwlt
@@ -2798,84 +2738,18 @@ END SUBROUTINE user_initial_conditions
 
     !Prescribing freund_damping_target_varying fields
     IF (use_freund_damping) THEN
-      IF (header_flag) THEN
-        IF (prd(1) .EQ. 0) THEN
-        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileU, 'profiles_RANS_U')
-        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
-        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
-        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
-        IF (sgsmodel == compressible_SA) THEN
-          CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileNUTB,'profiles_RANS_nu_t')
-          ALLOCATE(bnd_profileNUT(n_profileUV, 2))
-          bnd_profileNUT(1,1) = 0.0_pr 
-          bnd_profileNUT(1,2) = 0.0_pr 
-          DO i=2, n_profileUV
-            props_loc = mu_in(Nspec)/(bnd_profileP(i,2)/R_in(Nspec)/bnd_profileT(i,2))
-            IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-              props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
-            END IF
-            bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
-            CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
-          END DO
-        END IF
-        END IF
-        header_flag = .FALSE.
-      END IF
-
-      u_aux = 0.0_pr
-      ! Velocity profiles consistent with the inflow BC. 
-      IF (dim .GE. 2) THEN
-       IF (prd(1) .EQ. 0) THEN
-          DO j = 1, j_lev
-             DO wlt_type = MIN(j-1,1),2**dim-1
-                DO face_type = 0, 3**dim - 1
-                   DO j_df = j, j_lev
-                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                         i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                             imin = MINLOC(ABS(u(i_field,n_map(2)) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
-                             V1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, u(i_field,n_map(2)))
-                             V2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, u(i_field,n_map(2)))
-                             tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileT, u(i_field,n_map(2)))
-                             tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, u(i_field,n_map(2)))
-                             u_aux(i_field,n_den) = tmp2/R_in(Nspec)/tmp1
-                             IF( sgsmodel == compressible_SA ) THEN
-                               NUT = interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, u(i_field,n_map(2)))
-                             END IF
-                             IF (tvInflow .AND. t.LE. tvInflow_ts) THEN
-                               V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
-                               V2 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V2
-                               !IF( sgsmodel == compressible_SA ) THEN
-                               !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
-                               !END IF
-                             END IF
-                             u_aux(i_field,n_mom(1)) = u_aux(i_field,n_den) * V1
-                             u_aux(i_field,n_mom(2)) = u_aux(i_field,n_den) * V2 
-                             u_aux(i_field,n_eng)    = 0.5_pr*SUM(u_aux(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u_aux(i_field,n_den) &
-                             !u_aux(i_field,n_eng)    = 0.5_pr*SUM(u(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u(i_field,n_den) &
-                                                  + cv_in(Nspec) * F_compress * tmp2 / R_in(Nspec)
-                             IF( sgsmodel == compressible_SA ) THEN
-                               u_aux(i_field,n_var_MT) = u_aux(i_field,n_den) * NUT
-                             END IF
-                         
-                      END DO
-                   END DO
-                END DO
-             END DO
-          END DO
-       END IF !prd
-      ELSE 
-        CALL error('Dimension is invalid. It should be either 2D or 3D')
-      END IF
-
       IF( ALLOCATED(freund_damping_target_varying) ) DEALLOCATE( freund_damping_target_varying )
       ALLOCATE( freund_damping_target_varying(nwlt,1:2,1:dim,1:n_integrated) )
       freund_damping_target_varying = 0.0_pr 
 
+      !CALL inflow_aux_fields(u_aux, distw_t, nwlt, n_integrated, j_lev)
+
       !inflow target fields
-      freund_damping_target_varying(1:nwlt,1,1,n_den)    = u_aux(1:nwlt,n_den)
-      freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
-      freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u_aux(1:nwlt,n_eng)
+      IF (saveReyAvgInt) THEN
+
+      freund_damping_target_varying(1:nwlt,1,1,n_den)    = u(1:nwlt,n_den_avg) !u_aux(1:nwlt,n_den)
+      freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u(1:nwlt,n_mom_avg(:)) !u_aux(1:nwlt,n_mom(:))
+      freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u(1:nwlt,n_eng_avg) !u_aux(1:nwlt,n_eng)
       !outflow target fields
       freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                   + cv_in(Nspec) * F_compress * Pout / R_in(Nspec)
@@ -2890,10 +2764,15 @@ END SUBROUTINE user_initial_conditions
       !  freund_damping_target_varying(1:2,1:dim,n_var_W) = Kdiss_init
       !ELSEIF ( sgsmodel == compressible_SA ) THEN
       IF ( sgsmodel == compressible_SA ) THEN
-        freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
+        freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u(1:nwlt,n_var_MT_avg) !u_aux(1:nwlt, n_var_MT) !mutil_init
         !freund_damping_target_varying(1:nwlt,2,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
       END IF
 
+      ELSE !saveReyAvgInt
+
+      CALL error('Freund target inflow fields should be specified as time average fields in this case. So make sure saveReyAvgInt is T.')
+
+      END IF !saveReyAvgInt
     END IF
 
 
@@ -3211,7 +3090,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION (dim,3)   :: ixyz ! ixyz(idim,2) and ixyz(idim, 3) are the left and right active point indices to a point with indices ixyz(idim, 1) in direction idim
     REAL (pr), DIMENSION (dim,3)   :: xx_phys !xx_phys(idim,2) and xx_phys(idim,3) are the left and right active points to xx_phys(idim,1) in direction idim
     REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys
+    !REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
 
     REAL (pr) :: frac, R1, R2, R5, R6
@@ -3482,6 +3361,94 @@ END SUBROUTINE user_initial_conditions
     END IF
 
   END FUNCTION calc_boundary_support
+
+  SUBROUTINE inflow_aux_fields(u_aux, distance, nlocal, ne_local, jlev)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(nlocal, ne_local) :: u_aux
+    REAL (pr), DIMENSION(nlocal), INTENT(IN) :: distance
+    INTEGER, INTENT(IN) :: nlocal, ne_local, jlev
+
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_profileU, bnd_profileV, bnd_profileT, bnd_profileP, bnd_profileNUTB, bnd_profileNUT
+    INTEGER, SAVE :: n_profileUV = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    LOGICAL, SAVE :: header_flag = .TRUE.
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER              :: j_df, wlt_type, j, k, imin, i_field, i
+    REAL(pr) :: V1, V2, NUT, tmp1, tmp2, props_loc
+
+      IF (header_flag) THEN
+        IF (prd(1) .EQ. 0) THEN
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileU, 'profiles_RANS_U')
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
+        IF (sgsmodel == compressible_SA) THEN
+          CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileNUTB,'profiles_RANS_nu_t')
+          ALLOCATE(bnd_profileNUT(n_profileUV, 2))
+          bnd_profileNUT(1,1) = 0.0_pr 
+          bnd_profileNUT(1,2) = 0.0_pr 
+          DO i=2, n_profileUV
+            props_loc = mu_in(Nspec)/(bnd_profileP(i,2)/R_in(Nspec)/bnd_profileT(i,2))
+            IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+              props_loc = props_loc * (1.0_pr + sutherland_const)/(bnd_profileT(i,2) + sutherland_const)*bnd_profileT(i,2)**1.5_pr
+            END IF
+            bnd_profileNUT(i,1) = bnd_profileNUTB(i,1)
+            CALL iteration(bnd_profileNUT(i,2), bnd_profileNUTB(i,2), props_loc, func, dfunc)
+          END DO
+        END IF
+        END IF
+        header_flag = .FALSE.
+      END IF
+
+      u_aux = 0.0_pr
+      ! Velocity profiles consistent with the inflow BC. 
+      IF (dim .GE. 2) THEN
+       IF (prd(1) .EQ. 0) THEN
+          DO j = 1, jlev
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                DO face_type = 0, 3**dim - 1
+                   DO j_df = j, jlev
+                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                         i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                             imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
+                             V1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distance(i_field))
+                             V2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distance(i_field))
+                             tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileT, distance(i_field))
+                             tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distance(i_field))
+                             u_aux(i_field,n_den) = tmp2/R_in(Nspec)/tmp1
+                             IF( sgsmodel == compressible_SA ) THEN
+                               NUT = interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field))
+                             END IF
+                             IF (tvInflow .AND. t.LE. tvInflow_ts) THEN
+                               V1 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V1
+                               V2 = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*V2
+                               !IF( sgsmodel == compressible_SA ) THEN
+                               !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
+                               !END IF
+                             END IF
+                             u_aux(i_field,n_mom(1)) = u_aux(i_field,n_den) * V1
+                             u_aux(i_field,n_mom(2)) = u_aux(i_field,n_den) * V2 
+                             u_aux(i_field,n_eng)    = 0.5_pr*SUM(u_aux(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u_aux(i_field,n_den) &
+                             !u_aux(i_field,n_eng)    = 0.5_pr*SUM(u(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u(i_field,n_den) &
+                                                  + cv_in(Nspec) * F_compress * tmp2 / R_in(Nspec)
+                             IF( sgsmodel == compressible_SA ) THEN
+                               u_aux(i_field,n_var_MT) = u_aux(i_field,n_den) * NUT
+                             END IF
+                         
+                      END DO
+                   END DO
+                END DO
+             END DO
+          END DO
+       END IF !prd
+      ELSE 
+        CALL error('Dimension is invalid. It should be either 2D or 3D')
+      END IF
+  END SUBROUTINE inflow_aux_fields
 
 END MODULE user_case
 

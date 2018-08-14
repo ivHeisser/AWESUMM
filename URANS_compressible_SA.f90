@@ -138,7 +138,7 @@ CONTAINS
     END IF
 
     IF (saveReyAvgRANS ) THEN
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
 
         IF (saveCfyPlus) THEN 
         u(:,n_var_cf_avg) = u(:,n_var_cf)
@@ -159,7 +159,7 @@ CONTAINS
     END IF !saveReyAvgRANS
 
     IF ( saveReyStrMdl ) THEN
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         DO idim = 1, nS
            u(:,n_stress_avg_mdl(idim)) = u(:,n_stress_mdl(idim)) 
         END DO

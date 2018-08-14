@@ -383,7 +383,7 @@ CONTAINS
     ! Reynolds Averaged integrated variables
     IF (saveReyAvgInt ) THEN
 
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
 
         ! Density AVG
         u(:,n_den_avg) = u(:,n_den)
@@ -456,7 +456,7 @@ CONTAINS
     ! <p> - pressrue
     IF (saveReyAvgPrs ) THEN
 
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         ! Pressure Reynolds Average
         u(:,n_prs_avg) = u(:,n_prs)
 
@@ -480,7 +480,7 @@ CONTAINS
     IF (savetmp) THEN 
     IF (saveReyAvgTmp ) THEN
 
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         ! Temperature Reynolds Average
         u(:,n_temp_avg) = u(:,n_temp)
 
@@ -504,7 +504,7 @@ CONTAINS
     ! <rho*u_i*u_j> - Reynolds stresses
     IF (saveReyStrRsv ) THEN
 
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         ! Reynolds stresses
           u(:,n_stress_avg(1)) = u(:,n_mom(1))*u(:,n_mom(1))/u(:,n_den)
         IF( dim .GE. 2 ) THEN

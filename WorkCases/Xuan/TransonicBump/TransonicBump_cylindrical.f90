@@ -1166,9 +1166,14 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                            V1 = bnd_profileU(n_profileUV,2)
+                           V2 = bnd_profileV(n_profileUV,2)
                            rhs(denshift+i_bnd) = bnd_profileP(n_profileUV,2)/R_in(Nspec)/bnd_profileT(n_profileUV,2)  !Dirichlet conditions
                            rhs(velshift(1)+i_bnd) = rhs(denshift+i_bnd) * V1                                          !Dirichlet conditions
-                           rhs(velshift(2)+i_bnd) = 0.0_pr                                                            !Dirichlet conditions
+                           IF (inviscidTop) THEN 
+                             rhs(velshift(2)+i_bnd) = 0.0_pr                                                          !Dirichlet conditions
+                           ELSE IF (freestreamTop) THEN
+                             rhs(velshift(2)+i_bnd) = V2                                                              !Dirichlet conditions
+                           END IF
                            IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                                          !Dirichlet conditions
                            rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress *  bnd_profileP(n_profileUV,2) / R_in(Nspec) &
                                             + 0.5_pr*rhs(denshift+i_bnd)*(V1**2)                                      !Dirichlet conditions
@@ -2644,7 +2649,7 @@ END SUBROUTINE user_initial_conditions
     END IF
 
     
-    IF (IC_restart_mode > 0 ) THEN !in the case of restart
+    IF (IC_restart_mode > 0 .OR. (IC_restart_mode == 0 .AND. .NOT. tvInflow)) THEN !in the case of restart
       IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
          CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
       END IF
