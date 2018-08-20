@@ -147,8 +147,8 @@ CONTAINS
     IF ( use_freund_damping ) THEN
       tol = 1.0e-8  ! for determining inflow, outflow, off
       DO idim = 1,dim
-         min_zone = calc_boundary_support( 1, idim, 0 )
-         max_zone = calc_boundary_support( 2, idim, 0 )
+         min_zone = calc_boundary_support( 1, idim )
+         max_zone = calc_boundary_support( 2, idim )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF (.NOT. damping_target_varying) THEN
@@ -182,8 +182,8 @@ CONTAINS
     IF ( use_freund_damping ) THEN
       tol = 1.0e-8  ! for determining inflow, outflow, off
       DO idim = 1,dim
-         min_zone = calc_boundary_support( 1, idim, 0 )
-         max_zone = calc_boundary_support( 2, idim, 0 )
+         min_zone = calc_boundary_support( 1, idim )
+         max_zone = calc_boundary_support( 2, idim)
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF (.NOT. damping_target_varying) THEN
@@ -213,8 +213,8 @@ CONTAINS
     IF ( use_freund_damping ) THEN
       tol = 1.0e-8  ! for determining inflow, outflow, off
       DO idim = 1,dim
-         min_zone = calc_boundary_support( 1, idim, 0 )
-         max_zone = calc_boundary_support( 2, idim, 0 )
+         min_zone = calc_boundary_support( 1, idim )
+         max_zone = calc_boundary_support( 2, idim )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt   
             IF (.NOT. damping_target_varying) THEN
@@ -256,13 +256,13 @@ CONTAINS
          CALL c_diff_fast( u_int_loc , duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
          CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
       ELSE
-         CALL c_diff_fast( u_int_loc - freund_damping_target_varying(1:nwlt,1,1,1:n_integrated), duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated ,FORCE_RECTILINEAR=.TRUE.)
-         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated ,FORCE_RECTILINEAR=.TRUE.)
+         CALL c_diff_fast( u_int_loc - freund_damping_target_varying(1:nwlt,1,1,1:n_integrated), duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
+         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
       END IF
 
       ! do all min boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 1, idim, 0 )! * SIGN( 1.0_pr, zone_thickness(1, idim) )
+         zone = calc_boundary_support( 1, idim )! * SIGN( 1.0_pr, zone_thickness(1, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(1,idim,ie) ) THEN 
@@ -270,21 +270,26 @@ CONTAINS
                   IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
                   IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
                ELSE
-                  IF(.NOT. wall_normal_damping) THEN			
-                     IF( zone_thickness(1, idim) .LT. -tol) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt)  - coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
-                     IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
-                  ELSE !! THIS IS ONLY TO DAMP THE INFLOW CONVECTION CLOSE TO WALL
-                     IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - freund_damping_target_varying(1:nwlt,1,1,2)*coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
-                     IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + freund_damping_target_varying(1:nwlt,1,1,2)*coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
-                  END IF
+                  IF( zone_thickness(1, idim) .LT. -tol) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
+                  IF( zone_thickness(1, idim) .GT. tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
                END IF
             END IF
          END DO
       END DO
-      
+
+
+ !!!! **** Recall the Backward derivatives again ***** !!!!
+      IF (.NOT. damping_target_varying) THEN
+         CALL c_diff_fast( u_int_loc , duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+      ELSE
+         CALL c_diff_fast( u_int_loc - freund_damping_target_varying(1:nwlt,1,2,1:n_integrated), duB , d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
+      END IF    
+ !!!! **** Recall the Backward derivatives again ***** !!!!
+
+
       ! do all max boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 2, idim, 0 ) !* SIGN( 1.0_pr, zone_thickness(2, idim) )
+         zone = calc_boundary_support( 2, idim ) !* SIGN( 1.0_pr, zone_thickness(2, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(2,idim,ie) ) THEN 
@@ -293,7 +298,7 @@ CONTAINS
                 IF( zone_thickness(2, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
               ELSE 
                 IF( zone_thickness(2, idim) .GT. tol  )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .LT. -tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
               END IF
             END IF
          END DO
@@ -330,13 +335,13 @@ CONTAINS
         CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
         CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
       ELSE
-        CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated ,FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated ,FORCE_RECTILINEAR=.TRUE.)
+        CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated )
+        CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated )
       END IF
 
       ! do all min boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 1, idim, 0 ) !* SIGN( 1.0_pr, zone_thickness(1, idim) )
+         zone = calc_boundary_support( 1, idim ) !* SIGN( 1.0_pr, zone_thickness(1, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(1,idim,ie) ) THEN 
@@ -358,7 +363,7 @@ CONTAINS
 
       ! do all max boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 2, idim ,0 ) !* SIGN( 1.0_pr, zone_thickness(2, idim) )
+         zone = calc_boundary_support( 2, idim ) !* SIGN( 1.0_pr, zone_thickness(2, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(2,idim,ie) ) THEN 
@@ -404,13 +409,13 @@ CONTAINS
         CALL c_diff_diag( duB, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10, FORCE_RECTILINEAR=.TRUE.)
         CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10, FORCE_RECTILINEAR=.TRUE.)
       ELSE
-        CALL c_diff_diag( duB, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10, FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10,FORCE_RECTILINEAR=.TRUE.)
+        CALL c_diff_diag( duB, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10)
+        CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10)
       END IF
 
       ! do all min boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 1, idim, 0) !* SIGN( 1.0_pr, zone_thickness(1, idim) )
+         zone = calc_boundary_support( 1, idim) !* SIGN( 1.0_pr, zone_thickness(1, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(1,idim,ie) ) THEN 
@@ -432,7 +437,7 @@ CONTAINS
 
       ! do all max boundary zones
       DO idim = 1,dim
-         zone = calc_boundary_support( 2, idim, 0 ) !* SIGN( 1.0_pr, zone_thickness(2, idim) )
+         zone = calc_boundary_support( 2, idim ) !* SIGN( 1.0_pr, zone_thickness(2, idim) )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF( freund_convect_active(2,idim,ie) ) THEN 
@@ -478,8 +483,8 @@ CONTAINS
     INTEGER, DIMENSION(nwlt) :: iloc
 
 
-    min_zone = calc_boundary_support( 1, 1 ,0)
-    max_zone = calc_boundary_support( 2, 1 ,0)
+    min_zone = calc_boundary_support( 1, 1 )
+    max_zone = calc_boundary_support( 2, 1 )
 
     !! Scale the mask for dissipation term with C_nu/2/Ma
     min_zone(:) = 0.5_pr*coeff_diffuse/Ma*min_zone(:)
@@ -506,8 +511,8 @@ CONTAINS
        mymeth_backward = LOW_ORDER + BIASING_BACKWARD  ! Min inflow, and max outflow
        mymeth_forward  = LOW_ORDER + BIASING_FORWARD   ! Max outflow, and min inflow
 
-       CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-       CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward , 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+       CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
+       CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward , 10, n_integrated, 1, n_integrated)
 
 !--Go through all Boundary points that are specified
        i_p_face(0) = 1
@@ -564,8 +569,8 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,2)  :: v_for,v_back
     REAL (pr) :: tol = 1.0e-8, Ma=0.3_pr
 
-    min_zone = calc_boundary_support( 1, 1,0 )
-    max_zone = calc_boundary_support( 2, 1,0 )
+    min_zone = calc_boundary_support( 1, 1 )
+    max_zone = calc_boundary_support( 2, 1 )
 
     !! Scale the mask for dissipation term with C_nu/2/Ma
     min_zone(:) = 0.5_pr*coeff_diffuse/Ma*min_zone(:)
@@ -587,8 +592,8 @@ CONTAINS
 
     IF (use_freund_diffusion) THEN
 
-       CALL c_diff_diag(du_back(1:nwlt,1:dim),d2u(1:nwlt,1:dim),j_lev,nwlt,2,2,10,FORCE_RECTILINEAR=.TRUE.) 
-       CALL c_diff_diag(du_for(1:nwlt,1:dim) ,d2u(1:nwlt,1:dim),j_lev,nwlt,4,4,10,FORCE_RECTILINEAR=.TRUE.) 
+       CALL c_diff_diag(du_back(1:nwlt,1:dim),d2u(1:nwlt,1:dim),j_lev,nwlt,2,2,10) 
+       CALL c_diff_diag(du_for(1:nwlt,1:dim) ,d2u(1:nwlt,1:dim),j_lev,nwlt,4,4,10) 
 
 
        DO ie=1, n_integrated
@@ -633,11 +638,11 @@ CONTAINS
     ! Shift in positive direction
     IF ( dir == 1) THEN
        i = shift_dim
-       CALL c_diff_fast(phiFlux(:), du(:,:), d2u(:,:), j_lev,nwlt, 4, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
+       CALL c_diff_fast(phiFlux(:), du(:,:), d2u(:,:), j_lev,nwlt, 4, 10, 1, 1, 1) 
        newPhi(:) = phiFlux(:) + h_arr(i,:)*du(:,i)
     ELSE IF ( dir == -1 ) THEN
        i = shift_dim
-       CALL c_diff_fast(phiFlux(:), du(:,:), d2u(:,:), j_lev, nwlt, 2, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
+       CALL c_diff_fast(phiFlux(:), du(:,:), d2u(:,:), j_lev, nwlt, 2, 10, 1, 1, 1 ) 
        newPhi(:) = phiFlux(:) - h_arr(i,:)*du(:,i)
     ELSE
        newPhi = phiFlux
@@ -666,9 +671,9 @@ CONTAINS
       DO idim = 1,dim
         DO ibnd = 1,2  ! Min/Max faces
           IF (.NOT. damping_target_varying) THEN
-            freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect * calc_boundary_support( ibnd, idim,0 ) * dt / h_arr(idim,1:nwlt) ) )
+            freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect * calc_boundary_support( ibnd, idim ) * dt / h_arr(idim,1:nwlt) ) )
           ELSE
-            freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect_vec(ibnd) * calc_boundary_support( ibnd, idim,0 ) * dt / h_arr(idim,1:nwlt) ) )
+            freund_cal_cfl = MAX( freund_cal_cfl, MAXVAL( coeff_convect_vec(ibnd) * calc_boundary_support( ibnd, idim ) * dt / h_arr(idim,1:nwlt) ) )
           END IF
         END DO
       END DO
@@ -676,44 +681,29 @@ CONTAINS
       CALL parallel_global_SUM(REALMAXVAL=freund_cal_cfl)
     END IF
 
-
   END FUNCTION freund_cal_cfl
 
-  ! Calculates a positive support function [0,1] for the buffer zone on a domain boundary
-  FUNCTION calc_boundary_support( minmax, direction, typeID )
+  FUNCTION calc_boundary_support( minmax, direction )
     USE sizes 
     USE util_vars 
     USE wlt_vars 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: direction, minmax   ! The coordinate boundary specified by the coordinate direction (1-dim) and the min/max (1 or 2)
     REAL (pr), DIMENSION(nwlt) :: calc_boundary_support
-    REAL (pr), DIMENSION(nwlt) :: distance
-    INTEGER, INTENT (IN) :: typeID
-
+    REAL (pr), DIMENSION(nwlt) :: distance 
 
     IF( ABS(zone_thickness(minmax,direction)) .GT. 1.0e-10_pr ) THEN ! check if zone is active
-       IF (typeID .EQ. 0) THEN !! regular zone
-          distance(:) = ABS( ( xyzlimits(minmax,direction) - x(:,direction) ) / zone_thickness(minmax,direction) )  ! distance from the boundary edge, normalized and unsigned
-          WHERE( distance(:) .LE. 1.0_pr )
-             calc_boundary_support(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
-          ELSEWHERE
-             calc_boundary_support(:) = 0.0_pr
-          END WHERE
-       ELSEIF (typeID .EQ. 1) THEN!! inlet zone
-          distance(:) = ABS( ( xyzlimits(minmax,direction) - x(:,direction) + ABS(zone_thickness(minmax,direction))/2.0_pr ) / ( ABS(zone_thickness(minmax,direction)/2.0_pr) ) )  ! distance from the boundary edge, normalized and unsigned
-          WHERE( distance(:) .LE. 1.0_pr )
-             calc_boundary_support(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
-          ELSEWHERE
-             calc_boundary_support(:) = 0.0_pr
-          END WHERE
-       ELSE
-       calc_boundary_support(:) = 0.0_pr
-       END IF
-    
+      distance(:) = ABS( ( xyzlimits(minmax,direction) - x(:,direction) ) / zone_thickness(minmax,direction) )  ! distance from the boundary edge, normalized and unsigned
+
+      WHERE( distance(:) .LE. 1.0_pr )
+        calc_boundary_support(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+      ELSEWHERE
+        calc_boundary_support(:) = 0.0_pr
+      END WHERE
+    ELSE
+      calc_boundary_support(:) = 0.0_pr
     END IF
+
   END FUNCTION calc_boundary_support
-
-
-
 
 END MODULE freundBC
