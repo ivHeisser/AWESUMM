@@ -5,7 +5,7 @@ MODULE print_array
   USE precision
   USE parallel
   USE error_handling
-
+  USE variable_mapping
 
   PUBLIC :: &
     PRINT_MINMAX_ARRAY, &
@@ -43,7 +43,7 @@ CONTAINS
       CALL MAX_ARR(A(shift+1:shift+nwlt), nwlt, MaxA(ie), MinA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
-      IF (par_rank.EQ.0) PRINT*, 'ie=', ie, ', Min=', MinA(ie), ', Max=', MaxA(ie)
+      IF (par_rank.EQ.0) PRINT*, 'ie=', ie, u_variable_names(ie), ', Min=', MinA(ie), ', Max=', MaxA(ie)
       CALL CHECK_NAN_ARR(A(shift+1:shift+nwlt))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY
@@ -60,7 +60,7 @@ CONTAINS
       CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
-      IF (par_rank.EQ.0) PRINT*, ie, MinA(ie), MaxA(ie)
+      IF (par_rank.EQ.0) PRINT*, ie, u_variable_names(ie), MinA(ie), MaxA(ie)
       CALL CHECK_NAN_ARR(A(:,ie))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D
@@ -78,13 +78,14 @@ CONTAINS
       CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
-      IF (par_rank.EQ.0) PRINT*, ie, MinA(ie), MaxA(ie)
+      IF (par_rank.EQ.0.AND.ncolumn< ne) PRINT*, ie, MinA(ie), MaxA(ie)
+      IF (par_rank.EQ.0.AND.ncolumn>=ne) PRINT*, ie, u_variable_names(ie), MinA(ie), MaxA(ie)
       CALL CHECK_NAN_ARR(A(:,ie))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY
 
 
-  SUBROUTINE PRINT_MINMAX_ARRAY_FACE (A,S,ncolumn, MinA_opt, MaxA_opt)
+  SUBROUTINE PRINT_MINMAX_ARRAY_FACE (A, S, ncolumn, MinA_opt, MaxA_opt)
     USE wlt_trns_util_mod
     IMPLICIT NONE
     INTEGER,                             INTENT(IN) :: ncolumn
@@ -97,48 +98,51 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
 
-    IF (par_rank.EQ.0) PRINT*, S
-
+    IF (par_rank.EQ.0) PRINT*, S, ', ncolumns=', ncolumn, ', shape=',SHAPE(A)
     i_p_face(0) = 1
     DO i=1,dim
       i_p_face(i) = i_p_face(i-1)*3
     END DO
 
     DO ie = 1, ncolumn
+      IF(par_rank.EQ.0) PRINT*, ' ie=', ie, u_variable_names(ie)
       shift = nwlt*(ie-1)
       !--Go through all Boundary points that are specified
       DO face_type = 0, 3**dim - 1
         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
         IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
           CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-          ! PRINT*,'alg_BC nloc=',nloc
+          IF(par_rank.EQ.0) PRINT*,' nloc=',nloc, 'face_type=',face_type
           IF(nloc > 0 ) THEN
-            CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
-            IF (PRESENT(MinA_opt)) MinA_opt=MinA
-            IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
-            MinA = MINVAL(A(iloc,ie))
-            MaxA = MAXVAL(A(iloc,ie))
-            CALL parallel_global_sum( REALMINVAL=MinA(ie) )
-            CALL parallel_global_sum( REALMAXVAL=MaxA(ie) )
+            CALL MAX_ARR(A(iloc(1:nloc),ie), nloc, MaxA(ie), MinA(ie))
+            IF(par_rank.EQ.0) PRINT*,'test:',' Min=',MinA(ie),' Max=',MaxA(ie)
+            ! CALL MAX_ARR(A(iloc,ie), nloc, MaxA(ie), MinA(ie))
+
+            ! MinA = MINVAL(A(iloc,ie))
+            ! MaxA = MAXVAL(A(iloc,ie))
+            ! CALL parallel_global_sum( REALMINVAL=MinA(ie) )
+            ! CALL parallel_global_sum( REALMAXVAL=MaxA(ie) )
             IF(face(1)==-1) THEN
-              IF(par_rank.EQ.0) PRINT*,'left=',' Min=',MinA(ie),' Max=',MaxA(ie)
+              IF(par_rank.EQ.0) PRINT*,'    left:',' Min=',MinA(ie),' Max=',MaxA(ie)
             ELSEIF(face(1)== 1) THEN
-              IF(par_rank.EQ.0) PRINT*,'right=',' Min=',MinA(ie),' Max=',MaxA(ie)
+              IF(par_rank.EQ.0) PRINT*,'    right:',' Min=',MinA(ie),' Max=',MaxA(ie)
             ELSEIF(face(2)==-1) THEN
-              IF(par_rank.EQ.0) PRINT*,'bottom=',' Min=',MinA(ie),' Max=',MaxA(ie)
+              IF(par_rank.EQ.0) PRINT*,'    bottom:',' Min=',MinA(ie),' Max=',MaxA(ie)
             ELSEIF(face(2)== 1) THEN
-              IF(par_rank.EQ.0) PRINT*,'top=',' Min=',MinA(ie),' Max=',MaxA(ie)
+              IF(par_rank.EQ.0) PRINT*,'    top:',' Min=',MinA(ie),' Max=',MaxA(ie)
             ELSEIF(dim.EQ.3) THEN
               IF     (face(3)==-1) THEN
-                IF(par_rank.EQ.0) PRINT*,'behind=',' Min=',MinA(ie),' Max=',MaxA(ie)
+                IF(par_rank.EQ.0) PRINT*,'    behind:',' Min=',MinA(ie),' Max=',MaxA(ie)
               ELSEIF (face(3)== 1) THEN
-                IF(par_rank.EQ.0) PRINT*,'front=',' Min=',MinA(ie),' Max=',MaxA(ie)
+                IF(par_rank.EQ.0) PRINT*,'    front:',' Min=',MinA(ie),' Max=',MaxA(ie)
               ENDIF
             END IF
           END IF
         END IF
       END DO
     END DO
+    IF (PRESENT(MinA_opt)) MinA_opt = MinA
+    IF (PRESENT(MaxA_opt)) MaxA_opt = MaxA
   END SUBROUTINE PRINT_MINMAX_ARRAY_FACE
 
   SUBROUTINE CHECK_NAN(A,S)
