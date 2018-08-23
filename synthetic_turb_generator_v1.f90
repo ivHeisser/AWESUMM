@@ -177,26 +177,28 @@ CONTAINS
                DO i=1,dim
                  aux_vec_fluc(iloc(1:nloc),i) = 2.0_pr*SQRT(1.5_pr)/SQRT(amp_modes_sum(iloc(1:nloc)))*aux_vec_fluc(iloc(1:nloc),i)
 
-                 tmp1 = tmp1 + SUM( aux_vec_fluc(iloc(1:nloc),i))
+                 !tmp1 = tmp1 + SUM( aux_vec_fluc(iloc(1:nloc),i))
                END DO
 
                !PRINT *, 'par_rank ', par_rank, 'SUM of amp_modes_sum: ', SUM(amp_modes_sum(iloc(1:nloc)))
-               tmp2 = tmp2 + SUM( amp_modes_sum(iloc(1:nloc)))
+               !tmp2 = tmp2 + SUM( amp_modes_sum(iloc(1:nloc)))
 
              END IF
           END IF
        END IF
     END DO
 
-    CALL parallel_global_sum( REAL = tmp1 )
-    IF(par_rank .EQ. 0) PRINT *, 'aux_vec_fluc inlet sum: ', tmp1
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'aux_vec_fluc inlet sum: ', tmp1
+
     !DO i=1,dim
     !  IF(par_rank .EQ. 0) PRINT *, 'dim = ', i 
     !  CALL print_extrema(aux_vec_fluc(1:nlocal,i),nlocal, 'aux_vec_fluc ')
     !END DO
 
-    CALL parallel_global_sum( REAL = tmp2 )
-    IF(par_rank .EQ. 0) PRINT *, 'amp_modes_sum inlet sum: ', tmp2
+    !CALL parallel_global_sum( REAL = tmp2 )
+    !IF(par_rank .EQ. 0) PRINT *, 'amp_modes_sum inlet sum: ', tmp2
+
     !CALL print_extrema(amp_modes_sum(1:nlocal),nlocal, 'amp_modes_sum ')
 
   END SUBROUTINE STG_aux_vec_fluc
@@ -259,9 +261,9 @@ CONTAINS
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                               imin = MINLOC(ABS(u(i_bnd,n_map(2)) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
-                               tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, u(i_bnd,n_map(2))) !nu_tb: eddy viscosity
-                               tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, u(i_bnd,n_map(2))) !u'v' = - nu_tb*dydU: turbulent shear stress
+                               imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
+                               tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, distw_t(i_bnd)) !nu_tb: eddy viscosity
+                               tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
                                turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
                                turb_diss(i_bnd) = tmp2**2/tmp1 ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
 

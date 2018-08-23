@@ -1154,11 +1154,11 @@ END SUBROUTINE user_initial_conditions
                            IF (inviscidTop) THEN 
                              rhs(velshift(2)+i_bnd) = 0.0_pr                                                          !Dirichlet conditions
                            ELSE IF (freestreamTop) THEN
-                             rhs(velshift(2)+i_bnd) = V2                                                              !Dirichlet conditions
+                             rhs(velshift(2)+i_bnd) = rhs(denshift+i_bnd) * V2                                        !Dirichlet conditions
                            END IF
                            IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                                          !Dirichlet conditions
                            rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress *  bnd_profileP(n_profileUV,2) / R_in(Nspec) &
-                                            + 0.5_pr*rhs(denshift+i_bnd)*(V1**2)                                      !Dirichlet conditions
+                                           + 0.5_pr*(rhs(velshift(1)+i_bnd)**2+rhs(velshift(2)+i_bnd)**2)/rhs(denshift+i_bnd) !Dirichlet conditions
                       END DO
                    END DO
                 END DO
@@ -1646,14 +1646,14 @@ END SUBROUTINE user_initial_conditions
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
        !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-       CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-       DO idim = 1, dim
-         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-           dux(1:dim,:,idim) = 0.0_pr
-           dux(idim,:,1:dim) = 0.0_pr
-           dux(idim,:,idim)  = 1.0_pr
-         END IF
-       END DO
+       !CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+       !DO idim = 1, dim
+       !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+       !    dux(1:dim,:,idim) = 0.0_pr
+       !    dux(idim,:,1:dim) = 0.0_pr
+       !    dux(idim,:,idim)  = 1.0_pr
+       !  END IF
+       !END DO
     END IF
 
     IF (dim .GE. 2) THEN
@@ -1682,8 +1682,8 @@ END SUBROUTINE user_initial_conditions
                             tang_dir = 0.0_pr
                             !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
                             !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
-                            tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
-                            tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                            tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                            tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
                             normal_dir(1) = - tang_dir(2)
                             normal_dir(2) =   tang_dir(1)
                             !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
@@ -3383,14 +3383,14 @@ END SUBROUTINE user_initial_conditions
     LOGICAL, SAVE :: forcewrite_flag = .TRUE.
 
     !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-    CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-    DO idim = 1, dim
-      IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-        dux(1:dim,:,idim) = 0.0_pr
-        dux(idim,:,1:dim) = 0.0_pr
-        dux(idim,:,idim)  = 1.0_pr
-      END IF
-    END DO
+    !CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+    !DO idim = 1, dim
+    !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+    !    dux(1:dim,:,idim) = 0.0_pr
+    !    dux(idim,:,1:dim) = 0.0_pr
+    !    dux(idim,:,idim)  = 1.0_pr
+    !  END IF
+    !END DO
 
     !IF (header_flag) THEN
     !  CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
@@ -3437,8 +3437,8 @@ END SUBROUTINE user_initial_conditions
                          !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0)
                          !tang_dir(1) = normal_dir(2)
                          !tang_dir(2) = - normal_dir(1)
-                         tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
-                         tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                         tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                         tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
                          normal_dir(1) = - tang_dir(2)
                          normal_dir(2) =   tang_dir(1)
 

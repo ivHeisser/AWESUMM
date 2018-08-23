@@ -1172,11 +1172,11 @@ END SUBROUTINE user_initial_conditions
                            IF (inviscidTop) THEN 
                              rhs(velshift(2)+i_bnd) = 0.0_pr                                                          !Dirichlet conditions
                            ELSE IF (freestreamTop) THEN
-                             rhs(velshift(2)+i_bnd) = V2                                                              !Dirichlet conditions
+                             rhs(velshift(2)+i_bnd) = rhs(denshift+i_bnd) * V2                                        !Dirichlet conditions
                            END IF
                            IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                                          !Dirichlet conditions
                            rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress *  bnd_profileP(n_profileUV,2) / R_in(Nspec) &
-                                            + 0.5_pr*rhs(denshift+i_bnd)*(V1**2)                                      !Dirichlet conditions
+                                            + 0.5_pr*(rhs(velshift(1)+i_bnd)**2+rhs(velshift(2)+i_bnd)**2)/rhs(denshift+i_bnd) !Dirichlet conditions
                       END DO
                    END DO
                 END DO
