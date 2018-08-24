@@ -1949,7 +1949,7 @@ CONTAINS
     REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
     REAL (pr), DIMENSION(nwlt,Nspec) :: YAll
     REAL (pr), DIMENSION(nwlt)       :: R_gas
-    REAL (pr), DIMENSION(n_var)      :: MinA_opt, MaxA_opt
+    ! REAL (pr), DIMENSION(n_var)      :: MinA_opt, MaxA_opt
     INTEGER, PARAMETER :: meth=1
     CHARACTER(LEN=8):: numstrng
     REAL (pr) :: exp_avg
@@ -1992,7 +1992,7 @@ CONTAINS
        DO i=1,dim
           u(:,n_vel(i)) = u(:,n_mom(i))/u(:,n_den)
        END DO
-       !CALL PRINT_MINMAX_ARRAY_FACE (u,'addit_vel',n_var)
+       ! CALL PRINT_MINMAX_ARRAY_FACE (u,'addit_vel',n_var)
     END IF
     IF (adapteng  .GT. 0 .AND.  adaptengonly ) THEN
        u(:,n_eon) = u(:,n_eng)/u(:,n_den) !specific energy
@@ -2041,7 +2041,7 @@ CONTAINS
           IF( dt < dt_original) dt_changed = .TRUE.
        END IF
     END IF
-    ! CALL PRINT_MINMAX_ARRAY_FACE (u, 'u_addit:', n_var, MinA_opt, MaxA_opt)
+    ! CALL PRINT_MINMAX_ARRAY_FACE (u, 'u_addit:', n_var)
     IF (t-t_begin>2.0_pr) t_adapt = 10.0E+10_pr  !!!turn off t_adapt  !!!!!
     first_CALL = .FALSE.
   END SUBROUTINE compressible_additional_vars

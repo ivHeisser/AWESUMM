@@ -89,58 +89,47 @@ CONTAINS
     USE wlt_trns_util_mod
     IMPLICIT NONE
     INTEGER,                             INTENT(IN) :: ncolumn
-    REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN) :: A
     CHARACTER(LEN=*),                    INTENT(IN) :: S
-    REAL (pr), DIMENSION(ncolumn),       INTENT(INOUT), OPTIONAL :: MinA_opt, MaxA_opt
-    REAL (pr), DIMENSION(ncolumn) :: MinA, MaxA
+    REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN) :: A
+    REAL (pr), DIMENSION (ncolumn,2*dim),INTENT(INOUT), OPTIONAL :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION (ncolumn,2*dim) :: MinA, MaxA
     INTEGER :: face_type, nloc, shift, ie, i
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-
+    INTEGER, DIMENSION (0:dim) :: i_p_face
+    INTEGER, DIMENSION (dim) :: face
+    INTEGER, DIMENSION (nwlt) :: iloc
+    INTEGER, DIMENSION (2*dim):: face_exist
+    CHARACTER(LEN=10), DIMENSION(6):: name_face = (/'left','right','bottom','top','behind','front'/)
+    MinA=1.0_pr
+    MaxA=-1.0_pr
+    face_exist = 0
     IF (par_rank.EQ.0) PRINT*, S, ', ncolumns=', ncolumn, ', shape=',SHAPE(A)
     i_p_face(0) = 1
     DO i=1,dim
       i_p_face(i) = i_p_face(i-1)*3
     END DO
-
-    DO ie = 1, ncolumn
-      IF(par_rank.EQ.0) PRINT*, ' ie=', ie, u_variable_names(ie)
-      shift = nwlt*(ie-1)
-      !--Go through all Boundary points that are specified
-      DO face_type = 0, 3**dim - 1
-        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-          IF(par_rank.EQ.0) PRINT*,' nloc=',nloc, 'face_type=',face_type
-          IF(nloc > 0 ) THEN
-            CALL MAX_ARR(A(iloc(1:nloc),ie), nloc, MaxA(ie), MinA(ie))
-            IF(par_rank.EQ.0) PRINT*,'test:',' Min=',MinA(ie),' Max=',MaxA(ie)
-            ! CALL MAX_ARR(A(iloc,ie), nloc, MaxA(ie), MinA(ie))
-
-            ! MinA = MINVAL(A(iloc,ie))
-            ! MaxA = MAXVAL(A(iloc,ie))
-            ! CALL parallel_global_sum( REALMINVAL=MinA(ie) )
-            ! CALL parallel_global_sum( REALMAXVAL=MaxA(ie) )
-            IF(face(1)==-1) THEN
-              IF(par_rank.EQ.0) PRINT*,'    left:',' Min=',MinA(ie),' Max=',MaxA(ie)
-            ELSEIF(face(1)== 1) THEN
-              IF(par_rank.EQ.0) PRINT*,'    right:',' Min=',MinA(ie),' Max=',MaxA(ie)
-            ELSEIF(face(2)==-1) THEN
-              IF(par_rank.EQ.0) PRINT*,'    bottom:',' Min=',MinA(ie),' Max=',MaxA(ie)
-            ELSEIF(face(2)== 1) THEN
-              IF(par_rank.EQ.0) PRINT*,'    top:',' Min=',MinA(ie),' Max=',MaxA(ie)
-            ELSEIF(dim.EQ.3) THEN
-              IF     (face(3)==-1) THEN
-                IF(par_rank.EQ.0) PRINT*,'    behind:',' Min=',MinA(ie),' Max=',MaxA(ie)
-              ELSEIF (face(3)== 1) THEN
-                IF(par_rank.EQ.0) PRINT*,'    front:',' Min=',MinA(ie),' Max=',MaxA(ie)
-              ENDIF
-            END IF
+    DO face_type = 0, 3**dim - 1
+      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+        CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+        DO i=1,2*dim
+          IF(face(INT((i+1)/2))==(-1)**i) THEN
+            IF (nloc>0) face_exist(i) = 1
+            DO ie = 1, ncolumn
+              CALL MAX_ARR(A(iloc(1:nloc),ie), nloc, MaxA(ie,i), MinA(ie,i), isMinMaxDef=.TRUE.)
+            END DO
           END IF
-        END IF
+        END DO
+      END IF
+    END DO
+    CALL parallel_vector_sum(INTEGER = face_exist, LENGTH = 2*dim)
+    DO ie=1,ncolumn
+      IF(par_rank.EQ.0) PRINT*, ' ie=', ie, u_variable_names(ie)
+      DO i=1,2*dim
+        IF(par_rank==0.AND.face_exist(i)>0) &
+          PRINT*,'    ', name_face(i), ':', ' Min=',MinA(ie,i),' Max=',MaxA(ie,i)
       END DO
     END DO
+
     IF (PRESENT(MinA_opt)) MinA_opt = MinA
     IF (PRESENT(MaxA_opt)) MaxA_opt = MaxA
   END SUBROUTINE PRINT_MINMAX_ARRAY_FACE
@@ -168,13 +157,20 @@ CONTAINS
     END DO
   END SUBROUTINE CHECK_NAN_ARR
 
-  SUBROUTINE MAX_ARR(A, nlocal, MaxA, MinA)
+  SUBROUTINE MAX_ARR(A, nlocal, MaxA, MinA, isMinMaxDef)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: A
-    REAL (pr),                     INTENT(OUT):: MaxA, MinA
-    INTEGER                                   :: nlocal
-    MinA = MINVAL(A(:))
-    MaxA = MAXVAL(A(:))
+    REAL (pr), DIMENSION (nlocal), INTENT(IN)   :: A
+    REAL (pr),                     INTENT(INOUT):: MaxA, MinA
+    INTEGER                                     :: nlocal
+    LOGICAL, OPTIONAL                           :: isMinMaxDef
+    IF (PRESENT(isMinMaxDef)) THEN
+      MinA = MIN(MinA, MINVAL(A(:)))
+      MaxA = MAX(MaxA, MAXVAL(A(:)))
+    ELSE
+      MinA = MINVAL(A(:))
+      MaxA = MAXVAL(A(:))
+    END IF
+
     CALL parallel_global_sum( REALMINVAL=MinA )
     CALL parallel_global_sum( REALMAXVAL=MaxA )
   END SUBROUTINE MAX_ARR

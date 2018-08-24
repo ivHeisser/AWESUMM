@@ -136,7 +136,7 @@ t_end = 4.00000e+02	#  tend
 dt =   1.0000e-05      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-3	#  dtwrite 1.0000000e-02
+dtwrite = 1.0000000e-5	#  dtwrite 1.0000000e-02
 t_adapt = 100.0000000 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.8000000e-00 	#  cflmax
@@ -153,8 +153,8 @@ IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-#IC_filename = '/Users/weugene/Documents/AWESUMM/wlt_git/WorkCases/WEugene/CouetteDrop/results/channel_isothermal.0001.com.res'
-IC_filename = '/home/weugene/wlt_git/WorkCases/WEugene/Couette_Inj_Drop/results/channel_isothermal.0000.com.res'
+IC_filename = '/Users/weugene/Documents/AWESUMM/wlt_git/WorkCases/WEugene/Couette_Inj_Drop/results/channel_isothermal.0000.com.res'
+#IC_filename = '/home/weugene/wlt_git/WorkCases/WEugene/Couette_Inj_Drop/results/channel_isothermal.0000.com.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -260,9 +260,6 @@ imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic 
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
-U_top = 1.0               # U_top: Velocity of the top surface
-U_bottom = -1.0           # U_bottom: Velocity of the bottom surface
-velocity_profile = 5      # velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile
 
 number_of_centers = 1       # number_of_centers: number of bubbles
 bubble_radius = 0.1         # bubble radius in terms of x_phys
@@ -498,9 +495,15 @@ delta_thr = 1.0e-10
 delta_rel = 1.0e-05
 delta_step= 1.0e-06
 
-#######################################
-inject_source_term = T
+########### injection of substances#################
+inject_source_term = F
 tau_inject = 0.1
 Time_inject = 10
 
+#############Accelerating plates for Couette flow#########################
+accel_plates = T
+U_top_max = 1.0               # U_top: Velocity of the top surface
+U_bottom_max = -1.0           # U_bottom: Velocity of the bottom surface
+velocity_profile = 5      # velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile
+Time_accel = 1
 ###############################################################################################################################################################
