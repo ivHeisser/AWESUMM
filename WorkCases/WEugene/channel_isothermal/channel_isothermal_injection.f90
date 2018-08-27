@@ -297,6 +297,7 @@ CONTAINS
      YAll_prev(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
     END DO
 
+
     ! Set Background Momentum
     DO i=1,dim
       u(:,n_mom(i)) = 0.0_pr
@@ -379,7 +380,7 @@ CONTAINS
         PRINT *, '********************************************'
   END IF
   CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'uinit',ne_local)
-  CALL PRINT_MINMAX_ARRAY_FACE  (u, 'u_init_BC:', n_var)
+  ! CALL PRINT_MINMAX_ARRAY_FACE  (u, 'u_init_BC:', ne_local)
   IF (par_rank .EQ. 0) PRINT*,'end Init_IC'
 END SUBROUTINE user_initial_conditions
 
@@ -816,8 +817,8 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_read_input()
     call input_logical ('accel_plates',accel_plates,'default', 'accel_plates: Accelerating of plates for Couette flow')
     IF (accel_plates.EQ..TRUE.) call input_real ('Time_accel',Time_accel,'default',' Time_accel: Time for accelerating')
-    call input_real ('U_top_max',U_top_max,'default',' U_top: Velocity of top surface')
-    call input_real ('U_bottom_max',U_bottom_max,'default',' U_bottom: Velocity of bottom surface')
+    call input_real ('U_top_max',U_top_max,'default',' U_top_max: Velocity of top surface')
+    call input_real ('U_bottom_max',U_bottom_max,'default',' U_bottom_max: Velocity of bottom surface')
     call input_real ('U_front',U_front,'default',' U_front: Velocity of bulk')
     call input_integer ('velocity_profile',velocity_profile,'default','velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile' )
     call input_integer ('number_of_centers',number_of_centers,'default',' number of bubbles' )
@@ -1235,6 +1236,7 @@ END SUBROUTINE user_initial_conditions
       U_bottom = U_bottom_max*MIN(1.0_pr,MAX(0.0_pr,MAX(t,0.0_pr)/Time_accel))
       U_top    = U_top_max*   MIN(1.0_pr,MAX(0.0_pr,MAX(t,0.0_pr)/Time_accel))
     END IF
+
     CALL fraction_avg1 ( cv_m, cv_in, YAll_prev, U_LOCAL=u) !YAll_prev will be calculated
     i_p_face(0) = 1
     DO i=1,dim
@@ -1288,7 +1290,8 @@ END SUBROUTINE user_initial_conditions
 
     first_skip = .FALSE.
 
-
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'pre_pr',n_var)
+    ! CALL PRINT_MINMAX_ARRAY_FACE(u, 'pre_pr_face', n_var)
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
@@ -1343,6 +1346,8 @@ END SUBROUTINE user_initial_conditions
         END IF
       END IF
     END DO
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'post_pr',n_var)
+    CALL PRINT_MINMAX_ARRAY_FACE(u, 'post_pr_face', n_var)
   END SUBROUTINE user_post_process
 
   FUNCTION initial_velocity_spectra( nloc, k0, direction, RNDM_OFFSET_SEED )

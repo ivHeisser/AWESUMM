@@ -102,7 +102,7 @@ MODULE pde
   ! Spatial Adaptive Epsilon   Evolution
   LOGICAL                  :: do_Adp_Eps_Spatial_Evol    ! Perform  Spatial Adaptation  for  Epsilon   Usinf An Evolution Equation
   INTEGER                  :: n_var_EpsilonEvol          ! Start Index of Epsilon (defined as an Integrated Variable)  in u array
-  LOGICAL                  :: IC_loop                    ! A flag which shows is it INITIAL_CONDITIONS_LOOP(TRUE) or INTEGRA_LOOP (FALSE)
+  LOGICAL                  :: IC_loop = .TRUE.           ! A flag which shows is it INITIAL_CONDITIONS_LOOP(TRUE) or INTEGRA_LOOP (FALSE)
 END MODULE pde
 
 

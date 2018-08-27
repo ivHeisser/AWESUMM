@@ -21,7 +21,7 @@ CONTAINS
     REAL (pr) :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN) :: S
     IF (par_rank.EQ.0) PRINT*, S
-    CALL MAX_ARR(A, nwlt, MaxA, MinA)
+    CALL MIN_MAX_ARR(A, nwlt, MinA, MaxA)
     IF (PRESENT(MinA_opt)) MinA_opt=MinA
     IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
     IF (par_rank.EQ.0) PRINT*, MinA, MaxA
@@ -40,7 +40,7 @@ CONTAINS
     IF (par_rank.EQ.0) PRINT*, S
     DO ie = 1, INT(nrows/nwlt)
       shift = (ie-1)*nwlt
-      CALL MAX_ARR(A(shift+1:shift+nwlt), nwlt, MaxA(ie), MinA(ie))
+      CALL MIN_MAX_ARR(A(shift+1:shift+nwlt), nwlt, MinA(ie), MaxA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
       IF (par_rank.EQ.0) PRINT*, 'ie=', ie, u_variable_names(ie), ', Min=', MinA(ie), ', Max=', MaxA(ie)
@@ -57,7 +57,7 @@ CONTAINS
     INTEGER ::ie
     IF (par_rank.EQ.0) PRINT*, S
     DO ie =1,ne
-      CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
+      CALL MIN_MAX_ARR(A(:,ie), nwlt, MinA(ie), MaxA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
       IF (par_rank.EQ.0) PRINT*, ie, u_variable_names(ie), MinA(ie), MaxA(ie)
@@ -75,7 +75,7 @@ CONTAINS
     INTEGER ::ie
     IF (par_rank.EQ.0) PRINT*, S
     DO ie =1,ncolumn
-      CALL MAX_ARR(A(:,ie), nwlt, MaxA(ie), MinA(ie))
+      CALL MIN_MAX_ARR(A(:,ie), nwlt, MinA(ie), MaxA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
       IF (par_rank.EQ.0.AND.ncolumn< ne) PRINT*, ie, MinA(ie), MaxA(ie)
@@ -115,7 +115,7 @@ CONTAINS
           IF(face(INT((i+1)/2))==(-1)**i) THEN
             IF (nloc>0) face_exist(i) = 1
             DO ie = 1, ncolumn
-              CALL MAX_ARR(A(iloc(1:nloc),ie), nloc, MaxA(ie,i), MinA(ie,i), isMinMaxDef=.TRUE.)
+              CALL MIN_MAX_ARR(A(iloc(1:nloc),ie), nloc, MinA(ie,i), MaxA(ie,i), isMinMaxDef=.TRUE.)
             END DO
           END IF
         END DO
@@ -157,7 +157,7 @@ CONTAINS
     END DO
   END SUBROUTINE CHECK_NAN_ARR
 
-  SUBROUTINE MAX_ARR(A, nlocal, MaxA, MinA, isMinMaxDef)
+  SUBROUTINE MIN_MAX_ARR(A, nlocal, MinA, MaxA, isMinMaxDef)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nlocal), INTENT(IN)   :: A
     REAL (pr),                     INTENT(INOUT):: MaxA, MinA
@@ -173,6 +173,6 @@ CONTAINS
 
     CALL parallel_global_sum( REALMINVAL=MinA )
     CALL parallel_global_sum( REALMAXVAL=MaxA )
-  END SUBROUTINE MAX_ARR
+  END SUBROUTINE MIN_MAX_ARR
 
 END MODULE print_array
