@@ -655,7 +655,7 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth )
     ! CALL user_Drhs_debug(user_rhs, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
 ! ============ ADD SOURCE TERMS =================================================
-    IF (inject_source_term) CALL generation_ic_Drhs(user_Drhs, u_prev, u_p, fi_inj)
+    ! IF (inject_source_term) CALL generation_ic_Drhs(user_Drhs, u_prev, u_p, fi_inj)
 ! ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
@@ -678,7 +678,7 @@ END SUBROUTINE user_initial_conditions
     u_prev = RESHAPE(u_prev_timestep, (/ng,ne/))
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
 ! ============ ADD SOURCE TERMS =================================================
-    IF (inject_source_term) CALL generation_ic_Drhs_diag(user_Drhs_diag, u_prev, fi_inj, meth)
+    ! IF (inject_source_term) CALL generation_ic_Drhs_diag(user_Drhs_diag, u_prev, fi_inj, meth)
 ! ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng)
@@ -819,6 +819,8 @@ END SUBROUTINE user_initial_conditions
     IF (accel_plates.EQ..TRUE.) call input_real ('Time_accel',Time_accel,'default',' Time_accel: Time for accelerating')
     call input_real ('U_top_max',U_top_max,'default',' U_top_max: Velocity of top surface')
     call input_real ('U_bottom_max',U_bottom_max,'default',' U_bottom_max: Velocity of bottom surface')
+    U_top = U_top_max
+    U_bottom = U_bottom_max
     call input_real ('U_front',U_front,'default',' U_front: Velocity of bulk')
     call input_integer ('velocity_profile',velocity_profile,'default','velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile' )
     call input_integer ('number_of_centers',number_of_centers,'default',' number of bubbles' )
@@ -1232,11 +1234,11 @@ END SUBROUTINE user_initial_conditions
       CALL PRINT_MINMAX_ARRAY_2D_ANY (fi_inj, 'fi_inj', Nspec)
     END IF
 
-    IF (IC_loop.EQ..FALSE..AND.accel_plates.EQ..TRUE.) THEN
+
+    IF (accel_plates.EQ..TRUE.) THEN
       U_bottom = U_bottom_max*MIN(1.0_pr,MAX(0.0_pr,MAX(t,0.0_pr)/Time_accel))
       U_top    = U_top_max*   MIN(1.0_pr,MAX(0.0_pr,MAX(t,0.0_pr)/Time_accel))
     END IF
-
     CALL fraction_avg1 ( cv_m, cv_in, YAll_prev, U_LOCAL=u) !YAll_prev will be calculated
     i_p_face(0) = 1
     DO i=1,dim

@@ -24,12 +24,12 @@ file_gen = 'channel_isothermal.'
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 2		#  dim (2,3), # of dimensions
-coord_min = -6, -1,-2.09	#  XMIN, YMIN, ZMIN, etc
-coord_max =  0, 1, 2.09	#  XMAX, YMAX, ZMAX, etc
+coord_min = -1, -1, 0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  1, 1, 1	#  XMAX, YMAX, ZMAX, etc
 
-j_mn_init = 1             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
-#j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
+j_mn_init = 5             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 6          	#  starts adapting IC by having all the points on this level of resolution
+#j_IC = 5                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 1         	#  J_MN
 J_MX = 9            	#  J_MX
 J_FILT = 20            	#  J_FILT
@@ -40,28 +40,28 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 16,8,2	#  Mx, etc
+M_vector = 16,16,2	#  Mx, etc
 periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 #transform_dir = 0,1,0
 coordinate_adapt_scale = 1.0  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
-i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
+i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
-eps_run  = 2.0000000e-3  	#  EPS used in run
+eps_run  = 1.0000000e-3  	#  EPS used in run
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
-N_predict = 2           #  N_predict
+N_predict = 3           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
-N_update = 2           	#  N_update
+N_update = 0           	#  N_update
 N_update_low_order = 1  #  N_update_low_order
-N_diff = 2              #  N_diff
+N_diff = 3              #  N_diff
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
@@ -125,7 +125,7 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 3 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
+time_integration_method = 2 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
 RKtype = 1                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
 IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD
                             # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
@@ -133,13 +133,13 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 t_begin = 0.0000e+0   	#  tbeg
 t_end = 4.00000e+02	#  tend
-dt =   1.0000e-04      #  dt
+dt =   4.0000e-05      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-5	#  dtwrite 1.0000000e-02
-t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
+dtwrite = 1.0000000e-3	#  dtwrite 1.0000000e-02
+t_adapt = 100000.0000000 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.5000000e-00 	#  cflmax
+cflmax = 0.8000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -147,28 +147,29 @@ cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 3         # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 0032      # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 0000      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/channel_DNS_R3000_Rt200_M1p5_OS.0032.com.res'
+#IC_filename = '/Users/weugene/Documents/AWESUMM/wlt_git/WorkCases/WEugene/Couette_Inj_Drop/results/reserve_copy_first_step/channel_isothermal.0000.com.res'
+IC_filename = '/home/weugene/wlt_git/WorkCases/WEugene/Couette_Inj_Drop_big_dtw/results/reserved_init/channel_isothermal.0000.com.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
-#IC_from_file        = F         # Do a new run with IC from a restart file
+IC_from_file        = T         # Do a new run with IC from a restart file
 #IC_adapt_grid       = T         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
-#Data_file_format    = F         # T = formatted, F = unformatted
+Data_file_format    = F         # T = formatted, F = unformatted
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
 #
 domain_debug  =F
-domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+domain_split  = 1, 0, 0      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 0      # domain meth decomposition is based on . . .
+domain_meth  = 3      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -217,8 +218,8 @@ W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor
 W_max = 1.00000e-00 	#  W_max correction factor
 
-tol1 = 1.00e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.00e-06 	#  tol2 used to set tolerence for solenoidal half-step
+tol1 = 1.00e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.00e-08 	#  tol2 used to set tolerence for solenoidal half-step
 tol3 = 1.00e-03         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
@@ -253,14 +254,21 @@ NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F
 NSdiag  = T               # NS: T to include full Navier-Stokes viscous terms, F for Euler
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
 viscmodel = 0             # viscmodel: 0 - const, 1-sutherland
-convcfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
-visccfl = T               # convcfl: T to use convective cfl, F to use acoustic cfl
+convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
+visccfl = 0               # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
-U_top = 1.0               # U_top: Velocity of the top surface
-U_bottom = 1.0            # U_bottom: Velocity of the bottom surface
+
+number_of_centers = 1       # number_of_centers: number of bubbles
+bubble_radius = 0.1         # bubble radius in terms of x_phys
+transition_thickness = 0.1  # transition_thickness: transition thickness between phases for Tanh_jump function
+coor_min = -1, -1
+coor_max =  1, 1
+min_length = 0.5
+
+debug_eq_compr = F       # debugging of equation compressible module
 ################################
 
 
@@ -275,19 +283,20 @@ Re_tau_target  = 1.0000000e+02 #  Re: Reynolds Number
 S1  = 0.3765990e-00            #  S1: Sutherland constant S_1/T_0 for variable viscosity
 Fr  = 1.0000000e+00            #  Fr: Froude Number
 
-Re  = 1.0000000e+0         #  Re: Reynolds Number
-Ma  = 0.5000000e-00          #  Ma: Mach Number
-Ec  = 1.0                    #  Eckert number
-Eu  = 1.0                    #  Euler number
-Phase_dominant =  0          #  0 liquid phase is dominant, 1 gas phase is dominant
-spc_name = 5, 5              #  id of species
+Re  = 1.00000000e+3         #  Re: Reynolds Number
+Ma  = 0.1000000e-00          #  Ma: Mach Number
+#Ec_cp  = 1.0                #  Eckert number = v^2/(cp*T0)
+#Eu     = 1.0                #  Euler  number = P0/(rho v^2)
+p0     = 1.0e+5              #  Pressure in Pa
+T0     = 300.0               #  Temperature in Kelvin
+dominant_spc = 8             #  Number of species, that is dominant
+spc_name = 8,7,7               #  id of species
 
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
 
 ########## CASE SPECIFIC CONFIGS ##########
-use_OS_IC = F                  # Use a file specified solution to the orr sommerfeld equation as the IC
 mesh_cluster_param = 4.0       # clustering parameter for hyperbolic tan stretched mesh
 #####################################
 
@@ -325,50 +334,49 @@ buff_thick = 0.1
    methpd = 0                       # methpd: meth for taking pressure derivative in time, 0=central,1=back,2=forward
    splitFBpress = F                 # splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy
    stepsplit = F                    # stepsplit: T to do Heaviside split, F to use X
-   tol_EOS = 1.0e-8                 # tol_EOS: tolerence of Newton algorithm for defining pressure (from EOS)'
-   max_iter_EOS = 100               # max_iter_EOS of Newton algorithm for defining pressure (from EOS)'
+   tol_EOS = 1.0e-12                # tol_EOS: tolerence of Newton algorithm for defining pressure (from EOS)'
+   max_iter_EOS = 20                # max_iter_EOS of Newton algorithm for defining pressure (from EOS)'
 ########################################
 
 ########## EXTRA VARIABLES ##########
-    adaptden = 1  # adapt on density
-    denScale = 1.0
+    adaptden = 0  # adapt on density
+      denScale = 1.0
     adaptmom = 1  # adapt on momentum
-    momScale = 1.0
-    vel_vect_scale = 2  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
+      momScale = 1.0
+      vel_vect_scale = 2  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
     adapteng = 0  # adapt on energy
-    engScale = 1.0
+      engScale = 1.0
     adaptspc = 1  # adapt on species equations
-    spcScale = 1.0
-    adaptprs = 0  # adapt on pressure
-    prsScale = 1.0
+      spcScale = 1.0
+    adaptprs = 1  # adapt on pressure
+      prsScale = 10.0
 
-    adapttmp = 1  # adapttmponly: T to adapt on temperature
+    adapttmp = 0  # adapttmponly: T to adapt on temperature
        tempScale = 1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
-    savetmp =T
-    adaptvelonly = 0  # adaptvelonly: T to adapt on velocity instead of momentum
-    adaptengonly = 0  # adaptvelonly: T to adapt on velocity instead of momentum
-    adaptspconly = 0  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
+       savetmp =T
+    adaptvelonly = T  # adaptvelonly: T to adapt on velocity instead of momentum
+    adaptengonly = F  # adaptvelonly: T to adapt on velocity instead of momentum
+    adaptspconly = T  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
        specScale = 1.0  # specscl: scale for species, set < 0 for default
-
-    savebuoys  = F  # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
-     adaptbuoy = 0  # adaptbuoy: T to adapt on buoy term
-    buoyScale = 1.0
+    adaptbuoy = 0  # adaptbuoy: T to adapt on buoy term
+      savebuoys  = F  # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
+      buoyScale = 1.0
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
-    adaptMagVort = 1  # adaptMagVort: Adapt on the magnitude of vorticity
-    magVortScale = 5.0
+    adaptMagVort = 0  # adaptMagVort: Adapt on the magnitude of vorticity
+      magVortScale = 5.0
     adaptComVort = 0  # adaptComVort: Adapt on the components of vorticity
-    comVortScale = 1.0
+      comVortScale = 1.0
     adaptMagVel  = 0  # adaptMagVel: Adapt on the magnitude of velocity
-    magVelScale = 1.0
+      magVelScale = 1.0
     adaptNormS   = 0  # adaptNormS: Adapt on the L2 of Sij
-    normSScale= 1.0
+      normSScale= 1.0
     adaptGradY   = 0  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
-    gradYScale= 1.0
+      gradYScale= 1.0
     adaptDivU    = 0  # adaptDivU: T to adapt on div(u) term: 0 - off, 1 - const scale, 2 - dynamic scale
       divUScale  = 1.0
-    saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
+    saveMagVort  = F  # saveMagVort: if T adds and saves magnitude of vorticity
     saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
     saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
     saveNormS    = F  # saveNormS: if T adds and saves magnitude of strain rate
@@ -377,8 +385,7 @@ buff_thick = 0.1
     saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
     savevisc     = F  #
-    #saveSoundSpeed = T
-    saveReyAvgInt = F          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
+    saveReyAvgInt= F          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
       avg_timestart = 25.0     #   avg_timescale: moving average time window start
       restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
       fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
@@ -472,12 +479,31 @@ buff_thick = 0.1
 
 ###########Hyperbolic Module############
     hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module
-    eps_high   = 1.000e-02     # eps_high: error upper bound
-    eps_low    = 1.000e-02     # eps_low:  error lower bound
+    eps_high   = 2.000e-04     # eps_high: error upper bound
+    eps_low    = 2.000e-05     # eps_low:  error lower bound
     hyper_mode = 0	       # hyper_mode: 0 for non-conservative, 1 for conservative
     min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
     max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
 
 #######################################
 
+#########DEBUG DRHS DRHS_diag##########
+debug_Drhs = F
+debug_Drhs_diag = F
+Number_of_rand_points = 100
+delta_thr = 1.0e-10
+delta_rel = 1.0e-05
+delta_step= 1.0e-06
+
+########### injection of substances#################
+inject_source_term = F
+tau_inject = 0.1
+Time_inject = 10
+
+#############Accelerating plates for Couette flow#########################
+accel_plates = F
+U_top_max = 1.0               # U_top: Velocity of the top surface
+U_bottom_max = -1.0           # U_bottom: Velocity of the bottom surface
+velocity_profile = 5      # velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile
+Time_accel = 1.0
 ###############################################################################################################################################################

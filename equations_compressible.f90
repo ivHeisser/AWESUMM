@@ -165,18 +165,18 @@ INTERFACE
       REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN)    :: fi_inj
     END SUBROUTINE generation_ic_rhs
 
-    MODULE SUBROUTINE generation_ic_Drhs(user_Drhs, u_prev, u_p, fi_inj)
-      REAL (pr), DIMENSION (nwlt*ne),    INTENT (INOUT) :: user_Drhs
-      REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: u_prev, u_p
-      REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN)    :: fi_inj
-    END SUBROUTINE generation_ic_Drhs
-
-    MODULE SUBROUTINE generation_ic_Drhs_diag(user_Drhs_diag, u_prev, fi_inj, meth)
-      INTEGER,                           INTENT (IN)    :: meth
-      REAL (pr), DIMENSION (nwlt*ne),    INTENT (INOUT) :: user_Drhs_diag
-      REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: u_prev
-      REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN)    :: fi_inj
-    END SUBROUTINE generation_ic_Drhs_diag
+    ! MODULE SUBROUTINE generation_ic_Drhs(user_Drhs, u_prev, u_p, fi_inj)
+    !   REAL (pr), DIMENSION (nwlt*ne),    INTENT (INOUT) :: user_Drhs
+    !   REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: u_prev, u_p
+    !   REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN)    :: fi_inj
+    ! END SUBROUTINE generation_ic_Drhs
+    !
+    ! MODULE SUBROUTINE generation_ic_Drhs_diag(user_Drhs_diag, u_prev, fi_inj, meth)
+    !   INTEGER,                           INTENT (IN)    :: meth
+    !   REAL (pr), DIMENSION (nwlt*ne),    INTENT (INOUT) :: user_Drhs_diag
+    !   REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: u_prev
+    !   REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN)    :: fi_inj
+    ! END SUBROUTINE generation_ic_Drhs_diag
 
     MODULE FUNCTION volume_fraction_amplitude() RESULT(a)
       REAL (pr) :: a
@@ -1853,7 +1853,7 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
-       PRINT *, 'max Ma = ', maxMa
+       PRINT *, 'max Ma = ', maxMa,          '  cflmax  = ', cflmax
        PRINT *, 'CFL    = ', cfl_out,        '  CFLacou = ', CFLacou
        PRINT *, 'CFLconv= ', cflconv,        '  CFLnonl = ', CFLnonl
        PRINT *, 'CFLvisc= ', cflvisc,        '  CFLthrm = ', CFLthrm
