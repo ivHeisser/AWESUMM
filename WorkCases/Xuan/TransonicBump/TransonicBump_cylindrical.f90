@@ -709,7 +709,7 @@ CONTAINS
 
     ! URANS variables
     IF ( sgsmodel == compressible_SA ) THEN
-      !freund_damping_active(1,1,n_var_MT) = .FALSE.
+      IF (STG_flag) freund_damping_active(1,1,n_var_MT) = .FALSE.
       freund_damping_active(2,1,n_var_MT) = .FALSE.
       freund_damping_active(2,2,n_var_MT) = .FALSE.
     END IF
@@ -1761,7 +1761,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
-    REAL (pr) :: floor, tmp1, tmp2
+    REAL (pr) :: floor, tmp1, tmp2, tmp1_old, tmp2_old
         
     floor = 1.0e-12_pr
 
@@ -1773,7 +1773,21 @@ END SUBROUTINE user_initial_conditions
        !Calculate temperature gradient
        CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
-       CALL print_extrema(temp(:), nlocal, 'temp')
+
+         tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
+         tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( temp(:), DIM=1)
+           PRINT *, 'temp min ', tmp1, ' at', u(i, n_map(1:dim))
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( temp(:), DIM=1)
+           PRINT *, 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
+         END IF
 
        !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
        !CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
@@ -2259,6 +2273,11 @@ END SUBROUTINE user_initial_conditions
      IF ( dim .EQ. 3 .AND. user_domain_size ) THEN
      xyzlimits(1,dim) = -pi/12.0_pr
      xyzlimits(2,dim) =  pi/12.0_pr
+     END IF
+
+     IF ( dim .EQ. 3 .AND. coordzone_inside ) THEN
+     xyzzone(1,1) = -2.0_pr*pi 
+     xyzzone(2,1) = -2.0_pr*pi + 0.03_pr
      END IF
 
     !variable thresholding

@@ -1912,6 +1912,8 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: tmpArray, tmpArray2
     REAL (pr), DIMENSION(1,1:nwlt,1:dim) :: dun, du_dummy
     REAL (pr) :: maxMa
+    REAL (pr), DIMENSION (0:10) :: nwlt_dist
+    INTEGER, DIMENSION (0:9) :: nwlt_ndist
 
     use_default = .FALSE.
 
@@ -2130,6 +2132,22 @@ CONTAINS
        PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
        PRINT *, '**********************************************************'
     END IF
+
+    !nwlt_ndist = 0
+    !DO i = 0,10
+    !  nwlt_dist(i) = REAL(maxnwlt,pr)*REAL(i,pr)/10.0_pr
+    !END DO
+    !DO i = 0,9
+    !  IF (nwlt_dist(i) .LT. nwlt .AND. nwlt .LE. nwlt_dist(i+1)) THEN
+    !    nwlt_ndist(i) = nwlt_ndist(i) + 1
+    !  END IF
+    !END DO
+    !CALL parallel_vector_sum(INTEGER=nwlt_ndist(0:9), LENGTH=10)
+    !IF (par_rank .EQ. 0) THEN
+    !   WRITE(*, '(10(6I))') nwlt_ndist(0:9)
+    !   PRINT *, 'sum nwlt_ndist', SUM(nwlt_ndist(0:9))
+    !END IF
+      
   END SUBROUTINE compressible_cal_cfl
 
   SUBROUTINE  compressible_pre_process

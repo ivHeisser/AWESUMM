@@ -3920,16 +3920,29 @@ CONTAINS
     j_IC = j_mx_loc
     call input_integer ('j_IC',j_IC,'default', &
          ' J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used')
+
+    coordzone_inside = .FALSE.
+    call input_logical ('coordzone_inside', coordzone_inside, 'default', &
+         ' coordzone_inside: if T, using coord zone inside of xyzzone.')
     
     j_zn = j_mn
-    call input_integer ('j_zn',j_zn,'default', &
-         ' j_zn, set level of resoluiton outised the zone to j_zn')
     xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
+    IF (coordzone_inside) THEN
+    call input_integer ('j_zn',j_zn,'default', &
+         ' j_zn, set level of resoluiton inside the zone to j_zn')
+    call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
+         '  XMINzone, etc, Resolution is fixed INSIDE the zone.')
+    call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
+         '  XMAXzone, etc, Resolution is fixed INSIDE the zone.')
+    ELSE
+    call input_integer ('j_zn',j_zn,'default', &
+         ' j_zn, set level of resoluiton outised the zone to j_zn')
     call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
          '  XMINzone, etc, Resolution is fized OUTSIDE the zone.')
     call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
          '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
+    END IF 
     
     j_lev_init=MAX(j_lev_init,j_zn-1,j_mn_init)
     

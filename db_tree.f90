@@ -1979,7 +1979,7 @@ CONTAINS
   END SUBROUTINE bnd_zone_DB
 
   !
-  !************ Calculating Adjacent wavelets ***************************
+  !************ Special Grid adaptation criteria within zone ***************************
   !
   SUBROUTINE zone_wlt_DB (j_out,j_zone)
     USE precision
@@ -2028,6 +2028,7 @@ CONTAINS
                          DO idim = 1, dim
                             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
                          END DO
+                         IF (coordzone_inside) check = .NOT. check
                          IF (check) THEN
                             num1p = num1p + 1
                             !PRINT *, 'i_mask==true',ixyz
@@ -2071,6 +2072,7 @@ CONTAINS
           DO idim = 1, dim
              check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
           END DO
+          IF (coordzone_inside) check = .NOT. check
           IF(.NOT.check) THEN
              CALL set_id(ixyz,j_out,pos_adj,end_list)
              num2 = num2 + 1

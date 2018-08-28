@@ -673,7 +673,7 @@ CONTAINS
 
     ! URANS variables
     IF ( sgsmodel == compressible_SA ) THEN
-      !freund_damping_active(1,1,n_var_MT) = .FALSE.
+      IF (STG_flag) freund_damping_active(1,1,n_var_MT) = .FALSE.
       freund_damping_active(2,1,n_var_MT) = .FALSE.
       freund_damping_active(2,2,n_var_MT) = .FALSE.
     END IF
@@ -2206,6 +2206,11 @@ END SUBROUTINE user_initial_conditions
      xyzlimits(2,dim) =  0.375_pr*pi/12.0_pr
      END IF
 
+     IF ( dim .EQ. 3 .AND. coordzone_inside ) THEN
+     xyzzone(1,1) = -2.0_pr*pi 
+     xyzzone(2,1) = -2.0_pr*pi + 0.1_pr
+     END IF
+
     !variable thresholding
     CALL user_read_input__VT
 
@@ -3435,10 +3440,10 @@ END SUBROUTINE user_initial_conditions
     deltamin_old = deltamin
     CALL parallel_global_sum( REALMINVAL=deltamin )
 
-    IF (deltamin_old == deltamin) THEN
-      imin = MINLOC( deltamin_local(:), DIM=1)
-      PRINT *, 'par_rank', par_rank, 'deltamin at', u(imin, n_map(1:dim))
-    END IF
+    !IF (deltamin_old == deltamin) THEN
+    !  imin = MINLOC( deltamin_local(:), DIM=1)
+    !  PRINT *, 'par_rank', par_rank, 'deltamin at', u(imin, n_map(1:dim))
+    !END IF
     
   END SUBROUTINE determine_deltamin
 

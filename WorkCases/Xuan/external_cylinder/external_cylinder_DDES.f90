@@ -1737,6 +1737,8 @@ CONTAINS
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     LOGICAL  , SAVE :: startup_init = .TRUE.
 
+    REAL (pr) :: tmpmax, tmpmin, tmpmean
+
     !
     ! Ignore the output of this routine and use default scales routine
     !
@@ -1753,6 +1755,29 @@ CONTAINS
          END IF
        END IF
        startup_init = .FALSE.
+    END IF
+
+    ! Use Linf scale for MagVort and NormS if Scale_Meth /= 1
+    IF( Scale_Meth /= 1 ) THEN 
+       tmpmax=MAXVAL ( u(1:nlocal,n_mvort) )
+       tmpmin=MINVAL ( u(1:nlocal,n_mvort) )
+       CALL parallel_global_sum(REALMAXVAL=tmpmax)
+       CALL parallel_global_sum(REALMINVAL=tmpmin)
+       tmpmean= 0.5_pr*(tmpmax+tmpmin)
+       scl(n_mvort)= MAXVAL ( ABS( u(1:nlocal,n_mvort) - tmpmean ) )
+       CALL parallel_global_sum( REALMAXVAL=scl(n_mvort) )
+       tmpmax=MAXVAL ( u(1:nlocal,n_mods) )
+       tmpmin=MINVAL ( u(1:nlocal,n_mods) )
+       CALL parallel_global_sum(REALMAXVAL=tmpmax)
+       CALL parallel_global_sum(REALMINVAL=tmpmin)
+       tmpmean= 0.5_pr*(tmpmax+tmpmin)
+       scl(n_mods)= MAXVAL ( ABS( u(1:nlocal,n_mods) - tmpmean ) )
+       CALL parallel_global_sum( REALMAXVAL=scl(n_mods) )
+
+       IF (par_rank.EQ.0) THEN
+           WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(n_mvort), scl(n_mvort)
+           WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(n_mods), scl(n_mods)
+       END IF
     END IF
 
   END SUBROUTINE user_scales
