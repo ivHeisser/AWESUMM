@@ -1231,7 +1231,7 @@ END SUBROUTINE user_initial_conditions
                            V1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distw_t(i_bnd))
                            V2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distw_t(i_bnd))
                            tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileT, distw_t(i_bnd))
-                           !tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP,d distw_t(i_bnd))
+                           !tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distw_t(i_bnd))
                            !Correct pressure algebraically by imposing dp/dx=0. It assumes that diagonal term is correct and there is no coupling
                            pres(i_bnd) = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
                            IF( sgsmodel == compressible_SA ) THEN

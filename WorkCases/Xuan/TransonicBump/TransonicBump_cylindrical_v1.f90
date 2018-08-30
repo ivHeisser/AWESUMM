@@ -146,6 +146,8 @@ MODULE user_case
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
   INTEGER, ALLOCATABLE :: n_mom_init(:)
 
+  INTEGER :: presBC
+
 CONTAINS
 
   ! iteratively solve for nu_tilde 
@@ -1219,9 +1221,10 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                           !rhs(denshift+i_bnd) = bnd_profileP(1,2)/R_in(Nspec)/bnd_profileT(1,2)         !Dirichlet conditions
-                           !rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress * bnd_profileP(1,2)/R_in(Nspec) !Dirichlet conditions
-
+                         IF(presBC .EQ. 1) THEN
+                           rhs(denshift+i_bnd) = bnd_profileP(1,2)/R_in(Nspec)/bnd_profileT(1,2)         !Dirichlet conditions
+                           rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress * bnd_profileP(1,2)/R_in(Nspec) !Dirichlet conditions
+                         ELSE IF(presBC .EQ. 2) THEN
                            !Correct pressure algebraically by imposing dp/dx=0. It assumes that diagonal term is correct and there is no coupling
                            pres(i_bnd) = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
                            !Do the rest corrections using new pressure and hard inflow temperature profile, then temperature profile is imposed implicitly
@@ -1229,6 +1232,7 @@ END SUBROUTINE user_initial_conditions
                            rhs(denshift+i_bnd) = pres(i_bnd) / R_in(Nspec) / bnd_profileT(1,2)           !Dirichlet conditions
                            !Correct energy                                                             
                            rhs(eshift+i_bnd) = pres(i_bnd) * cv_in(Nspec) * F_compress / R_in(Nspec)     !Dirichlet conditions
+                         END IF
                       END DO
                    END DO
                 END DO
@@ -1240,12 +1244,15 @@ END SUBROUTINE user_initial_conditions
 
                            V1 = bnd_profileU(n_profileUV,2)
                            V2 = bnd_profileV(n_profileUV,2)
-                           !rhs(denshift+i_bnd) = bnd_profileP(n_profileUV,2)/R_in(Nspec)/bnd_profileT(n_profileUV,2)  !Dirichlet conditions
+                         IF(presBC .EQ. 1) THEN
+                           rhs(denshift+i_bnd) = bnd_profileP(n_profileUV,2)/R_in(Nspec)/bnd_profileT(n_profileUV,2)  !Dirichlet conditions
+                         ELSE IF (presBC .EQ. 2) THEN
                            !Correct pressure algebraically by imposing dp/dx=0. It assumes that diagonal term is correct and there is no coupling
                            pres(i_bnd) = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
                            !Do the rest corrections using new pressure and hard inflow temperature profile, then temperature profile is imposed implicitly
                            !Correct density 
                            rhs(denshift+i_bnd) = pres(i_bnd) / R_in(Nspec) / bnd_profileT(n_profileUV,2)              !Dirichlet conditions
+                         END IF
                            rhs(velshift(1)+i_bnd) = rhs(denshift+i_bnd) * V1                                          !Dirichlet conditions
                            IF (inviscidTop) THEN 
                              rhs(velshift(2)+i_bnd) = 0.0_pr                                                          !Dirichlet conditions
@@ -1253,8 +1260,13 @@ END SUBROUTINE user_initial_conditions
                              rhs(velshift(2)+i_bnd) = rhs(denshift+i_bnd) * V2                                        !Dirichlet conditions
                            END IF
                            IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                                          !Dirichlet conditions
+                         IF(presBC .EQ. 1) THEN
                            rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress *  bnd_profileP(n_profileUV,2) / R_in(Nspec) &
                                             + 0.5_pr*(rhs(velshift(1)+i_bnd)**2+rhs(velshift(2)+i_bnd)**2)/rhs(denshift+i_bnd) !Dirichlet conditions
+                         ELSE IF (presBC .EQ. 2) THEN
+                           rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress *  pres(i_bnd) / R_in(Nspec) &
+                                            + 0.5_pr*(rhs(velshift(1)+i_bnd)**2+rhs(velshift(2)+i_bnd)**2)/rhs(denshift+i_bnd) !Dirichlet conditions
+                         END IF
                       END DO
                    END DO
                 END DO
@@ -1268,9 +1280,13 @@ END SUBROUTINE user_initial_conditions
                            V1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distw_t(i_bnd))
                            V2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distw_t(i_bnd))
                            tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileT, distw_t(i_bnd))
-                           !tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP,d distw_t(i_bnd))
+                         IF(presBC .EQ. 1) THEN
+                           !tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distw_t(i_bnd))
+                           pres(i_bnd) = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distw_t(i_bnd))
+                         ELSE IF(presBC .EQ. 2) THEN
                            !Correct pressure algebraically by imposing dp/dx=0. It assumes that diagonal term is correct and there is no coupling
                            pres(i_bnd) = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
+                         END IF
                            IF( sgsmodel == compressible_SA ) THEN
                              IF(STG_flag .AND. dim .EQ. 3) THEN
                                NUTB = (0.16_pr*delta(i_bnd))**2*Smod(i_bnd) !Eddy viscosity estimated by the Smagorinsky model
@@ -1281,10 +1297,10 @@ END SUBROUTINE user_initial_conditions
                                END IF
                                CALL iteration(NUT, NUTB, props_loc, func, dfunc)
                                R_shear = interpolate_bnd_coords(imin, n_profileUV, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
-                               R_normal = 2.0_pr/3.0_pr*(-R_shear)/0.3_pr ! 2/3*KTE /approx 2/3*(nu_tb*|S|/0.3) = 2/3*(-u'v'/0.3)
+                               R_normal = 2.0_pr/3.0_pr*ABS(R_shear)/0.3_pr ! 2/3*KTE /approx 2/3*(nu_tb*|S|/0.3) = 2/3*(-u'v'/0.3)
                                a_ij(i_bnd,:) = 0.0_pr
                                a_ij(i_bnd,1) = SQRT(R_normal)
-                               a_ij(i_bnd,4) = R_shear/a_ij(i_bnd,1)
+                               a_ij(i_bnd,4) = -ABS(R_shear)/a_ij(i_bnd,1)
                                a_ij(i_bnd,2) = SQRT(MAX(0.0_pr, R_normal - a_ij(i_bnd,4)**2) )
                                a_ij(i_bnd,3) = SQRT(R_normal - a_ij(i_bnd,5)**2 - a_ij(i_bnd,6)**2)
                                vec_fluc(i_bnd,1) = a_ij(i_bnd,1) * aux_vec_fluc(i_bnd,1)
@@ -1338,32 +1354,32 @@ END SUBROUTINE user_initial_conditions
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
 
-    IF(STG_flag) THEN 
-    !tmp = 0.0_pr
-    !!--Go through all Boundary points that are specified
-    !i_p_face(0) = 1
-    !DO i=1,dim
-    !   i_p_face(i) = i_p_face(i-1)*3
-    !END DO
-    !DO face_type = 0, 3**dim - 1
-    !   face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-    !      CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-    !      IF(nloc > 0 ) THEN 
-    !         IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet
-    !           tmp = tmp + SUM(Smod(iloc(1:nloc)))
-    !           !DO i=1,dim
-    !           !  !PRINT *, 'vec_fluc min/max dim = ', i, par_rank, MINVAL(vec_fluc(iloc(1:nloc),i)), MAXVAL(vec_fluc(iloc(1:nloc),i))
-    !           !  tmp = tmp + SUM(vec_fluc(iloc(1:nloc),i))
-    !           !END DO
-    !         END IF
-    !      END IF
-    !   END IF
-    !END DO
+    IF(STG_flag .AND. STG_debug) THEN 
+    tmp = 0.0_pr
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet
+               !tmp = tmp + SUM(Smod(iloc(1:nloc)))
+               DO i=1,dim
+                 !PRINT *, 'vec_fluc min/max dim = ', i, par_rank, MINVAL(vec_fluc(iloc(1:nloc),i)), MAXVAL(vec_fluc(iloc(1:nloc),i))
+                 tmp = tmp + SUM(vec_fluc(iloc(1:nloc),i))
+               END DO
+             END IF
+          END IF
+       END IF
+    END DO
 
-    !CALL parallel_global_sum( REAL = tmp )
+    CALL parallel_global_sum( REAL = tmp )
     !IF(par_rank .EQ. 0) PRINT *, 'Smod inlet sum: ', tmp
-    !IF(par_rank .EQ. 0) PRINT *, 'vec_fluc inlet sum: ', tmp
+    IF(par_rank .EQ. 0) PRINT *, 'vec_fluc inlet sum: ', tmp
 
     DO i=1,dim
       IF(par_rank .EQ. 0) PRINT *, 'dim = ', i
@@ -2202,7 +2218,10 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('freestreamTop',freestreamTop,'default', 'freestreamTop: T to use freestreamTop boundary condition with Freund zone' )
 
     freund_inflow_type = 0
-    call input_integer ('freund_inflow_type',freund_inflow_type,'default','freund_inflow_type: 0 - use x-dir invarious profiles, 1 - use runtime mean variables, 2 - use initial conditions (usually steady RANS sltns')
+    call input_integer ('freund_inflow_type',freund_inflow_type,'default','freund_inflow_type: 0 - use x-dir invarious profiles, 1 - use runtime mean variables, 2 - use initial conditions (usually steady RANS solutions')
+
+    presBC = 1
+    call input_integer ('presBC',presBC,'default','presBC: 1 - constant pressure BC, 2 - zero pressure grad BC')
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     

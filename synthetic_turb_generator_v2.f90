@@ -66,6 +66,10 @@ CONTAINS
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: d_vector, sigma_vector
     REAL (pr), ALLOCATABLE, DIMENSION(:), SAVE :: phi_scalar
 
+    REAL (pr) :: floor
+
+    floor = 1.0e-12
+
     CALL length_cut(nlocal, l_cut)
     CALL length_rans(ulocal, nlocal, l_e, l_eta, jlev)
 
@@ -160,7 +164,7 @@ CONTAINS
     tmp1 = 0.0_pr
     tmp2 = 0.0_pr
     DO i=1,dim
-      aux_vec_fluc(:,i) = 2.0_pr*SQRT(1.5_pr)/SQRT(amp_modes_sum(:))*aux_vec_fluc(:,i)
+      aux_vec_fluc(:,i) = 2.0_pr*SQRT(1.5_pr)/SQRT(amp_modes_sum(:)+floor)*aux_vec_fluc(:,i)
 
       !tmp1 = tmp1 + SUM(aux_vec_fluc(:,i))
     END DO
@@ -238,8 +242,10 @@ CONTAINS
                                imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
                                tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, distw_t(i_bnd)) !nu_tb: eddy viscosity
                                tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
-                               turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
-                               turb_diss(i_bnd) = tmp2**2/tmp1 ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
+                               !turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
+                               !turb_diss(i_bnd) = tmp2**2/tmp1 ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
+                               turb_k(i_bnd) = ABS(tmp2)/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
+                               turb_diss(i_bnd) = tmp2**2/MAX(floor, tmp1) ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
 
                                l_e(i_bnd) = MIN(2.0_pr*distw_t(i_bnd),3.0_pr*turb_k(i_bnd)**1.5_pr/(turb_diss(i_bnd)+floor))
                                IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
