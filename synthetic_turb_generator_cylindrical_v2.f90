@@ -218,9 +218,9 @@ CONTAINS
 
     IF (header_flag) THEN
       IF (sgsmodel == compressible_SA) THEN
-        CALL bnd_coords_input(R1, R2, n_profile, bnd_profileNUTB,'profiles_RANS_nu_t')
+        CALL bnd_coords_input(R1, R2, n_profile, bnd_profileNUTB,'profiles_RANS_nu_t_STG')
       END IF
-      CALL bnd_coords_input(R1, R2, n_profile, bnd_profileuv,'profiles_RANS_uv')
+      CALL bnd_coords_input(R1, R2, n_profile, bnd_profileuv,'profiles_RANS_uv_STG')
       header_flag = .FALSE.
     END IF
     

@@ -3535,10 +3535,10 @@ END SUBROUTINE user_initial_conditions
     deltamin_old = deltamin
     CALL parallel_global_sum( REALMINVAL=deltamin )
 
-    IF (deltamin_old == deltamin) THEN
-      imin = MINLOC( deltamin_local(:), DIM=1)
-      PRINT *, 'par_rank', par_rank, 'deltamin at', u(imin, n_map(1:dim))
-    END IF
+    !IF (deltamin_old == deltamin) THEN
+    !  imin = MINLOC( deltamin_local(:), DIM=1)
+    !  PRINT *, 'par_rank', par_rank, 'deltamin at', u(imin, n_map(1:dim))
+    !END IF
     
   END SUBROUTINE determine_deltamin
 

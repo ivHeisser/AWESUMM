@@ -145,6 +145,10 @@ MODULE user_case
 
   REAL (pr) :: x_stg, bndwth
 
+  INTEGER :: freund_inflow_type
+  INTEGER :: n_den_init, n_eng_init, n_var_MT_init
+  INTEGER, ALLOCATABLE :: n_mom_init(:)
+
 CONTAINS
 
   ! iteratively solve for nu_tilde 
@@ -240,6 +244,16 @@ CONTAINS
     !CALL register_var( 'Jac_aux',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     !CALL register_var( 'ddEta_Jac_aux',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
 
+    IF (freund_inflow_type == 2) THEN
+        !Normally don't need to adapt them since the grids is supposed to be able to resolve them in the inflow Freund zone. And it is not good to adapt them outside.
+        CALL register_var( 'Density_rho_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+        CALL register_var( 'X_Momentum_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+        IF (dim .GE. 2) CALL register_var( 'R_Momentum_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+        IF (dim .GE. 3) CALL register_var( 'T_Momentum_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+        CALL register_var( 'E_total_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+        IF (sgsmodel == compressible_SA) CALL register_var( 'mutil_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    END IF
+
     !Use variable thresholding
     CALL setup_VT
 
@@ -260,6 +274,15 @@ CONTAINS
 
     nmsk = get_index('Mask') 
     n_util = get_index('Utility') 
+    
+    n_den_init = get_index('Density_rho_init')
+    IF (ALLOCATED(n_mom_init)) DEALLOCATE(n_mom_init)
+    ALLOCATE( n_mom_init(dim) )
+    n_mom_init(1)                  = get_index('X_Momentum_init') 
+    IF( dim .GE. 2 )n_mom_init(2)  = get_index('R_Momentum_init') 
+    IF( dim .GE. 3 )n_mom_init(3)  = get_index('T_Momentum_init') 
+    n_eng_init = get_index('E_total_init')
+    n_var_MT_init = get_index('mutil_init' )
     
     !n_jacaux = get_index('Jac_aux') 
     !n_djacaux = get_index('ddEta_Jac_aux') 
@@ -576,6 +599,19 @@ CONTAINS
            END DO
         END DO
       END IF
+
+     IF (freund_inflow_type == 2) THEN 
+       !Save initial fields, usually 2D RANS solutions.
+       !These infial fields are interpolated but not updated with time.
+       !Then they can be used as Freund target fields for the inflow.
+       !Normally don't need to adapt them since the grids is supposed to be able to resolve them in the inflow Freund zone. And it is not good to adapt them outside.
+       u(:,n_den_init) =    u(:,n_den)!*calc_boundary_support( 1, 1, nlocal )
+       DO i=1,dim
+       u(:,n_mom_init(i)) = u(:,n_mom(i))!*calc_boundary_support( 1, 1, nlocal )
+       END DO
+       u(:,n_eng_init) =    u(:,n_eng)!*calc_boundary_support( 1, 1, nlocal )
+       IF (sgsmodel == compressible_SA) u(:,n_var_MT_init) = u(:,n_var_MT)!*calc_boundary_support( 1, 1, nlocal )
+     END IF
 
      ELSE ! init_user
 
@@ -1652,7 +1688,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
-    REAL (pr) :: floor, tmp1, tmp2
+    REAL (pr) :: floor, tmp1, tmp2, tmp1_old, tmp2_old
         
     floor = 1.0e-12_pr
 
@@ -1665,11 +1701,20 @@ END SUBROUTINE user_initial_conditions
        CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
-       CALL print_extrema(temp(:), nlocal, 'temp')
+         tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
+         tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
 
-       !tmp1 = SUM( temp(:))
-       !CALL parallel_global_sum( REAL = tmp1 )
-       !IF(par_rank .EQ. 0) PRINT *, 'sum temp in project', tmp1
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( temp(:), DIM=1)
+           PRINT *, 'temp min ', tmp1, ' at', u(i, n_map(1:dim))
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( temp(:), DIM=1)
+           PRINT *, 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
+         END IF
 
        !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
        !CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
@@ -1883,11 +1928,11 @@ END SUBROUTINE user_initial_conditions
 
       IF (header_flag) THEN
         IF (prd(1) .EQ. 0) THEN
-        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileU, 'profiles_RANS_U')
-        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
-        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
-        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
-        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileuv, 'profiles_RANS_uv')
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileU, 'profiles_RANS_U_STG')
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V_STG')
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T_STG')
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P_STG')
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileuv, 'profiles_RANS_uv_STG')
         END IF
         header_flag = .FALSE.
       END IF
@@ -2323,6 +2368,9 @@ END SUBROUTINE user_initial_conditions
       call input_real    ('x_stg',x_stg,'stop',       '   x_stg: stream-wise location of the flucuation injection plane for STG ') 
       call input_real    ('bndwth',bndwth,'stop',       '   bndwth: band width parameter for the gaussian distribution for STG ') 
     END IF
+
+    freund_inflow_type = 0
+    call input_integer ('freund_inflow_type',freund_inflow_type,'default','freund_inflow_type: 0 - use x-dir invarious profiles, 1 - use runtime mean variables, 2 - use initial conditions (usually steady RANS solutions')
 
 
     IF (par_rank.EQ.0) THEN
@@ -3025,35 +3073,51 @@ END SUBROUTINE user_initial_conditions
 
     !Prescribing freund_damping_target_varying fields
     IF (use_freund_damping) THEN
-
-      CALL inflow_aux_fields(u_aux, distw_t, nwlt, n_integrated, j_lev)
-
       IF( ALLOCATED(freund_damping_target_varying) ) DEALLOCATE( freund_damping_target_varying )
       ALLOCATE( freund_damping_target_varying(nwlt,1:2,1:dim,1:n_integrated) )
       freund_damping_target_varying = 0.0_pr 
 
       !inflow target fields
-      freund_damping_target_varying(1:nwlt,1,1,n_den)    = u_aux(1:nwlt,n_den)
-      freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
-      freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u_aux(1:nwlt,n_eng)
+      IF (freund_inflow_type == 0) THEN
+        CALL inflow_aux_fields(u_aux, distw_t, nwlt, n_integrated, j_lev)
+        freund_damping_target_varying(1:nwlt,1,1,n_den)    = u_aux(1:nwlt,n_den)
+        freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
+        freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u_aux(1:nwlt,n_eng)
+        IF ( sgsmodel == compressible_SA ) THEN
+          freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
+        END IF
+      ELSE IF (freund_inflow_type == 1) THEN 
+        IF (saveReyAvgInt) THEN
+
+        freund_damping_target_varying(1:nwlt,1,1,n_den)    = u(1:nwlt,n_den_avg)   
+        freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u(1:nwlt,n_mom_avg(:))
+        freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u(1:nwlt,n_eng_avg)    
+        IF ( sgsmodel == compressible_SA .AND. saveReyAvgRANS) THEN
+          freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u(1:nwlt,n_var_MT_avg)
+        ELSE
+          CALL error('Freund_targe_type = 1, then inflow fields should be specified as time average fields in this case. So make sure saveReyAvgRANS is T for RANS turbulence variable(s).')
+        END IF
+
+        ELSE !saveReyAvgInt
+
+        CALL error('Freund_targe_type = 1, then inflow fields should be specified as time average fields in this case. So make sure saveReyAvgInt is T.')
+
+        END IF !saveReyAvgInt
+      ELSE IF (freund_inflow_type == 2) THEN 
+        freund_damping_target_varying(1:nwlt,1,1,n_den)    = u(1:nwlt,n_den_init)    
+        freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u(1:nwlt,n_mom_init(:)) 
+        freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u(1:nwlt,n_eng_init)    
+        IF ( sgsmodel == compressible_SA ) THEN
+          freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u(1:nwlt, n_var_MT_init) !mutil_init
+        END IF
+      END IF
+
       !outflow target fields
       freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                   + cv_in(Nspec) * F_compress * Pout / R_in(Nspec)
       !top wall target fields
       freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                   + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
-
-      ! URANS variables
-      !IF ( sgsmodel > sgsmodel_max ) THEN
-      !IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
-      !  freund_damping_target_varying(1:2,1:dim,n_var_K) = Ksgs_init
-      !  freund_damping_target_varying(1:2,1:dim,n_var_W) = Kdiss_init
-      !ELSEIF ( sgsmodel == compressible_SA ) THEN
-      IF ( sgsmodel == compressible_SA ) THEN
-        freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
-        !freund_damping_target_varying(1:nwlt,2,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
-      END IF
-
     END IF
 
     IF (PRESENT(flag)) THEN
@@ -3639,10 +3703,10 @@ END SUBROUTINE user_initial_conditions
     deltamin_old = deltamin
     CALL parallel_global_sum( REALMINVAL=deltamin )
 
-    IF (deltamin_old == deltamin) THEN
-      imin = MINLOC( deltamin_local(:), DIM=1)
-      PRINT *, 'par_rank', par_rank, 'deltamin at', u(imin, n_map(1:dim))
-    END IF
+    !IF (deltamin_old == deltamin) THEN
+    !  imin = MINLOC( deltamin_local(:), DIM=1)
+    !  PRINT *, 'par_rank', par_rank, 'deltamin at', u(imin, n_map(1:dim))
+    !END IF
     
   END SUBROUTINE determine_deltamin
 
