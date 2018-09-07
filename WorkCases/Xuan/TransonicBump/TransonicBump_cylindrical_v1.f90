@@ -293,7 +293,7 @@ CONTAINS
        !n_var_hyper(n_den) = .TRUE.
        n_var_hyper(n_mom(1:dim)) = .TRUE.
        n_var_hyper(n_eng) = .TRUE.
-       IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
+       !IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
        !n_var_hyper = .TRUE.
 
 

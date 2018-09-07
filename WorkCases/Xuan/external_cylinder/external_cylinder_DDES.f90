@@ -1607,6 +1607,7 @@ CONTAINS
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
     REAL (pr) :: delta_min
 
+    REAL (pr), DIMENSION(nwlt)               :: temp
     LOGICAL, SAVE :: header_flag = .TRUE.
 
     LOGICAL :: dummy(1:n_var)
@@ -1628,6 +1629,23 @@ CONTAINS
     IF(flag .EQ. 1) THEN
 
        CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
+
+       temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
+
+       tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
+       tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
+       CALL parallel_global_sum( REALMINVAL = tmp1 )
+       CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+       IF (tmp1_old == tmp1) THEN
+         i = MINLOC( temp(:), DIM=1)
+         PRINT *, 'temp min ', tmp1, ' at', u(i, n_map(1:dim))
+       END IF
+
+       IF (tmp2_old == tmp2) THEN
+         i = MAXLOC( temp(:), DIM=1)
+         PRINT *, 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
+       END IF
 
        tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
        tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
@@ -1746,6 +1764,30 @@ CONTAINS
 
     IF( .NOT. use_default ) THEN
        CALL compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
+
+       ! Use Linf scale for MagVort and NormS if Scale_Meth /= 1
+       IF( Scale_Meth /= 1 ) THEN 
+          tmpmax=MAXVAL ( u(1:nlocal,n_mvort) )
+          tmpmin=MINVAL ( u(1:nlocal,n_mvort) )
+          CALL parallel_global_sum(REALMAXVAL=tmpmax)
+          CALL parallel_global_sum(REALMINVAL=tmpmin)
+          tmpmean= 0.5_pr*(tmpmax+tmpmin)
+          scl(n_mvort)= MAXVAL ( ABS( u(1:nlocal,n_mvort) - tmpmean ) )
+          CALL parallel_global_sum( REALMAXVAL=scl(n_mvort) )
+          tmpmax=MAXVAL ( u(1:nlocal,n_mods) )
+          tmpmin=MINVAL ( u(1:nlocal,n_mods) )
+          CALL parallel_global_sum(REALMAXVAL=tmpmax)
+          CALL parallel_global_sum(REALMINVAL=tmpmin)
+          tmpmean= 0.5_pr*(tmpmax+tmpmin)
+          scl(n_mods)= MAXVAL ( ABS( u(1:nlocal,n_mods) - tmpmean ) )
+          CALL parallel_global_sum( REALMAXVAL=scl(n_mods) )
+
+          IF (par_rank.EQ.0) THEN
+              WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(n_mvort), scl(n_mvort)
+              WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(n_mods), scl(n_mods)
+          END IF
+       END IF
+
        CALL compressible_mean_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        CALL curv_mesh_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
        IF (radius_adapt) THEN
@@ -1755,29 +1797,6 @@ CONTAINS
          END IF
        END IF
        startup_init = .FALSE.
-    END IF
-
-    ! Use Linf scale for MagVort and NormS if Scale_Meth /= 1
-    IF( Scale_Meth /= 1 ) THEN 
-       tmpmax=MAXVAL ( u(1:nlocal,n_mvort) )
-       tmpmin=MINVAL ( u(1:nlocal,n_mvort) )
-       CALL parallel_global_sum(REALMAXVAL=tmpmax)
-       CALL parallel_global_sum(REALMINVAL=tmpmin)
-       tmpmean= 0.5_pr*(tmpmax+tmpmin)
-       scl(n_mvort)= MAXVAL ( ABS( u(1:nlocal,n_mvort) - tmpmean ) )
-       CALL parallel_global_sum( REALMAXVAL=scl(n_mvort) )
-       tmpmax=MAXVAL ( u(1:nlocal,n_mods) )
-       tmpmin=MINVAL ( u(1:nlocal,n_mods) )
-       CALL parallel_global_sum(REALMAXVAL=tmpmax)
-       CALL parallel_global_sum(REALMINVAL=tmpmin)
-       tmpmean= 0.5_pr*(tmpmax+tmpmin)
-       scl(n_mods)= MAXVAL ( ABS( u(1:nlocal,n_mods) - tmpmean ) )
-       CALL parallel_global_sum( REALMAXVAL=scl(n_mods) )
-
-       IF (par_rank.EQ.0) THEN
-           WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(n_mvort), scl(n_mvort)
-           WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(n_mods), scl(n_mods)
-       END IF
     END IF
 
   END SUBROUTINE user_scales
@@ -2226,10 +2245,10 @@ CONTAINS
     deltamin_old = deltamin
     CALL parallel_global_sum( REALMINVAL=deltamin )
 
-    IF (deltamin_old == deltamin) THEN
-      imin = MINLOC( deltamin_local(:), DIM=1)
-      PRINT *, 'par_rank', par_rank, 'deltamin at', u(imin, n_map(1:dim))
-    END IF
+    !IF (deltamin_old == deltamin) THEN
+    !  imin = MINLOC( deltamin_local(:), DIM=1)
+    !  PRINT *, 'par_rank', par_rank, 'deltamin at', u(imin, n_map(1:dim))
+    !END IF
     
   END SUBROUTINE determine_deltamin
 

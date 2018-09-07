@@ -43,6 +43,8 @@ MODULE compressible_mean_vars
 
   LOGICAL, PROTECTED :: IC_prev_scales
 
+  LOGICAL, PROTECTED :: restart_ReyFlt
+
   PUBLIC :: &
     compressible_mean_read_input, &
     compressible_setup_mean, &
@@ -68,6 +70,9 @@ CONTAINS
     call input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging') 
     call input_logical ('exp_avg',exp_avg,'default',       '   exp_avg: if T uses exponential moving average (Reynolds Avg)')
     IF (exp_avg) call input_real    ('avg_timescale',avg_timescale,'stop',       '   avg_timescale: exponential moving average timescale (Reynolds Avg)')
+
+    restart_ReyFlt = .FALSE.
+    call input_logical ('restart_ReyFlt',restart_ReyFlt,'default',       '   restart_ReyFlt: restart Reynolds averaging fluctuations') 
 
     call input_integer ('adaptden_avg',adaptden_avg,'default',         'adapt on density avg: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_integer ('adaptden_flt',adaptden_flt,'default',         'adapt on density flt: 0 - off, 1 - const scale, 2 - dynamic scale')
@@ -398,7 +403,11 @@ CONTAINS
           u(:,n_spc_avg(i)) = u(:,n_spc(i))
         END DO
 
-        IF (saveReyAvgFlt ) THEN
+      END IF !restart_ReyAvg
+
+      IF (saveReyAvgFlt ) THEN 
+        IF ( ( (restart_ReyAvg .OR. IC_restart_mode==0) .OR. restart_ReyFlt ) .AND. first_call) THEN 
+        
           ! Density FLT root mean square
           u(:,n_den_flt_rms) = 0.0_pr 
           ! Momentum FLT 
@@ -411,9 +420,9 @@ CONTAINS
           DO i=1,Nspecm
             u(:,n_spc_flt_rms(i)) = 0.0_pr
           END DO
-        END IF ! saveReyAvgFlt
 
-      END IF !restart_ReyAvg
+        END IF
+      END IF ! saveReyAvgFlt
 
       ! Density AVG
       u(:,n_den_avg) = ( 1.0_pr - relax_avg ) * u(:,n_den_avg) + ( relax_avg ) * u(:,n_den)
@@ -459,12 +468,14 @@ CONTAINS
       IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         ! Pressure Reynolds Average
         u(:,n_prs_avg) = u(:,n_prs)
+      END IF !restart_ReyAvg
 
-        IF (saveReyAvgFlt ) THEN
+      IF (saveReyAvgFlt ) THEN
+        IF ( ( (restart_ReyAvg .OR. IC_restart_mode==0) .OR. restart_ReyFlt ) .AND. first_call) THEN 
           ! Pressure FLT mean square
           u(:,n_prs_flt_rms) = 0.0_pr 
-        END IF ! saveReyAvgFlt
-      END IF !restart_ReyAvg
+        END IF
+      END IF ! saveReyAvgFlt
 
       ! Pressure AVG
       u(:,n_prs_avg) = ( 1.0_pr - relax_avg ) * u(:,n_prs_avg) + ( relax_avg ) * u(:,n_prs) 
@@ -483,12 +494,14 @@ CONTAINS
       IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         ! Temperature Reynolds Average
         u(:,n_temp_avg) = u(:,n_temp)
+      END IF !restart_ReyAvg
 
-        IF (saveReyAvgFlt ) THEN
+      IF (saveReyAvgFlt ) THEN
+        IF ( ( (restart_ReyAvg .OR. IC_restart_mode==0) .OR. restart_ReyFlt ) .AND. first_call) THEN 
           ! Temperature FLT mean square
           u(:,n_temp_flt_rms) = 0.0_pr 
-        END IF ! saveReyAvgFlt
-      END IF !restart_ReyAvg
+        END IF
+      END IF ! saveReyAvgFlt
 
       ! Temperature AVG
       u(:,n_temp_avg) = ( 1.0_pr - relax_avg ) * u(:,n_temp_avg) + ( relax_avg ) * u(:,n_temp) 
@@ -707,7 +720,7 @@ CONTAINS
          IF(scl(ie) .LE. floor) scl(ie)=1.0_pr 
          tmp = scl(ie)
          ! temporally filter scl
-         IF(.NOT. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+         IF(.NOT. startup_init .AND. flag .EQ. 1 ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
          scl_old(ie) = scl(ie)           !save scl for this time step
          scl(ie) = scaleCoeff(ie) * scl(ie)
          IF (par_rank.EQ.0 .AND. verb_level .GT. 0) THEN
