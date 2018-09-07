@@ -1764,13 +1764,18 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr), DIMENSION (nwlt,Nspec)     :: YAll
     REAL (pr), DIMENSION (nwlt)           :: cv_field
-    REAL (pr) :: maxMa
+    REAL (pr), DIMENSION (nwlt)           :: nu, chi
+    REAL (pr) :: maxMa, tmp(3)
+    REAL (pr) :: dx_visc, dx_spec, dx_thrm, dx_arr
+    REAL (pr) :: Re_visc, Re_spec, Re_thrm
 
     use_default = .FALSE.
 
     flor = 1e-12_pr
     cfl_out = flor
     CALL get_all_local_h (h_arr)
+    dx_arr = MINVAL(h_arr)
+    CALL parallel_global_sum(REALMINVAL=dx_arr)
     v_comp(:,:) = ulocal(:,n_mom(1:dim))/SPREAD(ulocal(:,n_den),DIM=2, NCOPIES=dim)
     CALL calc_mesh_stretching( v_phys, stretch, v_comp, MESH_STRETCHING_PHYS ) ! Calculate contravarient of momentum vector to align with local computational coordinates
     IF(debug_eq_compr.EQ..TRUE.) THEN
@@ -1815,19 +1820,37 @@ CONTAINS
          props(:,1) = props(:,1)*tmpArray
          props(:,2) = props(:,2)*tmpArray
     END IF
+    nu = props(:,1)/ulocal(:,n_den)
+    chi= props(:,3)/ulocal(:,n_den)
     IF ( ANY( transform_dir(1:dim) .EQ. 1) ) THEN  ! ERIC: verify? ERIC: cv?
-      CFLvisc = MAXVAL( 2.0_pr*dt*props(:,1)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props(:,2)                *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props(:,3)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
-    ELSE
-      CFLvisc = MAXVAL( 2.0_pr*dt*props(:,1)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLspec = MAXVAL( 2.0_pr*dt*props(:,2)                *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
-      CFLthrm = MAXVAL( 2.0_pr*dt*props(:,3)/ulocal(:,n_den)*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  !ERIC: check how this nondimensionalizes
+      tmpArray     = 2.0_pr*dt*MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)
+    ELSE ! CFL = 2D*dt/h^2
+      tmpArray     = 2.0_pr*dt*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2 ! maxval relates to a size of a cell for each point
     END IF
+    CFLvisc = MAXVAL(nu        *tmpArray)
+    CFLspec = MAXVAL(props(:,2)*tmpArray)
+    CFLthrm = MAXVAL(chi       *tmpArray)
     CALL parallel_global_sum(REALMAXVAL=CFLvisc)
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
     CALL parallel_global_sum(REALMAXVAL=CFLthrm)
 
+    tmpArray= NORM2(v_phys(:,:),DIM=2)*NORM2(h_arr(:,:),DIM=1)
+    Re_visc = MAXVAL(tmpArray/nu        )
+    Re_spec = MAXVAL(tmpArray/props(:,2))
+    Re_thrm = MAXVAL(tmpArray/chi       )
+    CALL parallel_global_sum(REALMAXVAL=Re_visc)
+    CALL parallel_global_sum(REALMAXVAL=Re_spec)
+    CALL parallel_global_sum(REALMAXVAL=Re_thrm)
+
+    tmp(1) = MINVAL(nu        )
+    tmp(2) = MINVAL(props(:,2))
+    tmp(3) = MINVAL(chi       )
+    CALL parallel_global_sum(REALMINVAL=tmp(1))
+    CALL parallel_global_sum(REALMINVAL=tmp(2))
+    CALL parallel_global_sum(REALMINVAL=tmp(3))
+    dx_visc = SQRT(2.0_pr*tmp(1)*t)
+    dx_spec = SQRT(2.0_pr*tmp(2)*t)
+    dx_thrm = SQRT(2.0_pr*tmp(3)*t)
 
     CFLtemp = 0.0_pr
     IF (ComboIMEXRK) THEN
@@ -1862,6 +1885,7 @@ CONTAINS
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
+
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
@@ -1869,6 +1893,11 @@ CONTAINS
        PRINT *, 'CFL    = ', cfl_out,        '  CFLacou = ', CFLacou
        PRINT *, 'CFLconv= ', cflconv,        '  CFLnonl = ', CFLnonl
        PRINT *, 'CFLvisc= ', cflvisc,        '  CFLthrm = ', CFLthrm
+       PRINT *, 'CFLspec= ', cflspec,        '  Re_spec = ', Re_spec
+       PRINT *, 'Re_visc= ', Re_visc,        '  Re_thrm = ', Re_thrm
+       PRINT *, 'dx_visc= ', dx_visc,        '  h_arr   = ', dx_arr
+       PRINT *, 'dx_spec= ', dx_spec,        '  h_arr   = ', dx_arr
+       PRINT *, 'dx_thrm= ', dx_thrm,        '  h_arr   = ', dx_arr
        PRINT *, 'it     = ', it,             '  t       = ', t
        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt
        PRINT *, 'j_mx   = ', j_mx,           '  dt_orig = ', dt_original
@@ -1879,6 +1908,7 @@ CONTAINS
        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
        PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
        PRINT *, '**********************************************************'
+       IF (MAX(dx_visc,dx_spec,dx_thrm)<5.0_pr*dx_arr.AND.it>2) PRINT*,'======low resolution!!!======'
     END IF
   END SUBROUTINE compressible_cal_cfl
 
