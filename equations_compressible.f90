@@ -27,7 +27,7 @@ MODULE equations_compressible
     n_eng   = 0, &  ! Energy
     n_eon   = 0, &  ! Specific Energy
     n_prs   = 0, &  ! Pressure
-    !n_dpdx  = 0, &  ! dp/dx
+    n_dpdx  = 0, &  ! dp/dx
     n_buoy  = 0, &  ! Buoyancy
     n_temp  = 0, &  ! Temperature
     n_mvort = 0, &  ! Magnitude of vorticity
@@ -80,7 +80,7 @@ MODULE equations_compressible
   CHARACTER(LEN=20),ALLOCATABLE,DIMENSION (:), PROTECTED:: spc_full_name
   INTEGER              :: case_component
   ! Private variables
-  REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLbffv, CFLbfft, CFLbffs, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, minsos  ! ERIC: why are these global in the module?
+  REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, minsos  ! ERIC: why are these global in the module?
   !REAL (pr), PRIVATE :: peakchange
   !REAL (pr), PRIVATE :: Pint, gammR, Y_Xhalf
   !REAL (pr), ALLOCATABLE, DIMENSION (:), PRIVATE :: YR
@@ -107,9 +107,9 @@ MODULE equations_compressible
   INTEGER, PRIVATE :: adaptMagVort = 0, adaptComVort = 0, adaptMagVel = 0, adaptNormS = 0, adaptGradY = 0, adaptbuoy = 0
   INTEGER, PRIVATE :: adaptden = 0, adaptmom = 0, adapteng = 0, adaptspc = 0, adaptprs = 0, adapttmp = 0
   INTEGER, PRIVATE :: adaptDivU = 0
-  LOGICAL, PRIVATE :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.
+  LOGICAL, PRIVATE :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE., adaptdpdxonly = .FALSE.
   REAL (pr), PRIVATE :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
-  REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, tempScale=1.0_pr
+  REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, dpdxScale=1.0_pr, tempScale=1.0_pr
   REAL (pr), PRIVATE :: divUScale=1.0_pr
   LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
   LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
@@ -301,6 +301,8 @@ CONTAINS
     CALL input_logical ('adaptspconly',adaptspconly,'stop', '   adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
     CALL input_integer ('adaptprs',adaptprs,'stop',         'adapt on pressure: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('prsScale',prsScale,'stop',         '   prsScale: scale/coefficient for pressure')
+    CALL input_real    ('dpdxScale',dpdxScale,'stop',         '   dpdxScale: scale/coefficient for gradient of pressure')
+    CALL input_logical ('adaptdpdxonly',adaptdpdxonly,'stop', '   adaptdpdxonly: T to adapt on gradient of pressure, instead of pressure')
     CALL input_integer ('adapttmp',adapttmp,'stop',         'adapt on temperature: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('tempScale',tempScale,'stop',       '   tempScale: scale/coefficient for temperature')
     CALL input_logical ('savetmp',savetmp,'stop',           'savetmp: T to save temperature')
@@ -397,7 +399,9 @@ CONTAINS
       CHARACTER(LEN=8) :: specnum  !4extra
       CHARACTER (LEN=u_variable_name_len) :: specname
       LOGICAL :: tmp_adapt, tmp_save
-
+      LOGICAL, PARAMETER :: f = .FALSE., t = .TRUE.
+      LOGICAL, DIMENSION(2), PARAMETER :: &
+      ff = (/.FALSE.,.FALSE./), ft = (/.FALSE.,.TRUE./), tf = (/.TRUE.,.FALSE./), tt = (/.TRUE.,.TRUE./)
       IF (par_rank.EQ.0) THEN
         PRINT * ,''
          PRINT *, '******************* Setting up PDE ******************'
@@ -408,22 +412,22 @@ CONTAINS
       ! Integrated compressible flow variables
 
       ! Density
-      CALL register_var( 'Density_rho  ',  integrated=.TRUE.,  adapt=(/adaptden.GT.0,adaptden.GT.0/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      CALL register_var( 'Density_rho  ',  integrated=.TRUE.,  adapt=(/adaptden.GT.0,adaptden.GT.0/),   interpolate=tt, &
+          exact=ff,   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
       IF (par_rank.EQ.0) PRINT *, "Density_rho:",' adapt=',adaptden.GT.0,' interpolate=', .TRUE.,' saved=', .TRUE.
       ! Velocity
       tmp_adapt = (adaptmom .GT. 0) .AND. .NOT. adaptvelonly
-      CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=tt, &
+          exact=ff,   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=tt, &
+          exact=ff,   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=tt, &
+          exact=ff,   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
       IF (par_rank.EQ.0) PRINT *, "Momentum:",' adapt=',tmp_adapt,' interpolate=', .TRUE.,' saved=', .TRUE.
       ! Energy
       tmp_adapt = (adapteng.GT. 0) .AND. .NOT. adaptengonly
-      CALL register_var( 'E_Total  ',  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),    interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      CALL register_var( 'E_Total  ',  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),    interpolate=tt, &
+          exact=ff,   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
       IF (par_rank.EQ.0) PRINT *, "E_Total:",' adapt=',tmp_adapt,' interpolate=', .TRUE.,' saved=', .TRUE.
       ! Species
       IF (Nspec>1) THEN
@@ -431,71 +435,75 @@ CONTAINS
         DO l=1,Nspecm
             WRITE (specnum,'(I8)') l
             WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
-            CALL register_var( specname,  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
-                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+            CALL register_var( specname,  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=tt, &
+                exact=ff,   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
         END DO
         IF (par_rank.EQ.0) PRINT *, "Species_Scalar_:",' adapt=',tmp_adapt,' interpolate=', .TRUE.,' saved=', .TRUE.
       END IF
       ! Reynolds Averaged integrated variables
       IF (saveReyAvgInt ) THEN
         ! Density
-        CALL register_var( 'Density_rho_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-              exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'Density_rho_AVG  ',  integrated=.FALSE.,  adapt=ff,   interpolate=tt, &
+              exact=ff,   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
         ! Velocity
-        CALL register_var( 'X_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'X_Momentum_AVG  ',  integrated=.FALSE.,  adapt=ff,   interpolate=tt, &
+            exact=ff,   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_AVG  ',  integrated=.FALSE.,  adapt=ff,   interpolate=tt, &
+            exact=ff,   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_AVG  ',  integrated=.FALSE.,  adapt=ff,   interpolate=tt, &
+            exact=ff,   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
         ! Energy
-        CALL register_var( 'E_Total_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),    interpolate=(/.TRUE.,.TRUE./), &
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'E_Total_AVG  ',  integrated=.FALSE.,  adapt=ff,    interpolate=tt, &
+            exact=ff,   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
 
         ! Species
         IF (Nspec>1) THEN
           DO l=1,Nspecm
               WRITE (specnum,'(I8)') l
               WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG  '
-              CALL register_var( specname,  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-                  exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+              CALL register_var( specname,  integrated=.FALSE.,  adapt=ff,   interpolate=tt, &
+                  exact=ff,   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
           END DO
-      END IF
-
-
+        END IF
       END IF
 
 
       ! Pressure
-      CALL register_var( 'Pressure  ', integrated=.FALSE.,  adapt=(/adaptprs.GT.0,adaptprs.GT.0/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      IF (par_rank.EQ.0) PRINT *, "Pressure:",' adapt=',adaptprs.GT.0,' interpolate=', .TRUE.,' saved=', .TRUE.
+      tmp_adapt = (adaptprs .GT. 0) .AND. .NOT. adaptdpdxonly
+      CALL register_var( 'Pressure  ', integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=tt, &
+          exact=ff,   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      IF (par_rank.EQ.0) PRINT *, "Pressure:",' adapt=',tmp_adapt,' interpolate=', .TRUE.,' saved=', .TRUE.
 
       ! Additional Variables
-
+      ! Gradient of Pressure
+      IF ( adaptprs .GT. 0 .AND. adaptdpdxonly ) THEN
+        CALL register_var( 'Grad_Pressure  ', integrated=.FALSE.,  adapt=tt,   interpolate=tt, &
+            exact=ff,   saved=.TRUE., req_restart=.FALSE.)
+        IF (par_rank.EQ.0) PRINT *, "Gradient of Pressure:",' adapt=',.TRUE.,' interpolate=', .TRUE.,' saved=', .TRUE.
+      END IF
       ! Temperature
       IF (adapttmp .GT. 0 .OR. savetmp) THEN
         CALL register_var( 'Temperature ',       integrated=.FALSE.,  adapt=(/adapttmp.GT.0,adapttmp.GT.0/),   interpolate=(/savetmp,savetmp/), &
-            exact=(/.FALSE.,.FALSE./),   saved=savetmp, req_restart=.FALSE. )
+            exact=ff,   saved=savetmp, req_restart=.FALSE. )
       END IF
       IF (par_rank.EQ.0) PRINT *, "Temperature:",' adapt=',adapttmp.GT.0,' interpolate=', savetmp,' saved=', savetmp
       ! Velocity
       IF ( adaptmom .GT. 0 .AND. adaptvelonly ) THEN
-        CALL register_var( 'X_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
-        IF( dim .GE. 2) CALL register_var( 'Y_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),&
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
-        IF( dim .GE. 3) CALL register_var( 'Z_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        CALL register_var( 'X_Velocity  ', integrated=.FALSE.,  adapt=tt,   interpolate=tt, &
+            exact=ff,   saved=.TRUE., req_restart=.FALSE. )
+        IF( dim .GE. 2) CALL register_var( 'Y_Velocity  ', integrated=.FALSE.,  adapt=tt,   interpolate=tt,&
+            exact=ff,   saved=.TRUE., req_restart=.FALSE. )
+        IF( dim .GE. 3) CALL register_var( 'Z_Velocity  ', integrated=.FALSE.,  adapt=tt,   interpolate=tt, &
+            exact=ff,   saved=.TRUE., req_restart=.FALSE. )
         IF (par_rank.EQ.0) PRINT *, "Velocity:",' adapt=',.TRUE.,' interpolate=', .TRUE.,' saved=', .TRUE.
       END IF
 
       ! Specific Total Energy
       IF ( adapteng .GT. 0 .AND. adaptengonly ) THEN
-        CALL register_var( 'Spec_Energy', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        CALL register_var( 'Spec_Energy', integrated=.FALSE.,  adapt=tt,   interpolate=tt, &
+            exact=ff,   saved=.TRUE., req_restart=.FALSE. )
         IF (par_rank.EQ.0) PRINT *, "Spec_Energy:",' adapt=',.TRUE.,' interpolate=',.TRUE.,' saved=',.TRUE.
       END IF
 
@@ -504,8 +512,8 @@ CONTAINS
         DO l=1,Nspecm
           WRITE (specnum,'(I8)') l
           WRITE (specname, u_variable_names_fmt) TRIM('Mass_Frac_'//ADJUSTL(TRIM(specnum)))//'  '
-          CALL register_var( specname,       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
-              exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          CALL register_var( specname,       integrated=.FALSE.,  adapt=tt,   interpolate=tt, &
+              exact=ff,   saved=.TRUE., req_restart=.FALSE. )
         END DO
         IF (par_rank.EQ.0) PRINT *, "Mass_Frac:",' adapt=',.TRUE.,' interpolate=',.TRUE.,' saved=',.TRUE.
       END IF
@@ -513,44 +521,44 @@ CONTAINS
       ! Magnitude of Vorticity
       IF( adaptMagVort .GT. 0 .or. saveMagVort ) THEN
         CALL register_var( 'MagVort  ',  integrated=.FALSE.,  adapt=(/adaptMagVort .GT. 0,adaptMagVort .GT. 0/),   interpolate=(/saveMagVort,saveMagVort/), &
-            exact=(/.FALSE.,.FALSE./),   saved=saveMagVort, req_restart=.FALSE. )
+            exact=ff,   saved=saveMagVort, req_restart=.FALSE. )
         IF (par_rank.EQ.0) PRINT *, "MagVort:",' adapt=',adaptMagVort,' interpolate=', saveMagVort,' saved=', saveMagVort
       END IF
 
       ! Components of Vorticity
       IF( (adaptComVort .GT. 0 .or. saveComVort) .AND. dim==2 ) THEN
         CALL register_var( 'ComVort  ',  integrated=.FALSE.,  adapt=(/adaptComVort.GT.0,adaptComVort.GT.0/),   interpolate=(/saveComVort,saveComVort/), &
-            exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
+            exact=ff,   saved=saveComVort, req_restart=.FALSE. )
         IF (par_rank.EQ.0) PRINT *, "ComVort:",' adapt=',adaptComVort,' interpolate=', saveComVort,' saved=', saveComVort
       END IF
       IF( (adaptComVort .GT. 0 .or. saveComVort) .AND. dim==3 ) THEN
         CALL register_var( 'ComVort_1  ',  integrated=.FALSE.,  adapt=(/adaptComVort.GT.0,adaptComVort.GT.0/),   interpolate=(/saveComVort,saveComVort/), &
-            exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
+            exact=ff,   saved=saveComVort, req_restart=.FALSE. )
         CALL register_var( 'ComVort_2  ',  integrated=.FALSE.,  adapt=(/adaptComVort.GT.0,adaptComVort.GT.0/),   interpolate=(/saveComVort,saveComVort/), &
-            exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
+            exact=ff,   saved=saveComVort, req_restart=.FALSE. )
         CALL register_var( 'ComVort_3  ',  integrated=.FALSE.,  adapt=(/adaptComVort.GT.0,adaptComVort.GT.0/),   interpolate=(/saveComVort,saveComVort/), &
-            exact=(/.FALSE.,.FALSE./),   saved=saveComVort, req_restart=.FALSE. )
+            exact=ff,   saved=saveComVort, req_restart=.FALSE. )
         IF (par_rank.EQ.0) PRINT *, "ComVort:",' adapt=',adaptComVort,' interpolate=', saveComVort,' saved=', saveComVort
       END IF
 
       ! Magnitude of velocity
       IF( adaptMagVel .GT. 0  .OR. saveMagVel  ) THEN
         CALL register_var( 'MagVel  ',       integrated=.FALSE.,  adapt=(/adaptMagVel.GT.0,adaptMagVel.GT.0/),   interpolate=(/saveMagVel,saveMagVel/), &
-            exact=(/.FALSE.,.FALSE./),   saved=saveMagVel, req_restart=.FALSE. )
+            exact=ff,   saved=saveMagVel, req_restart=.FALSE. )
         IF (par_rank.EQ.0) PRINT *, "MagVel:",' adapt=',adaptMagVel,' interpolate=', saveMagVel,' saved=', saveMagVel
       END IF
 
       ! Norm of the strain rate tensor
       IF( adaptNormS .GT. 0 .OR. saveNormS   ) THEN
         CALL register_var( 'NormS  ',       integrated=.FALSE.,  adapt=(/adaptNormS .GT. 0,adaptNormS .GT. 0/),   interpolate=(/saveNormS,saveNormS/), &
-            exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
+            exact=ff,   saved=saveNormS, req_restart=.FALSE. )
         IF (par_rank.EQ.0) PRINT *, "NormS:",' adapt=',adaptNormS,' interpolate=', saveNormS,' saved=', saveNormS
       END IF
 
       ! Buoyancy
       IF ( adaptbuoy .GT. 0 .OR. savebuoys) THEN
         CALL register_var( 'Buoyancy ',       integrated=.FALSE.,  adapt=(/adaptbuoy.NE. 0,adaptbuoy.NE. 0/),   interpolate=(/savebuoys,savebuoys/), &
-            exact=(/.FALSE.,.FALSE./),   saved=savebuoys, req_restart=.FALSE. )
+            exact=ff,   saved=savebuoys, req_restart=.FALSE. )
         IF (par_rank.EQ.0) PRINT *, "Buoyancy:",' adapt=',adaptbuoy,' interpolate=', savebuoys,' saved=', savebuoys
       END IF
 
@@ -561,7 +569,7 @@ CONTAINS
               WRITE (specnum,'(I8)') l
               WRITE (specname, u_variable_names_fmt) TRIM('GradY_'//ADJUSTL(TRIM(specnum)))//'  '
               CALL register_var( specname,       integrated=.FALSE.,  adapt=(/adaptGradY.GT.0,adaptGradY.GT.0/), interpolate=(/saveGradY,saveGradY/), &
-                  exact=(/.FALSE.,.FALSE./),   saved=saveGradY, req_restart=.FALSE. )
+                  exact=ff,   saved=saveGradY, req_restart=.FALSE. )
             END DO
             IF (par_rank.EQ.0) PRINT *, "GradY:",' adapt=',adaptGradY,' interpolate=', saveGradY,' saved=', saveGradY
         END IF
@@ -569,15 +577,15 @@ CONTAINS
 
       ! Q-criterion
       IF( saveQCrit   ) THEN
-        CALL register_var( 'QCriterion  ',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/saveQCrit,saveQCrit/), &
-            exact=(/.FALSE.,.FALSE./),   saved=saveQCrit, req_restart=.FALSE. )
+        CALL register_var( 'QCriterion  ',       integrated=.FALSE.,  adapt=ff,   interpolate=(/saveQCrit,saveQCrit/), &
+            exact=ff,   saved=saveQCrit, req_restart=.FALSE. )
         IF (par_rank.EQ.0) PRINT *, "QCriterion:",' adapt=',.FALSE.,' interpolate=', saveQCrit,' saved=', saveQCrit
       END IF
 
       ! Q-criterion
       IF( adaptDivU .GT. 0 .OR. saveDivU   ) THEN
         CALL register_var( 'UDivergence  ',       integrated=.FALSE.,  adapt=(/adaptDivU .GT. 0,adaptDivU .GT. 0/),   interpolate=(/saveDivU,saveDivU/), &
-            exact=(/.FALSE.,.FALSE./),   saved=saveDivU, req_restart=.FALSE. )
+            exact=ff,   saved=saveDivU, req_restart=.FALSE. )
         IF (par_rank.EQ.0) PRINT *, "UDivergence:",' adapt=',adaptDivU,' interpolate=', saveDivU,' saved=', saveDivU
       END IF
 
@@ -602,7 +610,7 @@ CONTAINS
       IF (ALLOCATED(n_spc)) DEALLOCATE(n_spc)
       ALLOCATE( n_mom(dim) )
       IF( Nspec .GT. 1 ) ALLOCATE(n_spc(Nspecm))  ! Only allocate species fields if the total number of species is greater than one
-      print *, "index_Species_Scalar_1 :",get_index('Species_Scalar_1  ')
+      IF (par_rank.EQ.0) PRINT *, "index_Species_Scalar_1 :",get_index('Species_Scalar_1  ')
       ! Integrated Variables
       n_den                     = get_index('Density_rho')
       n_mom(1)                  = get_index('X_Momentum')
@@ -614,7 +622,7 @@ CONTAINS
           WRITE (specnum,'(I8)') i
           WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
           n_spc(i) = get_index(specname)
-          print *, "n_spc=",n_spc(i)!,specname,i
+          IF (par_rank.EQ.0) PRINT *, "n_spc=",n_spc(i)!,specname,i
         END DO
       END IF
 
@@ -643,12 +651,16 @@ CONTAINS
 
 
       ! Additional variables
+      ! Pressure
       n_prs = get_index('Pressure')
       IF (adaptprs .GT. 0) scaleCoeff(n_prs)              = prsScale
+      ! Gradient of Pressure
+      n_dpdx = get_index('Grad_Pressure')
+      IF ( adaptdpdxonly ) scaleCoeff(n_dpdx)             = dpdxScale
 
       ! Temperature
       n_temp = get_index('Temperature')
-      IF (adapttmp .GT. 0) scaleCoeff(n_temp)                = tempScale
+      IF (adapttmp .GT. 0) scaleCoeff(n_temp)             = tempScale
 
       ! Velocity
       IF (ALLOCATED(n_vel)) DEALLOCATE(n_vel)
@@ -1674,10 +1686,13 @@ CONTAINS
        IF ( adaptspc .EQ. 1 ) THEN
           DO i = 1,Nspecm
              scl(n_spc(i)) = 1.0_pr
-             IF(adaptspconly)scl(n_son(i)) =  mean(n_son(i))
+             IF(adaptspconly) scl(n_son(i)) =  1.0_pr !T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
           END DO
        END IF
-       IF ( adaptprs .EQ. 1 ) scl(n_prs ) = MAX(scl(n_prs ),1.0E-2_pr)
+       IF ( adaptprs .EQ. 1 ) THEN
+         scl(n_prs ) = 1.0_pr !MAX(scl(n_prs ),1.0E-1_pr)
+         IF (adaptdpdxonly) scl(n_dpdx) = 1.0_pr !MAX(scl(n_dpdx ),1.0E-1_pr)
+       END IF
        IF ( adapttmp .EQ. 1 ) scl(n_temp) = 1.0_pr
        IF ( adaptMagVort .EQ. 1 ) scl(n_mvort) = 1.0_pr
        IF ( adaptComVort .EQ. 1 ) THEN
@@ -1717,8 +1732,9 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        WRITE(*,'("************************ SCALES **************************")')
+       WRITE(*,*) 'name, scl, scaleCoeff, mean'
        DO ie=1,ne_local
-          WRITE(*,'("***", A, E12.5, E12.5,"        ***")') u_variable_names(ie), scl(ie), mean(ie)
+          WRITE(*,'("***", A, E12.5, E12.5, E12.5"        ***")') u_variable_names(ie), scl(ie), scaleCoeff(ie), mean(ie)
        END DO
        WRITE(*,'("**********************************************************")')
     END IF
@@ -1812,14 +1828,10 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
     CALL parallel_global_sum(REALMAXVAL=CFLthrm)
 
-    ! ERIC: remove these
-    CFLbffv = flor
-    CFLbfft = flor
-    CFLbffs = flor
 
     CFLtemp = 0.0_pr
     IF (ComboIMEXRK) THEN
-       IF (visccfl>0.0_pr) CFLtemp = MAX(CFLtemp,CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
+       IF (visccfl>0.0_pr) CFLtemp = MAX(CFLtemp,CFLvisc,CFLthrm,CFLspec)
        IF (CFLtemp .GT. imexcfl) THEN
           time_integration_method = TIME_INT_IMEX
        ELSE
@@ -1828,7 +1840,7 @@ CONTAINS
     END IF
 
     !IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK)) THEN
-       IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs))
+       IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec))
     !END IF
 
     mynwlt_global = nwlt
@@ -1957,32 +1969,34 @@ CONTAINS
 
     ! Reynolds averaged vars
     ! Integarated
-    IF (saveReyAvgInt ) THEN
-      IF( restart_ReyAvg .AND. first_CALL ) THEN
-        u(:,n_den_avg) = u(:,n_den)
-        DO i = 1,dim
-          u(:,n_mom_avg(i)) = u(:,n_mom(i))
-        END DO
-        u(:,n_eng_avg) = u(:,n_eng)
-        DO i=1,Nspecm
-          u(:,n_spc_avg(i)) = u(:,n_spc(i))
-        END DO
-      END IF
-      u(:,n_den_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_den_avg) + dt * u(:,n_den) ) / ( ABS( t_local - avg_timestart  ) + dt)
-      DO i = 1,dim
-        u(:,n_mom_avg(i)) = ( ABS(  t_local - avg_timestart  ) * u(:,n_mom_avg(i)) + dt * u(:,n_mom(i)) ) / ( ABS( t_local - avg_timestart  ) + dt)
-      END DO
-      u(:,n_eng_avg) = ( ABS(  t_local - avg_timestart  ) * u(:,n_eng_avg) + dt * u(:,n_eng) ) / ( ABS( t_local - avg_timestart  ) + dt)
-      DO i=1,Nspecm
-        u(:,n_spc_avg(i)) = ( ABS( t_local - avg_timestart  ) * u(:,n_spc_avg(i)) + dt * u(:,n_spc(i)) ) / ( ABS( t_local - avg_timestart  ) + dt)
-      END DO
-    END IF !saveReyAvgInt
+    ! IF (saveReyAvgInt ) THEN
+    !   IF( restart_ReyAvg .AND. first_CALL ) THEN
+    !     u(:,n_den_avg) = u(:,n_den)
+    !     DO i = 1,dim
+    !       u(:,n_mom_avg(i)) = u(:,n_mom(i))
+    !     END DO
+    !     u(:,n_eng_avg) = u(:,n_eng)
+    !     DO i=1,Nspecm
+    !       u(:,n_spc_avg(i)) = u(:,n_spc(i))
+    !     END DO
+    !   END IF
+    !   u(:,n_den_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_den_avg) + dt * u(:,n_den) ) / ( ABS( t_local - avg_timestart  ) + dt)
+    !   DO i = 1,dim
+    !     u(:,n_mom_avg(i)) = ( ABS(  t_local - avg_timestart  ) * u(:,n_mom_avg(i)) + dt * u(:,n_mom(i)) ) / ( ABS( t_local - avg_timestart  ) + dt)
+    !   END DO
+    !   u(:,n_eng_avg) = ( ABS(  t_local - avg_timestart  ) * u(:,n_eng_avg) + dt * u(:,n_eng) ) / ( ABS( t_local - avg_timestart  ) + dt)
+    !   DO i=1,Nspecm
+    !     u(:,n_spc_avg(i)) = ( ABS( t_local - avg_timestart  ) * u(:,n_spc_avg(i)) + dt * u(:,n_spc(i)) ) / ( ABS( t_local - avg_timestart  ) + dt)
+    !   END DO
+    ! END IF !saveReyAvgInt
 !===============================================================================
 
 
     IF (IC_loop.EQ..FALSE.) THEN
       CALL calc_pressure (u(:,n_prs), u, CALC_YALL=.FALSE.)  !new pressure value
       CALL calc_temperature(u(:,n_temp), u, CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.)! T, YAll, Cvm are calculated in it   !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
+      CALL c_diff_fast(u(:,n_prs), du, d2u, j_lev, nwlt, meth, 10, 1, 1, 1)
+      u(:,n_dpdx) = NORM2(du(1,:,:), DIM=2)
     END IF
     IF (debug_eq_compr.EQ..TRUE.) THEN
       CALL PRINT_MINMAX_ARRAY(u(:,n_prs),'addit_u(:,n_prs)')
@@ -2023,26 +2037,26 @@ CONTAINS
           du(1,:,:) = YAll(:,1:Nspecm)
        CALL bonusvars_spc(du(1,:,1:Nspecm))  ! u(:,n_gdy(i))= |dY/dx_i*dY/dx_i| is calculated
     END IF
-    IF (bonusCFL) THEN   !--Updating cfl
-       CFLvort = MAXVAL(u(:,n_mvort))*dt
-       CFLmods = MAXVAL(u(:,n_mods ))*dt
-       CALL parallel_global_sum(REALMAXVAL=CFLvort)
-       CALL parallel_global_sum(REALMAXVAL=CFLmods)
-       cfl = MAX(cfl,CFLvort,CFLmods)
-       IF (cfl>cflmax) THEN !--Limit time step
-          IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
-          dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
-          cfl = cflmax
-          dt_changed = .TRUE.
-       ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
-          dt = MIN(dt, dt_original, dt * cflmax/cfl)
-          !IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt
-          IF (it>0) dt_changed = .FALSE.
-          IF( dt < dt_original) dt_changed = .TRUE.
-       END IF
-    END IF
+    ! IF (bonusCFL) THEN   !--Updating cfl
+    !    CFLvort = MAXVAL(u(:,n_mvort))*dt
+    !    CFLmods = MAXVAL(u(:,n_mods ))*dt
+    !    CALL parallel_global_sum(REALMAXVAL=CFLvort)
+    !    CALL parallel_global_sum(REALMAXVAL=CFLmods)
+    !    cfl = MAX(cfl,CFLvort,CFLmods)
+    !    IF (cfl>cflmax) THEN !--Limit time step
+    !       IF (par_rank.EQ.0) PRINT *,'WARNING: dt being limited by cfl>cflmax: dt, dt_new',dt , MIN(dt * cflmax/cfl,dt_original)
+    !       dt = MIN(dtmax,dt * cflmax/cfl,dt_original)
+    !       cfl = cflmax
+    !       dt_changed = .TRUE.
+    !    ELSE IF( dt_changed .AND. t-t_begin<=t_adapt) THEN
+    !       dt = MIN(dt, dt_original, dt * cflmax/cfl)
+    !       !IF (par_rank.EQ.0) PRINT *, 'dt is increased toward original: dt=',dt
+    !       IF (it>0) dt_changed = .FALSE.
+    !       IF( dt < dt_original) dt_changed = .TRUE.
+    !    END IF
+    ! END IF
     ! CALL PRINT_MINMAX_ARRAY_FACE (u, 'u_addit:', n_var)
-    IF (t-t_begin>2.0_pr) t_adapt = 10.0E+10_pr  !!!turn off t_adapt  !!!!!
+    ! IF (t-t_begin>2.0_pr) t_adapt = 10.0E+10_pr  !!!turn off t_adapt  !!!!!
     first_CALL = .FALSE.
   END SUBROUTINE compressible_additional_vars
 

@@ -352,7 +352,7 @@ buff_thick = 0.1
     adaptspc = 1  # adapt on species equations
       spcScale = 1.0
     adaptprs = 1  # adapt on pressure
-      prsScale = 10
+      prsScale = 0.1
 
     adapttmp = 0  # adapttmponly: T to adapt on temperature
        tempScale = 1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale

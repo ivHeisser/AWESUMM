@@ -1349,7 +1349,8 @@ END SUBROUTINE user_initial_conditions
       END IF
     END DO
     CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'post_pr',n_var)
-    CALL PRINT_MINMAX_ARRAY_FACE(u, 'post_pr_face', n_var)
+    ! CALL PRINT_MINMAX_ARRAY_FACE(u, 'post_pr_face', n_var)
+    
   END SUBROUTINE user_post_process
 
   FUNCTION initial_velocity_spectra( nloc, k0, direction, RNDM_OFFSET_SEED )

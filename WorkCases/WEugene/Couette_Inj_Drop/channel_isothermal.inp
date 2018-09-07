@@ -53,9 +53,9 @@ i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
+eps_init = 1.0000000e-4  	#  EPS used to adapt initial grid
 eps_run  = 1.0000000e-3  	#  EPS used in run
-eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_adapt_steps = 1000             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 3           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -349,7 +349,7 @@ buff_thick = 0.1
     adaptspc = 1  # adapt on species equations
       spcScale = 1.0
     adaptprs = 1  # adapt on pressure
-      prsScale = 10.0
+      prsScale = 0.01
 
     adapttmp = 0  # adapttmponly: T to adapt on temperature
        tempScale = 1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
