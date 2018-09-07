@@ -1855,6 +1855,11 @@ CONTAINS
     
     ! single processor shortcut
     IF (par_size.EQ.1) THEN
+       number_of_trees = 1
+       IF (.NOT.do_usesavedpartitioning.AND.do_firstcall) THEN
+          ALLOCATE( par_proc_tree(1:number_of_trees) )
+          ALLOCATE( Nwlt_per_Tree(1:number_of_trees) )
+       END IF
        par_proc_tree = 0
        Nwlt_per_Tree = 0
        RETURN
