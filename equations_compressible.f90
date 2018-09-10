@@ -1871,7 +1871,7 @@ CONTAINS
     CALL parallel_global_sum (INTEGER=mynwlt_global)
     npert = REAL(mynwlt_global)
     DO i=1,dim
-       npert = npert/REAL(mxyz(i)*2**(j_lev-1)+1-prd(i),pr)
+       npert = npert/REAL(mxyz(i)*2**(j_lev-1)+1-prd(i),pr) !nwlt/Nmax - compression
     END DO
     avgnwlt = mynwlt_global/par_size
     maxnwlt = nwlt
