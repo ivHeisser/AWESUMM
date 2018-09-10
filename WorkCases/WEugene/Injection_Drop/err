@@ -1,0 +1,26 @@
+Warning: In /home/buildslave/dashboards/buildbot/paraview-pvbinsdash-linux-shared-release_superbuild/build/superbuild/paraview/src/ParaViewCore/Animation/vtkSMSaveAnimationProxy.cxx, line 322
+vtkSMSaveAnimationProxy (0x10292df0): The requested resolution '(1946, 1168)' has been changed to '(1944, 1168)' to match format specification.
+
+[avi @ 0xdd16060] Using AVStream.codec.time_base as a timebase hint to the muxer is deprecated. Set AVStream.time_base instead.
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] Warning: data is not aligned! This can lead to a speedloss
+[avi @ 0xdd16060] Encoder did not produce proper pts, making some up.
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly
+[swscaler @ 0xc663b80] deprecated pixel format used, make sure you did set range correctly

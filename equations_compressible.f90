@@ -67,6 +67,7 @@ MODULE equations_compressible
   REAL (pr), ALLOCATABLE, DIMENSION (:), PROTECTED :: S_l1!, S_l2, S_g1, S_g2! Factors in the sound formula
   REAL (pr), ALLOCATABLE, DIMENSION (:)            :: pressure_prev, pressure_p, sound_prev, Temp_prev, Temp_p, R_gas_prev, R_gas_p, Cv_mix_prev, Cv_mix_p, rho_mix
   REAL (pr), ALLOCATABLE, DIMENSION (:,:)          :: rho_prev, rho_p, YAll_prev, YAll_p
+  REAL (pr), ALLOCATABLE, DIMENSION (:,:)          :: sigma
   INTEGER,   ALLOCATABLE, DIMENSION (:), PROTECTED :: spc_name, spc_phase
   REAL (pr)  :: Re, Fr, Ma, Eu, Ec_cp, Ec_cv, Ec_R
   REAL (pr)  :: p0, T0, grav_coeff
@@ -1871,7 +1872,7 @@ CONTAINS
     CALL parallel_global_sum (INTEGER=mynwlt_global)
     npert = REAL(mynwlt_global)
     DO i=1,dim
-       npert = npert/REAL(mxyz(i)*2**(j_lev-1)+1-prd(i),pr)
+       npert = npert/REAL(mxyz(i)*2**(j_lev-1)+1-prd(i),pr) !nwlt/Nmax - compression
     END DO
     avgnwlt = mynwlt_global/par_size
     maxnwlt = nwlt
@@ -2276,7 +2277,9 @@ CONTAINS
   SUBROUTINE Read_species()
     IMPLICIT NONE
     CHARACTER(LEN=256) :: numstrng
-    INTEGER            :: i
+    INTEGER            :: i, j
+    LOGICAL            :: file_exists
+
 ! Allocate and initialize
     ALLOCATE(gr_in(1:Nspec*dim))
     gr_in(:) = 0.0_pr
@@ -2312,6 +2315,8 @@ CONTAINS
     T_in = 1.0_pr
     ALLOCATE(alpha_v_in(1:Nspec))
     alpha_v_in=0.0_pr
+    ALLOCATE(sigma  (1:Nspec,1:Nspec))
+    sigma = 0.0_pr
 
     Ngas = 0
     Nliq = 0
@@ -2321,7 +2326,7 @@ CONTAINS
     DO i = 1,Nspec
       ! MAT_PROP_LIB_PATH is defined in the main Makefile. It is path to properties files
       WRITE(numstrng,'(A,I2.2,A)') MAT_PROP_LIB_PATH, spc_name(i),'.txt'
-      PRINT*,'Reading files',numstrng
+      IF (par_rank.EQ.0) PRINT*,'Reading files',numstrng
       OPEN (1, FILE=numstrng, STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
       READ(1,*) spc_full_name(i)
       READ(1,*) spc_phase(i)
@@ -2365,15 +2370,27 @@ CONTAINS
         Nliq=Nliq+1
       END IF
       CLOSE(1)
+! Surface tension sigma
+      DO j=1,Nspec
+        WRITE(numstrng,'(A,A,I2.2,A,I2.2,A)') MAT_PROP_LIB_PATH, 'Sigma/', spc_name(i),'-', spc_name(j),'.txt'
+        IF (par_rank.EQ.0) PRINT*,'Reading Surface tension properties',numstrng
+        INQUIRE(FILE=numstrng, EXIST=file_exists)
+        IF (file_exists) THEN
+          OPEN (1, FILE=numstrng, STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+          READ(1,*) sigma(i,j)
+          sigma(j,i) = sigma(i,j)
+        END IF
+      END DO
     END DO
+    ! PRINT*, 'sigma=',sigma
   END SUBROUTINE Read_species
 
   SUBROUTINE sort_properties()
     IMPLICIT NONE
     REAL (pr), DIMENSION(Nspec) :: mu_loc, kk_loc, cp_loc, cv_loc, R_loc, MW_loc, gamm_loc
-    REAL (pr), DIMENSION(Nspec) :: bD_loc, gr_loc, spc_name_loc, spc_phase_loc,rho_loc,C_sound_loc
+    REAL (pr), DIMENSION(Nspec) :: bD_loc, gr_loc, spc_name_loc, spc_phase_loc, rho_loc, C_sound_loc
     CHARACTER(LEN=20),DIMENSION(Nspec)  ::spc_full_name_loc
-    INTEGER :: i,l
+    INTEGER :: i, l
 
     IF (par_rank.EQ.0) THEN
       PRINT*, "Sorting of Components, first gases, then liquids"

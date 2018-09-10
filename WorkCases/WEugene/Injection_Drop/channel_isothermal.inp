@@ -286,7 +286,7 @@ Re_tau_target  = 1.0000000e+02 #  Re: Reynolds Number
 S1  = 0.3765990e-00            #  S1: Sutherland constant S_1/T_0 for variable viscosity
 Fr  = 1.0000000e+00            #  Fr: Froude Number
 
-Re  = 1.00000000e+3         #  Re: Reynolds Number
+Re  = 1.00000000e+2         #  Re: Reynolds Number
 Ma  = 0.1000000e-00          #  Ma: Mach Number
 #Ec_cp  = 1.0                #  Eckert number = v^2/(cp*T0)
 #Eu     = 1.0                #  Euler  number = P0/(rho v^2)
