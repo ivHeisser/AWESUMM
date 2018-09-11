@@ -367,7 +367,7 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt) :: calc_boundary_support
     REAL (pr), DIMENSION(nwlt) :: distance 
 
-    IF( zone_thickness(minmax,direction) .GT. 1.0e-10_pr ) THEN ! check if zone is active
+    IF( ABS(zone_thickness(minmax,direction)) .GT. 1.0e-10_pr ) THEN ! check if zone is active
       distance(:) = ABS( ( xyzlimits(minmax,direction) - x(:,direction) ) / zone_thickness(minmax,direction) )  ! distance from the boundary edge, normalized and unsigned
 
       WHERE( distance(:) .LE. 1.0_pr )
