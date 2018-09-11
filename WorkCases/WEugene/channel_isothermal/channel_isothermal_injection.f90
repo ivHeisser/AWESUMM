@@ -296,8 +296,10 @@ CONTAINS
     DO i=1,Nspec
      YAll_prev(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
     END DO
-
-
+    IF (debug_eq_compr) THEN
+      CALL PRINT_MINMAX_ARRAY_2D_ANY(rho,'rho',Nspec)
+      CALL PRINT_MINMAX_ARRAY(u(:,n_den),'u(:,n_den)')
+    END IF
     ! Set Background Momentum
     DO i=1,dim
       u(:,n_mom(i)) = 0.0_pr
@@ -920,7 +922,9 @@ END SUBROUTINE user_initial_conditions
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
     END DO
+    print*,'before Sij',par_rank
     CALL Sij( v, nwlt, s_ij, smod, .TRUE.)
+    print*,'after Sij',par_rank
     s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
 
     !IF(MOD(it,21)==0   ) THEN
@@ -1350,7 +1354,7 @@ END SUBROUTINE user_initial_conditions
     END DO
     CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'post_pr',n_var)
     ! CALL PRINT_MINMAX_ARRAY_FACE(u, 'post_pr_face', n_var)
-    
+
   END SUBROUTINE user_post_process
 
   FUNCTION initial_velocity_spectra( nloc, k0, direction, RNDM_OFFSET_SEED )

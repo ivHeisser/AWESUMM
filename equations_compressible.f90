@@ -60,15 +60,16 @@ MODULE equations_compressible
   ! Public variables
 
   ! Properties
-  REAL (pr), ALLOCATABLE, DIMENSION (:), PROTECTED :: mu_in, kk_in, cp_in, cv_in, R_in, MW_in, gamm, C_sound_in
-  REAL (pr), ALLOCATABLE, DIMENSION (:), PROTECTED :: bD_in, gr_in, rho_in, p0_in, alpha_v_in, T_in
-  REAL (pr), ALLOCATABLE, DIMENSION (:), PROTECTED :: Re_in, Ec_cp_in, Ec_cv_in, Ec_R_in, Sc_in, Pr_in, Ma_in, Fr_in
-  REAL (pr), ALLOCATABLE, DIMENSION (:), PROTECTED :: Z_rho, Z_P, Z_T, dens_ratio
-  REAL (pr), ALLOCATABLE, DIMENSION (:), PROTECTED :: S_l1!, S_l2, S_g1, S_g2! Factors in the sound formula
+  REAL (pr), ALLOCATABLE, DIMENSION (:),   PROTECTED :: mu_in, kk_in, cp_in, cv_in, R_in, MW_in, gamm, C_sound_in
+  REAL (pr), ALLOCATABLE, DIMENSION (:),   PROTECTED :: bD_in, gr_in, rho_in, p0_in, alpha_v_in, T_in
+  REAL (pr), ALLOCATABLE, DIMENSION (:),   PROTECTED :: Re_in, Ec_cp_in, Ec_cv_in, Ec_R_in, Sc_in, Pr_in, Ma_in, Fr_in
+  REAL (pr), ALLOCATABLE, DIMENSION (:,:), PROTECTED :: Ca_in
+  REAL (pr), ALLOCATABLE, DIMENSION (:),   PROTECTED :: Z_rho, Z_P, Z_T, dens_ratio
+  REAL (pr), ALLOCATABLE, DIMENSION (:),   PROTECTED :: S_l1!, S_l2, S_g1, S_g2! Factors in the sound formula
   REAL (pr), ALLOCATABLE, DIMENSION (:)            :: pressure_prev, pressure_p, sound_prev, Temp_prev, Temp_p, R_gas_prev, R_gas_p, Cv_mix_prev, Cv_mix_p, rho_mix
   REAL (pr), ALLOCATABLE, DIMENSION (:,:)          :: rho_prev, rho_p, YAll_prev, YAll_p
   REAL (pr), ALLOCATABLE, DIMENSION (:,:)          :: sigma
-  INTEGER,   ALLOCATABLE, DIMENSION (:), PROTECTED :: spc_name, spc_phase
+  INTEGER,   ALLOCATABLE, DIMENSION (:),   PROTECTED :: spc_name, spc_phase
   REAL (pr)  :: Re, Fr, Ma, Eu, Ec_cp, Ec_cv, Ec_R
   REAL (pr)  :: p0, T0, grav_coeff
   REAL (pr)  :: tol_EOS
@@ -77,6 +78,7 @@ MODULE equations_compressible
   LOGICAL, PROTECTED   :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL, PROTECTED   :: NSdiag !=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
   LOGICAL, PROTECTED   :: GRAV !=.TRUE. ! if GRAV=.TRUE. - include gravit
+  LOGICAL, PROTECTED   :: SURF_TENSION =.FALSE. ! if SURF_TENSION=.TRUE. - include Surface tension
 
   CHARACTER(LEN=20),ALLOCATABLE,DIMENSION (:), PROTECTED:: spc_full_name
   INTEGER              :: case_component
@@ -110,7 +112,7 @@ MODULE equations_compressible
   INTEGER, PRIVATE :: adaptDivU = 0
   LOGICAL, PRIVATE :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE., adaptdpdxonly = .FALSE.
   REAL (pr), PRIVATE :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
-  REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, dpdxScale=1.0_pr, tempScale=1.0_pr
+  REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, specYScale=1.0_pr, prsScale=1.0_pr, dpdxScale=1.0_pr, tempScale=1.0_pr
   REAL (pr), PRIVATE :: divUScale=1.0_pr
   LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
   LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
@@ -252,6 +254,7 @@ CONTAINS
     END IF
 
     CALL input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
+    CALL input_logical ('SURF_TENSION',SURF_TENSION,'default', 'SURF_TENSION: T to include surface tension term, F to ingore them')
     CALL input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
     CALL input_logical ('NSdiag',NSdiag,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
@@ -300,6 +303,7 @@ CONTAINS
     CALL input_integer ('adaptspc',adaptspc,'stop',         'adapt on species: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('specScale',specScale,'stop',       '   specScale: scale/coefficient for species')
     CALL input_logical ('adaptspconly',adaptspconly,'stop', '   adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
+    CALL input_real    ('specYScale',specYScale,'stop',       '   specYScale: scale/coefficient for mass fraction')
     CALL input_integer ('adaptprs',adaptprs,'stop',         'adapt on pressure: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('prsScale',prsScale,'stop',         '   prsScale: scale/coefficient for pressure')
     CALL input_real    ('dpdxScale',dpdxScale,'stop',         '   dpdxScale: scale/coefficient for gradient of pressure')
@@ -695,7 +699,7 @@ CONTAINS
       END DO
       IF ( adaptspc .GT. 0 .AND. adaptspconly .AND. Nspec > 1 ) THEN
         scaleCoeff(n_spc(1):n_spc(Nspecm))            = 1.0
-        scaleCoeff(n_son(1):n_son(Nspecm))            = specScale
+        scaleCoeff(n_son(1):n_son(Nspecm))            = specYScale
       END IF
 
       ! Buoyancy
@@ -857,7 +861,7 @@ CONTAINS
       CALL PRINT_MINMAX_ARRAY_2D(u_integrated, 'u_integrated in rhs')
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(v,'velTY in rhs',dim+Nspec)
     ! CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev,'YAll_prev in rhs',Nspec)
-    CALL PRINT_MINMAX_ARRAY(p,'p in rhs')
+      CALL PRINT_MINMAX_ARRAY(p,'p in rhs')
     END IF
     !
     !--Form right hand side of Euler Equations
@@ -1607,6 +1611,8 @@ CONTAINS
           !END IF
        END DO
        DO ie=1,ne_local
+         !IF(l_n_var_adapt(ie)) THEN
+         !   ie_index = l_n_var_adapt_index(ie)
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
              !scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) - mean(ie) ) )
              scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie) - mean(ie) ) )
@@ -1632,7 +1638,7 @@ CONTAINS
           !END IF
        END DO
        ! Fluctuating scales for momenta
-       IF ( fluct_scales_vel ) THEN
+       IF ( fluct_scales_vel .AND. saveReyAvgInt ) THEN
           DO i=1,dim
              IF( Scale_Meth == 1 ) THEN ! Use Linf scale
                 scl(n_mom(i))= MAXVAL ( ABS( u_loc(1:nlocal,n_mom(i)) - u_loc(1:nlocal,n_mom_avg(i)) ) )
@@ -1672,7 +1678,7 @@ CONTAINS
           scl(n_mom(1):n_mom(dim)) = SQRT(SUM(scl(n_mom(1):n_mom(dim))**2)) !now velocity vector length, rather than individual component
        END IF
 
-
+       ! Adapt variables only if adaptvar = 1
        IF ( adaptden .EQ. 1 ) scl(n_den) = 1.0_pr
        IF ( adaptmom .EQ. 1 ) THEN
           DO i = 1,dim
@@ -1733,9 +1739,9 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        WRITE(*,'("************************ SCALES **************************")')
-       WRITE(*,*) 'name, scl, scaleCoeff, mean'
+       WRITE(*,*) 'name,             scl*sclCoef,  sclCoef,     mean,   adapt'
        DO ie=1,ne_local
-          WRITE(*,'("***", A, E12.5, E12.5, E12.5"        ***")') u_variable_names(ie), scl(ie), scaleCoeff(ie), mean(ie)
+          WRITE(*,'("***", A15, E12.5, E12.5, E12.5, L2"        ***")') u_variable_names(ie), scl(ie), scaleCoeff(ie), mean(ie), l_n_var_adapt(ie)
        END DO
        WRITE(*,'("**********************************************************")')
     END IF
@@ -1863,9 +1869,9 @@ CONTAINS
        END IF
     END IF
 
-    !IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK)) THEN
+    IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK)) THEN
        IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec))
-    !END IF
+    END IF
 
     mynwlt_global = nwlt
     fullnwlt = PRODUCT(mxyz(1:dim))
@@ -2188,6 +2194,20 @@ CONTAINS
     END IF
   END SUBROUTINE set_diffusivity
 
+  ! Accessor to set the sigma: surface tension
+  SUBROUTINE set_sigma(sigma_loc, species)
+    USE error_handling
+    IMPLICIT NONE
+    INTEGER,   INTENT(IN) :: species
+    REAL (pr), INTENT(IN) :: sigma_loc (1:Nspec)
+    IF ( species .LE. Nspec ) THEN
+      sigma(species,:) = sigma_loc(:)
+      IF(ANY(sigma(species,:).LE.0.0_pr)) CALL error("Sigma: surface tension must be >= 0")
+    ELSE
+      CALL error("out of bounds setting of sigma: surface tension")
+    END IF
+  END SUBROUTINE set_sigma
+
   SUBROUTINE calc_YAll(u_prev, YAll, is_D, u_p)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: u_prev
@@ -2389,8 +2409,9 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION(Nspec) :: mu_loc, kk_loc, cp_loc, cv_loc, R_loc, MW_loc, gamm_loc
     REAL (pr), DIMENSION(Nspec) :: bD_loc, gr_loc, spc_name_loc, spc_phase_loc, rho_loc, C_sound_loc
-    CHARACTER(LEN=20),DIMENSION(Nspec)  ::spc_full_name_loc
-    INTEGER :: i, l
+    REAL (pr), DIMENSION(Nspec,Nspec)  :: sigma_loc
+    CHARACTER(LEN=20),DIMENSION(Nspec) :: spc_full_name_loc
+    INTEGER :: i, j, l
 
     IF (par_rank.EQ.0) THEN
       PRINT*, "Sorting of Components, first gases, then liquids"
@@ -2414,6 +2435,10 @@ CONTAINS
         spc_name_loc(l)  = spc_name(i)
         spc_phase_loc(l) = spc_phase(i)
         spc_full_name_loc(l) = spc_full_name(i)
+        DO j=1,Nspec
+          sigma_loc(l,j)=sigma(i,j)
+          sigma_loc(j,l)=sigma(j,i)
+        END DO
       END IF
     END DO
 
@@ -2434,6 +2459,10 @@ CONTAINS
         spc_name_loc(l)  = spc_name(i)
         spc_phase_loc(l) = spc_phase(i)
         spc_full_name_loc(l) = spc_full_name(i)
+        DO j=1,Nspec
+          sigma_loc(l,j)=sigma(i,j)
+          sigma_loc(j,l)=sigma(j,i)
+        END DO
       END IF
     END DO
     rho_in= rho_loc
@@ -2447,9 +2476,10 @@ CONTAINS
     bD_in = bD_loc
     gr_in = gr_loc
     C_sound_in = C_sound_loc
-    spc_name  = spc_name_loc
-    spc_phase = spc_phase_loc
+    spc_name   = spc_name_loc
+    spc_phase  = spc_phase_loc
     spc_full_name = spc_full_name_loc
+    sigma = sigma_loc
     PRINT*,"ORDER OF SPECIES:    ",spc_full_name
     CALL Print_dimensionless(REAL(spc_phase,pr),'before dimensionization: spc_phase')
     CALL Print_dimensionless(rho_in,'before dimensionization: rho_in')
@@ -2462,11 +2492,14 @@ CONTAINS
     CALL Print_dimensionless(mu_in, 'before dimensionization: mu_in')
     CALL Print_dimensionless(kk_in, 'before dimensionization: kk_in')
     CALL Print_dimensionless(bD_in, 'before dimensionization: bD_in')
+    DO i=1,Nspec
+      CALL Print_dimensionless(sigma(i,:), 'before dimensionization: sigma')
+    END DO
   END SUBROUTINE
 
   SUBROUTINE Define_dimensionless_vars()
     IMPLICIT NONE
-    INTEGER :: i
+    INTEGER :: i, j
     REAL(pr):: mu_0, cp_0, cv_0, R_0, kk_0, bD_0, gr_0, C_sound_0, rho_0, alpha_v0, v0
     REAL(pr):: floor, ceil
     floor = 10.0_pr**(-20)
@@ -2480,6 +2513,7 @@ CONTAINS
     ALLOCATE(Pr_in(1:Nspec))
     ALLOCATE(Ma_in(1:Nspec))
     ALLOCATE(Fr_in(1:Nspec))
+    ALLOCATE(Ca_in(1:Nspec,1:Nspec))
     ALLOCATE(dens_ratio(1:Nspec))
     ALLOCATE(Z_rho(1:Nspec))
     ALLOCATE(Z_P(1:Nspec))
@@ -2537,6 +2571,9 @@ CONTAINS
       ELSE
         Fr_in(i)   = 1.0_pr
       END IF
+      DO j=1,Nspec
+        Ca_in(i,j)=mu_in(i)*v0/sigma(i,j)
+      END DO
     END DO
 
     DO i=Ngas+1,Nspec
@@ -2581,6 +2618,7 @@ CONTAINS
       CALL set_dynamic_viscosity( 1.0_pr/Re_in(i), i )
       CALL set_conductivity( 1.0_pr/Ec_cp_in(i)/Pr_in(i)/Re_in(i), i )
       IF (GRAV) CALL set_body_force(-grav_coeff/Fr_in(i), i, 1 )  !sign change for forcing in the positive x-direction
+      IF (SURF_TENSION) CALL set_sigma(1.0_pr/(Re_in(i)*Ca_in(i,j)), i )
     END DO
     CALL Print_dimensionless(R_in,'R_in_')
     CALL Print_dimensionless(cp_in,'cp_in_')
@@ -2594,15 +2632,20 @@ CONTAINS
     CALL Print_dimensionless(C_sound_in,'C_sound_in')
     CALL Print_dimensionless(alpha_v_in,'alpha_v_in')
     CALL Print_dimensionless(gamm,'gamm')
+    DO i=1,Nspec
+      CALL Print_dimensionless(sigma(i,:),'sigma')
+    END DO
   END SUBROUTINE Define_dimensionless_vars
 
   SUBROUTINE Print_dimensionless(A,S)
     REAL (pr), DIMENSION (Nspec):: A
     CHARACTER(LEN=*), INTENT(IN):: S
     INTEGER :: i
-    DO i=1,Nspec
-      IF (par_rank.EQ.0) PRINT*,S,'_',i,'=',A(i)
-    END DO
+    PRINT*,S,':'
+    PRINT*,A
+    ! DO i=1,Nspec
+    !   IF (par_rank.EQ.0) A(i)
+    ! END DO
   END SUBROUTINE
 
   FUNCTION FPressure_Linear_Liquid_For_Iterative(X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local, n_spec) RESULT(F)

@@ -1,4 +1,4 @@
-SUBMODULE (equations_compressible) equations_compressible_source_terms_smod
+SUBMODULE (equations_compressible) equations_compressible_st_smod
   ! This submodule is devoted to taking into consideration source terms in Navier-Stokes equations
   USE precision
   USE sizes
@@ -192,4 +192,4 @@ CONTAINS
     a = MIN(1.0_pr,MAX(0.0_pr,MAX(t,0.0_pr)/Time_inject))
   END FUNCTION
 
-END SUBMODULE equations_compressible_source_terms_smod
+END SUBMODULE equations_compressible_st_smod

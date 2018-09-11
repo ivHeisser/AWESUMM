@@ -50,13 +50,13 @@ CONTAINS
 
   SUBROUTINE PRINT_MINMAX_ARRAY_2D(A, S, MinA_opt, MaxA_opt)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ne), INTENT(IN) :: A
-    REAL (pr), DIMENSION (ne),      INTENT(INOUT), OPTIONAL :: MinA_opt, MaxA_opt
-    REAL (pr), DIMENSION (ne)                  :: MinA, MaxA
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(IN) :: A
+    REAL (pr), DIMENSION (n_integrated),      INTENT(INOUT), OPTIONAL :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION (n_integrated)                  :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN):: S
     INTEGER ::ie
     IF (par_rank.EQ.0) PRINT*, S
-    DO ie =1,ne
+    DO ie =1,n_integrated
       CALL MIN_MAX_ARR(A(:,ie), nwlt, MinA(ie), MaxA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
@@ -78,8 +78,8 @@ CONTAINS
       CALL MIN_MAX_ARR(A(:,ie), nwlt, MinA(ie), MaxA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
-      IF (par_rank.EQ.0.AND.ncolumn< ne) PRINT*, ie, MinA(ie), MaxA(ie)
-      IF (par_rank.EQ.0.AND.ncolumn>=ne) PRINT*, ie, u_variable_names(ie), MinA(ie), MaxA(ie)
+      IF (par_rank.EQ.0.AND.ncolumn< n_integrated) PRINT*, ie, MinA(ie), MaxA(ie)
+      IF (par_rank.EQ.0.AND.ncolumn>=n_integrated) PRINT*, ie, u_variable_names(ie), MinA(ie), MaxA(ie)
       CALL CHECK_NAN_ARR(A(:,ie))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY
@@ -136,11 +136,11 @@ CONTAINS
 
   SUBROUTINE CHECK_NAN(A,S)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ne), INTENT(IN):: A
+    REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(IN):: A
     CHARACTER(LEN=*), INTENT(IN) :: S
     INTEGER :: ie
     IF (par_rank.EQ.0) PRINT*, S
-    DO ie=1,ne
+    DO ie=1,n_integrated
       CALL CHECK_NAN_ARR(A(:,ie))
     END DO
   END SUBROUTINE CHECK_NAN

@@ -55,7 +55,7 @@ i_l = 111111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 #
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
 eps_run  = 1.0000000e-3  	#  EPS used in run
-eps_adapt_steps = 2500             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
@@ -137,7 +137,7 @@ dt =   1.0000e-04      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-2	#  dtwrite 1.0000000e-02
-t_adapt = 0.0000000 #0.0    # when t > t_adapt use an adaptive time step if possible
+t_adapt = 10.00000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
@@ -286,8 +286,8 @@ Re_tau_target  = 1.0000000e+02 #  Re: Reynolds Number
 S1  = 0.3765990e-00            #  S1: Sutherland constant S_1/T_0 for variable viscosity
 Fr  = 1.0000000e+00            #  Fr: Froude Number
 
-Re  = 1.00000000e+2         #  Re: Reynolds Number
-Ma  = 0.1000000e-00          #  Ma: Mach Number
+Re  = 1.00000000e+3         #  Re: Reynolds Number
+Ma  = 0.05000000e-00          #  Ma: Mach Number
 #Ec_cp  = 1.0                #  Eckert number = v^2/(cp*T0)
 #Eu     = 1.0                #  Euler  number = P0/(rho v^2)
 p0     = 1.0e+5              #  Pressure in Pa
