@@ -1,0 +1,490 @@
+#-----------------------------------------------------------------#
+# General input file format                                        #
+#                                                                  #
+# comments start with # till the end of the line                   #
+# string constant are quoted by "..." or '...'                     #
+# boolean can be (T F 1 0 on off) in or without ' or " quotes      #
+# integers are integers                                            #
+# real numbers are whatever (e.g. 1   1.0   1e-23   1.123d-54 )    #
+# vector elements are separated by commas                          #
+# spaces between tokens are not important                          #
+# empty or comment lines are not important                         #
+# order of lines is not important                                  #
+#------------------------------------------------------------------#
+
+###############################################################################################################################################################
+#  F i l e      I n f o r m a t i o n
+#
+file_gen = 'mean_test_new_Freund_corrected_wind_accu_mean.'
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  D o m a i n      I n f o r m a t i o n
+adapttmp_flt = 0
+#
+dimension = 2		#  dim (2,3), # of dimensions
+
+coord_min = 0.000,0.000,-0	#  XMIN, YMIN, ZMIN, etc
+coord_max = 400.000,102.000,0	#  XMAX, YMAX, ZMAX, etc
+
+j_mn_init = 2          #  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 2        	#  starts adapting IC by having all the points on this level of resolution
+
+
+J_MN = 2        	#  J_MN
+J_MX = 10           	#  J_MX
+J_FILT = 20            	#  J_FILT
+J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
+
+BNDzone = F	  	#  BNDzone
+
+M_vector = 40,60,0	#  Mx, etc
+periodic = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
+coordinate_adapt_scale = 1.0 #0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
+
+i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
+i_l = 001100        	#  algebraic/evolution (1/0) BC orwhatder: (lrbt)
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  A W C M      I n f o r m a t i o n
+#
+eps_init = 1.00000e-04	#  EPS used to adapt initial grid  
+eps_run  = 1.00000e-04   	#  EPS used in run  
+eps_adapt_steps = 1             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
+
+N_predict = 2           #  N_predict
+N_predict_low_order = 1 #  N_predict_low_order
+N_update = 2           	#  N_update
+N_update_low_order = 1  #  N_update_low_order
+N_diff = 2              #  N_diff
+
+Scale_Meth = 2          # Scale_Meth !1- Linf, 2-L2
+scl_fltwt = 0.99     	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + (1-scl_fltwt)*scl_new
+
+IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#---------- Spatial Adaptive Epsilon ---------
+#
+
+do_Adp_Eps_Spatial        = F              # Perform  Spatial Adaptation  for  Epsilon  Using "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  DefaultValue=F
+do_Adp_Eps_Spatial_Evol   = F              # Perform  Spatial Adaptation  for  Epsilon  Using Evolution Equation for "Lagrangian Variable Thresholding"      DefaultValue=F
+
+#IC__AdpEpsSp__from_file   = F             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
+                                           # IF .FALSE. >>  eps_in_SpatialSpace(:)  will be initialized  with  eps_IC__AdpEpsSp
+                                           # This parameter is required only for  IC_restart_mode=3
+                                           # NOTE: It is user's responsibility (there is no sanity check) to make sure that IC_filename has  n_var_Epsilon and/or n_var_EpsilonEvol
+
+eps_inside  = 1.00000e-2		   # eps used inside a penalization obstacle
+eps_outside = 1.00000e-3		   # eps used outside a penalization obstacle
+
+
+Psgs_diss_goal__AdpEpsSp  = 0.3            # Percent SGS Dissipation we want to model      ( after Performing  Spatial-Adaptive-Epsilon ) 
+eps_IC__AdpEpsSp          = 0.3            # Initialization Epsilon  for IC_Type=0   in case of    IC_restart_mode=3 
+eps_min__AdpEpsSp         = 0.2            # Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon ) 
+eps_max__AdpEpsSp         = 0.5            # Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )  
+max_eps_scale__AdpEpsSp   = 0.1            # Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                            
+Forcing_Factor__AdpEpsSp  = 400.0          # Factor   of   Epsilon Change   due to   Forcing Term
+C_nu_art_EpsEvol          = 0.0            # Artificial Diffusion Coefficient for  "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  of  Epsilon
+Forcing_Type__AdpEpsSp    = 11             # Forcing_Type__AdpEpsSp                                                                         DefaultValue=-1
+Choice__AdpEpsSp          = 1              # 1- Adapt Grid based on do_Adp_Eps_Spatial    2- Adapt Grid based on do_Adp_Eps_Spatial_Evol    DefaultValue=-1
+                                           # Required Only If both  do_Adp_Eps_Spatial & do_Adp_Eps_Spatial_Evol  are  .TRUE.
+
+
+Interpolation_Order       = 1              # Interpolation_Order (1 OR 3)     Required Only  for  do_Adp_Eps_Spatial=T
+
+
+#do_varying_Goal                    = T                                    # Changing   Psgs_diss_goal__AdpEpsSp 
+#teddy_interval_numbers             = 6                                    # Number of Intervals                        i.t.o. teddy_interval
+#teddy_interval_end                 = 2,    4,    6,   8,    10,  12       # End of Each Interval                       i.t.o. teddy_interval  (unique integer values only)
+#Psgs_diss_goal__AdpEpsSp__varying  = 0.2,  0.25, 0.3, 0.2,  0.3, 0.25     # Percent SGS Dissipation we want to model   for each Interval
+#eps_min__AdpEpsSp__varying         = 0.2,  0.2,  0.2, 0.2,  0.2, 0.2      # Allowable Minimum Value for Epsilon        for each Interval 
+#eps_max__AdpEpsSp__varying         = 0.43, 0.43, 0.5, 0.43, 0.5, 0.43     # Allowable Maximum Value for Epsilon        for each Interval
+
+IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spot,    2: Sin,    3: Sin + Spot,    4: Triangle + Spot, 5: internal to penalization obstacle) 
+
+#X_Center__Spot = 0.5
+#Y_Center__Spot = 0.5
+#Z_Center__Spot = 0.5
+#Radius__Spot   = 0.2
+
+#Vertex1__Triangle = 0.1, 0.1, 0.0
+#Vertex2__Triangle = 0.2, 0.2, 0.0 #user_mapping
+#Vertex3__Triangle = 0.3, 0.1, 0.0
+
+#saveSGSD = T     # Save the Resolved SGS Dissipation
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
+#
+time_integration_method = 2 # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
+RKtype = 3
+
+t_begin = 0.0000e+00   	#  tbeg
+t_end = 5.00000e+03	#  tend    
+dt = 4.00000e-02        #  dt
+dtmax = 1.000000e-01 	#  dtmax
+dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
+dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
+t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
+
+cflmax = 2.950000e-00 	#  cflmax
+cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
+hybridcfl = 0
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  R e s t a r t     F i l e      I n f o r m a t i o n
+#
+do_Sequential_run   = F         # do_Sequential_run
+IC_restart_mode     = 1   # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+                                             # Hard restart - restart a previous run (without changing any parameters)
+                                                             # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
+                                                                             # Restart from IC - some parameters can be changed and user initial conditions can be imposed
+IC_restart_station  = 79     # it_start, restart file number to use (NOT iteration!)
+IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
+IC_filename = 'results/mean_test_new_Freund_corrected_wind_accu_mean.0079.p0.res'
+IC_with_Avg = T
+
+
+#IC_single_loop       = T
+#IC_repartition      = T
+#IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
+#IC_from_file       = F         # Do a new run with IC from a restart file
+#IC_adapt_grid       = T         # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+Data_file_format    = F         # T = formatted, F = unformatted
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  P a r a l l e l     D o m a i n      D e c o m p o s i t i o n
+#
+domain_debug  =F
+domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
+
+domain_meth  = 4      # domain meth decomposition is based on . . .
+                      #       0 (default) geometric simultaneous - based on prime number 
+                      #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
+                      #       2 Zoltan library, Geometric
+                      #       3 Zoltan library, Hypergraph
+                      #       4 Zoltan library, Hilbert Space-Filling Curve
+                      #       10 tree number
+                      #       11 tree number as if the boundaries are excluded
+                      #       -1 read domain decomposition from the restart file
+                      #           (during restart or in postprocessing only)
+#IC_processors = 2
+domain_imbalance_tol = 0.1,0.85,0.95
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  D e b u g     F l a g s
+#
+debug_force_wrk_wlt_order = F      # this ensures that tree and wrk are same, only set T for debug purposes 
+debug_level               = 0      #  debug
+verb_level                = 0      # 0- nothing is printed except for errors, warnings, and .inp listing     1- output from I/O related subroutines is printed     DefaultValue=1
+debug_c_diff_fast         = 0      # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
+diagnostics_elliptic      = F      #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
+GMRESflag                 = F      #  GMRESflag
+BiCGSTABflag              = F      #  BiCGSTABflag
+wlog                      = F      #  wlog: elliptic verb
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  S o l v e r    S e t t i n g s
+#
+Zero_Mean = F           #  T- enforce zero mean for 1:dim first variables (velocity usually), F- do nothing
+
+Jacoby_correction = F           # Jacoby_correction
+multigrid_correction = F        # multigrid_correction
+GMRES_correction  = F           # GMRES_correction 
+
+kry_p = 3			#  kry_p
+kry_p_coarse = 100           	#  kry_p_coarse
+len_bicgstab = 6             	#  len_bicgstab
+len_bicgstab_coarse = 100	#  len_bicgstab_coarse
+len_iter = 5            	#  len_iter
+
+W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
+W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
+W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
+W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
+W_min = 1.00000e-02	#  W_min correcton factor 
+W_max = 1.00000e-00 	#  W_max correction factor 
+
+tol1 = 1.00e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.00e-08 	#  tol2 used to set tolerence for solenoidal half-step
+tol3 = 1.00e-03         #  used to set tolerence for time step
+tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
+tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  F i l t e r    T y p e s
+#
+                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps,
+                                #                3 - level <= j_lev-1, 4 - level <= j_lev-2
+                                #                5 - 2eps + adjacent zone,
+                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
+                                #                7 - u > eps_explicit filter
+                                #                8 - u > eps_explicit filter + adjecent zone
+                                #                9 - u > 2eps_explicit filter
+                                #               10 - u > 2eps_explicit filter + adjecent zone
+mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
+ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
+###############################################################################################################################################################
+
+
+###############################################################################################################################################################
+#  M y     A d d i t i o n a l     P a r a m e t e r s
+#
+########## CASE SETUP ##########
+grav_coeff  = 0.000     #0.0044      # grav_coeff: coefficient for gravity forcing
+dynamic_gravity  = F      # Use dynamic volume forcing to hold some bulk flow quantity
+Nspec = 1                 # Nsp: number of species
+mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
+NS  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
+NSdiag  = T                   # NS: T to include full Navier-Stokes viscous terms, F for Euler
+GRAV = F                  # GRAV: T to include body force terms, F to ingore them
+convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
+visccfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
+imexcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
+bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
+ComboIMEXRK = F
+boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
+################################
+
+
+########## CASE SETUP ##########
+dervFlux = 0 
+kinevisc = 0 
+viscmodel = 1;
+########## NONDIMENSIONALS ##########
+Re   = 1586.0155795259 #172.129 2890.44000e+00 #1.3333333e+03          #  Re: Reynolds Number
+Pra = 0.7200000e+00          #  Pra: Prandtl Number
+Sc  = 1.0000000e+00          #  Sc: Schmidt Number
+Fr  = -1.0000000e+00          #  Fr: Froude Number
+Gr  = -1.0000000e+00          #  Fr: Froude Number
+Ma  = 0.2999790e-00          #  Ma: Mach Number
+At  = 0.0000000e-00          #  At: Atwood Number
+S1  = 0.3765990e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
+sutherland_const = 0.366666666e-00 #  S1: Sutherland constant S_1/T_0 for variable viscosity
+
+gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
+MW = 1.0e+00, 1.0e+00
+adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
+peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
+#####################################
+
+########## CASE SPECIFIC CONFIGS ##########    
+use_OS_IC = F                  # Use a file specified solution to the orr sommerfeld equation as the IC
+#####################################
+
+########## BOUNDARY CONDITIONS ##########    
+BC_perturb = F  #Boundary perturbation to aid transition
+IC_blasius = F  #Boundary perturbation to aid transition
+perturb_forcing = F
+
+BCver = 0     # BCver: 0 = all outflow, 1 = inflow added, Dirichlet;    
+ICver = 0      # 0 = Mean flow = 0, 1 = Flow at Mach number in x+ direction 
+ 
+cnvtBC = F     # cnvtBC: T to use convection zone BCs (Freund), F to use algebraic BCs
+   ##IF TRUE: Convection BC Zone##
+   polyconv = F     # polyconv: T to use polynomials for conv zone BCs,  F to use tanh
+   buffU0  = 1.5   # buffU0: scale for convect BC above c0
+   buffcvd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffcvd(1:5): convect zone distances
+   buffcvf  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffcvf(1:5): convect zone distance fractions
+buffBC = F     # buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs
+   ##IF TRUE: Buffer BC Zone##
+   pBrink = F            # pBrink: T to do Brinkman buffer only on pressure
+   polybuff = F          # polybuff: T to use polynomials for buff zone BCs,  F to use tanh
+   buffSig = 1.000e-01   # buffSig: scale for buff BC
+   buffbfd  =  2.00,  1.20,  1.20,  1.20,  1.20     # buffbfd(1:5): buffer zone distances
+   buffbff  =  0.50,  0.45,  0.05,  0.45,  0.05     # buffbff(1:5): bufferzone distance fractions
+buff_thick = 0.1
+#########################################
+
+########## COORDZONE ##########
+   Lczn = 0#5.000000e-02      # Lcoordzn: length of coord_zone on one side
+   tfacczn = 0# -1.100000e-00  # tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification
+   itfacczn = 0# 1.100000e-00  # itfacczn: factor multiply by initial time for coord_zone itime=Lczn/min(c)*tfac, set <0 to set itime=0
+###############################
+
+########### SOLVER SETTINGS ############
+   methpd = 0                       # methpd: meth for taking pressure derivative in time, 0=central,1=back,2=forward
+   splitFBpress = F                 # splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy
+   stepsplit = F                    # stepsplit: T to do Heaviside split, F to use X
+########################################
+
+########## EXTRA VARIABLES ##########
+############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
+
+    adaptden = 0 # adapt on density
+    denScale = 0.1
+
+    adaptmom = 0   # adapt on momentum
+    momScale = 1.0 #0.0100000e+00
+
+    adapt_mom_vary = 0
+    momScaleU = 0.1
+    momScaleV = 0.001
+    momScaleW = 1.0
+
+    vel_vect_scale = 0  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
+
+    adapteng = 0  # adapt on energy
+    engScale = 10.0
+
+    adaptprs = 0 # adapt on pressure
+    prsScale = 1.0
+
+    adapttmp = 0  # adapttmponly: T to adapt on temperature
+    tempScale = 0.1  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
+
+    adaptspc = 0  # adapt on species equations
+    spcScale = 1.0
+
+    savetmp =   T
+
+    adaptvelonly = 0  # adaptvelonly: T to adapt on velocity instead of momentum
+    adaptengonly = 0  # adaptvelonly: T to adapt on velocity instead of momentum
+    adaptspconly = 0  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
+    specScale = 1.0  # specscl: scale for species, set < 0 for default
+
+    savebuoys  = F  # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
+    adaptbuoy = 0  # adaptbuoy: T to adapt on buoy term
+    buoyScale = 1.0
+    savepardom = F  # savepardom: T to save parallel domain as additional var
+
+    #!4extra - these 8 input definitions
+    adaptMagVort = 0  # adaptMagVort: Adapt on the magnitude of vorticity
+    magVortScale = 0.0
+    adaptComVort = 0  # adaptComVort: Adapt on the components of vorticity
+    comVortScale = 0.0
+    adaptMagVel  = 0  # adaptMagVel: Adapt on the magnitude of velocity
+    magVelScale = 0.0
+    adaptNormS   = 0  # adaptNormS: Adapt on the L2 of Sij
+    normSScale= 0.0
+    adaptGradY   = 0  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
+    gradYScale= 0.0
+    adaptDivU    = 0  # adaptDivU: T to adapt on div(u) term: 0 - off, 1 - const scale, 2 - dynamic scale
+    divUScale  = 0.0
+    saveMagVort  = F  # saveMagVort: if T adds and saves magnitude of vorticity
+    saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
+    saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
+    saveNormS    = F  # saveNormS: if T adds and saves magnitude of strain rate
+    saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
+    saveQCrit    = F  # saveQCrit: if T adds and saves Q-criterion
+    saveDivU     = F  # saveDivU: if T adds and saves Divergence of Velocity
+    saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
+#####################################
+
+############## Additional Ave and Flt adaptation #################
+
+adaptmom_avg = 1
+adaptden_avg = 1
+adapteng_avg = 0
+adaptspc_avg = 0
+adaptprs_avg = 0
+adapttmp_avg = 1
+
+mom_Avg_vary = 1
+mom_Avg_ScaleU = 0.1
+mom_Avg_ScaleV = 0.001
+mom_Avg_ScaleW = 1.0
+
+momScale_avg  = 1.0
+denScale_avg  = 0.1 
+engScale_avg  = 10.0
+specScale_avg = 1.0
+prsScale_avg  = 1.0
+tempScale_avg = 0.1
+
+mom_flt_vary = 1
+mom_flt_ScaleU = 0.1
+mom_flt_ScaleV = 0.001
+mom_flt_ScaleW = 1.0
+
+adaptmom_flt = 1
+adaptden_flt = 1
+adapteng_flt = 0
+adaptspc_flt = 0
+adaptprs_flt = 0
+adapttmp_flt = 1
+
+momScale_flt = 1
+denScale_flt = 0.1
+engScale_flt = 1.0 
+specScale_flt=1.0
+prsScale_flt =1.0 
+tempScale_flt= 0.1
+
+saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
+avg_timestart = 0.0       #25.0     #   avg_timescale: moving average time window start 
+restart_ReyAvg = T         #T #      #   restart_ReyAvg: restart Reynolds averaging
+constReyAvg = F            # flag to freeze the Rey Avg value
+
+saveReyAvgFlt = T          #saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars
+saveReyAvgPrs = T          #saveReyAvgPrs: if T adds and saves Reynolds averaged pressure
+saveReyAvgTmp = T          #saveReyAvgTmp: if T adds and saves Reynolds averaged temperat
+saveReyStrRsv = F          #saveReyStrRsv: if T adds and saves resolved Reynolds stresses
+saveUrms = F
+avg_timestart_rms = 2000.0
+
+exp_avg = F                # exp_avg: if T uses exponential moving average (Reynolds Avg)
+avg_timescale = 0.2 
+#####################################
+
+############## Additional Planes #################
+    additional_lines_active    = F	# additional_planes_active: if T adds nodes for additional user specified planes and activates the module
+    j_additional_lines         = 4	# j_additional_planes - level at which points on the planes are added
+    n_additional_lines         = 1	# n_additional_planes - number of additional planes to be added
+    x_lines                    = 10.0, 20.0 	# x-coordinates for additional planes
+    y_lines                    = 0.0, 0.0 	# y-coordinates for additional planes
+    #z_planes                    = 0.0, 0.0 	# z-coordinates for additional planes
+    dir_lines                  =   2,   2	# directions of additional planes
+#################################################
+
+###########Hyperbolic Module############
+    filter_field = F
+    hyper_it_limit = -5
+########################################
+
+###########Hyperbolic Module############
+    hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
+    eps_high   = 5.000e-02     # eps_high: error upper bound
+    eps_low    = 1.000e-03     # eps_low:  error lower bound
+    hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 
+    min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
+    max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
+
+#######################################
+
+########## FREUND BOUNDARY CONDITIONS ##########    
+use_freund_damping = T    # use_freund_damping: use Freund zone damping
+use_freund_convect = T    # use_freund_convect: use Freund zone convection
+use_freund_diffusion = F
+damping_target_varying = T # Use varying zone for damping
+modify_coef_convect = F
+
+use_mean_freund = F
+freund_mean = T
+
+coeff_damping_vec = 0.1,1.0 # Coef for varying damping 
+coeff_convect_vec = 5.0,5.0 # Coef vector for convect
+
+zone_thickness =  -20.0, 50.0, 0.0, 12.0, 0.0, 0.0
+#########################################
+tvInflow = F
+use_disturbance_band = F
+pert_center = 0.0
+sigma_sq = 0.159155
+
+transform_dir = 0,1,0
+mesh_cluster_param =2.5      # clustering parameter for hyperbolic tan stretched mesh
+pressure_pulse = F
+################################################
+###############################################################################################################################################################

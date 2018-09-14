@@ -38,10 +38,11 @@ MODULE compressible_mean_vars
   LOGICAL, PROTECTED :: saveReyAvgRANS = .FALSE.  ! Save Reynolds averaged URANS variables (used in URANS modules)
 
   !! ADDED by MOHAMAD
-  LOGICAL, PROTECTED :: saveUrms = .FALSE.  ! Save U RMS values
+  LOGICAL, PROTECTED :: saveUrms = .FALSE., constReyAvg = .FALSE.  ! Save U RMS values
 
-  LOGICAL, PROTECTED :: mom_Avg_vary = 0
+  LOGICAL, PROTECTED :: mom_Avg_vary = 0, mom_flt_vary = 0
   REAL (pr), PRIVATE :: mom_Avg_ScaleU = 1.0_pr, mom_Avg_ScaleV = 1.0_pr, mom_Avg_ScaleW = 1.0_pr
+  REAL (pr), PRIVATE :: mom_flt_ScaleU = 1.0_pr, mom_flt_ScaleV = 1.0_pr, mom_flt_ScaleW = 1.0_pr
 
   REAL (pr), PROTECTED :: avg_timestart = 0.0_pr, avg_timescale, avg_timestart_rms = 0.0_pr
   LOGICAL, PROTECTED   :: restart_ReyAvg = .FALSE., exp_avg = .FALSE.
@@ -70,11 +71,18 @@ CONTAINS
     !!!!!!!!!!!!!!!!!!!! ADDED by Mohamad
     call input_logical ('saveUrms',saveUrms,'stop',         'saveUrms: if T adds and saves RMS of U and V')
 
+    call input_logical ('constReyAvg',constReyAvg,'stop',         'constReyAvg: USE a constant field for average values')
+
     call input_logical ('mom_Avg_vary',mom_AVG_vary,'stop',         'mom_AVG_vary: if uses different scales for Average momentum')
+    call input_logical ('mom_flt_vary',mom_flt_vary,'stop',         'mom_flt_vary: if uses different scales for Fluctuation momentum')
     
     call input_real    ('mom_Avg_ScaleU',mom_Avg_ScaleU,'default',       '   U Momentum Average Scale') 
     call input_real    ('mom_Avg_ScaleV',mom_Avg_ScaleV,'default',       '   V Momentum Average Scale') 
     call input_real    ('mom_Avg_ScaleW',mom_Avg_ScaleW,'default',       '   W Momentum Average Scale') 
+
+    call input_real    ('mom_flt_ScaleU',mom_flt_ScaleU,'default',       '   U Momentum Fluctuation Scale') 
+    call input_real    ('mom_flt_ScaleV',mom_flt_ScaleV,'default',       '   V Momentum Fluctuation Scale') 
+    call input_real    ('mom_flt_ScaleW',mom_flt_ScaleW,'default',       '   W Momentum Fluctuation Scale') 
     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     call input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging') 
@@ -328,6 +336,12 @@ CONTAINS
 
     IF (adaptmom_flt .GT. 0) scaleCoeff(n_mom_flt(1):n_mom_flt(dim))    = momScale_flt
 
+    IF (adaptmom_flt .GT. 0 .AND. mom_flt_vary) THEN
+	  scaleCoeff(n_mom_flt(1))    = mom_flt_ScaleU
+  	  IF (dim .GE. 2) scaleCoeff(n_mom_flt(2))      = mom_flt_ScaleV
+	  IF (dim .GT. 2) scaleCoeff(n_mom_flt(dim))    = mom_flt_ScaleW
+    END IF
+
     IF (adapteng_avg .GT. 0) scaleCoeff(n_eng_avg)    = engScale_avg
     IF (adapteng_flt .GT. 0) scaleCoeff(n_eng_flt_rms)    = engScale_flt
 
@@ -382,7 +396,7 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     INTEGER :: i
-    REAL (pr) :: relax_avg, dt_avg
+    REAL (pr) :: relax_avg, dt_avg,relax_avg_temp
     LOGICAL, SAVE :: first_call = .TRUE.
     REAL (pr), DIMENSION (1,nwlt,dim) :: du, d2u
 
@@ -432,6 +446,13 @@ CONTAINS
 
       END IF !restart_ReyAvg
 
+      !!!! ********** THIS FLAG and IF statement is for when you want to have CONSTANT mean only !!!!!
+      IF (constReyAvg) THEN 
+         relax_avg_temp = relax_avg
+         relax_avg = 0.0_pr
+      END IF
+      !!!! ********************************************************************************************
+
       ! Density AVG
       u(:,n_den_avg) = ( 1.0_pr - relax_avg ) * u(:,n_den_avg) + ( relax_avg ) * u(:,n_den)
 
@@ -447,6 +468,12 @@ CONTAINS
       DO i=1,Nspecm
         u(:,n_spc_avg(i)) = ( 1.0_pr -  relax_avg ) * u(:,n_spc_avg(i)) + ( relax_avg ) * u(:,n_spc(i))
       END DO
+
+      !!!! ********** Take back to what it was !!!!!
+      IF (constReyAvg) THEN 
+         relax_avg = relax_avg_temp
+      END IF
+      !!!! ********************************************************************************************
 
       IF (saveReyAvgFlt ) THEN
 

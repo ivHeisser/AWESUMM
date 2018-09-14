@@ -86,7 +86,7 @@ MODULE user_case
   REAL (pr), DIMENSION(82,5) :: Fpert
   REAL (pr), DIMENSION(82,5) :: Ipert
   REAL (pr), DIMENSION(101,6) :: Finp
-  LOGICAL :: tvInflow= .FALSE.,pressure_pulse !time varying inflow
+  LOGICAL :: tvInflow= .FALSE.,pressure_pulse=.FALSE., IC_with_Avg = .FALSE., use_mean_freund = .FALSE. !time varying inflow
   REAL (pr), DIMENSION(2,2) :: x_phys_limits
   REAL (pr) :: p_drop = 1.0_pr!!0.9999952482_pr !0.999999_pr!1.000_pr!!0.9996_pr
  !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -223,8 +223,8 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: eta_temp
     !REAL (pr), DIMENSION(81) :: lociy, p_r, u_r, v_r, T_r,temp_imag
     INTEGER :: jj,iii
-    REAL (pr) :: lambda1,lambda2,lambda3,lambda4,tmpMaxval,tmpxphys,edge_shift,maxval_v
-    REAL (pr) :: Coef_tot1,Coef_tot2,Coef_tot3,Coef_tot4
+    REAL (pr) :: lambda0,lambda1,lambda2,lambda3,lambda4,tmpMaxval,tmpxphys,edge_shift,maxval_v
+    REAL (pr) :: Coef_tot0,Coef_tot1,Coef_tot2,Coef_tot3,Coef_tot4
 !!$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
     volume_total = SUM(dA)
@@ -252,71 +252,84 @@ CONTAINS
        maxval_v = MAXVAL(Finp(:,3))
        CALL parallel_global_sum( REALMAXVAL=maxval_v )
 
-	IF (IC_restart_mode .EQ. 0 ) THEN !in the case of restart
+       IF (IC_restart_mode .EQ. 0 ) THEN !in the case of restart
 
-       !! Initialize everything with zero
-       u(:,n_den:n_eng) = 0.0_pr
-       !! Similarity solution for boundary layer   
-       DO jj=1,nlocal
-
-          !! Fix for the intel freund non-F BC
-          tmpxphys = x_phys(jj,1)
-          
-          !IF (tmpxphys .LE. 0.0_pr) tmpxphys = 0.0_pr
+          !! Initialize everything with zero
+          u(:,n_den:n_eng) = 0.0_pr
+          !! Similarity solution for boundary layer   
+          DO jj=1,nlocal
              
-	  edge_shift  = Rel0_inp**2/Re_inp !! x0/delta* or the initial non-dim streamwise location        
+             !! Fix for the intel freund non-F BC
+             tmpxphys = x_phys(jj,1)
+             
+             !IF (tmpxphys .LE. 0.0_pr) tmpxphys = 0.0_pr
+             
+             edge_shift  = Rel0_inp**2/Re_inp !! x0/delta* or the initial non-dim streamwise location        
+             
+             eta_temp(jj) = x_phys(jj,2)*SQRT(Re_inp)/SQRT(edge_shift +tmpxphys)
+             
+             !PRINT*, 'jj', jj, 'eta is: ',eta_temp(jj)  
+             IF (eta_temp(jj) .LE. 16.92_pr .AND. eta_temp(jj) .GE. 0.0_pr) THEN
+                DO ii=3,99
+!!! The rest of the points
+                   IF(ABS(eta_temp(jj) - Finp(ii,1)) .LE. 1e-6) THEN !!! Exactly equal
+                      u(jj,n_mom(1)) = Finp(ii,2) 
+                      u(jj,n_mom(2)) = Finp(ii,3)
+                      u(jj,n_eng)    = Finp(ii,5)
+                      EXIT
+                      
+                   ELSEIF (eta_temp(jj) > Finp(ii-1,1) .AND. eta_temp(jj) < Finp(ii,1)) THEN !!! other points
+                      
+                      Coef_tot0 = (Finp(ii-2,1) - Finp(ii-1  ,1))*(Finp(ii-2,1) - Finp(ii  ,1))*(Finp(ii-2,1) - Finp(ii+1,1))*(Finp(ii-2,1) - Finp(ii+2,1));
+                      Coef_tot1 = (Finp(ii-1,1) - Finp(ii-2  ,1))*(Finp(ii-1,1) - Finp(ii  ,1))*(Finp(ii-1,1) - Finp(ii+1,1))*(Finp(ii-1,1) - Finp(ii+2,1));
+                      Coef_tot2 = (Finp(ii  ,1) - Finp(ii-2  ,1))*(Finp(ii,1  ) - Finp(ii-1,1))*(Finp(ii,1  ) - Finp(ii+1,1))*(Finp(ii  ,1) - Finp(ii+2,1));
+                      Coef_tot3 = (Finp(ii+1,1) - Finp(ii-2  ,1))*(Finp(ii+1,1) - Finp(ii-1,1))*(Finp(ii+1,1) - Finp(ii  ,1))*(Finp(ii+1,1) - Finp(ii+2,1));
+                      Coef_tot4 = (Finp(ii+2,1) - Finp(ii-2  ,1))*(Finp(ii+2,1) - Finp(ii-1,1))*(Finp(ii+2,1) - Finp(ii  ,1))*(Finp(ii+2,1) - Finp(ii+1,1));
+                      
+                      lambda0 =         (eta_temp(jj) - Finp(ii-1,1));
+		      lambda0 = lambda0*(eta_temp(jj) - Finp(ii  ,1));
+                      lambda0 = lambda0*(eta_temp(jj) - Finp(ii+1,1));
+                      lambda0 = lambda0*(eta_temp(jj) - Finp(ii+2,1));
 
-          eta_temp(jj) = x_phys(jj,2)*SQRT(Re_inp)/SQRT(edge_shift +tmpxphys)
+                      lambda1 =         (eta_temp(jj) - Finp(ii-2,1));
+                      lambda1 = lambda1*(eta_temp(jj) - Finp(ii  ,1));
+                      lambda1 = lambda1*(eta_temp(jj) - Finp(ii+1,1));
+                      lambda1 = lambda1*(eta_temp(jj) - Finp(ii+2,1));
+                      
+                      lambda2 =         (eta_temp(jj) - Finp(ii-2,1));
+                      lambda2 = lambda2*(eta_temp(jj) - Finp(ii-1,1));
+                      lambda2 = lambda2*(eta_temp(jj) - Finp(ii+1,1));
+                      lambda2 = lambda2*(eta_temp(jj) - Finp(ii+2,1));
+                      
+                      lambda3 =         (eta_temp(jj) - Finp(ii-2,1));
+                      lambda3 = lambda3*(eta_temp(jj) - Finp(ii-1,1));
+                      lambda3 = lambda3*(eta_temp(jj) - Finp(ii  ,1));
+                      lambda3 = lambda3*(eta_temp(jj) - Finp(ii+2,1));
+                      
+                      lambda4 =         (eta_temp(jj) - Finp(ii-2,1));
+                      lambda4 = lambda4*(eta_temp(jj) - Finp(ii-1,1));
+                      lambda4 = lambda4*(eta_temp(jj) - Finp(ii  ,1));
+                      lambda4 = lambda4*(eta_temp(jj) - Finp(ii+1,1));
+                      
+                      lambda0 = lambda0/Coef_tot0;
+                      lambda1 = lambda1/Coef_tot1;
+                      lambda2 = lambda2/Coef_tot2;
+                      lambda3 = lambda3/Coef_tot3;
+                      lambda4 = lambda4/Coef_tot4;
+                      
 
-          !PRINT*, 'jj', jj, 'eta is: ',eta_temp(jj)  
-          IF (eta_temp(jj) .LE. 16.92_pr .AND. eta_temp(jj) .GE. 0.0_pr) THEN
-             DO ii=2,99
-                !!! The rest of the points
-                IF(ABS(eta_temp(jj) - Finp(ii,1)) .LE. 1e-6) THEN !!! Exactly equal
-                   u(jj,n_mom(1)) = Finp(ii,2) 
-                   u(jj,n_mom(2)) = Finp(ii,3)
-                   u(jj,n_eng)    = Finp(ii,5)
-                   EXIT
-                   
-                ELSEIF (eta_temp(jj) > Finp(ii,1) .AND. eta_temp(jj) < Finp(ii+1,1)) THEN !!! other points
-                   
-                   Coef_tot1 = (Finp(ii-1,1) - Finp(ii  ,1))*(Finp(ii-1,1) - Finp(ii+1,1))*(Finp(ii-1,1) - Finp(ii+2,1));
-                   Coef_tot2 = (Finp(ii,1  ) - Finp(ii-1,1))*(Finp(ii,1  ) - Finp(ii+1,1))*(Finp(ii  ,1) - Finp(ii+2,1));
-                   Coef_tot3 = (Finp(ii+1,1) - Finp(ii-1,1))*(Finp(ii+1,1) - Finp(ii  ,1))*(Finp(ii+1,1) - Finp(ii+2,1));
-                   Coef_tot4 = (Finp(ii+2,1) - Finp(ii-1,1))*(Finp(ii+2,1) - Finp(ii  ,1))*(Finp(ii+2,1) - Finp(ii+1,1));
-                   
-                   lambda1 =         (eta_temp(jj) - Finp(ii  ,1));
-                   lambda1 = lambda1*(eta_temp(jj) - Finp(ii+1,1));
-                   lambda1 = lambda1*(eta_temp(jj) - Finp(ii+2,1));
-                   
-                   lambda2 =         (eta_temp(jj) - Finp(ii-1,1));
-                   lambda2 = lambda2*(eta_temp(jj) - Finp(ii+1,1));
-                   lambda2 = lambda2*(eta_temp(jj) - Finp(ii+2,1));
-                   
-                   lambda3 =         (eta_temp(jj) - Finp(ii-1,1));
-                   lambda3 = lambda3*(eta_temp(jj) - Finp(ii  ,1));
-                   lambda3 = lambda3*(eta_temp(jj) - Finp(ii+2,1));
-                   
-                   lambda4 =         (eta_temp(jj) - Finp(ii-1,1));
-                   lambda4 = lambda4*(eta_temp(jj) - Finp(ii  ,1));
-                   lambda4 = lambda4*(eta_temp(jj) - Finp(ii+1,1));
-                   
-                   lambda1 = lambda1/Coef_tot1;
-                   lambda2 = lambda2/Coef_tot2;
-                   lambda3 = lambda3/Coef_tot3;
-                   lambda4 = lambda4/Coef_tot4;
-                   
-                   u(jj,n_mom(1)) = lambda1*Finp(ii-1,2) + lambda2*Finp(ii,2) + lambda3*Finp(ii+1,2) + lambda4*Finp(ii+2,2)
-                   u(jj,n_mom(2)) = lambda1*Finp(ii-1,3) + lambda2*Finp(ii,3) + lambda3*Finp(ii+1,3) + lambda4*Finp(ii+2,3)
-                   u(jj,n_eng)    = lambda1*Finp(ii-1,5) + lambda2*Finp(ii,5) + lambda3*Finp(ii+1,5) + lambda4*Finp(ii+2,5)
-                   
-                   EXIT
-                END IF
-             END DO
-             !! Set the initial points
-             IF (eta_temp(jj) .GE. Finp(1,1) .AND. eta_temp(jj) .LE. Finp(2,1)) THEN !!! INITIAL points
+                      u(jj,n_mom(1)) = lambda0*Finp(ii-2,2) + lambda1*Finp(ii-1,2) + lambda2*Finp(ii,2) + lambda3*Finp(ii+1,2) + lambda4*Finp(ii+2,2)
+                      u(jj,n_mom(2)) = lambda0*Finp(ii-2,3) + lambda1*Finp(ii-1,3) + lambda2*Finp(ii,3) + lambda3*Finp(ii+1,3) + lambda4*Finp(ii+2,3)
+                      u(jj,n_eng)    = lambda0*Finp(ii-2,5) + lambda1*Finp(ii-1,5) + lambda2*Finp(ii,5) + lambda3*Finp(ii+1,5) + lambda4*Finp(ii+2,5)
+                      
+                      EXIT
+                   END IF
+                END DO
+                !! Set the initial points
+                IF (eta_temp(jj) .GE. Finp(1,1) .AND. eta_temp(jj) .LE. Finp(2,1)) THEN !!! INITIAL points
                    !!ii = 3 change index for interpolation
                    iii = 2
+
                    Coef_tot1 = (Finp(iii-1,1) - Finp(iii  ,1))*(Finp(iii-1,1) - Finp(iii+1,1))*(Finp(iii-1,1) - Finp(iii+2,1));
                    Coef_tot2 = (Finp(iii,1  ) - Finp(iii-1,1))*(Finp(iii,1  ) - Finp(iii+1,1))*(Finp(iii  ,1) - Finp(iii+2,1));
                    Coef_tot3 = (Finp(iii+1,1) - Finp(iii-1,1))*(Finp(iii+1,1) - Finp(iii  ,1))*(Finp(iii+1,1) - Finp(iii+2,1));
@@ -348,9 +361,9 @@ CONTAINS
                    u(jj,n_eng)    = lambda1*Finp(iii-1,5) + lambda2*Finp(iii,5) + lambda3*Finp(iii+1,5) + lambda4*Finp(iii+2,5)
                    
                 END IF
-                IF (eta_temp(jj) > Finp(100,1) .AND. eta_temp(jj) < Finp(101,1)) THEN !!! FINAL points
-                   !!ii = 100 change index for interpolation
-                   iii = 99
+                IF (eta_temp(jj) > Finp(99,1) .AND. eta_temp(jj) < Finp(101,1)) THEN !!! FINAL points
+                iii = 99
+
                    Coef_tot1 = (Finp(iii-1,1) - Finp(iii  ,1))*(Finp(iii-1,1) - Finp(iii+1,1))*(Finp(iii-1,1) - Finp(iii+2,1));
                    Coef_tot2 = (Finp(iii,1  ) - Finp(iii-1,1))*(Finp(iii,1  ) - Finp(iii+1,1))*(Finp(iii  ,1) - Finp(iii+2,1));
                    Coef_tot3 = (Finp(iii+1,1) - Finp(iii-1,1))*(Finp(iii+1,1) - Finp(iii  ,1))*(Finp(iii+1,1) - Finp(iii+2,1));
@@ -422,6 +435,21 @@ CONTAINS
                           0.5_pr*(u(:,n_mom(1))**2 + u(:,n_mom(2))**2)/u(:,n_den)
           
 	  END IF
+
+
+ !!!!!!!!!!!!!!! %%%%%%%%%%%%%%% This is to restart from mean %%%%%%%%%%%%% !!!!!!!!!!!!!!!
+	  IF (IC_restart_mode .EQ. 1 .AND. IC_with_Avg) THEN !in the case of restart
+             
+ 	        u(:,n_den)    = u(:,n_den_avg)
+                u(:,n_mom(1:dim)) = u(:,n_mom_avg(1:dim))
+                u(:,n_eng)    = u(:,n_eng_avg)
+
+          CALL compressible_cal_mean( t_local, 0 )
+            IF (par_rank .EQ. 0) THEN
+               PRINT*, '********The Averaged (mean) quantities are used for the initial condition *******'
+            END IF
+         END IF
+ !!!!!!!!!!!!!!! %%%%%%%%%%%%%%%%%%%%%%%%%%%% !!!!!!!!!!!!!!!
 
 
 !! Read the F and I perturbations from the file and map it to the finest level of Res.
@@ -502,7 +530,8 @@ CONTAINS
              freund_damping_active(2,1,n_eng) = .TRUE.
              
              !! ******** XMIN Region: INFLOW ******* !!
-             freund_damping_active(1,1,n_den:n_eng) = .TRUE.
+             !freund_damping_active(1,1,n_den:n_eng) = .FALSE.
+             freund_damping_active(1,1,n_eng) = .TRUE.
              
              !! ******** YMIN Region: WALL ******* !!
              freund_damping_active(1,2,:) = .FALSE.
@@ -872,7 +901,7 @@ CONTAINS
                   ELSE IF(ie == n_eng) THEN
                      rhs(shift+iloc(1:nloc)) = (1.0_pr + eigen_p(iloc(1:nloc)))/(gamma_inp-1.0_pr)*F_compress + 0.5_pr*(f_u(iloc(1:nloc))**2 + f_v(iloc(1:nloc))**2)*S_eng(iloc(1:nloc)) &
                                              +  0.5_pr*eigen_rho(iloc(1:nloc))*(f_u(iloc(1:nloc))**2 + f_v(iloc(1:nloc))**2) &
-                                             +  S_eng(iloc(1:nloc))*(f_u(iloc(1:nloc))*eigen_u(iloc(1:nloc)) + f_v(iloc(1:nloc))*eigen_v(iloc(1:nloc)))
+                                            +  S_eng(iloc(1:nloc))*(f_u(iloc(1:nloc))*eigen_u(iloc(1:nloc)) + f_v(iloc(1:nloc))*eigen_v(iloc(1:nloc)))
      		  END IF
   	        END IF
   !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -979,6 +1008,12 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     INTEGER :: ie,shift
     !REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    INTEGER :: face_type, nloc, meth_local,i
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
 
@@ -987,6 +1022,26 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        CALL disturbance_band_calc_rhs(u_integrated)
        CALL disturbance_band_func(user_rhs,0)
     END IF
+
+
+!--Go through all Boundary points that are specified
+!    i_p_face(0) = 1
+!    DO i=1,dim
+!       i_p_face(i) = i_p_face(i-1)*3
+!    END DO
+!    DO face_type = 0, 3**dim - 1
+!       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!          IF( face(1) == -1  ) THEN  ! Xmin face (internal points) 
+!             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+!             IF(nloc > 0 ) THEN 
+!                shift = ng*(n_eng-1)
+!                user_rhs(shift+iloc(1:nloc)) = 0.0_pr
+!            END IF
+!          END IF
+!       END IF
+!    END DO
+
     !!! Freund buffer layer
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
@@ -996,6 +1051,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        CALL hyperbolic(u_integrated,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
+
 
   END FUNCTION user_rhs
 
@@ -1011,6 +1067,13 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     !REAL (pr), DIMENSION (2*ne,ng,dim) :: du
     !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    INTEGER :: face_type, nloc, meth_local,i,shift
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 
    !!!! for disturbance band RHS function       
@@ -1018,6 +1081,24 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        CALL disturbance_band_calc_Drhs(u_p, u_prev)
        CALL disturbance_band_func(user_Drhs,1)
     END IF
+
+!--Go through all Boundary points that are specified
+!    i_p_face(0) = 1
+!    DO i=1,dim
+!       i_p_face(i) = i_p_face(i-1)*3
+!    END DO
+!    DO face_type = 0, 3**dim - 1
+!       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!          IF( face(1) == -1  ) THEN  ! Xmin face (internal points) 
+!             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+!             IF(nloc > 0 ) THEN 
+!                shift = ng*(n_eng-1)
+!                user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
+!            END IF
+!          END IF
+!       END IF
+!    END DO
 
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
@@ -1043,6 +1124,12 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     !REAL (pr), DIMENSION (ng,dim)    :: du_diag, d2u_diag 
     INTEGER :: ie, shift
     !REAL (pr), DIMENSION(ng) :: hyper_mask
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    INTEGER :: face_type, nloc, meth_local,i
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     DO ie = 1, ne
        shift=(ie-1)*ng
@@ -1056,6 +1143,25 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        CALL disturbance_band_calc_Drhs_diag(u_prev)
        CALL disturbance_band_func(user_Drhs_diag,2)
     END IF 
+
+
+!--Go through all Boundary points that are specified
+!    i_p_face(0) = 1
+!    DO i=1,dim
+!       i_p_face(i) = i_p_face(i-1)*3
+!    END DO
+!    DO face_type = 0, 3**dim - 1
+!       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+!       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+!          IF( face(1) == -1  ) THEN  ! Xmin face (internal points) 
+!             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+!             IF(nloc > 0 ) THEN 
+!                shift = ng*(n_eng-1)
+!                user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
+!            END IF
+!          END IF
+!       END IF
+!    END DO
 
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
@@ -1144,8 +1250,11 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     call input_logical ('tvInflow',tvInflow,'default', 'tvInflow: T to use time varying inflow profiles' )
 
     pressure_pulse = .FALSE.
-    call input_logical ('pressure_pulse',pressure_pulse,'default', 'pressure_pulse: T to make a pressure pulse' )
     
+
+    use_mean_freund = .FALSE.
+    call input_logical ('use_mean_freund',use_mean_freund,'default', 'use_mean_freund: T to make damping term the mean for inflow BC' )
+
     !call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
     !Correct thermo averages
@@ -1154,6 +1263,9 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     IF (correct_thermo .GT. 2) CALL error( 'Unknown selection to correct channer thermodynamics')
 
     call input_logical ('use_OS_IC',use_OS_IC,'stop', 'use_OS_IC: Use the Orr-Sommerfield solution from file for the IC')
+
+    IC_with_Avg = .FALSE.
+    call input_logical ('IC_with_Avg',IC_with_Avg,'stop', 'IC_with_Avg: USE Rey Avg values for Initial Condition')
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  
@@ -1410,32 +1522,38 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     ALLOCATE( freund_damping_target_varying(nwlt,2,dim,n_integrated) )
     freund_damping_target_varying = 0.0_pr 
 
-!    !! ************ XMAX Region: Outflow stream ********* !!
-!    !outflow target fields: no density or momentum
-!    freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-!                                                         + p_drop/(gamma_inp - 1.0_pr)*F_compress
     !! ************ XMIN Region: Inflow stream ********* !!
     CALL map_freund_inflow(freund_damping_target_varying(1:nwlt,1,1,n_den:n_mom(2)), nwlt, 3)
    						         
     freund_damping_target_varying(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
                                                        + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
+    
+!!! This is used for derivative calculation in the convective part for the max zones
+   freund_damping_target_varying(1:nwlt,1,2,1:n_integrated) = freund_damping_target_varying(1:nwlt,1,1,1:n_integrated)
+
+
+    !freund_damping_target_varying(1:nwlt,1,1,n_den:n_eng) = u(1:nwlt,n_den:n_eng) 
+
 !! ************ XMAX Region: Outflow stream ********* !!
     !outflow target fields: no density or momentum
     freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-                                                         + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
+                                                       + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
 
     !! ************ YMAX Region: free stream ********* !!
-
+    freund_damping_target_varying(1:nwlt,2,2,n_den)    = freund_damping_target_varying(1:nwlt,1,1,n_den) 
     freund_damping_target_varying(1:nwlt,2,2,n_mom(1)) = freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) 
 
-    freund_damping_target_varying(1:nwlt,2,2,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+    !freund_damping_target_varying(1:nwlt,2,2,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+    !                                                + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
+
+    freund_damping_target_varying(1:nwlt,2,2,n_eng) = 0.5_pr*(freund_damping_target_varying(1:nwlt,2,2,n_mom(1))**2/freund_damping_target_varying(1:nwlt,2,2,n_den) + u(1:nwlt,n_mom(2))**2.0_pr/u(1:nwlt,n_den)) &
                                                     + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-!!! This is used for derivative calculation in the convective part for the max zones
-freund_damping_target_varying(1:nwlt,1,2,1:n_integrated) = freund_damping_target_varying(1:nwlt,1,1,1:n_integrated) 
-
+    !! USE mean for the inflow:
+    IF (use_mean_freund) THEN
+       freund_damping_target_varying(1:nwlt,1,1,n_den:n_eng) = u(1:nwlt,n_den_avg:n_eng_avg)
+    END IF
  !!!!!!!!!!!!!!!!! FIX for the flucsutation components !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     eigen_p = 0.0_pr
     eigen_u = 0.0_pr
@@ -1468,7 +1586,13 @@ freund_damping_target_varying(1:nwlt,1,2,1:n_integrated) = freund_damping_target
         !                                            + freund_damping_target_varying(1:nwlt,1,1,n_den)*(freund_damping_target_varying(1:nwlt,1,1,n_mom(1))*eigen_u(:)/freund_damping_target_varying(1:nwlt,1,1,n_den)  + & 
         !                                                                                               freund_damping_target_varying(1:nwlt,1,1,n_mom(2))*eigen_v(:)/freund_damping_target_varying(1:nwlt,1,1,n_den)) 
  
-   
+
+
+    !! FIX the Freund Zone for Mom. when relaxing the density:
+    !freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) = freund_damping_target_varying(1:nwlt,1,1,n_mom(1))/freund_damping_target_varying(1:nwlt,1,1,1)*u(1:nwlt,n_den)
+    !freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) = freund_damping_target_varying(1:nwlt,1,1,n_mom(2))/freund_damping_target_varying(1:nwlt,1,1,1)*u(1:nwlt,n_den)
+
+
    IF (use_disturbance_band) THEN
       CALL disturbance_band_setup()
       CALL user_disturbance_target(u(1:nwlt,1:n_var))
@@ -1625,8 +1749,8 @@ freund_damping_target_varying(1:nwlt,1,2,1:n_integrated) = freund_damping_target
                 
                 map_initial_inflow(jj) = Finp(ii,type_u) 
                 EXIT
-             ELSEIF (eta_temp(jj) > Finp(ii,1) .AND. eta_temp(jj) < Finp(ii+1,1)) THEN !!! other points
-                
+             ELSEIF (eta_temp(jj) > Finp(ii,1) .AND. eta_temp(jj) < Finp(ii+1,1)) THEN !!! other points                
+
                 Coef_tot1 = (Finp(ii-1,1) - Finp(ii  ,1))*(Finp(ii-1,1) - Finp(ii+1,1))*(Finp(ii-1,1) - Finp(ii+2,1));
                 Coef_tot2 = (Finp(ii,1  ) - Finp(ii-1,1))*(Finp(ii,1  ) - Finp(ii+1,1))*(Finp(ii  ,1) - Finp(ii+2,1));
                 Coef_tot3 = (Finp(ii+1,1) - Finp(ii-1,1))*(Finp(ii+1,1) - Finp(ii  ,1))*(Finp(ii+1,1) - Finp(ii+2,1));

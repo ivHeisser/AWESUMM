@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'mean_test_with_fluct.'
+file_gen = 'mean_test_final.'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -41,7 +41,7 @@ BNDzone = F	  	#  BNDzone
 M_vector = 40,60,0	#  Mx, etc
 periodic = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
-coordinate_adapt_scale = 0.1 #0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
+coordinate_adapt_scale = 1.0 #0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
 
 i_h = 123456        	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 001100        	#  algebraic/evolution (1/0) BC orwhatder: (lrbt)
@@ -50,8 +50,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC orwhatder: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 1.00000e-03	#  EPS used to adapt initial grid  
-eps_run  = 1.00000e-03   	#  EPS used in run  
+eps_init = 1.00000e-04	#  EPS used to adapt initial grid  
+eps_run  = 1.00000e-04   	#  EPS used in run  
 eps_adapt_steps = 1             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -122,18 +122,18 @@ IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 3 # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
+time_integration_method = 2 # 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX 
 RKtype = 3
 
 t_begin = 0.0000e+00   	#  tbeg
 t_end = 4.00000e+03	#  tend    
-dt = 8.00000e-03        #  dt
-dtmax = 1.000000e-02 	#  dtmax
+dt = 4.00000e-02        #  dt
+dtmax = 1.000000e-01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.950000e-00 	#  cflmax
+cflmax = 2.950000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 hybridcfl = 0
 ###############################################################################################################################################################
@@ -142,13 +142,16 @@ hybridcfl = 0
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 1   # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 0   # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 276     # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 400     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/mean_test_with_fluct.0276.p0.res'
+IC_filename = 'results/mean_test_restarted_modified_Vzone.0480.p0.res'
+IC_with_Avg = F
+
+
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -212,8 +215,8 @@ W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-tol1 = 1.00e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.00e-06 	#  tol2 used to set tolerence for solenoidal half-step
+tol1 = 1.00e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.00e-08 	#  tol2 used to set tolerence for solenoidal half-step
 tol3 = 1.00e-03         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
@@ -258,7 +261,7 @@ boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_proce
 ########## CASE SETUP ##########
 dervFlux = 0 
 kinevisc = 0 
-viscmodel = 0;
+viscmodel = 1;
 ########## NONDIMENSIONALS ##########
 Re   = 1586.0155795259 #172.129 2890.44000e+00 #1.3333333e+03          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
@@ -268,7 +271,7 @@ Gr  = -1.0000000e+00          #  Fr: Froude Number
 Ma  = 0.2999790e-00          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
 S1  = 0.3765990e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
-sutherland_const = 0.3765990e-00 #  S1: Sutherland constant S_1/T_0 for variable viscosity
+sutherland_const = 0.366666666e-00 #  S1: Sutherland constant S_1/T_0 for variable viscosity
 
 gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
 MW = 1.0e+00, 1.0e+00
@@ -319,15 +322,15 @@ buff_thick = 0.1
 ########## EXTRA VARIABLES ##########
 ############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
 
-    adaptden = 1 # adapt on density
+    adaptden = 0 # adapt on density
     denScale = 0.1
 
-    adaptmom = 1  # adapt on momentum
+    adaptmom = 0   # adapt on momentum
     momScale = 1.0 #0.0100000e+00
 
-    adapt_mom_vary = 1
-    momScaleU = 0.01
-    momScaleV = 0.0003
+    adapt_mom_vary = 0
+    momScaleU = 0.1
+    momScaleV = 0.001
     momScaleW = 1.0
 
     vel_vect_scale = 0  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
@@ -338,7 +341,7 @@ buff_thick = 0.1
     adaptprs = 0 # adapt on pressure
     prsScale = 1.0
 
-    adapttmp = 1  # adapttmponly: T to adapt on temperature
+    adapttmp = 0  # adapttmponly: T to adapt on temperature
     tempScale = 0.1  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
 
     adaptspc = 0  # adapt on species equations
@@ -381,42 +384,48 @@ buff_thick = 0.1
 
 ############## Additional Ave and Flt adaptation #################
 
-adaptmom_avg = 0
-adaptden_avg = 0
+adaptmom_avg = 1
+adaptden_avg = 1
 adapteng_avg = 0
 adaptspc_avg = 0
 adaptprs_avg = 0
-adapttmp_avg = 0
+adapttmp_avg = 1
 
-mom_Avg_vary = 0
-mom_Avg_ScaleU = 0.05
-mom_Avg_ScaleV = 0.00002
+mom_Avg_vary = 1
+mom_Avg_ScaleU = 0.1
+mom_Avg_ScaleV = 0.001
 mom_Avg_ScaleW = 1.0
 
 momScale_avg  = 1.0
-denScale_avg  = 1.0 
+denScale_avg  = 0.1 
 engScale_avg  = 10.0
 specScale_avg = 1.0
 prsScale_avg  = 1.0
-tempScale_avg = 1.0
+tempScale_avg = 0.1
 
-adaptmom_flt = 0
-adaptden_flt = 0
+mom_flt_vary = 1
+mom_flt_ScaleU = 0.1
+mom_flt_ScaleV = 0.001
+mom_flt_ScaleW = 1.0
+
+adaptmom_flt = 1
+adaptden_flt = 1
 adapteng_flt = 0
 adaptspc_flt = 0
 adaptprs_flt = 0
-adapttmp_flt = 0
+adapttmp_flt = 1
 
-momScale_flt = 0.0005
-denScale_flt = 0.0005
+momScale_flt = 1
+denScale_flt = 0.1
 engScale_flt = 1.0 
 specScale_flt=1.0
 prsScale_flt =1.0 
-tempScale_flt=0.0005
+tempScale_flt= 0.1
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-avg_timestart = 800.0       #25.0     #   avg_timescale: moving average time window start 
+avg_timestart = 0.0       #25.0     #   avg_timescale: moving average time window start 
 restart_ReyAvg = F         #T #      #   restart_ReyAvg: restart Reynolds averaging
+constReyAvg = F            # flag to freeze the Rey Avg value
 
 saveReyAvgFlt = T          #saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars
 saveReyAvgPrs = T          #saveReyAvgPrs: if T adds and saves Reynolds averaged pressure
@@ -459,6 +468,9 @@ use_freund_damping = T    # use_freund_damping: use Freund zone damping
 use_freund_convect = T    # use_freund_convect: use Freund zone convection
 use_freund_diffusion = F
 damping_target_varying = T # Use varying zone for damping
+modify_coef_convect = T
+
+use_mean_freund = F
 
 coeff_damping_vec = 0.1,1.0 # Coef for varying damping 
 coeff_convect_vec = 5.0,5.0 # Coef vector for convect

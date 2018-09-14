@@ -1494,14 +1494,15 @@ CONTAINS
           
           !use of optional scaling argument.  Need to ensure since one variable can be exactly zer like in Poiseulle flow
           IF( PRESENT(SCL) ) error_scale = MAX(error_scale, SCL(ie)**2)
+         
           minmax_error_scale(0) = MIN(minmax_error_scale(0),error_scale)
           minmax_error_scale(1) = MAX(minmax_error_scale(1),error_scale)
 !!$        error = error + SUM((diag(shift+1:shift+nlocal)*res(shift+1:shift+nlocal))**2*dA)/ error_scale
           !note res is already normalized by diag, so it measures error in u
           tmp1 = SUM(res(shift+1:shift+nlocal)**2*dA)
           CALL parallel_global_sum( REAL=tmp1 )
-          error = error + tmp1/ error_scale 
-          
+          error = error + tmp1/ error_scale
+
        END DO
        
        error = SQRT( error/REAL(ne_local) )
