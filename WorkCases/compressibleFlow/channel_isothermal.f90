@@ -211,7 +211,9 @@ CONTAINS
        IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
 
 
-    x_phys(:,:) = user_mapping(xlocal, nlocal, t )
+
+    x_phys(:,:) = user_mapping( x, nlocal, t )
+
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -629,7 +631,9 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_chi
 
-  FUNCTION user_mapping (xlocal, nlocal, t_local )
+
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
+
     USE curvilinear
     USE curvilinear_mesh
     USE error_handling 
@@ -649,20 +653,6 @@ END SUBROUTINE user_initial_conditions
      CALL error( 'Incorrect transform directions for channel flow.  Check transform_dir()' )
   END IF
   END FUNCTION user_mapping
-
-!FUNCTION user_mapping ( xlocal, nlocal, t_local )
-!    USE curvilinear
-!    IMPLICIT NONE
-!    INTEGER, INTENT (IN) :: nlocal
-!    REAL (pr), INTENT (IN) :: t_local
-!    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
-!    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
-
-!    user_mapping(:,1:dim) = xlocal(:,1:dim)
-
-!  END FUNCTION user_mapping
-
-
 
 
   FUNCTION user_rhs (u_integrated,scalar)

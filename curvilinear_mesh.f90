@@ -14,9 +14,10 @@ MODULE curvilinear_mesh
        curv_mesh_finalize_setup, &
        curv_mesh_read_input, &
        curv_mesh_scales, &
-       transform_vector_to_comp, & 
+       transform_vector_to_comp, &
+       calc_mesh_stretching, &
        form_curvilinear_jacobian,  &
-       form_linear_jacobian,  &
+       form_linear_coordgrad,  &
        computational_dA,  &
        record_curvilinear_mapping, &
        record_Jij_mapping, &
@@ -229,9 +230,50 @@ CONTAINS
 
   END FUNCTION transform_vector_to_comp
 
+  ! Calculate velocity in curvilinear space and mesh sthretching
+  ! estimate_type : 0 - in physical space, 1 - in computational space
+  SUBROUTINE calc_mesh_stretching( vector_comp, stretch, vector, estimate_type )
+    USE precision
+    USE wlt_vars!, ONLY: dim 
+    USE wlt_trns_mod 
+    USE parallel 
+    USE curvilinear
+    USE error_handling 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT (IN)    :: vector
+    REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT (INOUT) :: vector_comp, stretch
+    INTEGER, INTENT(IN) :: estimate_type
+    INTEGER :: i, imap
+
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+       IF(estimate_type .EQ. 1) THEN
+          DO imap = 1, dim
+             DO i =1, nwlt
+                vector_comp(i,imap) = SUM(curvilinear_jacobian(imap,1:dim,i) * vector(i,1:dim) )
+             END DO
+             stretch(:,imap) = SQRT( SUM(curvilinear_jacobian(imap,1:dim,:)**2, DIM=1 ) )
+          END DO
+       ELSE
+          DO imap = 1, dim
+             DO i =1, nwlt
+                vector_comp(i,imap) = SUM(curvilinear_coordgrad(1:dim,imap,i) * vector(i,1:dim) )
+             END DO
+             stretch(:,imap) = 1.0_pr / SQRT( SUM(curvilinear_coordgrad(1:dim,imap,:)**2, DIM=1 ) )
+          END DO
+          vector_comp(:,:) = vector_comp(:,:) * stretch(:,:)**2
+       END IF
+    ELSE
+       vector_comp(1:nwlt,1:dim) = vector(1:nwlt,1:dim)
+       stretch(1:nwlt,1:dim) = 1.0_pr
+    END IF
+
+  END SUBROUTINE calc_mesh_stretching
+
+
+  
   ! Calculates the inverse transform jacobian tensor [ d xi_i/d x_j ] for the user_case specified coordinate mapping 
   ! OUTPUT: curvilinear_jacobian(i,j,1:nwlt) for d xi_i/d x_j
-  FUNCTION form_curvilinear_jacobian( x_comp, nlocal, t_local, periodized, mapping_function)
+  SUBROUTINE form_curvilinear_jacobian( x_comp, nlocal, t_local, periodized, mapping_function)
     USE precision
     USE wlt_vars!, ONLY: dim 
     USE wlt_trns_mod 
@@ -245,9 +287,8 @@ CONTAINS
     REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp
     REAL (pr), DIMENSION(1:nlocal,1:dim)             :: x_phys, x_aux
     INTEGER :: idim, i, j, k
-    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy, duh 
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_aux, du_dummy
     REAL (pr), DIMENSION(1:nlocal)             :: jacobian_det 
-    REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal) :: form_curvilinear_jacobian
     INTEGER :: flag
     INTERFACE
        FUNCTION mapping_function ( xlocal, nlocal, t_local )
@@ -261,17 +302,14 @@ CONTAINS
        END FUNCTION mapping_function
     END INTERFACE
    
-    !IF(par_rank .EQ. 0) PRINT *, 'SETUP CURVILINEAR JACOBIAN, nlocal = ', nlocal
-    !transform_mapping = user_mapping(nlocal, t_local)
-    
     x_phys = mapping_function( x_comp, nlocal, t_local )
+
     IF(periodized) THEN
-       form_curvilinear_jacobian = form_linear_Jacobian( x_comp, nlocal, t_local, mapping_function ) ! temporary jacobian for periodic correction
-    
+       curvilinear_coordgrad = form_linear_coordgrad( x_comp, nlocal, t_local, mapping_function ) ! cordinate gradient for periodic correction
        DO j = 1, dim
           IF(prd(j) .EQ. 1) THEN
              DO i = 1, dim
-                x_phys(:,i)   = x_phys(:,i) - form_curvilinear_jacobian(i,j,:) * ( x_comp(:,j) - xyzlimits(1,j) ) 
+                x_phys(:,i)   = x_phys(:,i) - curvilinear_coordgrad(i,j,:) * ( x_comp(:,j) - xyzlimits(1,j) ) 
              END DO
           END IF
        END DO
@@ -281,37 +319,40 @@ CONTAINS
 
     DO j = 1, dim
        IF( ( prd(j) .EQ. 1 ) .AND. periodized ) THEN! account for non-transformed periodic corrections
-          DO i = 1, dim
-             du(i,:,j) = du(i,:,j) + form_curvilinear_jacobian(i,j,:)
-          END DO
           !coorection for nonlinear mapping in non-periodic direction
           DO i = 1, dim
-             x_aux(:,i)   = form_curvilinear_jacobian(i,j,:) 
+             x_aux(:,i)   = curvilinear_coordgrad(i,j,:)
           END DO
           
-          CALL c_diff_fast (x_aux(1:nlocal, 1:dim), duh(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
- 
+          CALL c_diff_fast (x_aux(1:nlocal, 1:dim), du_aux(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+
           DO k = 1, dim
              IF(k .NE. j) THEN
                 DO i = 1, dim
-                   du(i,:,k) = du(i,:,k) + duh(i,:,k) * ( x_comp(:,j) - xyzlimits(1,j) )
+                   du(i,:,k) = du(i,:,k) + du_aux(i,:,k) * ( x_comp(:,j) - xyzlimits(1,j) )
                 END DO
              END IF
           END DO
        END IF
     END DO
+    DO j = 1, dim
+       DO i = 1, dim
+          curvilinear_coordgrad(i,j,:) = curvilinear_coordgrad(i,j,:) + du(i,:,j)
+       END DO
+    END DO
+    
     ! overriding non-transfromed directions
     DO j = 1, dim
        IF( transform_dir(j) .EQ. 0 ) THEN  ! account for non-transformed directions, regardless of periodicity
-          du(j,:,1:dim) = 0.0_pr
-          du(j,:,j)  = 1.0_pr
+          curvilinear_coordgrad(j,1:dim,:) = 0.0_pr
+          curvilinear_coordgrad(j,j,:)  = 1.0_pr
        END IF
     END DO
 
     IF( dim .EQ. 3) THEN
-      jacobian_det(:) =    du(1,:,1) * ( du(2,:,2) * du(3,:,3) - du(2,:,3) * du(3,:,2) ) &
-                          - du(1,:,2) * ( du(2,:,1) * du(3,:,3) - du(2,:,3) * du(3,:,1) ) &
-                          + du(1,:,3) * ( du(2,:,1) * du(3,:,2) - du(2,:,2) * du(3,:,1) ) 
+      jacobian_det(:) = curvilinear_coordgrad(1,1,:) * ( curvilinear_coordgrad(2,2,:) * curvilinear_coordgrad(3,3,:) - curvilinear_coordgrad(2,3,:) * curvilinear_coordgrad(3,2,:) ) &
+                      - curvilinear_coordgrad(1,2,:) * ( curvilinear_coordgrad(2,1,:) * curvilinear_coordgrad(3,3,:) - curvilinear_coordgrad(2,3,:) * curvilinear_coordgrad(3,1,:) ) &
+                      + curvilinear_coordgrad(1,3,:) * ( curvilinear_coordgrad(2,1,:) * curvilinear_coordgrad(3,2,:) - curvilinear_coordgrad(2,2,:) * curvilinear_coordgrad(3,1,:) ) 
       flag = 0
       IF ( MINVAL( ABS( jacobian_det ) ) .LT. 1.0e-10_pr ) flag = 1
       CALL parallel_global_sum( INTEGERMAXVAL= flag )
@@ -321,22 +362,22 @@ CONTAINS
         jacobian_det(:) = 1.0_pr/jacobian_det(:) 
       END IF
 
-      form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * (du(2,:,2)*du(3,:,3) - du(2,:,3)*du(3,:,2)) ! d xi / dx
-      form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * (du(2,:,1)*du(3,:,3) - du(2,:,3)*du(3,:,1)) ! d eta / dx
-      form_curvilinear_jacobian(3,1,:) =   jacobian_det(:) * (du(2,:,1)*du(3,:,2) - du(2,:,2)*du(3,:,1)) ! d zeta / dx
+      curvilinear_jacobian(1,1,:) =   jacobian_det(:) * (curvilinear_coordgrad(2,2,:)*curvilinear_coordgrad(3,3,:) - curvilinear_coordgrad(2,3,:)*curvilinear_coordgrad(3,2,:)) ! d xi / dx
+      curvilinear_jacobian(2,1,:) = - jacobian_det(:) * (curvilinear_coordgrad(2,1,:)*curvilinear_coordgrad(3,3,:) - curvilinear_coordgrad(2,3,:)*curvilinear_coordgrad(3,1,:)) ! d eta / dx
+      curvilinear_jacobian(3,1,:) =   jacobian_det(:) * (curvilinear_coordgrad(2,1,:)*curvilinear_coordgrad(3,2,:) - curvilinear_coordgrad(2,2,:)*curvilinear_coordgrad(3,1,:)) ! d zeta / dx
 
-      form_curvilinear_jacobian(1,2,:) = - jacobian_det(:) * (du(1,:,2)*du(3,:,3) - du(1,:,3)*du(3,:,2)) ! d xi / dy
-      form_curvilinear_jacobian(2,2,:) =   jacobian_det(:) * (du(1,:,1)*du(3,:,3) - du(1,:,3)*du(3,:,1)) ! d eta / dy
-      form_curvilinear_jacobian(3,2,:) = - jacobian_det(:) * (du(1,:,1)*du(3,:,2) - du(1,:,2)*du(3,:,1)) ! d zeta / dy
+      curvilinear_jacobian(1,2,:) = - jacobian_det(:) * (curvilinear_coordgrad(1,2,:)*curvilinear_coordgrad(3,3,:) - curvilinear_coordgrad(1,3,:)*curvilinear_coordgrad(3,2,:)) ! d xi / dy
+      curvilinear_jacobian(2,2,:) =   jacobian_det(:) * (curvilinear_coordgrad(1,1,:)*curvilinear_coordgrad(3,3,:) - curvilinear_coordgrad(1,3,:)*curvilinear_coordgrad(3,1,:)) ! d eta / dy
+      curvilinear_jacobian(3,2,:) = - jacobian_det(:) * (curvilinear_coordgrad(1,1,:)*curvilinear_coordgrad(3,2,:) - curvilinear_coordgrad(1,2,:)*curvilinear_coordgrad(3,1,:)) ! d zeta / dy
 
-      form_curvilinear_jacobian(1,3,:) =   jacobian_det(:) * (du(1,:,2)*du(2,:,3) - du(1,:,3)*du(2,:,2)) ! d xi / dz
-      form_curvilinear_jacobian(2,3,:) = - jacobian_det(:) * (du(1,:,1)*du(2,:,3) - du(1,:,3)*du(2,:,1)) ! d eta / dz
-      form_curvilinear_jacobian(3,3,:) =   jacobian_det(:) * (du(1,:,1)*du(2,:,2) - du(1,:,2)*du(2,:,1)) ! d zeta / dz
+      curvilinear_jacobian(1,3,:) =   jacobian_det(:) * (curvilinear_coordgrad(1,2,:)*curvilinear_coordgrad(2,3,:) - curvilinear_coordgrad(1,3,:)*curvilinear_coordgrad(2,2,:)) ! d xi / dz
+      curvilinear_jacobian(2,3,:) = - jacobian_det(:) * (curvilinear_coordgrad(1,1,:)*curvilinear_coordgrad(2,3,:) - curvilinear_coordgrad(1,3,:)*curvilinear_coordgrad(2,1,:)) ! d eta / dz
+      curvilinear_jacobian(3,3,:) =   jacobian_det(:) * (curvilinear_coordgrad(1,1,:)*curvilinear_coordgrad(2,2,:) - curvilinear_coordgrad(1,2,:)*curvilinear_coordgrad(2,1,:)) ! d zeta / dz
            
     ELSE IF( dim .EQ. 2) THEN
 
-      jacobian_det(:) =    du(1,:,1) * du(2,:,2) &
-                         - du(1,:,2) * du(2,:,1) 
+      jacobian_det(:) =   curvilinear_coordgrad(1,1,:) * curvilinear_coordgrad(2,2,:) &
+                        - curvilinear_coordgrad(1,2,:) * curvilinear_coordgrad(2,1,:) 
       flag = 0
       IF ( MINVAL( ABS( jacobian_det ) ) .LT. 1.0e-10_pr ) flag = 1
       CALL parallel_global_sum( INTEGERMAXVAL= flag )
@@ -346,28 +387,28 @@ CONTAINS
         jacobian_det(:) = 1.0_pr/jacobian_det(:) 
       END IF
 
-      form_curvilinear_jacobian(1,1,:) =   jacobian_det(:) * du(2,:,2) ! d xi / dx 
-      form_curvilinear_jacobian(2,1,:) = - jacobian_det(:) * du(2,:,1) ! d eta / dx
+      curvilinear_jacobian(1,1,:) =   jacobian_det(:) * curvilinear_coordgrad(2,2,:) ! d xi / dx 
+      curvilinear_jacobian(2,1,:) = - jacobian_det(:) * curvilinear_coordgrad(2,1,:) ! d eta / dx
 
-      form_curvilinear_jacobian(1,2,:) = - jacobian_det(:) * du(1,:,2) ! d xi / dy
-      form_curvilinear_jacobian(2,2,:) =   jacobian_det(:) * du(1,:,1) ! d eta / dy
+      curvilinear_jacobian(1,2,:) = - jacobian_det(:) * curvilinear_coordgrad(1,2,:) ! d xi / dy
+      curvilinear_jacobian(2,2,:) =   jacobian_det(:) * curvilinear_coordgrad(1,1,:) ! d eta / dy
 
     ELSE IF( dim .EQ. 1) THEN
       flag = 0
-      IF ( MINVAL( ABS( du(1,:,1) ) ) .LT. 1.0e-10_pr ) flag = 1
+      IF ( MINVAL( ABS( curvilinear_coordgrad(1,1,:) ) ) .LT. 1.0e-10_pr ) flag = 1
       CALL parallel_global_sum( INTEGERMAXVAL= flag )
       IF ( flag .EQ. 1 ) THEN
         CALL error('Transform Jacobian Determinant is zero.')
       ELSE
-        form_curvilinear_jacobian(1,1,:) =    1.0_pr/du(1,:,1)  
+        curvilinear_jacobian(1,1,:) =    1.0_pr/curvilinear_coordgrad(1,1,:)  
       END IF
     ELSE
       CALL error( 'UNKNOWN DIMENSIONALITY (CURVILINEAR JACOBIAN).' )
     END IF
    
-  END FUNCTION form_curvilinear_jacobian
+  END SUBROUTINE form_curvilinear_jacobian
 
-  FUNCTION form_linear_jacobian( x_comp, nlocal, t_local, mapping_function)
+  FUNCTION form_linear_coordgrad( x_comp, nlocal, t_local, mapping_function)
     USE precision
     USE wlt_trns_mod 
     USE parallel 
@@ -378,7 +419,7 @@ CONTAINS
     REAL (pr), INTENT(IN) :: t_local
     REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN)  :: x_comp
     REAL (pr), DIMENSION(1:nlocal,1:dim)              :: x_low, x_high
-    REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal)        :: form_linear_jacobian
+    REAL (pr), DIMENSION(1:dim,1:dim,1:nlocal)        :: form_linear_coordgrad
     INTERFACE
        FUNCTION mapping_function ( xlocal, nlocal, t_local )
          USE curvilinear
@@ -391,7 +432,7 @@ CONTAINS
        END FUNCTION mapping_function
     END INTERFACE
 
-    form_linear_jacobian = 0.0_pr    
+    form_linear_coordgrad = 0.0_pr    
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
           IF(prd(j) .EQ. 1) THEN
@@ -402,13 +443,13 @@ CONTAINS
              x_low  = mapping_function ( x_low, nlocal, t_local )
              x_high = mapping_function ( x_high, nlocal, t_local )
              DO i = 1, dim
-                form_linear_jacobian(i,j,:) = ( x_high(:,i) - x_low(:,i) ) / ( xyzlimits(2,j)-xyzlimits(1,j) )
+                form_linear_coordgrad(i,j,:) = ( x_high(:,i) - x_low(:,i) ) / ( xyzlimits(2,j)-xyzlimits(1,j) )
              END DO
           END IF
        END DO
     END IF
 
-  END FUNCTION form_linear_jacobian
+  END FUNCTION form_linear_coordgrad
 
   FUNCTION  periodized_mapping( x_comp, nlocal, t_local, mapping_function )
     USE precision
@@ -438,7 +479,7 @@ CONTAINS
 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
 
-       Jij_linear = form_linear_jacobian( x_comp, nlocal, t_local, mapping_function ) ! temporary jacobian for periodic correction
+       Jij_linear = form_linear_coordgrad( x_comp, nlocal, t_local, mapping_function ) ! temporary jacobian for periodic correction
     
        DO j = 1, dim
           IF(prd(j) .EQ. 1) THEN
@@ -556,7 +597,8 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
     REAL (pr), INTENT(IN) :: mesh_cluster_param
     REAL (pr), DIMENSION(1:nlocal,1:dim) :: channel_tanh         ! Mapped coordinates output
     REAL (pr) :: R1, R2, length
-
+    INTEGER :: i
+    
     ! Set up to normalize against 
     R1 = MINVAL( x_comp(:,stretch_dir) )
     R2 = MAXVAL( x_comp(:,stretch_dir) )

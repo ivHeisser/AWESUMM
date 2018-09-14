@@ -2804,7 +2804,7 @@ SUBROUTINE setup_elliptic_zone(nlocal)
   USE wlt_trns_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: nlocal
-  INTEGER, DIMENSION(0:dim) :: i_p
+  INTEGER*8, DIMENSION(0:dim) :: i_p
   INTEGER :: i, ii, j, jj, iloc, wlt_type, face_type, j_df, i_ez, idim
   INTEGER, DIMENSION(dim) :: ixyz
 
@@ -2865,7 +2865,7 @@ SUBROUTINE setup_GS(nlocal)
   USE wlt_trns_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: nlocal
-  INTEGER, DIMENSION(0:dim) :: i_p
+  INTEGER*8, DIMENSION(0:dim) :: i_p
   INTEGER :: i, ii, j, jj, iloc, wlt_type, face_type, j_df, idim, i_type
   INTEGER, DIMENSION(dim) :: ixyz
 
