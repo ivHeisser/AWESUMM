@@ -143,5 +143,5 @@ wlog = T              	#  wlog
 
 nu  = 1.0          #  heat conduction coefficient
 T_0 = 0.0          #  initial temperature
-T_1 = 0.0          #  temperature at Xmin
+T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
