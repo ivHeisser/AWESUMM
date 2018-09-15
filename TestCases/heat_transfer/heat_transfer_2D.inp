@@ -13,10 +13,10 @@
 #------------------------------------------------------------------#
 
 file_gen = 'IMEX.'
-results_dir = 'res'               # save .res files into this directory instead of results
-results_dir_create = T            # create that directory if not exists
-results_dir_timestep = T          # save each timestep into a separate subdirectory
-res_save_coeff=F
+results_dir = 'results'               # save .res files into this directory instead of results
+results_dir_create = F            # create that directory if not exists
+results_dir_timestep = F          # save each timestep into a separate subdirectory
+res_save_coeff=T
 
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
@@ -35,8 +35,9 @@ dimension = 2		#  dim (2,3), # of dimensions
 coord_min = 0,0, 0.0            #  XMIN, YMIN, ZMIN, etc
 coord_max = 1.0, 1.0   		#  XMAX, YMAX, ZMAX, etc
 
-coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
+coord_zone_min =-5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
+j_zn = 3
 
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid  
 eps_run = 1.0000000e-3  	#  EPS used in run  
@@ -142,5 +143,5 @@ wlog = T              	#  wlog
 
 nu  = 1.0          #  heat conduction coefficient
 T_0 = 0.0          #  initial temperature
-T_1 = 1.0          #  temperature at Xmin
+T_1 = 0.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall

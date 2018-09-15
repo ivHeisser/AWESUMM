@@ -1485,6 +1485,7 @@ CONTAINS
 #endif
 
     j_lev = MAX( j_mn, MIN (j_lev+1, j_mx, j_mx_adj) )
+
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
        j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_nodes, j_mx, j_mx_adj))
     END IF
@@ -1504,9 +1505,11 @@ CONTAINS
        END IF
     END IF
 
+    !OLEG (09.14.2019): if zone is active, j_lev should be no lower than j_zn
+    IF( .NOT.(ALL(xyzzone(1,1:dim) .LE. xyzlimits(1,1:dim)) .AND. ALL( xyzlimits(2,1:dim) .LE. xyzzone(2,1:dim) ) ) ) j_lev = MIN(j_mx, MAX(j_lev,j_zn))
+        
     IF ( BTEST(debug_level,3) ) &
          PRINT *,'finish significant_DB: ',inum,inum1,inum2
-
 
     IF (j_lev /= j_lev_old) THEN
        nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1)
@@ -1960,7 +1963,6 @@ CONTAINS
          PRINT *, 'starting zone_wlt_DB'
 
     !---------- exclude points outside of the zone ------------------
-
 !!$    PRINT *, 'in zone_wlt_DB: j_out=',j_out, 'j_zone=',j_zone
 !!$    PRINT *, 'xx=',xx, 'length(xx)=',SIZE(xx(:,1))
 !!$    PRINT *, 'xyzzone=',xyzzone
@@ -1986,9 +1988,8 @@ CONTAINS
                             check = check .AND. xyzzone(1,idim)<=xx_DB(ixyz_DB(idim),idim) .AND. xx_DB(ixyz_DB(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
                          END DO
 
-                         !IF( .NOT. check .AND. j .LE. j_zone) check = .TRUE.
-
-                         IF ( check) THEN
+                         IF(check .OR. j .LE. j_zone) check = .TRUE.
+                         IF (check) THEN
                             num1p = num1p + 1
                             !PRINT *, 'i_mask==true',ixyz
                          ELSE
@@ -2018,16 +2019,16 @@ CONTAINS
 
     !---------- include all points  j <= j_zone ------------------
 
-    step = MAX(1,2**(j_mx - j_zone))
-    i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
+    step = MAX(1,2**(j_out - j_zone))
+    i_p(1:dim) = INT((nxyz(:)-prd_DB(:))/step) + 1
+
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
     DO i_INTEGER8 = 1,i_p(dim)
-       ixyz_DB = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
-       CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, proc)
+       ixyz = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
+       CALL DB_get_proc_by_coordinates (ixyz, j_out, proc)
        IF (proc.EQ.par_rank) THEN
-         ! ixyz = ixyz / 2**(j_mx-j_out)
           check=.TRUE.
           DO idim = 1, dim
              check = check .AND. xyzzone(1,idim)<=xx_DB(ixyz_DB(idim),idim) .AND. xx_DB(ixyz_DB(idim),idim) <= xyzzone(2,idim)

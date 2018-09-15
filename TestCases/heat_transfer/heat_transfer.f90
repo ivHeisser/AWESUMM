@@ -163,16 +163,16 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
 
     INTEGER :: i, ie, ii, shift
-    !REAL (pr), DIMENSION (ne_nlocal,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
+    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du, d2u !uncomment if Neuman BC are used, need to call 
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER, DIMENSION(nlocal) :: iloc
 
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -191,7 +191,11 @@ CONTAINS
 !!$                Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neuman conditions
                 ELSE IF( face(Tdim) == 1  ) THEN                      ! Ymax face (entire face) 
                    Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
-!!$                Lu(iloc(1:nloc),ie) = du(ie,iloc(1:nloc),2)  !Neuman conditions
+                ELSE
+                   Lu(shift+iloc(1:nloc)) = 0.0_pr
+                   DO i = 1, dim
+                      IF(i .NE. Tdim) Lu(shift+iloc(1:nloc)) = Lu(shift+iloc(1:nloc)) + face(i)*du(ie,iloc(1:nloc),i)  !Neuman conditions
+                   END DO
                 END IF
              END IF
           END IF
@@ -207,7 +211,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
 
     INTEGER :: i, ie, ii, shift
-    ! REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
+    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u  !uncomment if Neuman BC are used
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -216,7 +220,7 @@ CONTAINS
     !BC for both 2D and 3D cases
 
     !if Neuman BC are used, need to call 
-    !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+    CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -236,6 +240,11 @@ CONTAINS
                 ELSE IF( face(Tdim) == 1  ) THEN                    ! Ymax face (entire face) 
                    Lu_diag(shift+iloc(1:nloc)) = 1.0_pr                !Dirichlet conditions
 !!$                Lu_diag(shift+iloc(1:nloc)) = du(iloc(1:nloc),2)  !Neuman conditions
+                ELSE
+                   Lu_diag(shift+iloc(1:nloc)) = 0.0_pr
+                   DO i = 1, dim
+                      IF(i .NE. Tdim) Lu_diag(shift+iloc(1:nloc)) = Lu_diag(shift+iloc(1:nloc)) + face(i)*du(iloc(1:nloc),i)  !Neuman conditions
+                   END DO
                 END IF
              END IF
           END IF
@@ -274,6 +283,8 @@ CONTAINS
                    rhs(shift+iloc(1:nloc)) = T_1                 
                 ELSE IF( face(Tdim) == 1 ) THEN                ! Ymax face (entire face) 
                    rhs(shift+iloc(1:nloc)) = T_0
+                ELSE
+                   rhs(shift+iloc(1:nloc)) = 0.0_pr
                 END IF
              END IF
           END IF
