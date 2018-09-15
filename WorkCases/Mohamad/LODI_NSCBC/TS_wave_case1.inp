@@ -29,15 +29,15 @@ coord_min = 0.000,0.000,-0	#  XMIN, YMIN, ZMIN, etc
 coord_max = 400.000,102.000,0	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of th ezone the mesh is uniform at level J_FILT
-coord_zone_min = 10.0,  -1.5e+05, -1.5e+05  # XMINzone, etc
-coord_zone_max =  1.5e+05 , 1.5e+05 ,  1.5e+05  # XMAXzone, etc
-j_zn = 2
+#coord_zone_min =  10.0,  -1.5e+05, -1.5e+05  # XMINzone, etc
+#coord_zone_max =  1.5e+05 , 1.5e+05 ,  1.5e+05  # XMAXzone, etc
+#j_zn = 3
 
-j_mn_init = 3          #  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 3        	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 2          #  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 2        	#  starts adapting IC by having all the points on this level of resolution
 
 
-J_MN = 3        	#  J_MN
+J_MN = 2       	#  J_MN
 J_MX = 10           	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
@@ -139,7 +139,7 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 0.750000e-00 	#  cflmax
+cflmax = 0.450000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 hybridcfl = 0
 ###############################################################################################################################################################
@@ -148,13 +148,13 @@ hybridcfl = 0
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 0  # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 3000     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/mean_test_LODI.0488.p0.res'
+IC_filename = 'results/mean_test_LODI_2.0024.p0.res'
 
 
 
@@ -398,16 +398,16 @@ adaptprs_avg = 0
 adapttmp_avg = 1
 
 mom_Avg_vary = 1
-mom_Avg_ScaleU = 0.1
+mom_Avg_ScaleU = 1.0
 mom_Avg_ScaleV = 0.001
 mom_Avg_ScaleW = 1.0
 
 momScale_avg  = 1.0
-denScale_avg  = 0.1 
+denScale_avg  = 1.0
 engScale_avg  = 10.0
 specScale_avg = 1.0
 prsScale_avg  = 1.0
-tempScale_avg = 0.1
+tempScale_avg = 1.0
 
 
 adaptmom_flt = 1
@@ -418,16 +418,16 @@ adaptprs_flt = 0
 adapttmp_flt = 1
 
 mom_flt_vary = 1
-mom_flt_ScaleU = 0.1
+mom_flt_ScaleU = 1.0
 mom_flt_ScaleV = 0.001
 mom_flt_ScaleW = 1.0
 
 momScale_flt = 1
-denScale_flt = 0.1
+denScale_flt = 1.0
 engScale_flt = 1.0 
 specScale_flt=1.0
 prsScale_flt =1.0 
-tempScale_flt= 0.1
+tempScale_flt= 1.0
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
 avg_timestart = 0.0       #25.0     #   avg_timescale: moving average time window start 

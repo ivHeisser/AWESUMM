@@ -2011,8 +2011,8 @@ CONTAINS
             tmpArray2(:) = tmpArray2(:) + tmpArray(:)**2
           END DO
 
-          cfl1(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos(:)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + &
-                          EXP(-(distw_t(:)/L_distw)**3)*sos(:)*SQRT(tmpArray2(:)) ) / SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1) * dt / h_arr(jdim,:)
+          !cfl1(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos(:)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + &
+          !                EXP(-(distw_t(:)/L_distw)**3)*sos(:)*SQRT(tmpArray2(:)) ) / SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1) * dt / h_arr(jdim,:)
 
         END DO
 
@@ -2021,11 +2021,11 @@ CONTAINS
     END IF !hybridcfl
 
     !! Replace hybrid cfl with nonlinear one
-    IF (hybridcfl) THEN
-    	CFLnonl = MAXVAL(cfl1(:,:))
-    ELSE
-    	CFLnonl = MAXVAL(cfl_local(:,:))
-    END IF
+    !IF (hybridcfl) THEN
+   ! 	CFLnonl = MAXVAL(cfl1(:,:))
+    !ELSE
+    CFLnonl = MAXVAL(cfl_local(:,:))
+    !END IF
 
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))

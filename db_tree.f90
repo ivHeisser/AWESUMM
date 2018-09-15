@@ -1950,7 +1950,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: j_out,j_zone
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
     INTEGER :: wlt_type, face_type, proc
-    INTEGER  :: i, ii, j, idim, step, id, ixyz(1:dim), &
+    INTEGER  :: i, ii, j, idim, step, id, ixyz(1:dim), ixyz_DB(1:dim), &
          num1,    &          ! total number of points tested
          num2,    &          ! all points j <= j_zone
          num1p               ! ajacent points set
@@ -1981,12 +1981,14 @@ CONTAINS
                       check = BTEST(id,pos_sig).OR.BTEST(id,pos_adj)
                       IF (check) THEN
                          num1 = num1 + 1
-                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
-                         ixyz = ixyz / 2**(j_mx-j_out)
+                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          DO idim = 1, dim
-                            check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
+                            check = check .AND. xyzzone(1,idim)<=xx_DB(ixyz_DB(idim),idim) .AND. xx_DB(ixyz_DB(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
                          END DO
-                         IF (check) THEN
+
+                         !IF( .NOT. check .AND. j .LE. j_zone) check = .TRUE.
+
+                         IF ( check) THEN
                             num1p = num1p + 1
                             !PRINT *, 'i_mask==true',ixyz
                          ELSE
@@ -1995,7 +1997,7 @@ CONTAINS
                             ELSE
                                id = 0
                             END IF
-                            CALL DB_set_id_by_pointer ( c_pointer, id )
+                            !CALL DB_set_id_by_pointer ( c_pointer, id )
 !!$                            PRINT *, 'set ID to',id,' at',ixyz
                          END IF
                       END IF
@@ -2015,27 +2017,30 @@ CONTAINS
     END DO
 
     !---------- include all points  j <= j_zone ------------------
+
     step = MAX(1,2**(j_mx - j_zone))
     i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
     DO i_INTEGER8 = 1,i_p(dim)
-       ixyz = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
-       CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+       ixyz_DB = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
+       CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, proc)
        IF (proc.EQ.par_rank) THEN
-          ixyz = ixyz / 2**(j_mx-j_out)
+         ! ixyz = ixyz / 2**(j_mx-j_out)
           check=.TRUE.
           DO idim = 1, dim
-             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
+             check = check .AND. xyzzone(1,idim)<=xx_DB(ixyz_DB(idim),idim) .AND. xx_DB(ixyz_DB(idim),idim) <= xyzzone(2,idim)
           END DO
           IF(.NOT.check) THEN
-             CALL set_id(ixyz,j_out,pos_adj,end_list)
+             !CALL set_id(ixyz,j_out,pos_adj,end_list)
+	     CALL set_id(ixyz_DB,j_mx,pos_adj,beg_list)
              num2 = num2 + 1
           END IF
        END IF
     END DO
-    
+
+   !PRINT*,'jlev: ', j_lev, 'jzone: ', j_zn
    CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
     
     IF ( BTEST(debug_level,3) ) THEN

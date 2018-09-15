@@ -1061,7 +1061,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 
 
     f_u(:)   = map_initial_inflow(2) !! U velocity
-    f_v(:)   = map_initial_inflow(3) !! U velocity
+    f_v(:)   = map_initial_inflow(3) !! V velocity
     f_T(:) = 1.0_pr/map_initial_inflow(5) !! Temperature
 
     IF(tvinflow) THEN
@@ -1076,12 +1076,12 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     !! Calcualte the U velocity
     Uvel = u_integrated(:,n_mom(1))/u_integrated(:,n_den)
 
-    aux_var(:,1) = Uvel(:) !- f_u(:)
-    aux_var(:,2) = press(:) !- 1.0_pr
-    aux_var(:,3) = u_integrated(:,n_mom(2))
+    aux_var(:,1) = Uvel(:) - f_u(:)
+    aux_var(:,2) = press(:) - 1.0_pr
+    aux_var(:,3) = u_integrated(:,n_mom(2)) - f_v(:)/f_T(:)
 
     !! Forward derivative
-    CALL c_diff_fast( aux_var(:,1:3), duF(1:3,1:nwlt,1:dim), d2u(1:3,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 3, 1, 3) !! derivatives are low order downwind or forward-biased
+    CALL c_diff_fast( aux_var(:,1:3), duF(1:3,1:nwlt,1:dim), d2u(1:3,1:nwlt,1:dim), j_lev, nwlt, 1, 10, 3, 1, 3) !! derivatives are low order downwind or forward-biased
     !CALL c_diff_fast( aux_var(:,3), duF(3,1:nwlt,1:dim), d2u(:,1:nwlt,1:dim), j_lev, nwlt, 1, 10, 1, 1, 1) !! derivatives are low order downwind or forward-biased
 !--Go through all Boundary points that are specified
 
@@ -1101,7 +1101,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
                 user_rhs(shift+iloc(1:nloc)) = - gamma_inp*(Uvel(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(duF(2,iloc(1:nloc),1)*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
                                              - duF(3,1:nwlt,2)
                 !user_rhs(shift+iloc(1:nloc)) = - (f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/F_compress/f_T(iloc(1:nloc))*(duF(2,iloc(1:nloc),1)*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))
-		IF(tvinflow)  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - u_integrated(iloc(1:nloc),n_den)*(fp_T(iloc(1:nloc))/f_T(iloc(1:nloc)) - gamma_inp/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
+		IF(tvinflow)  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + u_integrated(iloc(1:nloc),n_den)*(fp_T(iloc(1:nloc))/f_T(iloc(1:nloc)) + gamma_inp/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
 
             END IF
           END IF
