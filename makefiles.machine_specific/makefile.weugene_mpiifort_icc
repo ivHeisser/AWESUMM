@@ -29,7 +29,7 @@ ZOLTANINC= -I/home/weugene/Zoltan_v3.83/BUILD_DIR/include -I/opt/intel/compilers
 
 
 ############################
-FC	=	mpiifort 
+FC	=	mpiifort
 FC77    =       $(FC)
 CC	=	gcc
 LINK	=	$(FC)
@@ -72,7 +72,7 @@ endif
 
 
 # compiler flag to force real size  8 bytes (required for F77 fft files)
-RSIZE8 =  -r8 
+RSIZE8 =  -r8
 
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il

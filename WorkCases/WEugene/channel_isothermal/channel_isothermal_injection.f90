@@ -135,14 +135,14 @@ CONTAINS
 
     END IF
 
-
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated
        PRINT *, 'n_var = ',n_var
        PRINT *, 'n_var_exact = ',n_var_exact
        PRINT *, '*******************Variable Names*******************'
+       PRINT*, 'name               adapt1   adapt2   interpolate1    interpolate2   saved'
        DO i = 1,n_var
-          WRITE (*, u_variable_names_fmt) u_variable_names(i)
+          WRITE (*, "(A17,2x,L4,5x,L4,8x,L4,14x,L4,6x,L4)") u_variable_names(i), n_var_adapt(i,1), n_var_adapt(i,2), n_var_interpolate(i,1), n_var_interpolate(i,2), n_var_save(i)
        END DO
        PRINT *, '****************************************************'
     END IF
@@ -220,6 +220,9 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,Nspec) :: fi, rho
 
     LOGICAL::use_default
+
+
+
 
     CALL reallocate_vector(x_phys, nlocal, dim)
     x_phys(:,:) = user_mapping(x, nlocal, t )
@@ -619,6 +622,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng),    INTENT(IN) :: press_prev
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
     INTEGER, PARAMETER :: meth=1
+    INTEGER :: i
+
+
 
     CALL compressible_rhs ( user_rhs, u_integrated, press_prev, meth)
 ! ============ ADD SOURCE TERMS =================================================
@@ -1235,7 +1241,7 @@ END SUBROUTINE user_initial_conditions
           IF(l.NE.dominant_ind) fi_inj(:,dominant_ind) = fi_inj(:,dominant_ind) - fi_inj(:,l)
       END DO
       CALL renormalize_Array (fi_inj, nwlt)
-      CALL PRINT_MINMAX_ARRAY_2D_ANY (fi_inj, 'fi_inj', Nspec)
+      ! CALL PRINT_MINMAX_ARRAY_2D_ANY (fi_inj, 'fi_inj', Nspec)
     END IF
 
 
@@ -1244,6 +1250,7 @@ END SUBROUTINE user_initial_conditions
       U_top    = U_top_max*   MIN(1.0_pr,MAX(0.0_pr,MAX(t,0.0_pr)/Time_accel))
     END IF
     CALL fraction_avg1 ( cv_m, cv_in, YAll_prev, U_LOCAL=u) !YAll_prev will be calculated
+
     i_p_face(0) = 1
     DO i=1,dim
       i_p_face(i) = i_p_face(i-1)*3
@@ -1354,7 +1361,17 @@ END SUBROUTINE user_initial_conditions
     END DO
     CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'post_pr',n_var)
     ! CALL PRINT_MINMAX_ARRAY_FACE(u, 'post_pr_face', n_var)
-
+    IF (par_rank.EQ.0) THEN
+       PRINT *, 'n_integrated = ',n_integrated
+       PRINT *, 'n_var = ',n_var
+       PRINT *, 'n_var_exact = ',n_var_exact
+       PRINT *, '*******************Variable Names*******************'
+       PRINT*, 'name               adapt1   adapt2   interpolate1    interpolate2   saved'
+       DO i = 1,n_var
+          WRITE (*, "(A17,2x,L4,5x,L4,8x,L4,14x,L4,6x,L4)") u_variable_names(i), n_var_adapt(i,1), n_var_adapt(i,2), n_var_interpolate(i,1), n_var_interpolate(i,2), n_var_save(i)
+       END DO
+       PRINT *, '****************************************************'
+    END IF
   END SUBROUTINE user_post_process
 
   FUNCTION initial_velocity_spectra( nloc, k0, direction, RNDM_OFFSET_SEED )
@@ -1414,52 +1431,7 @@ END SUBROUTINE user_initial_conditions
   ! DEFINE_X    - specify perturbation locations on the x plane
   ! DEFINE_Y    - specify perturbation locations on the y plane
   ! DEFINE_Z    - specify perturbation locations on the z plane
-  SUBROUTINE add_smooth_noise( field, nloc, number_points, scale, seed_input, DEFINE_X, DEFINE_Y, DEFINE_Z )
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nloc, number_points, seed_input
-    REAL (pr), DIMENSION(nloc), INTENT(INOUT) :: field
-    REAL (pr), INTENT (IN) :: scale
-    REAL (pr), OPTIONAL, INTENT (IN) :: DEFINE_X, DEFINE_Y, DEFINE_Z
 
-    INTEGER :: iseedsize
-    REAL (pr), DIMENSION(nwlt) :: rand_array
-    INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
-    REAL (pr), DIMENSION(3) :: x_loc
-
-    INTEGER :: ipoint, idim, iloc
-
-
-
-    CALL RANDOM_SEED(SIZE=iseedsize)
-
-    ALLOCATE(seed(iseedsize))
-    seed(:) = seed_input
-    CALL RANDOM_SEED(PUT=seed)
-    DEALLOCATE(seed)
-
-
-    DO ipoint = 1,number_points
-      ! generate random point
-      call RANDOM_NUMBER(x_loc)
-      IF( par_rank .EQ. 0 ) THEN
-        x_loc(1:dim) = x_loc(1:dim) * (xyzlimits(2,1:dim) - xyzlimits(1,1:dim)) + xyzlimits(1,1:dim)
-        !PRINT *, 'NOISE:', par_rank, INT( 1.0_pr - 2.0_pr * MODULO(ipoint, 2 )) * ipoint, x_loc(1), x_loc(2), x_loc(3)
-      ELSE
-        x_loc = 0.0_pr
-      END IF
-      CALL parallel_vector_sum( REAL=x_loc, LENGTH=3)
-
-      IF( PRESENT(DEFINE_X) ) x_loc(1) = DEFINE_X
-      IF( PRESENT(DEFINE_Y) ) x_loc(2) = DEFINE_Y
-      IF( PRESENT(DEFINE_Z) ) x_loc(3) = DEFINE_Z
-
-      ! Scale and generate point
-      DO iloc = 1,nloc
-        field(iloc) = field(iloc) + ( 1.0_pr - 2.0_pr * MODULO(ipoint, 2 )) * scale * EXP( - (SUM( ( x(iloc,1:dim) - x_loc(1:dim))**2 ))/ ( 2.0_pr*MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1)))   )
-      END DO
-    END DO
-
-  END SUBROUTINE add_smooth_noise
 
   SUBROUTINE calc_total_KE( momentum, density, total_KE, nloc )
     IMPLICIT NONE

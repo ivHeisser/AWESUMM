@@ -1,4 +1,4 @@
-SUBMODULE (equations_compressible) equations_compressible_st_smod
+MODULE equations_compressible_st
   ! This submodule is devoted to taking into consideration source terms in Navier-Stokes equations
   USE precision
   USE sizes
@@ -6,12 +6,18 @@ SUBMODULE (equations_compressible) equations_compressible_st_smod
   USE variable_mapping
   USE error_handling
   USE input_file_reader
-  USE user_case, ONLY: user_mapping
-
+  USE equations_compressible_vars
+  USE equations_compressible_thrm_func
+  USE equations_compressible_utils
   REAL (pr) :: tau_inject, Time_inject
-
+  PUBLIC :: &
+    input_source_terms,&
+    generation_ic_rhs, &
+    ! generation_ic_Drhs,&
+    ! generation_ic_Drhs_diag,&
+    volume_fraction_amplitude
 CONTAINS
-  MODULE SUBROUTINE input_source_terms()
+  SUBROUTINE input_source_terms()
     IMPLICIT NONE
 
     CALL input_logical ('inject_source_term',inject_source_term,'default', 'inject_source_term: injection terms are added ')
@@ -24,7 +30,7 @@ CONTAINS
 
   END SUBROUTINE input_source_terms
 
-  MODULE SUBROUTINE generation_ic_rhs(user_rhs, ulocal, fi_inj)
+  SUBROUTINE generation_ic_rhs(user_rhs, ulocal, fi_inj)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt*ne),    INTENT (INOUT) :: user_rhs
     REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: ulocal
@@ -64,7 +70,7 @@ CONTAINS
     END DO
   END SUBROUTINE generation_ic_rhs
 
-  ! MODULE SUBROUTINE generation_ic_Drhs(user_Drhs, u_prev, u_p, fi_inj)
+  ! SUBROUTINE generation_ic_Drhs(user_Drhs, u_prev, u_p, fi_inj)
   !   IMPLICIT NONE
   !   REAL (pr), DIMENSION (nwlt*ne),    INTENT (INOUT) :: user_Drhs
   !   REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: u_prev, u_p
@@ -128,7 +134,7 @@ CONTAINS
   !   ! CALL PRINT_MINMAX_ARRAY((drho_spc(:,l)-drho_spc_tar(:,l))/tau_inject,'drhoY/dt')
   ! END SUBROUTINE generation_ic_Drhs
   !
-  ! MODULE SUBROUTINE generation_ic_Drhs_diag(user_Drhs_diag, u_prev, fi_inj, meth)
+  ! SUBROUTINE generation_ic_Drhs_diag(user_Drhs_diag, u_prev, fi_inj, meth)
   !   IMPLICIT NONE
   !   INTEGER,                           INTENT (IN)    :: meth
   !   REAL (pr), DIMENSION (nwlt*ne),    INTENT (INOUT) :: user_Drhs_diag
@@ -186,10 +192,10 @@ CONTAINS
   !   ! END DO
   ! END SUBROUTINE generation_ic_Drhs_diag
 
-  MODULE FUNCTION volume_fraction_amplitude () RESULT(a)
+  FUNCTION volume_fraction_amplitude () RESULT(a)
     IMPLICIT NONE
     REAL (pr) :: a
     a = MIN(1.0_pr,MAX(0.0_pr,MAX(t,0.0_pr)/Time_inject))
   END FUNCTION
 
-END SUBMODULE equations_compressible_st_smod
+END MODULE equations_compressible_st

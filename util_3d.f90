@@ -1,7 +1,12 @@
 MODULE util_mod
   USE wlt_vars
+  USE precision
+  USE sizes
   USE wavelet_filters_vars
   USE wlt_trns_mod
+  USE parallel
+  USE share_consts
+  USE wlt_trns_util_mod
   IMPLICIT NONE
 
 CONTAINS
@@ -241,9 +246,7 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
     !   BCtype       - type of boundary treatment; 1=Dirichlet (use input boundary values), 2=Neumann (not implemented yet), 3=Diffuse parallel to boundary only
     !   boundit      - set .TRUE. to bound the fields by the input max and min values during diffusion smoothing
     !
-    USE parallel
-    USE share_consts
-    USE wlt_trns_util_mod
+
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local, j_sm_in, j_st_in
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(INOUT) :: smoothu
@@ -338,6 +341,37 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
 !       PRINT *,'diffsmooth: finish',tstp,diffdt,curt,difft
   END SUBROUTINE diffsmooth
 
+!--*****************************************************
+! This feature is designed to find boundary number_points
+! if 0 is internal point, if 1 is boundary point
+!--*****************************************************
+  SUBROUTINE bndfunc (bndonly, mynloc, myjl)
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: mynloc, myjl
+    REAL (pr), DIMENSION (mynloc), INTENT(INOUT) :: bndonly
+    INTEGER :: i
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    bndonly(:) = 0.0_pr
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, myjl, nloc, iloc)
+          IF(nloc > 0 ) THEN
+             IF (ABS(face(1)) == 1) THEN
+                bndonly(iloc(1:nloc)) = 1.0_pr
+             END IF
+          END IF
+       END IF
+    END DO
+  END SUBROUTINE bndfunc
+
   PURE FUNCTION ISPRESENT(FLAG) RESULT(RES)
     LOGICAL,   OPTIONAL, INTENT (IN) :: FLAG
     LOGICAL                          :: RES
@@ -395,4 +429,41 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
       ALLOCATE(arr(length, width))
     END IF
   END SUBROUTINE reallocate_vector
+
+!===============================================================================
+! Fun(X_arg, is_D) contains both function and its derivative,
+! The flag is_D switches, if TRUE Fun returns derivative value, if FALSE or nothing - function value
+! Notice that there is in Fun it was used NOTPRESENT function, PRESENT function.
+! This function can be found in util_3d.f90
+! Iterations happens in each point individually.
+  FUNCTION NEWTON(Fun, X_guess, max_iter, tol_N) RESULT(X_new)
+    IMPLICIT NONE
+    INTEGER    :: i, iter, max_iter
+    REAL (pr), DIMENSION (nwlt), INTENT(IN) :: X_guess
+    REAL (pr), DIMENSION (nwlt)             :: Fun_val, X_new, dFun_val
+    REAL (pr)                               :: maxFun_Val, tol_N
+    INTERFACE
+      PURE FUNCTION Fun(X_arg, is_D) RESULT(F)
+        USE precision
+        USE wlt_vars
+        USE sizes
+        IMPLICIT NONE
+        REAL (pr), DIMENSION (nwlt), INTENT (IN) :: X_arg
+        LOGICAL,   OPTIONAL,         INTENT (IN) :: is_D
+        REAL (pr), DIMENSION (nwlt)              :: F
+      END FUNCTION
+    END INTERFACE
+    iter   = 0
+    X_new  = X_guess
+    Fun_val = Fun(X_new)
+    maxFun_Val = MAXVAL(ABS(Fun_val))
+    DO WHILE(maxFun_Val > tol_N .AND. iter < max_iter)
+      dFun_val   = Fun_val/Fun(X_new, is_D=.TRUE.)
+      X_new      = X_new - dFun_val
+      Fun_val    = Fun(X_new)
+      maxFun_Val = MAXVAL(ABS(Fun_val))
+      iter = iter + 1
+    END DO
+    IF (iter>=max_iter) PRINT*, 'a lot of iterations'
+  END FUNCTION NEWTON
 END MODULE util_mod

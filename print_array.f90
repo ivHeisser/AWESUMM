@@ -150,7 +150,7 @@ CONTAINS
     REAL (pr), INTENT(IN) :: A(:)
     INTEGER :: i
     DO i = 1,SIZE(A)
-      IF (ISNAN(A(i)).OR.A(i).EQ.A(i)+1) THEN
+      IF (A(i).EQ.A(i)+1) THEN
         PRINT*,'NAN i=', i, A(i)
         STOP
       END IF
