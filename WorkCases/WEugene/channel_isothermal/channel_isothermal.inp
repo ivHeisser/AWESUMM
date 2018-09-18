@@ -270,7 +270,7 @@ coor_min = -1, -1
 coor_max =  1, 1
 min_length = 0.5
 
-debug_eq_compr = F       # debugging of equation compressible module
+debug_eq_compr = T       # debugging of equation compressible module
 ################################
 
 
@@ -285,14 +285,16 @@ Re_tau_target  = 1.0000000e+02 #  Re: Reynolds Number
 S1  = 0.3765990e-00            #  S1: Sutherland constant S_1/T_0 for variable viscosity
 Fr  = 1.0000000e+00            #  Fr: Froude Number
 
-Re  = 1.00000000e+3         #  Re: Reynolds Number
-Ma  = 0.05000000e-00          #  Ma: Mach Number
+Re  = 1.00000000e+3          #  Re: Reynolds Number
+Ma  = 0.05000000e-00         #  Ma: Mach Number
 #Ec_cp  = 1.0                #  Eckert number = v^2/(cp*T0)
 #Eu     = 1.0                #  Euler  number = P0/(rho v^2)
 p0     = 1.0e+5              #  Pressure in Pa
 T0     = 300.0               #  Temperature in Kelvin
-dominant_spc = 7             #  Number of species, that is dominant
-spc_name = 8,7,7               #  id of species
+dominant_spc = 8             #  Number of species, that is dominant
+spc_name = 8,8,8             #  id of species
+                             #  7 water, 8 air
+spc_EOS = 1, 1, 1            #  Equation of state for each component, 1 for gas is ideal gas, 1 for liquid is linear dependence
 
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
@@ -409,7 +411,7 @@ delta_rel = 1.0e-05
 delta_step= 1.0e-06
 
 #######################################
-inject_source_term = T
+inject_source_term = F
 tau_inject = 0.1
 Time_inject = 1.0
 ###############################################################################################################################################################

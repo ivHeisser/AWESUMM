@@ -24,9 +24,9 @@ MPIFLAGS=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 
 # Zoltan library for domain partitioning
-SUPPORT_ZOLTAN=YES
-ZOLTANLIB= -L/Users/weugene/Zoltan_v3.83/BUILD_DIR/src -lzoltan
-ZOLTANINC= -I/Users/weugene/Zoltan_v3.83/src/include
+SUPPORT_ZOLTAN=NO
+ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_scales/ -lzoltan
+ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 ############################
 FC	=	mpifort
@@ -34,33 +34,33 @@ FC	=	mpifort
 FC77    =       $(FC)
 CC	=	mpicc
 LINK	=	$(FC)
-LINKLIB =	-lstdc++ 
+LINKLIB =	-lstdc++
 #
 # Flags for if8 compiler
 # need -Vaxlib to use getarg() to use command line args
 # debug + profile  -g   -p
 # -fast
 # -check noarg_temp_created # turn off run time warning every time a tmp array is created for a array subroutine argument
-#FFLAGS     =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib  
-#F77FLAGS   =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib  
+#FFLAGS     =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib
+#F77FLAGS   =       -traceback -check format -check bounds -check noarg_temp_created -extend_source  -cm -tpp7   -g   -Vaxlib
 
 LOCAL_COMPILE_MODE=0
 OPT=0
 ifeq ($(LOCAL_COMPILE_MODE),0)
-  #optimized with debugging  
-  FFLAGS   =    -O$(OPT) -g  -DPTR_INTEGER8 -fpp  -extend_source -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000
-  F77FLAGS =	-O$(OPT) -g  -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000
+  #optimized with debugging
+  FFLAGS   =    -O$(OPT) -g  -DPTR_INTEGER8 -fpp  -extend_source -cpp  -Wl,-stack_size,0x80000000  -check noarg_temp_created -check bounds
+  F77FLAGS =	-O$(OPT) -g  -cpp -check noarg_temp_created -Wl,-stack_size,0x80000000 -check bounds
   CCFLAG   =	-O$(OPT) -g  -DDATABASE_INTERFACE_LOWERCASE #-DEBUG_SAFE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
   #optimized no debugging
-  FFLAGS   =         -w95  -extend_source  -cm -tpp7  -O1   -Vaxlib  -cpp 
+  FFLAGS   =         -w95  -extend_source  -cm -tpp7  -O1   -Vaxlib  -cpp
   F77FLAGS =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
   CCFLAG   =	-O3 -unroll3 -tpp7
 else
 ifeq ($(LOCAL_COMPILE_MODE),2)
   #unoptimized with debugging
-  FFLAGS   =         -w95  -extend_source  -cm -tpp7  -O0 -g   -Vaxlib  -C -cpp 
+  FFLAGS   =         -w95  -extend_source  -cm -tpp7  -O0 -g   -Vaxlib  -C -cpp
   F77FLAGS =       -w95 -w90 -cm -tpp7   -g -tpp7 -O0 -Vaxlib -C -cpp
   CCFLAG   =	-DDATABASE_INTERFACE_LOWERCASE
 else
@@ -77,7 +77,7 @@ endif
 
 
 # compiler flag to force real size  8 bytes (required for F77 fft files)
-RSIZE8 =  -r8 
+RSIZE8 =  -r8
 
 # temporary compiler files that need to be cleaned
 CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il

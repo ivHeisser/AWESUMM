@@ -1,23 +1,10 @@
 MODULE equations_compressible_vars
 
   USE precision
-  ! USE wlt_vars
-  ! USE wavelet_filters_mod
-  ! USE wlt_trns_mod
-  ! USE wlt_trns_vars
-  ! USE wlt_trns_util_mod
-  ! USE io_3d_vars
-  ! USE util_mod
-  ! USE util_vars
   USE share_consts
   USE pde
   USE sizes
   USE share_kry
-  ! USE vector_util_mod
-  ! USE input_file_reader
-  ! USE parallel
-  ! USE error_handling
-  ! USE print_array
 
 
   ! Variable indices
@@ -64,15 +51,15 @@ MODULE equations_compressible_vars
   REAL (pr), ALLOCATABLE, DIMENSION (:)   :: Re_in, Ec_cp_in, Ec_cv_in, Ec_R_in, Sc_in, Pr_in, Ma_in, Fr_in
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: Ca_in
   REAL (pr), ALLOCATABLE, DIMENSION (:)   :: Z_rho, Z_P, Z_T, dens_ratio
-  REAL (pr), ALLOCATABLE, DIMENSION (:)   :: S_l1!, S_l2, S_g1, S_g2! Factors in the sound formula
-  REAL (pr), ALLOCATABLE, DIMENSION (:)   :: pressure_prev, pressure_p, sound_prev, Temp_prev, Temp_p, R_gas_prev, R_gas_p, Cv_mix_prev, Cv_mix_p, rho_mix
+  REAL (pr), ALLOCATABLE, DIMENSION (:)   :: S_l1 ! Factors in the sound formula
+  REAL (pr), ALLOCATABLE, DIMENSION (:)   :: pressure_prev, sound_prev, Temp_prev, Temp_p, Cv_mix_prev, Cv_mix_p, rho_mix
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: rho_prev, rho_p, YAll_prev, YAll_p
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: sigma
-  INTEGER,   ALLOCATABLE, DIMENSION (:)   :: spc_name, spc_phase
-  REAL (pr) :: Re, Fr, Ma, Eu, Ec_cp, Ec_cv, Ec_R
+  INTEGER,   ALLOCATABLE, DIMENSION (:)   :: spc_name, spc_phase, spc_EOS
+  REAL (pr) :: Re, Fr, Ma, Eu=1, Ec_cp, Ec_cv, Ec_R
   REAL (pr) :: p0, T0, grav_coeff
-  REAL (pr) :: tol_EOS
-  INTEGER   :: max_iter_EOS                    ! max iteration for solving pressure equation
+  REAL (pr) :: tol_EOS = 10.0E-9_pr
+  INTEGER   :: max_iter_EOS = 100                            ! max iteration for solving pressure equation
   INTEGER   :: dominant_spc = 1, dominant_ind=1              ! which species is dominant. default first species and first liquid if both exists
   LOGICAL   :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
   LOGICAL   :: NSdiag !=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag

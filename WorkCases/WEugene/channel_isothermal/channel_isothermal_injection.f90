@@ -142,7 +142,7 @@ CONTAINS
        PRINT *, '*******************Variable Names*******************'
        PRINT*, 'name               adapt1   adapt2   interpolate1    interpolate2   saved'
        DO i = 1,n_var
-          WRITE (*, "(A17,2x,L4,5x,L4,8x,L4,14x,L4,6x,L4)") u_variable_names(i), n_var_adapt(i,1), n_var_adapt(i,2), n_var_interpolate(i,1), n_var_interpolate(i,2), n_var_save(i)
+          WRITE (*, "(A17,2x,L4,5x,L4,8x,L4,14x,L4,6x,L4)") u_variable_names(i), n_var_adapt(i,0), n_var_adapt(i,1), n_var_interpolate(i,0), n_var_interpolate(i,1), n_var_save(i)
        END DO
        PRINT *, '****************************************************'
     END IF
@@ -249,13 +249,13 @@ CONTAINS
     CALL fraction_avg1( cv_m, cv_in, YAll_prev )
 
     rho_mix =u(:,n_den)
-    rho(:,:) = Density(u(:,n_prs), u(:,n_temp))
+    rho(:,:) = Density(u(:,n_prs), u(:,n_temp), is_gas=.TRUE., is_liq=.TRUE.)
     fi = (YAll_prev/rho)*SPREAD(rho_mix, DIM=2, NCOPIES=Nspec)
   ELSE IF (IC_restart_mode.EQ.0) THEN
 !===============================================================================
     u(:,n_prs) = 1.0_pr
     u(:,n_temp)= 1.0_pr
-    rho(:,:)   = Density(u(:,n_prs), u(:,n_temp))
+    rho(:,:)   = Density(u(:,n_prs), u(:,n_temp), is_gas=.TRUE., is_liq=.TRUE.)
 
     fi = 1.0_pr
 
@@ -782,14 +782,7 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities
 
-    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    call input_real ('p0',p0,'stop',' p0: Pressure in Pa')
-    call input_real ('T0',T0,'stop',' T0: Temperature in Kelvin')
-    ! call input_real ('Ec_cp',Ec_cp,'stop',' Ec_cp: Eckert Number')
-    ! call input_real ('Eu',Eu,'stop',' Eu: Euler Number')
-
-    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')   !????
+    
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
@@ -817,9 +810,7 @@ END SUBROUTINE user_initial_conditions
     ! channel clow mesh stretchin
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
 
-    IF (par_rank.EQ.0) THEN
-       PRINT *, 'Using Re=', Re, ", Ma=", Ma, ", Ec_cp=", Ec_cp
-    END IF
+
     ALLOCATE(coor_min(dim))
     ALLOCATE(coor_max(dim))
     CALL compressible_read_input()
@@ -928,9 +919,7 @@ END SUBROUTINE user_initial_conditions
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
     END DO
-    print*,'before Sij',par_rank
     CALL Sij( v, nwlt, s_ij, smod, .TRUE.)
-    print*,'after Sij',par_rank
     s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
 
     !IF(MOD(it,21)==0   ) THEN
@@ -1361,17 +1350,7 @@ END SUBROUTINE user_initial_conditions
     END DO
     CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'post_pr',n_var)
     ! CALL PRINT_MINMAX_ARRAY_FACE(u, 'post_pr_face', n_var)
-    IF (par_rank.EQ.0) THEN
-       PRINT *, 'n_integrated = ',n_integrated
-       PRINT *, 'n_var = ',n_var
-       PRINT *, 'n_var_exact = ',n_var_exact
-       PRINT *, '*******************Variable Names*******************'
-       PRINT*, 'name               adapt1   adapt2   interpolate1    interpolate2   saved'
-       DO i = 1,n_var
-          WRITE (*, "(A17,2x,L4,5x,L4,8x,L4,14x,L4,6x,L4)") u_variable_names(i), n_var_adapt(i,1), n_var_adapt(i,2), n_var_interpolate(i,1), n_var_interpolate(i,2), n_var_save(i)
-       END DO
-       PRINT *, '****************************************************'
-    END IF
+
   END SUBROUTINE user_post_process
 
   FUNCTION initial_velocity_spectra( nloc, k0, direction, RNDM_OFFSET_SEED )

@@ -40,7 +40,7 @@ OPT=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized without debugging -ipo0
-  FFLAGS   =	-O$(OPT) -g -fpp -DPTR_INTEGER8 #-traceback -check all #-ipo0
+  FFLAGS   =	-O$(OPT) -g -fpp -DPTR_INTEGER8 -check all#-traceback -check all #-ipo0
   F77FLAGS =	-O$(OPT) -g -fpp # -traceback  -check all
   CCFLAG   =	-O$(OPT) -g -DDATABASE_INTERFACE_LOWERCASE  -DDATABASE_APPEND_UNDERSCORE #-D__PURE_INTEL_C99_HEADERS__
 else

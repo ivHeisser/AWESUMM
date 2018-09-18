@@ -22,174 +22,7 @@ MODULE equations_compressible
   USE equations_compressible_thrm_func
   USE equations_compressible_st
   USE equations_compressible_utils
-  !
-  ! ! Variable indices
-  ! INTEGER,              PROTECTED :: &
-  !   n_den   = 0, &  ! Density
-  !   n_eng   = 0, &  ! Energy
-  !   n_eon   = 0, &  ! Specific Energy
-  !   n_prs   = 0, &  ! Pressure
-  !   n_dpdx  = 0, &  ! dp/dx
-  !   n_buoy  = 0, &  ! Buoyancy
-  !   n_temp  = 0, &  ! Temperature
-  !   n_mvort = 0, &  ! Magnitude of vorticity
-  !   n_mvel  = 0, &  ! Magnitude of velocity
-  !   n_mods  = 0, &  ! Modulus of strain rate
-  !   n_qcrit = 0, &  ! Q-criterion (vortex visualizatin)
-  !   n_divu  = 0     ! Divergence of velocity
-  ! INTEGER, ALLOCATABLE, PROTECTED :: &
-  !   n_mom(:),  &     ! Momentum vector
-  !   n_spc(:),  &     ! Species mass fraction array
-  !   n_son(:),  &     ! Species fraction array ( rho * phi / rho )
-  !   n_vel(:),  &     ! Velocity
-  !   n_cvort(:),&     ! Components of vorticity
-  !   n_gdy(:)         ! Gradient of species fraction
-  ! INTEGER :: Nspec! Nspec - number of species,
-  ! COMMON /Nspec_dim/Nspec
-  !
-  ! INTEGER,             PROTECTED :: &
-  !   Nspecm = 0,  &       ! Nspecm - number of species arrays (Nspec - 1),
-  !   Ngas   = 0,  &       ! Ngas - number of gas components,
-  !   Nliq   = 0           ! Nliq=Nspec-Ngas - number of liquid components
-  !
-  ! INTEGER,              PROTECTED :: &
-  !   n_den_avg   = 0, &  ! Density
-  !   n_eng_avg   = 0     ! Energy
-  ! INTEGER, ALLOCATABLE, PROTECTED :: &
-  !   n_mom_avg(:), &     ! Momentum vector
-  !   n_spc_avg(:)        ! Species mass fraction array
-  !
-  ! ! Public variables
-  !
-  ! ! Properties
-  ! REAL (pr), ALLOCATABLE, DIMENSION (:),   PROTECTED :: mu_in, kk_in, cp_in, cv_in, R_in, MW_in, gamm, C_sound_in
-  ! REAL (pr), ALLOCATABLE, DIMENSION (:),   PROTECTED :: bD_in, gr_in, rho_in, p0_in, alpha_v_in, T_in
-  ! REAL (pr), ALLOCATABLE, DIMENSION (:),   PROTECTED :: Re_in, Ec_cp_in, Ec_cv_in, Ec_R_in, Sc_in, Pr_in, Ma_in, Fr_in
-  ! REAL (pr), ALLOCATABLE, DIMENSION (:,:), PROTECTED :: Ca_in
-  ! REAL (pr), ALLOCATABLE, DIMENSION (:),   PROTECTED :: Z_rho, Z_P, Z_T, dens_ratio
-  ! REAL (pr), ALLOCATABLE, DIMENSION (:),   PROTECTED :: S_l1!, S_l2, S_g1, S_g2! Factors in the sound formula
-  ! REAL (pr), ALLOCATABLE, DIMENSION (:)            :: pressure_prev, pressure_p, sound_prev, Temp_prev, Temp_p, R_gas_prev, R_gas_p, Cv_mix_prev, Cv_mix_p, rho_mix
-  ! REAL (pr), ALLOCATABLE, DIMENSION (:,:)          :: rho_prev, rho_p, YAll_prev, YAll_p
-  ! REAL (pr), ALLOCATABLE, DIMENSION (:,:)          :: sigma
-  ! INTEGER,   ALLOCATABLE, DIMENSION (:),   PROTECTED :: spc_name, spc_phase
-  ! REAL (pr)  :: Re, Fr, Ma, Eu, Ec_cp, Ec_cv, Ec_R
-  ! REAL (pr)  :: p0, T0, grav_coeff
-  ! REAL (pr)  :: tol_EOS
-  ! INTEGER    :: max_iter_EOS                    ! max iteration for solving pressure equation
-  ! INTEGER    :: dominant_spc = 1, dominant_ind=1              ! which species is dominant. default first species and first liquid if both exists
-  ! LOGICAL, PROTECTED   :: NS !=.TRUE. ! if NS=.TRUE. - Navier-Stoke, else Euler
-  ! LOGICAL, PROTECTED   :: NSdiag !=.TRUE. ! if NSdiag=.TRUE. - use viscous terms in user_rhs_diag
-  ! LOGICAL, PROTECTED   :: GRAV !=.TRUE. ! if GRAV=.TRUE. - include gravit
-  ! LOGICAL, PROTECTED   :: SURF_TENSION =.FALSE. ! if SURF_TENSION=.TRUE. - include Surface tension
-  !
-  ! CHARACTER(LEN=20),ALLOCATABLE,DIMENSION (:), PROTECTED:: spc_full_name
-  ! INTEGER              :: case_component
-  ! ! Private variables
-  ! REAL (pr), PRIVATE :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, minsos  ! ERIC: why are these global in the module?
-  ! !REAL (pr), PRIVATE :: peakchange
-  ! !REAL (pr), PRIVATE :: Pint, gammR, Y_Xhalf
-  ! !REAL (pr), ALLOCATABLE, DIMENSION (:), PRIVATE :: YR
-  ! INTEGER, PRIVATE :: methpd
-  ! !LOGICAL, PRIVATE :: evolBC  ! ERIC: is this appropriate to include anymore?
-  ! INTEGER, PRIVATE :: dervFlux
-  ! LOGICAL, PRIVATE :: ComboIMEXRK
-  ! LOGICAL, PRIVATE :: boundY, splitFBpress, stepsplit
-  ! REAL (pr), PRIVATE :: visccfl, imexcfl
-  ! LOGICAL, PRIVATE :: convcfl, bonusCFL
-  !
-  ! INTEGER, PRIVATE :: kinevisc
-  !
-  ! INTEGER, PRIVATE :: viscmodel = 0 ! possibly combine with kinevisc
-  ! INTEGER, PARAMETER, PRIVATE :: &
-  !   viscmodel_const = 0, & ! Constant viscosity
-  !   viscmodel_sutherland = 1    ! Sutherland's law
-  !
-  ! REAL (pr), PRIVATE :: sutherland_const  ! Sutherland temperature
-  !
-  ! !LOGICAL, PRIVATE :: adaptAt
-  !
-  ! ! Variables control
-  ! INTEGER, PRIVATE :: adaptMagVort = 0, adaptComVort = 0, adaptMagVel = 0, adaptNormS = 0, adaptGradY = 0, adaptbuoy = 0
-  ! INTEGER, PRIVATE :: adaptden = 0, adaptmom = 0, adapteng = 0, adaptspc = 0, adaptprs = 0, adapttmp = 0
-  ! INTEGER, PRIVATE :: adaptDivU = 0
-  ! LOGICAL, PRIVATE :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE., adaptdpdxonly = .FALSE.
-  ! REAL (pr), PRIVATE :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
-  ! REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, specYScale=1.0_pr, prsScale=1.0_pr, dpdxScale=1.0_pr, tempScale=1.0_pr
-  ! REAL (pr), PRIVATE :: divUScale=1.0_pr
-  ! LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
-  ! LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
-  ! LOGICAL, PRIVATE :: saveReyAvgInt = .FALSE.   ! Save Reynolds averaged integrated variables
-  ! INTEGER, PRIVATE :: vel_vect_scale = 0        ! Scale for the velocity vector, defaults to the main scale selection
-  !
-  ! REAL (pr), PRIVATE :: avg_timestart = 0.0_pr
-  ! LOGICAL, PRIVATE   :: restart_ReyAvg = .FALSE., fluct_scales_vel = .FALSE.
-  ! LOGICAL,   PUBLIC :: inject_source_term =.FALSE.
-  ! LOGICAL,   PUBLIC :: debug_eq_compr =.FALSE.
-  !
 
-
-! INTERFACE
-!      ! Helper function to calculate the pressure from integrated variables
-!      MODULE SUBROUTINE calc_pressure (pressure, ulocal, CALC_YALL)
-!        USE precision
-!        REAL (pr), DIMENSION (nwlt)                  :: pressure
-!        REAL (pr), DIMENSION (nwlt, ne), INTENT (IN) :: ulocal
-!        LOGICAL,                         INTENT (IN), OPTIONAL :: CALC_YALL
-!     END SUBROUTINE
-!
-!     MODULE SUBROUTINE calc_pressure_drhs (prs_p, ulocal_prev, ulocal_p, CALC_YALL_PREV, CALC_YALL_P, CALC_DIAG)
-!       USE precision
-!       REAL (pr), DIMENSION (nwlt, ne), INTENT (IN)           :: ulocal_prev, ulocal_p
-!       LOGICAL,                         INTENT (IN), OPTIONAL :: CALC_YALL_PREV, CALC_YALL_P, CALC_DIAG
-!       REAL (pr), DIMENSION (nwlt)                            :: prs_p
-!     END SUBROUTINE
-!
-!     MODULE FUNCTION calc_sound (ulocal, nlocal, ne_local) RESULT(sound)
-!       USE precision
-!       INTEGER,                               INTENT(IN) :: nlocal, ne_local
-!       REAL (pr), DIMENSION (nlocal,ne_local),INTENT(IN) :: ulocal
-!       REAL (pr), DIMENSION (nlocal)       :: sound
-!     END FUNCTION
-!     MODULE SUBROUTINE calc_temperature(Temp, ulocal_prev, CALC_CV_PREV, CALC_YALL_PREV, is_D, ULOCAL_P, CALC_CV_P, CALC_YALL_P)
-!       USE precision
-!       USE sizes
-!       USE pde
-!       USE variable_mapping
-!       REAL (pr), DIMENSION (nwlt),     INTENT (INOUT) :: Temp
-!       REAL (pr), DIMENSION (nwlt, ne), INTENT (IN)    :: ulocal_prev
-!       LOGICAL,                         INTENT (IN), OPTIONAL :: CALC_CV_PREV, CALC_YALL_PREV ! allow calculate cv and YAll
-!       LOGICAL,                         INTENT (IN), OPTIONAL :: is_D, CALC_CV_P, CALC_YALL_P
-!       REAL (pr), DIMENSION (nwlt, ne), INTENT (IN), OPTIONAL :: ULOCAL_P
-!     END SUBROUTINE
-!
-!     MODULE SUBROUTINE input_source_terms()
-!     END SUBROUTINE input_source_terms
-!
-!     MODULE SUBROUTINE generation_ic_rhs(user_rhs, ulocal, fi_inj)
-!       USE precision
-!       REAL (pr), DIMENSION (nwlt*ne),    INTENT (INOUT) :: user_rhs
-!       REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: ulocal
-!       REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN)    :: fi_inj
-!     END SUBROUTINE generation_ic_rhs
-!
-!     ! MODULE SUBROUTINE generation_ic_Drhs(user_Drhs, u_prev, u_p, fi_inj)
-!     !   REAL (pr), DIMENSION (nwlt*ne),    INTENT (INOUT) :: user_Drhs
-!     !   REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: u_prev, u_p
-!     !   REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN)    :: fi_inj
-!     ! END SUBROUTINE generation_ic_Drhs
-!     !
-!     ! MODULE SUBROUTINE generation_ic_Drhs_diag(user_Drhs_diag, u_prev, fi_inj, meth)
-!     !   INTEGER,                           INTENT (IN)    :: meth
-!     !   REAL (pr), DIMENSION (nwlt*ne),    INTENT (INOUT) :: user_Drhs_diag
-!     !   REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: u_prev
-!     !   REAL (pr), DIMENSION (nwlt,Nspec), INTENT (IN)    :: fi_inj
-!     ! END SUBROUTINE generation_ic_Drhs_diag
-!
-!     MODULE FUNCTION volume_fraction_amplitude() RESULT(a)
-!       REAL (pr) :: a
-!     END FUNCTION
-!
-! END INTERFACE
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
   PUBLIC :: &
@@ -254,7 +87,7 @@ CONTAINS
     CALL input_logical ('NSdiag',NSdiag,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
     CALL input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
-    CALL input_integer ('dominant_spc',dominant_spc,'default', 'dominant_spc: dominant species. Which component relates Re, Sc and etc.')
+    CALL input_integer ('dominant_spc',dominant_spc,'default', 'dominant_spc: dominant species. Re, Sc and etc. will be related to dominant component. Default is 1')
     CALL input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
     CALL input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
     CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
@@ -263,6 +96,11 @@ CONTAINS
     IF ( viscmodel .EQ. viscmodel_sutherland )CALL input_real ('sutherland_const',sutherland_const,'stop', 'sutherland_const: Sutherland temperature (nondimensionalized by reference temperature')
 
     CALL input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
+    CALL input_real ('Re',Re,'stop',' Re: Reynolds Number')
+    CALL input_real ('Ma',Ma,'stop',' Ma: Mach Number')
+    CALL input_real ('p0',p0,'stop',' p0: Pressure in Pa')
+    CALL input_real ('T0',T0,'stop',' T0: Temperature in Kelvin')
+    CALL input_real ('Fr',Fr,'stop',' Fr: Froude Number')
 
     CALL Read_species()
 
@@ -302,7 +140,7 @@ CONTAINS
     CALL input_integer ('adaptprs',adaptprs,'stop',         'adapt on pressure: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('prsScale',prsScale,'stop',         '   prsScale: scale/coefficient for pressure')
     CALL input_real    ('dpdxScale',dpdxScale,'stop',         '   dpdxScale: scale/coefficient for gradient of pressure')
-    CALL input_logical ('adaptdpdxonly',adaptdpdxonly,'stop', '   adaptdpdxonly: T to adapt on gradient of pressure, instead of pressure')
+    CALL input_logical ('adaptdpdxonly',adaptdpdxonly,'default', '   adaptdpdxonly: T to adapt on gradient of pressure, instead of pressure')
     CALL input_integer ('adapttmp',adapttmp,'stop',         'adapt on temperature: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('tempScale',tempScale,'stop',       '   tempScale: scale/coefficient for temperature')
     CALL input_logical ('savetmp',savetmp,'stop',           'savetmp: T to save temperature')
@@ -339,9 +177,9 @@ CONTAINS
       CALL input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging')
       CALL input_logical ('fluct_scales_vel', fluct_scales_vel,'stop',       '   fluct_scales: Use fluctuating scales for momenta/velocity adaptation')
     END IF
-    CALL input_real    ('tol_EOS',tol_EOS,'stop','   tol_EOS: tolerence of Newton algorithm for defining pressure (from EOS)')
-    CALL input_integer ('max_iter_EOS',max_iter_EOS,'stop','   max_iter_EOS: max_iter_EOS of Newton algorithm for defining pressure (from EOS)')
-    CALL input_logical ('debug_eq_compr',debug_eq_compr,'default', '   debug_eq_compr: debug equations compressible module')
+    CALL input_real    ('tol_EOS',tol_EOS,'default','   tol_EOS: tolerence of Newton algorithm to calculate pressure in Equation of state. Default=10e-9')
+    CALL input_integer ('max_iter_EOS',max_iter_EOS,'default','   max_iter_EOS: max_iter_EOS of Newton algorithm. Default = 100 iterations')
+    CALL input_logical ('debug_eq_compr',debug_eq_compr,'default', '   debug_eq_compr: debug equations compressible module. Default = FALSE')
     ! Sanity checks
     fail = .FALSE.
     IF ( adaptden .LT. 0 .OR. adaptden .GT. 2 )     fail = .TRUE.
@@ -496,7 +334,7 @@ CONTAINS
       IF ( adaptmom .GT. 0 .AND. adaptvelonly ) THEN
         CALL register_var( 'X_Velocity  ', integrated=.FALSE.,  adapt=tt,   interpolate=tt, &
             exact=ff,   saved=.TRUE., req_restart=.FALSE. )
-        IF( dim .GE. 2) CALL register_var( 'Y_Velocity  ', integrated=.FALSE.,  adapt=tt,   interpolate=tt,&
+        IF( dim .GE. 2) CALL register_var( 'Y_Velocity  ', integrated=.FALSE.,  adapt=tt,   interpolate=tt, &
             exact=ff,   saved=.TRUE., req_restart=.FALSE. )
         IF( dim .GE. 3) CALL register_var( 'Z_Velocity  ', integrated=.FALSE.,  adapt=tt,   interpolate=tt, &
             exact=ff,   saved=.TRUE., req_restart=.FALSE. )
@@ -833,10 +671,9 @@ CONTAINS
     DO i = 1, dim
         v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
     END DO
-    CALL calc_temperature(Temp_prev, u_integrated, CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.) ! Temp_prev, YAll_prev, Cv_mix_prev are calculated in it
-    v(:,dim+1) = Temp_prev
+    CALL calc_temperature(v(:,dim+1), u_integrated, CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.) ! Temp_prev, YAll_prev, Cv_mix_prev are calculated in it
     v(:,dim+2:dim+Nspec) = YAll_prev(:,1:Nspecm)
-    CALL calc_pressure (p, u_integrated, CALC_YALL=.FALSE.)! Temp_prev, YAll_prev are calculated in calc_temperature. R_gas_prev, pressure_prev will be calculated
+    CALL calc_pressure (p, u_integrated, CALC_YALL_PREV=.FALSE.)! Temp_prev, YAll_prev are calculated in calc_temperature. R_gas_prev, pressure_prev will be calculated
 
     !
     !--Form right hand side of Euler Equations
@@ -1018,13 +855,13 @@ CONTAINS
     v_prev(:,dim+1) = Temp_prev
     v_prev(:,dim+2:dim+Nspec) = YAll_prev(:,1:Nspecm)
 
-    CALL calc_temperature(Temp_p, u_prev, CALC_CV_PREV=.FALSE., CALC_YALL_PREV=.FALSE., is_D=.TRUE., ULOCAL_P=u_p, CALC_CV_P=.TRUE., CALC_YALL_P=.TRUE.) ! Temp_p, YAll_p, Cv_mix_p are calculated in it. Temp_prev, YAll_prev, Cv_mix_prev are already calculated above
+    CALL calc_temperature(Temp_p, u_prev, CALC_CV_PREV=.FALSE., CALC_YALL_PREV=.FALSE., is_p=.TRUE., ULOCAL_P=u_p, CALC_CV_P=.TRUE., CALC_YALL_P=.TRUE.) ! Temp_p, YAll_p, Cv_mix_p are calculated in it. Temp_prev, YAll_prev, Cv_mix_prev are already calculated above
     v_prev(:,vshift+dim+1) = Temp_p
     v_prev(:,vshift+dim+2:vshift+dim+Nspec) = YAll_p(:,1:Nspecm)
 
-    IF (time_integration_method == TIME_INT_Krylov) CALL calc_pressure (p_prev, u_prev, CALC_YALL=.FALSE.) ! Recalculating of pressure only in Krylov method, because u_prev is different. Temp_prev is already calculated above
+    IF (time_integration_method == TIME_INT_Krylov) CALL calc_pressure (p_prev, u_prev, CALC_YALL_PREV=.FALSE.) ! Recalculating of pressure only in Krylov method, because u_prev is different. Temp_prev is already calculated above
     p_prev = pressure_prev
-    CALL calc_pressure_drhs(p, u_prev, u_p, CALC_YALL_PREV=.FALSE., CALC_YALL_P=.FALSE., CALC_DIAG=.FALSE.) ! pressure_p, R_gas_prev, R_gas_p, rho_prev (useless) are calculated in it. YAll_prev, YAll_p,  Temp_prev, Temp_p is already calculated above
+    CALL calc_pressure_drhs(p, u_prev, u_p, CALC_YALL_PREV=.FALSE., CALC_YALL_P=.FALSE., CALC_DIAG=.FALSE.) ! p, rho_prev (useless) are calculated in it. YAll_prev, YAll_p,  Temp_prev, Temp_p is already calculated above
 
     F(:,:) = 0.0_pr
   IF (IMEXswitch .LE. 0) THEN
@@ -1244,7 +1081,6 @@ CONTAINS
       CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, "YAll_prev:",Nspec)
       CALL PRINT_MINMAX_ARRAY(pressure_prev, "pressure_prev")
       CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
-      CALL PRINT_MINMAX_ARRAY(pressure_p, "pressure_p")
       CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "int_Drhs:",ne*ng)
       IF (par_rank.EQ.0) PRINT*,'<><><> END debug internal_Drhs'
     END IF
@@ -1302,15 +1138,15 @@ CONTAINS
          DO i = 1, dim
             F(:,n_mom(i),j) = F(:,n_mom(i),j) + vel(:,j) !u_prev(:,n_mom(j))/u_prev(:,n_den) ! { (rho*u_i)' } * (rho*u_j)/rho
          END DO
-         F(:,n_mom(j),j) = F(:,n_mom(j),j) - Eu * vel(:,j)*press_util    !??????????????
-         F(:,n_eng,j)    = F(:,n_eng,j)    + Eu * vel(:,j)*press_util    !??????????????
+         F(:,n_mom(j),j) = F(:,n_mom(j),j) - Eu * vel(:,j)*press_util    !dP_{rhov_i} = - v_i press_util d(rhov_i)
+         F(:,n_eng,j)    = F(:,n_eng,j)    + Eu * vel(:,j)*press_util    !dP_{e_{mT}} =       press_util d(e_{mT})
          DO l=1,Nspecm
             F(:,n_spc(l),j) = F(:,n_spc(l),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
          END DO
       END DO
       IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-         F(:,n_mom(1),1) = F(:,n_mom(1),1) + Eu * vel(:,1)*press_util      !??????
-         F(:,n_eng,1)    = F(:,n_eng,1)    - Eu * vel(:,1)*press_util      !???????
+         F(:,n_mom(1),1) = F(:,n_mom(1),1) + Eu * vel(:,1)*press_util
+         F(:,n_eng,1)    = F(:,n_eng,1)    - Eu * vel(:,1)*press_util
       END IF
     END IF
 !
@@ -1768,7 +1604,7 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLacou)
     CFLreport = CFLnonl
     ! Von Neumann analysis
-    CALL fraction_avg3(props, mu_in, bD_in, kk_in/cp_in, YAll, U_LOCAL=ulocal) !YAll is calculated in it
+    CALL fraction_avg3(props, mu_in, bD_in, kk_in/cp_in, YAll, U_LOCAL=ulocal(:,1:n_integrated)) !YAll is calculated in it
 
     ! ERIC: and check kinevisc and division by density and cv, see below
     IF (kinevisc .GT. 0) THEN
@@ -1776,7 +1612,7 @@ CONTAINS
       props(:,1) = props(:,1)*den_array(:)
     END IF
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-      CALL calc_temperature (tmpArray, ulocal, CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.FALSE.)
+      CALL calc_temperature (tmpArray, ulocal(:,1:n_integrated), CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.FALSE.)
       tmpArray = calc_nondim_sutherland_visc(tmpArray, nwlt, sutherland_const)
       props(:,1) = props(:,1)*tmpArray
       props(:,2) = props(:,2)*tmpArray
@@ -1875,6 +1711,7 @@ CONTAINS
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
        PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
+       CALL PRINT_MINMAX_ARRAY(sound_prev, 'sound_prev')
        PRINT *, '**********************************************************'
 
     END IF
@@ -1907,29 +1744,25 @@ CONTAINS
     END IF
     ! IF(par_rank.EQ.0)print*, 'compressible_pre_process'
     !===========================================================================
-    CALL reallocate_scalar (pressure_prev, nwlt)
-    CALL reallocate_scalar (rho_mix,       nwlt)
-    CALL reallocate_scalar (sound_prev,    nwlt)
-    CALL reallocate_scalar (R_gas_prev,    nwlt)
+    CALL reallocate_scalar (pressure_prev, nwlt) !defined in calc_pressure. Used in internal_Drhs, Function_EOS, calc_pressure (guess), calc_pressure_drhs (Density calc), calc_sound_mix
+    CALL reallocate_scalar (rho_mix,       nwlt) !defined in calc_pressure. Used in Function_EOS
+    CALL reallocate_scalar (sound_prev,    nwlt) !defined in compressible_pre_process, used in compressible_cal_cfl
     CALL reallocate_scalar (Cv_mix_prev,   nwlt)
     CALL reallocate_scalar (Temp_prev,     nwlt)
     CALL reallocate_vector (YAll_prev,     nwlt, Nspec)
-    CALL reallocate_vector (rho_prev,      nwlt, Nspec)
-    CALL reallocate_scalar (pressure_p, nwlt)
-    CALL reallocate_scalar (R_gas_p,    nwlt)
+    CALL reallocate_vector (rho_prev,      nwlt, Nspec) ! defined in calc_pressure_drhs, calc_sound_mix
     CALL reallocate_scalar (Cv_mix_p,   nwlt)
     CALL reallocate_scalar (Temp_p,     nwlt)
     CALL reallocate_vector (YAll_p,     nwlt, Nspec)
     CALL reallocate_vector (rho_p,      nwlt, Nspec)
 
     IF (IC_loop.EQ..FALSE.) THEN
-      CALL calc_temperature(Temp_prev, u, CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.)
-      CALL calc_pressure   (u(:,n_prs ), u, CALC_YALL=.FALSE.)
-      sound_prev    = calc_sound (u, nwlt, ne)
-
+      CALL calc_temperature(Temp_prev, u(:,1:n_integrated), CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.)
+      CALL calc_pressure   (u(:,n_prs ), u(:,1:n_integrated), CALC_YALL_PREV=.FALSE.)
+      sound_prev    = calc_sound_mix (u, nwlt, n_var)
       IF(debug_eq_compr) THEN
         IF (par_rank.EQ.0) PRINT*,'<><><> debug compressible_pre_process'
-        CALL PRINT_MINMAX_ARRAY_2D_ANY (u,'pre_all u:',10)
+        CALL PRINT_MINMAX_ARRAY_2D_ANY (u,'pre_all u:',n_var)
         CALL PRINT_MINMAX_ARRAY (Temp_prev,'Temp_prev_pre_proc')
         CALL PRINT_MINMAX_ARRAY (pressure_prev,'pressure_pre_proc')
         CALL PRINT_MINMAX_ARRAY (sound_prev,'sound_pre_proc')
@@ -1997,8 +1830,8 @@ CONTAINS
 
     IF (IC_loop.EQ..FALSE.) THEN
 
-      CALL calc_temperature(Temp_prev, u, CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.)! T, YAll_prev, Cv_mix_prev are calculated in it   !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
-      CALL calc_pressure (u(:,n_prs), u, CALC_YALL=.FALSE.)  ! new pressure value
+      CALL calc_temperature(Temp_prev, u(:,1:n_integrated), CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.)! T, YAll_prev, Cv_mix_prev are calculated in it   !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
+      CALL calc_pressure (u(:,n_prs), u(:,1:n_integrated), CALC_YALL_PREV=.FALSE.)  ! new pressure value
 
       IF (adaptdpdxonly) THEN
         CALL c_diff_fast(u(:,n_prs), du, d2u, j_lev, nwlt, meth, 10, 1, 1, 1)
@@ -2065,87 +1898,6 @@ CONTAINS
       IF (par_rank.EQ.0) PRINT*,'<><><> END debug compressible_additional_vars'
     END IF
   END SUBROUTINE compressible_additional_vars
-
-
-
-
-
-  ! FUNCTION FPressure_Linear_Liquid_For_Iterative(X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local, n_spec) RESULT(F)
-  !   IMPLICIT NONE
-  !   REAL (pr)     :: F, X1, inv_rho_liq, inv_rho_liqm
-  !   INTEGER       :: l
-  !   INTEGER,   INTENT(IN)         :: ind, ne_local, nlocal, n_spec
-  !   REAL (pr), DIMENSION (Nspec)  :: Bt
-  !   REAL (pr), DIMENSION (nlocal) :: props !R
-  !   REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-  !   REAL (pr), DIMENSION (nlocal,dim+1   ),    INTENT(IN):: VelTemp
-  !   REAL (pr), DIMENSION (nlocal,Nspec   ),    INTENT(IN):: YAll
-  !
-  !   F = 0.0_pr
-  !   STOP
-  !   ! inv_rho_liq = 0.0_pr
-  !   ! IF (case_component.NE.3) THEN
-  !   !   DO l = Ngas+1, Nspec
-  !   !     inv_rho_liq = inv_rho_liq + YAll(ind,l)/(rho_in(l)+F_hydra*(1.0_pr/C_sound_in(l))**2*(X1-1.0_pr) &
-  !   !               -F_alpha*rho_in(l)*alpha_v_in(l)*(VelTemp(ind,dim+1)-1))
-  !   !     IF (l.EQ.Nspecm.AND.case_component.EQ.2) inv_rho_liqm = inv_rho_liq
-  !   !   END DO
-  !   ! END IF
-  !   !
-  !   ! IF (case_component.NE.2) THEN
-  !   !   F = F_heat*VelTemp(ind,dim+1)*props(ind)/(dens_ratio_l/ulocal(ind,n_den) - inv_rho_liq)
-  !   ! ELSE
-  !   !   F = (C_sound_in(Nspec)**2/F_hydra)*(YAll(ind,Nspec)+inv_rho_liqm-(dens_ratio_l/ulocal(ind,n_den))*(rho_in(Nspec)+F_hydra*(1.0_pr/C_sound_in(Nspec))**2*(X1-1.0_pr) &
-  !   !             -F_alpha*rho_in(Nspec)*alpha_v_in(Nspec)*(VelTemp(ind,dim+1)-1)) )
-  !   ! END IF
-  !
-  ! END FUNCTION FPressure_Linear_Liquid_For_Iterative
-  ! FUNCTION IterativeMethod(X_guess, Fun, props, ulocal, VelTemp, YAll, nlocal, ne_local, eps) RESULT(X_new)
-  !   IMPLICIT NONE
-  !   INTEGER   :: i,ne_local, nlocal,iter
-  !   REAL (pr) :: eps, X_old
-  !   REAL (pr), DIMENSION (nlocal) :: X_guess, X_new
-  !   REAL (pr), DIMENSION (nlocal) :: props !cp,R,nothing
-  !   REAL (pr), DIMENSION (nlocal,dim+1) :: VelTemp
-  !   REAL (pr), DIMENSION (nlocal,Nspec) :: YAll
-  !   REAL (pr), DIMENSION (nlocal,ne_local), INTENT (IN)    :: ulocal
-  !
-  !   INTERFACE
-  !     FUNCTION Fun (X1, ind, props, ulocal, VelTemp,YAll, nlocal, ne_local, n_spec) RESULT(F)
-  !       USE wlt_vars
-  !       USE precision
-  !       IMPLICIT NONE
-  !       INTEGER       :: ne_local, nlocal,n_spec, ind
-  !       REAL (pr)     :: F, X1
-  !       REAL (pr), DIMENSION (nlocal) :: props !R
-  !       REAL (pr), DIMENSION (nlocal,ne_local),    INTENT(IN):: ulocal
-  !       REAL (pr), DIMENSION (nlocal,dim+1   ),    INTENT(IN):: VelTemp
-  !       REAL (pr), DIMENSION (nlocal,n_spec  ),    INTENT(IN):: YAll
-  !       END FUNCTION Fun
-  !   END INTERFACE
-  !
-  !   ! print*,'X=',X
-  !   ! print*,'end X, nlocal=',nlocal
-  !   PRINT*,'CORRECT iterative function'
-  !   STOP
-  !
-  !     DO i = 1, nlocal
-  !       iter = 0
-  !       X_old = X_guess(i)
-  !       X_new(i) = Fun(X_old, i, props, ulocal, VelTemp, YAll, nlocal, ne_local, Nspec)
-  !       DO WHILE(ABS(X_new(i) - X_old)>tol_EOS)
-  !         X_old = X_new(i)
-  !         !print*, 'prVTY:',props(i), VelTemp(i,:),YAll(i,:)
-  !         X_new(i) = Fun(X_old, i, props, ulocal, VelTemp, YAll, nlocal, ne_local, Nspec)
-  !         iter = iter + 1
-  !         ! print*, i, iter, X(i), IterativeMethod(i)
-  !       END DO
-  !
-  !     END DO
-  ! END FUNCTION IterativeMethod
-
-
-
 
 
 END MODULE equations_compressible

@@ -376,11 +376,7 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
     LOGICAL,   OPTIONAL, INTENT (IN) :: FLAG
     LOGICAL                          :: RES
     IF (PRESENT(FLAG)) THEN
-      IF (FLAG.EQ..TRUE.) THEN
-        RES = .TRUE.
-      ELSE
-        RES = .FALSE.
-      END IF
+      RES = FLAG
     ELSE
       RES = .FALSE.
     END IF
@@ -390,11 +386,7 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
     LOGICAL,   OPTIONAL, INTENT (IN) :: FLAG
     LOGICAL                          :: RES
     IF (PRESENT(FLAG)) THEN
-      IF (FLAG.EQ..TRUE.) THEN
-        RES = .FALSE.
-      ELSE
-        RES = .TRUE.
-      END IF
+      RES = .NOT.FLAG
     ELSE
       RES = .TRUE.
     END IF
@@ -436,34 +428,73 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
 ! Notice that there is in Fun it was used NOTPRESENT function, PRESENT function.
 ! This function can be found in util_3d.f90
 ! Iterations happens in each point individually.
-  FUNCTION NEWTON(Fun, X_guess, max_iter, tol_N) RESULT(X_new)
+  FUNCTION NEWTON(Fun, X_guess, nlocal, max_iter, tol) RESULT(X_new)
     IMPLICIT NONE
-    INTEGER    :: i, iter, max_iter
-    REAL (pr), DIMENSION (nwlt), INTENT(IN) :: X_guess
-    REAL (pr), DIMENSION (nwlt)             :: Fun_val, X_new, dFun_val
-    REAL (pr)                               :: maxFun_Val, tol_N
+    INTEGER                                   :: i, iter
+    INTEGER,                       INTENT(IN) :: nlocal, max_iter
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: X_guess
+    REAL (pr), DIMENSION (nlocal)             :: Fun_val, X_new
+    REAL (pr)                                 :: maxFun_Val, tol
     INTERFACE
-      PURE FUNCTION Fun(X_arg, is_D) RESULT(F)
+      PURE FUNCTION Fun(X_arg, nlocal, is_D) RESULT(F)
         USE precision
         USE wlt_vars
         USE sizes
         IMPLICIT NONE
-        REAL (pr), DIMENSION (nwlt), INTENT (IN) :: X_arg
-        LOGICAL,   OPTIONAL,         INTENT (IN) :: is_D
-        REAL (pr), DIMENSION (nwlt)              :: F
+        INTEGER,                       INTENT (IN) :: nlocal
+        REAL (pr), DIMENSION (nlocal), INTENT (IN) :: X_arg
+        LOGICAL,   OPTIONAL,           INTENT (IN) :: is_D
+        REAL (pr), DIMENSION (nlocal)              :: F
       END FUNCTION
     END INTERFACE
     iter   = 0
     X_new  = X_guess
-    Fun_val = Fun(X_new)
+    Fun_val = Fun(X_new, nlocal)
     maxFun_Val = MAXVAL(ABS(Fun_val))
-    DO WHILE(maxFun_Val > tol_N .AND. iter < max_iter)
-      dFun_val   = Fun_val/Fun(X_new, is_D=.TRUE.)
-      X_new      = X_new - dFun_val
-      Fun_val    = Fun(X_new)
+    DO WHILE(maxFun_Val > tol .AND. iter < max_iter)
+      X_new      = X_new - Fun_val/Fun(X_new, nlocal, is_D=.TRUE.)
+      Fun_val    = Fun(X_new, nlocal)
       maxFun_Val = MAXVAL(ABS(Fun_val))
       iter = iter + 1
     END DO
-    IF (iter>=max_iter) PRINT*, 'a lot of iterations'
+    IF (iter>=max_iter) PRINT*, 'WARNING: Newton solver is not converged on the proc=', par_rank
   END FUNCTION NEWTON
+
+!--*****************************************************************************
+! Fixed-point iteration
+!--*****************************************************************************
+  FUNCTION Fixed_point_iteration(Fun, X_guess, nlocal, max_iter, tol) RESULT(X_new)
+    IMPLICIT NONE
+    INTEGER                                   :: iter
+    INTEGER,                       INTENT(IN) :: nlocal, max_iter
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: X_guess
+    REAL (pr), DIMENSION (nlocal)             :: Fun_val, X_new, lambda
+    REAL (pr)                                 :: maxFun_Val, tol
+    INTERFACE
+      PURE FUNCTION Fun(X_arg, nlocal, is_D) RESULT(F)
+        USE precision
+        USE wlt_vars
+        USE sizes
+        IMPLICIT NONE
+        INTEGER,                       INTENT (IN) :: nlocal
+        REAL (pr), DIMENSION (nlocal), INTENT (IN) :: X_arg
+        LOGICAL,   OPTIONAL,           INTENT (IN) :: is_D
+        REAL (pr), DIMENSION (nlocal)              :: F
+      END FUNCTION
+    END INTERFACE
+
+    iter   = 0
+    X_new  = X_guess
+    Fun_val = Fun(X_new, nlocal)
+    lambda = 1.0_pr/Fun(X_new, nlocal, is_D=.TRUE.)
+    maxFun_Val = MAXVAL(ABS(Fun_val))
+    IF (MAXVAL(ABS(1.0_pr - lambda*Fun_val)) > 1.0_pr) PRINT*, 'WARNING: Fixed point iteration solver is not converged on the proc=', par_rank, ' sufficient convergence condition violated'
+    DO WHILE(maxFun_Val > tol .AND. iter < max_iter)
+      X_new = X_new - lambda* Fun_val
+      Fun_val    = Fun(X_new, nlocal)
+      maxFun_Val = MAXVAL(ABS(Fun_val))
+      iter = iter + 1
+    END DO
+    IF (iter>=max_iter) PRINT*, 'WARNING: Fixed point iteration solver is not converged on the proc=', par_rank, ' iter > max_iter'
+  END FUNCTION Fixed_point_iteration
 END MODULE util_mod

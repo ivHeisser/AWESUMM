@@ -25,13 +25,13 @@ MODULE equations_compressible_utils
     fraction_avg1, &
     fraction_avg2, &
     fraction_avg3, &
-    Read_species, &
     sort_properties, &
     Define_dimensionless_vars, &
-    Print_dimensionless, &
+    Print_properties, &
     MIN_ARR, &
     renormalize_Array, &
     L2_norm, &
+    Dyadic_product, &
     Random_center
 CONTAINS
 !! ADD_SMOOTH_NOISE:  Adds gaussian perturbations at random locations to the
@@ -198,14 +198,14 @@ CONTAINS
     END IF
   END SUBROUTINE set_sigma
 
-  SUBROUTINE calc_YAll(u_prev, YAll, is_D, u_p)
+  SUBROUTINE calc_YAll(u_prev, YAll, is_p, u_p)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: u_prev
     REAL (pr), DIMENSION (nwlt,Nspec), INTENT (INOUT) :: YAll
     REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN), OPTIONAL :: u_p
-    LOGICAL,                           INTENT (IN), OPTIONAL :: is_D
+    LOGICAL,                           INTENT (IN), OPTIONAL :: is_p
     INTEGER                                                  :: l
-    IF (NOTPRESENT(is_D)) THEN
+    IF (NOTPRESENT(is_p)) THEN
       IF(Nspec>1) THEN
         DO l = 1,Nspecm
            YAll(:,l) = u_prev(:,n_spc(l))/u_prev(:,n_den) !Y_l = rho_i f_i/rho_whole
@@ -227,7 +227,7 @@ CONTAINS
   END SUBROUTINE calc_YAll
 
   ! Routines for species averaging. If ulocal is send then YAll will be calculated
-  ! Add N_GAS_ONLY_FLAG if it is TRUE
+  ! Add N_GAS_ONLY_FLAG if user wants average only using gases
   SUBROUTINE fraction_avg1 (avg, qty_in1, YAll, U_LOCAL, N_GAS_ONLY_FLAG, U_LOCAL_P)
     USE variable_mapping
     IMPLICIT NONE
@@ -239,7 +239,7 @@ CONTAINS
     INTEGER :: l
 
     IF (PRESENT(U_LOCAL))   CALL calc_YAll(U_LOCAL, YAll)
-    IF (PRESENT(U_LOCAL_P)) CALL calc_YAll(U_LOCAL, YAll, is_D=.TRUE., u_p=U_LOCAL_P)
+    IF (PRESENT(U_LOCAL_P)) CALL calc_YAll(U_LOCAL, YAll, is_p=.TRUE., u_p=U_LOCAL_P)
 
     IF (ISPRESENT(N_GAS_ONLY_FLAG)) THEN
       avg(:) = MATMUL(YAll(:,1:Ngas),qty_in1(1:Ngas))
@@ -260,7 +260,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN), OPTIONAL :: U_LOCAL, U_LOCAL_P
     INTEGER :: l
     IF (PRESENT(U_LOCAL))   CALL calc_YAll(U_LOCAL, YAll)
-    IF (PRESENT(U_LOCAL_P)) CALL calc_YAll(U_LOCAL, YAll, is_D=.TRUE., u_p=U_LOCAL_P)
+    IF (PRESENT(U_LOCAL_P)) CALL calc_YAll(U_LOCAL, YAll, is_p=.TRUE., u_p=U_LOCAL_P)
 
     avg(:,1) = MATMUL(YAll,qty_in1)
     avg(:,2) = MATMUL(YAll,qty_in2)
@@ -276,134 +276,14 @@ CONTAINS
     INTEGER :: l
 
     IF (PRESENT(U_LOCAL))   CALL calc_YAll(U_LOCAL, YAll)
-    IF (PRESENT(U_LOCAL_P)) CALL calc_YAll(U_LOCAL, YAll, is_D=.TRUE., u_p=U_LOCAL_P)
+    IF (PRESENT(U_LOCAL_P)) CALL calc_YAll(U_LOCAL, YAll, is_p=.TRUE., u_p=U_LOCAL_P)
 
     avg(:,1) = MATMUL(YAll,qty_in1)
     avg(:,2) = MATMUL(YAll,qty_in2)
     avg(:,3) = MATMUL(YAll,qty_in3)
   END SUBROUTINE fraction_avg3
 
-  SUBROUTINE Read_species()
-    USE input_file_reader
-    IMPLICIT NONE
-    CHARACTER(LEN=256) :: numstrng
-    INTEGER            :: i, j
-    LOGICAL            :: file_exists
 
-    IF (par_rank.EQ.0) PRINT*, '--***** Reading property files...'
-! Allocate and initialize
-    ALLOCATE(gr_in(1:Nspec*dim))
-    gr_in(:) = 0.0_pr
-    ALLOCATE(bD_in(1:Nspec))
-    bD_in(:) = 0.0_pr
-    ALLOCATE(mu_in(1:Nspec))
-    mu_in(:) = 0.0_pr
-    ALLOCATE(kk_in(1:Nspec))
-    kk_in(:) = 0.0_pr
-    ALLOCATE(MW_in(1:Nspec))
-    MW_in(:) = 0.0_pr
-    ALLOCATE(gamm(1:Nspec))
-    gamm(:) = 1.0_pr
-    ALLOCATE(cp_in(1:Nspec))
-    cp_in(:) = 0.0_pr
-    ALLOCATE(cv_in(1:Nspec))
-    cv_in = 0.0_pr
-    ALLOCATE(R_in (1:Nspec))
-    R_in = 0.0_pr
-    ALLOCATE(p0_in (1:Nspec))
-    p0_in  = 0.0_pr
-    ALLOCATE(rho_in (1:Nspec))
-    rho_in = 0.0_pr
-    ALLOCATE(C_sound_in(1:Nspec))
-    C_sound_in = 0.0_pr
-    ALLOCATE(spc_name  (1:Nspec))
-    spc_name = 1
-    ALLOCATE(spc_phase (1:Nspec)) !0 gas, 1 liquid
-    spc_phase = 0
-    ALLOCATE(spc_full_name(1:Nspec))
-    spc_full_name = 'None'
-    ALLOCATE(T_in(1:Nspec))
-    T_in = 1.0_pr
-    ALLOCATE(alpha_v_in(1:Nspec))
-    alpha_v_in=0.0_pr
-    ALLOCATE(sigma  (1:Nspec,1:Nspec))
-    sigma = 0.0_pr
-
-    Ngas = 0
-    Nliq = 0
-    CALL input_integer_vector('spc_name',spc_name(1:Nspec),Nspec,'stop',' species name')
-    IF(ANY(spc_name.EQ.dominant_spc).EQ..FALSE.) CALL error('dominant component does not contain in the list of species')
-    DO i = 1,Nspec
-      ! MAT_PROP_LIB_PATH is defined in the main Makefile. It is path to properties files
-      WRITE(numstrng,'(A,I2.2,A)') MAT_PROP_LIB_PATH, spc_name(i),'.txt'
-      IF (par_rank.EQ.0) PRINT*,'   Reading files',numstrng
-      OPEN (1, FILE=numstrng, STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
-      READ(1,*) spc_full_name(i)
-      READ(1,*) spc_phase(i)
-      READ(1,*) T_in  (i)  ! Important only for liquids
-      READ(1,*) p0_in (i)  ! Important only for liquids
-      READ(1,*) MW_in (i)  ! Important only for gases
-      READ(1,*) mu_in (i)
-      READ(1,*) kk_in (i)
-      READ(1,*) bD_in (i)
-
-      IF (spc_phase(i).EQ.1) THEN ! Liquid
-        READ(1,*) rho_in(i)
-        READ(1,*) C_sound_in(i)
-        READ(1,*)  cp_in(i)
-        READ(1,*)  alpha_v_in(i)
-        R_in(i)  = 0.0_pr
-        cv_in(i) = cp_in(i)
-        gamm(i)  = 1.0_pr
-      ELSE                       ! Gas
-        READ(1,*) gamm(i)
-
-        R_in (i) = 8.31_pr/MW_in(i)
-        cv_in(i) = R_in(i)/(gamm(i)-1.0_pr)
-        cp_in(i) = gamm(i)*cv_in(i)
-
-        rho_in(i)= p0/(R_in(i)*T0)
-        C_sound_in(i) = SQRT(gamm(i)*p0/rho_in(i))
-        alpha_v_in(i) = 1.0_pr/T0  ! Not important for gases
-        ! READ(1,*) rho_in(i)
-        ! READ(1,*) C_sound_in(i)
-        ! READ(1,*) cp_in(i)
-        ! READ(1,*) cv_in(i)
-      END IF
-      IF ( gamm(i)  .LT. 1.0_pr ) CALL error('Gamma (heat capacity ratio) must be > 1 ')
-      IF ( MW_in(i) .LT. 0.0_pr ) CALL error('Molecular weight must be > 0')
-
-      ! Gas 0, Liquid 1
-      IF (spc_phase(i) == 0 ) THEN
-        Ngas=Ngas+1
-      ELSE
-        Nliq=Nliq+1
-      END IF
-      CLOSE(1)
-! Surface tension sigma
-      DO j=1,Nspec
-        WRITE(numstrng,'(A,A,I2.2,A,I2.2,A)') MAT_PROP_LIB_PATH, 'Sigma/', spc_name(i),'-', spc_name(j),'.txt'
-        IF (par_rank.EQ.0) PRINT*,'Reading Surface tension properties',numstrng
-        INQUIRE(FILE=numstrng, EXIST=file_exists)
-        IF (file_exists) THEN
-          OPEN (1, FILE=numstrng, STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
-          READ(1,*) sigma(i,j)
-          sigma(j,i) = sigma(i,j)
-        END IF
-      END DO
-    END DO
-    ! PRINT*, 'sigma=',sigma
-    IF     (Ngas >0 .AND. Nliq >0) THEN
-      case_component = 1
-    ELSEIF (Ngas >0 .AND. Nliq==0) THEN
-      case_component = 2
-    ELSEIF (Ngas==0 .AND. Nliq >0) THEN
-      case_component = 4
-    ELSE
-      CALL error('error: case_component is incorrect, because number Nliq or Ngas is negative')
-    END IF
-    IF (par_rank.EQ.0) PRINT*, '--***** END of reading property files...'
-  END SUBROUTINE Read_species
 
   SUBROUTINE sort_properties()
     IMPLICIT NONE
@@ -481,23 +361,24 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
       PRINT*,'    ORDER OF SPECIES: ',spc_full_name
       PRINT*,'    Ngas = ', Ngas, ' Nliq = ', Nliq
-      CALL Print_dimensionless(REAL(spc_phase,pr),'spc_phase')
-      CALL Print_dimensionless(gamm,'gamm')
+      PRINT*, 'case_component=', case_component
+      CALL Print_properties(REAL(spc_phase,pr),'spc_phase')
+      CALL Print_properties(gamm,'gamm')
       PRINT*,' below is before dimensionization:'
     END IF
 
-    CALL Print_dimensionless(rho_in,'rho_in, kg/m3')
-    CALL Print_dimensionless(C_sound_in,'C_sound_in, m/s')
-    CALL Print_dimensionless(alpha_v_in,'alpha_v_in, 1/K')
+    CALL Print_properties(rho_in,'rho_in, kg/m3')
+    CALL Print_properties(C_sound_in,'C_sound_in, m/s')
+    CALL Print_properties(alpha_v_in,'alpha_v_in, 1/K')
 
-    CALL Print_dimensionless(cp_in,'Cp_in, J/(kg K)')
-    CALL Print_dimensionless(cv_in,'Cv_in, J/(kg K)')
-    CALL Print_dimensionless(R_in, 'R_in,  J/(kg K)')
-    CALL Print_dimensionless(mu_in,'mu_in, Pa s')
-    CALL Print_dimensionless(kk_in,'kk_in, W/(K m)')
-    CALL Print_dimensionless(bD_in,'bD_in, m^2/s')
+    CALL Print_properties(cp_in,'Cp_in, J/(kg K)')
+    CALL Print_properties(cv_in,'Cv_in, J/(kg K)')
+    CALL Print_properties(R_in, 'R_in,  J/(kg K)')
+    CALL Print_properties(mu_in,'mu_in, Pa s')
+    CALL Print_properties(kk_in,'kk_in, W/(K m)')
+    CALL Print_properties(bD_in,'bD_in, m^2/s')
     DO i=1,Nspec
-      CALL Print_dimensionless(sigma(i,:), 'sigma, N/m')
+      CALL Print_properties(sigma(i,:), 'sigma, N/m')
     END DO
     IF (par_rank.EQ.0) PRINT*, "--***** END of sorting of Components, first gases, then liquids"
   END SUBROUTINE
@@ -591,21 +472,21 @@ CONTAINS
 
     Print*, '   Eu = ', Eu
     Print*, '   v0 = ', v0
-    CALL Print_dimensionless(Re_in,'Re')
-    CALL Print_dimensionless(Re*(mu_0/rho_0)/(mu_in/rho_in),'Re_real')
-    CALL Print_dimensionless(Ma_in,'Ma')
-    CALL Print_dimensionless(Ec_cp_in,'Ec_cp_in')
-    CALL Print_dimensionless(Ec_cv_in,'Ec_cv_in')
-    CALL Print_dimensionless(Ec_R_in,'Ec_R_in')
-    CALL Print_dimensionless(Sc_in,'Sc_in')
-    CALL Print_dimensionless(mu_in/(rho_in*bD_in),'Sc_in_real')
-    CALL Print_dimensionless(Pr_in,'Pr_in')
-    CALL Print_dimensionless(Fr_in,'Fr_in')
-    CALL Print_dimensionless(dens_ratio,'dens_ratio')
-    CALL Print_dimensionless(Z_P,'Z_P')
-    CALL Print_dimensionless(Z_T,'Z_T')
-    CALL Print_dimensionless(Z_rho,'Z_rho')
-    CALL Print_dimensionless(S_l1,'S_l1')
+    CALL Print_properties(Re_in,'Re')
+    CALL Print_properties(Re*(mu_0/rho_0)/(mu_in/rho_in),'Re_real')
+    CALL Print_properties(Ma_in,'Ma')
+    CALL Print_properties(Ec_cp_in,'Ec_cp_in')
+    CALL Print_properties(Ec_cv_in,'Ec_cv_in')
+    CALL Print_properties(Ec_R_in,'Ec_R_in')
+    CALL Print_properties(Sc_in,'Sc_in')
+    CALL Print_properties(mu_in/(rho_in*bD_in),'Sc_in_real')
+    CALL Print_properties(Pr_in,'Pr_in')
+    CALL Print_properties(Fr_in,'Fr_in')
+    CALL Print_properties(dens_ratio,'dens_ratio')
+    CALL Print_properties(Z_P,'Z_P')
+    CALL Print_properties(Z_T,'Z_T')
+    CALL Print_properties(Z_rho,'Z_rho')
+    CALL Print_properties(S_l1,'S_l1')
 
     rho_in     = rho_in/rho_0
     p0_in      = p0_in/p0
@@ -626,25 +507,25 @@ CONTAINS
       IF (GRAV) CALL set_body_force(-grav_coeff/Fr_in(i), i, 1 )  !sign change for forcing in the positive x-direction
       IF (SURF_TENSION) CALL set_sigma(1.0_pr/(Re_in(i)*Ca_in(i,:)), i )
     END DO
-    CALL Print_dimensionless(R_in,'R_in_')
-    CALL Print_dimensionless(cp_in,'cp_in_')
-    CALL Print_dimensionless(cv_in,'cv_in_')
-    CALL Print_dimensionless(bD_in,'bD_in_')
-    CALL Print_dimensionless(mu_in,'mu_in_')
-    CALL Print_dimensionless(kk_in,'kk_in_')
-    CALL Print_dimensionless(gr_in,'gr_in_')
+    CALL Print_properties(R_in,'R_in_')
+    CALL Print_properties(cp_in,'cp_in_')
+    CALL Print_properties(cv_in,'cv_in_')
+    CALL Print_properties(bD_in,'bD_in_')
+    CALL Print_properties(mu_in,'mu_in_')
+    CALL Print_properties(kk_in,'kk_in_')
+    CALL Print_properties(gr_in,'gr_in_')
 
-    CALL Print_dimensionless(rho_in,'rho_in')
-    CALL Print_dimensionless(C_sound_in,'C_sound_in')
-    CALL Print_dimensionless(alpha_v_in,'alpha_v_in')
-    CALL Print_dimensionless(gamm,'gamm')
+    CALL Print_properties(rho_in,'rho_in')
+    CALL Print_properties(C_sound_in,'C_sound_in')
+    CALL Print_properties(alpha_v_in,'alpha_v_in')
+    CALL Print_properties(gamm,'gamm')
     DO i=1,Nspec
-      CALL Print_dimensionless(sigma(i,:),'sigma')
+      CALL Print_properties(sigma(i,:),'sigma')
     END DO
     IF (par_rank.EQ.0) PRINT*, "--***** END of defining dimensionless variables..."
   END SUBROUTINE Define_dimensionless_vars
 
-  SUBROUTINE Print_dimensionless(A,S)
+  SUBROUTINE Print_properties(A,S)
     REAL (pr), DIMENSION (Nspec):: A
     CHARACTER(LEN=*), INTENT(IN):: S
     CHARACTER(LEN=20)           :: SL
@@ -653,7 +534,7 @@ CONTAINS
       SL=ADJUSTL(S)
       WRITE(*,"(4x,A20,':',\)") SL
       DO i=1,Nspec
-        WRITE(*,"(E12.6,\)") A(i)
+        WRITE(*,"(E12.5,\)") A(i)
       END DO
       WRITE(*,*)
     END IF
@@ -687,14 +568,31 @@ CONTAINS
   END SUBROUTINE renormalize_Array
 
 
-  FUNCTION L2_norm(A,idim) RESULT(L2)
+  FUNCTION L2_norm(A, idim) RESULT(L2)
     IMPLICIT NONE
     INTEGER,   INTENT(IN) :: idim
-    REAL (pr), INTENT(IN) :: A (nwlt,dim)
-    REAL (pr)             :: L2(nwlt)
-      L2 = SQRT(SUM(A(:,:)**2,DIM=idim))
+    REAL (pr), INTENT(IN) :: A (:,:)
+    REAL (pr)             :: L2(MAXVAL(SHAPE(A)))
+    L2 = SQRT(SUM(A(:,:)**2,DIM=idim))
   END FUNCTION L2_norm
 
+!--*****************************************************************************
+! Dyadic product of vectors with length plocal for each point (nlocal) individually
+!--*****************************************************************************
+  FUNCTION Dyadic_product(A, B, nlocal, plocal) RESULT(AB)
+    IMPLICIT NONE
+    INTEGER               :: i, j, k
+    INTEGER,   INTENT(IN) :: nlocal, plocal
+    REAL (pr), INTENT(IN) :: A (nlocal,plocal), B(nlocal,plocal)
+    REAL (pr)             :: AB(nlocal,plocal,plocal)
+    FORALL(i = 1:dim, j = 1:dim) AB(:,i,j) = A(:,i)*B(:,j)
+  END FUNCTION Dyadic_product
+!--*****************************************************************************
+! Random_center generates spheres with number_of_centers
+! min_length is minimum distance between centers
+! coord_min, coord_max are location of min and mac sphere coordinates
+! x_phys_limits is limit of domain
+!--*****************************************************************************
   FUNCTION Random_center (number_of_centers, min_length, coord_min, coord_max, x_phys_limits) RESULT(coord)
     IMPLICIT NONE
     INTEGER,   INTENT(IN) :: number_of_centers

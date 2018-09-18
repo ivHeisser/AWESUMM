@@ -48,7 +48,7 @@ CONTAINS
     rho_spc (:,1:Nspecm) = ulocal(:,n_spc(1:Nspecm))
     v                    = ulocal(:,n_mom(1:dim))/SPREAD(ulocal(:,n_den), DIM=2,NCOPIES=dim)
 
-    rho_v                    = Density(pressure_prev, Temp_prev)
+    rho_v                    = Density(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
     rho_spc_tar (:,1:Nspecm) = rho_v(:,1:Nspecm)*fi_inj(:,1:Nspecm)
     rho_m_tar                = SUM(rho_v*fi_inj, DIM=2)
     YAll_tar                 = rho_v*fi_inj/SPREAD(rho_m_tar(:), DIM=2, NCOPIES=Nspec)
@@ -92,12 +92,13 @@ CONTAINS
   !   drho_spc (:,1:Nspecm) = u_p(:,n_spc(1:Nspecm))
   !   dv                    = dmom/SPREAD(rho_mix, DIM=2,NCOPIES=dim)- u_prev(:,n_mom(1:dim))*SPREAD(drho_m/rho_mix**2, DIM=2,NCOPIES=dim)
   !
-  !   rho_v                     = Density (pressure_prev, Temp_prev)
+  !   rho_v                     = Density (pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
   !   rho_m_tar                 = SUM( rho_v*fi_inj, DIM=2)
   !   YAll_tar                  = rho_v*fi_inj/SPREAD(rho_m_tar(:), DIM=2, NCOPIES=Nspec)
   !   CALL fraction_avg1 (cv_tar, cv_in, YAll_tar)
   !
-  !   drho_v                    = Density (pressure_prev, Temp_prev, is_D=.TRUE., Press_p=pressure_p, Temp_p=Temp_p)
+  !   drho_v                    = Density (pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE., is_D=1)*pressure_p + &
+  !                               Density (pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE., is_D=2)*Temp_p
   !   drho_spc_tar (:,1:Nspecm) = drho_v(:,1:Nspecm)*fi_inj(:,1:Nspecm)
   !   drho_m_tar                = SUM(drho_v*fi_inj, DIM=2)
   !   dmom_tar                  = SPREAD(rho_m_tar, DIM=2, NCOPIES=dim)*dv + v*SPREAD(drho_m_tar, DIM=2, NCOPIES=dim)
@@ -163,14 +164,15 @@ CONTAINS
   !   ! drho_spc (:,1:Nspecm) = u_p(:,n_spc(1:Nspecm))
   !   ! dv                    = u_prev(:,n_mom(1:dim))/SPREAD(u_prev(:,n_den), DIM=2,NCOPIES=dim)
   !
-  !   ! rho_v                     = Density (pressure_prev, Temp_prev)
+  !   ! rho_v                     = Density (pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
   !   ! rho_spc_tar (:,1:Nspecm)  = rho_v(:,1:Nspecm)*fi_inj(:,1:Nspecm)
   !   ! rho_m_tar                 = SUM( rho_v*fi_inj, DIM=2)
   !   ! YAll_tar                  = rho_v*fi_inj/SPREAD(rho_m_tar(:), DIM=2, NCOPIES=Nspec)
   !   ! CALL fraction_avg1 (cv_tar, cv_in, YAll_tar)
   !   ! E_tot_tar(:)              = rho_m_tar(:)*(cv_tar*Temp_prev + 0.5_pr*SUM(v**2,DIM=2))
   !   !
-  !   ! drho_v                    = Density (pressure_prev, Temp_prev, is_D=.TRUE., Press_p=Press_p, Temp_p=Temp_p)
+  !   ! drho_v                    = Density (pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE., is_D=1)*pressure_p + &
+  !                               Density (pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE., is_D=2)*Temp_p
   !   ! drho_spc_tar (:,1:Nspecm) = drho_v(:,1:Nspecm)*fi_inj(:,1:Nspecm)
   !   ! drho_m_tar                = SUM(drho_v*fi_inj, DIM=2)
   !   ! dmom_tar                  = SPREAD(rho_m_tar, DIM=2, NCOPIES=dim)*dv + v*SPREAD(drho_m_tar, DIM=2, NCOPIES=dim)
