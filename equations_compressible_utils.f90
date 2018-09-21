@@ -540,7 +540,7 @@ CONTAINS
     END IF
   END SUBROUTINE
 
-  FUNCTION MIN_ARR(A, nlocal) RESULT(A_new)
+  PURE FUNCTION MIN_ARR(A, nlocal) RESULT(A_new)
     IMPLICIT NONE
     INTEGER       :: l
     INTEGER,   INTENT(IN):: nlocal
@@ -553,7 +553,7 @@ CONTAINS
 
   END FUNCTION MIN_ARR
 
-  SUBROUTINE renormalize_Array( Arr, nlocal )
+  PURE SUBROUTINE renormalize_Array( Arr, nlocal )
     IMPLICIT NONE
     INTEGER,                            INTENT(IN)  :: nlocal
     REAL (pr), DIMENSION(nlocal,Nspec), INTENT(INOUT)  :: Arr
@@ -568,7 +568,7 @@ CONTAINS
   END SUBROUTINE renormalize_Array
 
 
-  FUNCTION L2_norm(A, idim) RESULT(L2)
+  PURE FUNCTION L2_norm(A, idim) RESULT(L2)
     IMPLICIT NONE
     INTEGER,   INTENT(IN) :: idim
     REAL (pr), INTENT(IN) :: A (:,:)
@@ -579,7 +579,7 @@ CONTAINS
 !--*****************************************************************************
 ! Dyadic product of vectors with length plocal for each point (nlocal) individually
 !--*****************************************************************************
-  FUNCTION Dyadic_product(A, B, nlocal, plocal) RESULT(AB)
+  PURE FUNCTION Dyadic_product(A, B, nlocal, plocal) RESULT(AB)
     IMPLICIT NONE
     INTEGER               :: i, j, k
     INTEGER,   INTENT(IN) :: nlocal, plocal

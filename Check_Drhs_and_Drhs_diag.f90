@@ -67,7 +67,7 @@ CONTAINS
       shift = (i-1)*nlocal
       max_u_p   (i) = MAXVAL(ABS(u_p   (:,i)))
       max_u_prev(i) = MAXVAL(ABS(u_prev(:,i)))
-      scale_drhs(i) = MAX(max_u_prev(i), delta_step, MAXVAL(ABS(diff_Drhs(shift+1:shift+nlocal))))
+      scale_drhs(i) = MAX(max_u_prev(i), delta_step) !, MAXVAL(ABS(diff_Drhs(shift+1:shift+nlocal))))
       CALL parallel_global_sum( REALMAXVAL=max_u_p   (i) )
       CALL parallel_global_sum( REALMAXVAL=max_u_prev(i) )
       CALL parallel_global_sum( REALMAXVAL=scale_drhs(i) )

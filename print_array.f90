@@ -20,11 +20,10 @@ CONTAINS
     REAL (pr),                   INTENT(INOUT), OPTIONAL :: MinA_opt, MaxA_opt
     REAL (pr) :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN) :: S
-    IF (par_rank.EQ.0) PRINT*, S
     CALL MIN_MAX_ARR(A, nwlt, MinA, MaxA)
     IF (PRESENT(MinA_opt)) MinA_opt=MinA
     IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
-    IF (par_rank.EQ.0) PRINT*, MinA, MaxA
+    IF (par_rank.EQ.0) PRINT*, '    ', S, MinA, MaxA
     CALL CHECK_NAN_ARR(A)
   END SUBROUTINE PRINT_MINMAX_ARRAY
 
@@ -37,13 +36,13 @@ CONTAINS
     INTEGER,          INTENT(IN) :: nrows
     INTEGER :: ie, shift
 
-    IF (par_rank.EQ.0) PRINT*, S
+    IF (par_rank.EQ.0) PRINT*, '    ',S
     DO ie = 1, INT(nrows/nwlt)
       shift = (ie-1)*nwlt
       CALL MIN_MAX_ARR(A(shift+1:shift+nwlt), nwlt, MinA(ie), MaxA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
-      IF (par_rank.EQ.0) PRINT*, 'ie=', ie, u_variable_names(ie), ', Min=', MinA(ie), ', Max=', MaxA(ie)
+      IF (par_rank.EQ.0) WRITE(*,"(4x,i2,2x,A17,A6,E12.5,A6,E12.5)") ie, u_variable_names(ie), 'Min=', MinA(ie), 'Max=', MaxA(ie)
       CALL CHECK_NAN_ARR(A(shift+1:shift+nwlt))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY
@@ -55,12 +54,12 @@ CONTAINS
     REAL (pr), DIMENSION (n_integrated)                  :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN):: S
     INTEGER ::ie
-    IF (par_rank.EQ.0) PRINT*, S
+    IF (par_rank.EQ.0) PRINT*, '    ',S
     DO ie =1,n_integrated
       CALL MIN_MAX_ARR(A(:,ie), nwlt, MinA(ie), MaxA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
-      IF (par_rank.EQ.0) PRINT*, ie, u_variable_names(ie), MinA(ie), MaxA(ie)
+      IF (par_rank.EQ.0) WRITE(*,"(4x,i2,2x,A17,A6,E12.5,A6,E12.5)"), ie, u_variable_names(ie), 'Min=', MinA(ie), 'Max=', MaxA(ie)
       CALL CHECK_NAN_ARR(A(:,ie))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D
@@ -73,13 +72,13 @@ CONTAINS
     CHARACTER(LEN=*), INTENT(IN) :: S
     INTEGER,          INTENT(IN) ::ncolumn
     INTEGER ::ie
-    IF (par_rank.EQ.0) PRINT*, S
+    IF (par_rank.EQ.0) PRINT*, '    ',S
     DO ie =1,ncolumn
       CALL MIN_MAX_ARR(A(:,ie), nwlt, MinA(ie), MaxA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
-      IF (par_rank.EQ.0.AND.ncolumn< n_integrated) PRINT*, ie, MinA(ie), MaxA(ie)
-      IF (par_rank.EQ.0.AND.ncolumn>=n_integrated) PRINT*, ie, u_variable_names(ie), MinA(ie), MaxA(ie)
+      IF (par_rank.EQ.0.AND.ncolumn< n_integrated) WRITE(*,"(4x,i2,2x,A6,E12.5,A6,E12.5)"), ie, 'Min=', MinA(ie), 'Max=', MaxA(ie)
+      IF (par_rank.EQ.0.AND.ncolumn>=n_integrated) WRITE(*,"(4x,i2,2x,A17,A6,E12.5,A6,E12.5)"), ie, u_variable_names(ie), 'Min=', MinA(ie), 'Max=', MaxA(ie)
       CALL CHECK_NAN_ARR(A(:,ie))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY
@@ -102,7 +101,7 @@ CONTAINS
     MinA=1.0_pr
     MaxA=-1.0_pr
     face_exist = 0
-    IF (par_rank.EQ.0) PRINT*, S, ', ncolumns=', ncolumn, ', shape=',SHAPE(A)
+    IF (par_rank.EQ.0) PRINT*, '    ',S, ', ncolumns=', ncolumn, ', shape=',SHAPE(A)
     i_p_face(0) = 1
     DO i=1,dim
       i_p_face(i) = i_p_face(i-1)*3
@@ -123,10 +122,10 @@ CONTAINS
     END DO
     CALL parallel_vector_sum(INTEGER = face_exist, LENGTH = 2*dim)
     DO ie=1,ncolumn
-      IF(par_rank.EQ.0) PRINT*, ' ie=', ie, u_variable_names(ie)
+      ! IF(par_rank.EQ.0) PRINT*, '    ie=', ie, u_variable_names(ie)
       DO i=1,2*dim
         IF(par_rank==0.AND.face_exist(i)>0) &
-          PRINT*,'    ', name_face(i), ':', ' Min=',MinA(ie,i),' Max=',MaxA(ie,i)
+          WRITE(*,"(5x,A20,1x,A6,A1,2x,A6,E12.5,A6,E12.5)") u_variable_names(ie), name_face(i), ':', ' Min=',MinA(ie,i),' Max=',MaxA(ie,i)
       END DO
     END DO
 

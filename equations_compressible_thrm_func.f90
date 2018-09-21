@@ -214,24 +214,28 @@ CONTAINS
 
     IF (case_component.EQ.3 .AND. ANY(spc_EOS.EQ.1)) THEN !only gas
       pressure(:) = rho_mix*R_gas_prev*Temp_prev/Eu
+      print*, 'calc_pressure ideal gases'
     ELSEIF(Nliq.EQ.1 .AND. ANY(spc_EOS.EQ.1)) THEN
       b(:) = (Z_rho(iliq) - Z_T(iliq)*Temp_prev - rho_mix*(YAll_prev(:,iliq) + Z_P(iliq)*Temp_prev*R_gas_prev/Eu))/Z_P(iliq)
       c(:) = (Z_T(iliq)*Temp_prev - Z_rho(iliq))*Temp_prev*R_gas_prev*rho_mix/(Z_P(iliq)*Eu)
       pressure(:) = (-b + SQRT(b**2 - 4.0_pr*c))/2.0_pr
+      print*, 'calc_pressure: 1 linear liquid and ideal gases'
     ELSE
+      print*,'calc_pressure Newton iterations'
       pressure(:) = NEWTON(Function_EOS, pressure_prev, nwlt, max_iter_EOS, tol_EOS)
       ! pressure(:) = Fixed_point_iteration(Function_EOS, pressure_prev, nwlt, max_iter_EOS, tol_EOS)
     END IF
-    pressure_prev = pressure
 
     IF (debug_eq_compr) THEN
       IF (par_rank.EQ.0) PRINT*,'<><><> debug calc_pressure'
       IF (par_rank.EQ.0) PRINT*,'CALC_YALL_PREV=', ISPRESENT(CALC_YALL_PREV)
       CALL PRINT_MINMAX_ARRAY_2D_ANY (YAll_prev, 'YAll_p', Nspec)
       CALL PRINT_MINMAX_ARRAY        (Temp_prev, 'Temp_prev')
+      CALL PRINT_MINMAX_ARRAY        (pressure, 'pressure')
       CALL PRINT_MINMAX_ARRAY        (pressure_prev, 'pressure_prev')
       IF (par_rank.EQ.0) PRINT*,'<><><> END debug calc_pressure'
     END IF
+    pressure_prev = pressure
   END SUBROUTINE calc_pressure
 !--******************************************************************
 ! calc_pressure_drhs calculates:
@@ -500,8 +504,6 @@ CONTAINS
         CALL PRINT_MINMAX_ARRAY        (props_t(:,1), 'props_t(:,1): cv_mix')
         CALL PRINT_MINMAX_ARRAY        (props_t(:,2), 'props_t(:,2): cp_mix')
       ELSE
-        CALL PRINT_MINMAX_ARRAY        (props_t(:,1), 'props_t(:,1): cv_mix')
-        CALL PRINT_MINMAX_ARRAY        (props_t(:,2), 'props_t(:,2): R_gas_mix')
         CALL PRINT_MINMAX_ARRAY        (pressure_prev, 'pressure_prev')
         CALL PRINT_MINMAX_ARRAY_2D_ANY (rho_prev, 'rho_prev', Nspec)
       END IF

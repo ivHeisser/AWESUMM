@@ -1375,7 +1375,7 @@ CONTAINS
           scl_old = 0.0_pr
        END IF
 
-       floor = 1.0e-12_pr
+       floor = 1.0e-10_pr
        scl   =1.0_pr
        !
        ! Calculate scl per component
@@ -1757,6 +1757,7 @@ CONTAINS
     CALL reallocate_vector (rho_p,      nwlt, Nspec)
 
     IF (IC_loop.EQ..FALSE.) THEN
+      pressure_prev = u (:,n_prs) !interpolated value
       CALL calc_temperature(Temp_prev, u(:,1:n_integrated), CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.)
       CALL calc_pressure   (u(:,n_prs ), u(:,1:n_integrated), CALC_YALL_PREV=.FALSE.)
       sound_prev    = calc_sound_mix (u, nwlt, n_var)
@@ -1828,17 +1829,16 @@ CONTAINS
 !===============================================================================
 
 
-    IF (IC_loop.EQ..FALSE.) THEN
 
-      CALL calc_temperature(Temp_prev, u(:,1:n_integrated), CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.)! T, YAll_prev, Cv_mix_prev are calculated in it   !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
-      CALL calc_pressure (u(:,n_prs), u(:,1:n_integrated), CALC_YALL_PREV=.FALSE.)  ! new pressure value
+  IF (.NOT.IC_loop) THEN
+    CALL calc_temperature(u(:,n_temp), u(:,1:n_integrated), CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.)! T, YAll_prev, Cv_mix_prev are calculated in it   !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
+    CALL calc_pressure (u(:,n_prs), u(:,1:n_integrated), CALC_YALL_PREV=.FALSE.)  ! new pressure value
 
-      IF (adaptdpdxonly) THEN
-        CALL c_diff_fast(u(:,n_prs), du, d2u, j_lev, nwlt, meth, 10, 1, 1, 1)
-        u(:,n_dpdx) = L2_norm(du(1,:,:), 2)
-      END IF
+    IF (adaptdpdxonly) THEN
+      CALL c_diff_fast(u(:,n_prs), du, d2u, j_lev, nwlt, meth, 10, 1, 1, 1)
+      u(:,n_dpdx) = L2_norm(du(1,:,:), 2)
     END IF
-    IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = Temp_prev
+  END IF
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
        DO i=1,dim
           u(:,n_vel(i)) = u(:,n_mom(i))/u(:,n_den)
@@ -1894,7 +1894,8 @@ CONTAINS
     first_CALL = .FALSE.
     IF (debug_eq_compr.EQ..TRUE.) THEN
       IF (par_rank.EQ.0) PRINT*,'<><><> debug compressible_additional_vars'
-      CALL PRINT_MINMAX_ARRAY_FACE (u,'addit_vel',n_var)
+      CALL PRINT_MINMAX_ARRAY_FACE (u,'u in faces',n_var)
+      CALL PRINT_MINMAX_ARRAY_2D_ANY (u,'u',n_var)
       IF (par_rank.EQ.0) PRINT*,'<><><> END debug compressible_additional_vars'
     END IF
   END SUBROUTINE compressible_additional_vars

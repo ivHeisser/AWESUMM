@@ -27,8 +27,8 @@ dimension = 2		#  dim (2,3), # of dimensions
 coord_min = -1, -1, 0	#  XMIN, YMIN, ZMIN, etc
 coord_max =  1, 1, 1	#  XMAX, YMAX, ZMAX, etc
 
-j_mn_init = 5             	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 6          	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 4             	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 5          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 5                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
 J_MX = 10            	#  J_MX
@@ -133,10 +133,10 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 t_begin = 0.0000e+0   	#  tbeg
 t_end = 4.00000e+02	#  tend
-dt =   1.0000e-5      #  dt
+dt =   1.0000e-6      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-3	#  dtwrite 1.0000000e-02
+dtwrite = 1.0000000e-10	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e-03 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.25000000e-00 	#  cflmax
@@ -291,8 +291,8 @@ Ma  = 0.05000000e-00         #  Ma: Mach Number
 #Eu     = 1.0                #  Euler  number = P0/(rho v^2)
 p0     = 1.0e+5              #  Pressure in Pa
 T0     = 300.0               #  Temperature in Kelvin
-dominant_spc = 8             #  Number of species, that is dominant
-spc_name = 8,8,8             #  id of species
+dominant_spc = 7             #  Number of species, that is dominant
+spc_name = 8,7,8             #  id of species
                              #  7 water, 8 air
 spc_EOS = 1, 1, 1            #  Equation of state for each component, 1 for gas is ideal gas, 1 for liquid is linear dependence
 

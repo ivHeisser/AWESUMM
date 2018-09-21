@@ -299,6 +299,9 @@ CONTAINS
     DO i=1,Nspec
      YAll_prev(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
     END DO
+    IF (adaptspc  .GT. 0 .AND. adaptspconly .AND. Nspec>1 ) THEN
+      u(:,n_son(1):n_son(Nspecm)) = YAll_prev(:,1:Nspecm)
+    END IF
     IF (debug_eq_compr) THEN
       CALL PRINT_MINMAX_ARRAY_2D_ANY(rho,'rho',Nspec)
       CALL PRINT_MINMAX_ARRAY(u(:,n_den),'u(:,n_den)')
@@ -782,7 +785,7 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities
 
-    
+
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
@@ -1348,7 +1351,7 @@ END SUBROUTINE user_initial_conditions
         END IF
       END IF
     END DO
-    CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'post_pr',n_var)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'user_post_process',n_var)
     ! CALL PRINT_MINMAX_ARRAY_FACE(u, 'post_pr_face', n_var)
 
   END SUBROUTINE user_post_process
