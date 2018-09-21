@@ -104,6 +104,7 @@ MODULE equations_comp_cyl
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
   REAL (pr), PRIVATE :: L_distw !length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.
 
+  LOGICAL :: eqn_comp_debug
 
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
@@ -276,6 +277,9 @@ CONTAINS
 
     saveCartesian = .FALSE.
     call input_logical ('saveCartesian',saveCartesian,'stop',       'saveCartesian: if T adds and saves Cartesian coordinates and Momemtum')
+
+    eqn_comp_debug = .TRUE.
+    call input_logical ('eqn_comp_debug',eqn_comp_debug,'default',         'eqn_comp_debug: T to print out some deubg results.')
 
     ! Sanity checks
     fail = .FALSE.
@@ -1950,9 +1954,8 @@ CONTAINS
     IF( ABS(maxsos) .GT. HUGE(maxsos) ) CALL error('Speed of sound out of bounds')
 
     ! ERIC: why is there a multiplication by sqrt(gamma), if it is legit, why isn't it done above?
-    !maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sos(:)*SQRT(gam(:)))
-    maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sos(:) ) 
-    CALL parallel_global_sum(REALMAXVAL=maxMa)
+    !maxMa = MAXVAL(SQRT(SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den)**2)/sos(:) ) 
+    !CALL parallel_global_sum(REALMAXVAL=maxMa)
 
     ! Transformed acoustic characteristics on the computational grid
     sos_vec(:,1) =  sos(:) 
@@ -2055,6 +2058,8 @@ CONTAINS
          props2(:) = props2(:) * tmpArray 
          !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
     END IF 
+    IF (eqn_comp_debug) THEN
+
     !IMPORTANT NOTE: in order to calculate thermal CFL correctly, it should be taken into account that T=O(1/(Cv*Fcompress)), thus to get right, one need to devided by Cv (Fcompress is taken into account already)
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)            *MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
@@ -2069,6 +2074,8 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
     CALL parallel_global_sum(REALMAXVAL=CFLthrm)
 
+    END IF
+
     !ERIC: what is the point of this? 
     !delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr) 
     !CFLvisc = 2.0_pr*dt/Re*MAX(1.0_pr/(1.0_pr-At),Ma**2*MAXVAL(gamm-1.0_pr))*SUM(1.0_pr/(delxyz**2))
@@ -2081,18 +2088,18 @@ CONTAINS
     CFLbffs = flor
 
     CFLtemp = 0.0_pr
-    IF (ComboIMEXRK) THEN
-       IF (visccfl>0.0_pr) CFLtemp = MAX(CFLtemp,CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
-       IF (CFLtemp .GT. imexcfl) THEN
-          time_integration_method = TIME_INT_IMEX
-       ELSE
-          time_integration_method = TIME_INT_RK
-       END IF
-    END IF
-
-    !IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK)) THEN
-       IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs))
+    !IF (ComboIMEXRK) THEN
+    !   IF (visccfl>0.0_pr) CFLtemp = MAX(CFLtemp,CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
+    !   IF (CFLtemp .GT. imexcfl) THEN
+    !      time_integration_method = TIME_INT_IMEX
+    !   ELSE
+    !      time_integration_method = TIME_INT_RK
+    !   END IF
     !END IF
+
+    !!IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK)) THEN
+    !   IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs))
+    !!END IF
 
     mynwlt_global = nwlt
     fullnwlt = PRODUCT(mxyz(1:dim))
@@ -2103,11 +2110,11 @@ CONTAINS
     END DO
     avgnwlt = mynwlt_global/par_size 
     maxnwlt = nwlt
-    minnwlt = -nwlt
+    !minnwlt = -nwlt
     CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
-    CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
-    minnwlt=-minnwlt
-    MAreport = maxMa
+    !CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
+    !minnwlt=-minnwlt
+    !MAreport = maxMa
     IF (convcfl) THEN
        cfl_out = MAX(cfl_out, CFLconv)
     ELSE
@@ -2116,10 +2123,11 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
-       PRINT *, 'max Ma = ', maxMa
+       !PRINT *, 'max Ma = ', maxMa
        PRINT *, 'max SoS = ', maxsos
        PRINT *, 'CFL    = ', cfl_out,        '  CFLacou = ', CFLacou
        PRINT *, 'CFLconv= ', cflconv,        '  CFLnonl = ', CFLnonl
+       IF (eqn_comp_debug) &
        PRINT *, 'CFLvisc= ', cflvisc,        '  CFLthrm = ', CFLthrm
        PRINT *, 'it     = ', it,             '  t       = ', t
        PRINT *, 'iwrite = ', iwrite-1,       '  dt      = ', dt 
@@ -2129,9 +2137,11 @@ CONTAINS
        PRINT *, 'n_mvec = ', fullnwlt,       '  n%      = ', npert
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
-       PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
+       !PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
        PRINT *, '**********************************************************'
     END IF
+
+    IF (eqn_comp_debug) THEN
 
     nwlt_ndist = 0
     DO i = 0,10
@@ -2146,6 +2156,8 @@ CONTAINS
     IF (par_rank .EQ. 0) THEN
        WRITE(*, '(10(6I))') nwlt_ndist(0:9)
        PRINT *, 'sum nwlt_ndist', SUM(nwlt_ndist(0:9))
+    END IF
+
     END IF
       
   END SUBROUTINE compressible_cal_cfl

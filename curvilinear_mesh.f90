@@ -146,8 +146,10 @@ CONTAINS
         scaleCoeff(n_map(1:dim)) = coordinate_adapt_scale
       END IF
 
-      IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1):n_map(dim),0)    = coordScale_RANS
-      IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1):n_map(dim),1)    = coordScale_LES
+      !IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1):n_map(dim),0)    = coordScale_RANS
+      !IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1):n_map(dim),1)    = coordScale_LES
+      IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1:dim),0)    = coordScale_RANS
+      IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1:dim),1)    = coordScale_LES
 
    END IF
 

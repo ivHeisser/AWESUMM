@@ -212,7 +212,7 @@ CONTAINS
     REAL (pr) :: tmp1
     REAL (pr), DIMENSION(n) :: c, one
     REAL (pr), DIMENSION (dim,n) :: h_arr
-    REAL (pr), DIMENSION (dim) :: hh
+    !REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (n,dim) :: phiTemp
     LOGICAL :: tmpl
     REAL (pr), DIMENSION (n,dim) :: r_back, r_for, phi, phi_tmp
@@ -220,11 +220,11 @@ CONTAINS
     REAL (pr) :: tmp2
 
 
-    CALL get_all_local_h (h_arr)
-    DO i=1,dim
-       hh(i) = MINVAL(h_arr(i,:))
-       CALL parallel_global_sum( REALMINVAL=hh(i) )
-    END DO
+    !CALL get_all_local_h (h_arr)
+    !DO i=1,dim
+    !   hh(i) = MINVAL(h_arr(i,:))
+    !   CALL parallel_global_sum( REALMINVAL=hh(i) )
+    !END DO
     ! ----------------------------------------------------------------
 
     IF(ALLOCATED(visc)) THEN
@@ -404,16 +404,16 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,dim) :: v
     REAL (pr), DIMENSION(nlocal) :: c_comp
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
-    REAL (pr), DIMENSION (dim) :: hh
+    !REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (nlocal,dim) :: phiTemp
     LOGICAL :: tmpl
     ! Get coefficients for maxima locations
 
-    CALL get_all_local_h (h_arr)
-    DO i=1,dim
-       hh(i) = MINVAL(h_arr(i,:))
-       CALL parallel_global_sum( REALMINVAL=hh(i) )
-    END DO
+    !CALL get_all_local_h (h_arr)
+    !DO i=1,dim
+    !   hh(i) = MINVAL(h_arr(i,:))
+    !   CALL parallel_global_sum( REALMINVAL=hh(i) )
+    !END DO
     ! ----------------------------------------------------------------
 
     IF(ALLOCATED(visc)) THEN
@@ -460,8 +460,8 @@ CONTAINS
        END IF
        !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
        !       the form below assumes that u(:,1)=density and u(:,n_var_mom_hyper) is momentum
-       tmp1 = MAXVAL(c_comp)
-       CALL parallel_global_sum( REALMAXVAL=tmp1 )
+       !tmp1 = MAXVAL(c_comp)
+       !CALL parallel_global_sum( REALMAXVAL=tmp1 )
        IF(.NOT.ALLOCATED(n_var_mom_hyper)     .OR. (ALLOCATED(n_var_mom_hyper)     .AND. MAXVAL(ABS(n_var_mom_hyper    )) == 0) .OR. n_var_den_hyper .EQ. 0) THEN  ! Compressible variables not defined
           !visc = MAX(c_comp, tmp1*vMask_loc)*vMask_loc
           visc = c_comp*vMask_loc
@@ -496,7 +496,8 @@ CONTAINS
        !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
        !      we need to play with this parameter to make it as large as possible, yet have quality results.
        visc_tail_thickness = 2.0_pr
-       q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(hh)),0.5_pr)
+       !q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(hh)),0.5_pr)
+       q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(h(j_lev,1:dim))),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
        tmpl = (MAXVAL(u(1:nlocal,n_visc)) > 0.0_pr)
@@ -807,7 +808,7 @@ CONTAINS
     REAL (pr), DIMENSION (n_integrated,ng,dim) :: du_back, du_for, d2u
     INTEGER :: shift, i
     REAL (pr), DIMENSION(dim,ng) :: h_arr
-    REAL (pr), DIMENSION(dim) :: hhx
+    !REAL (pr), DIMENSION(dim) :: hhx
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -819,11 +820,11 @@ CONTAINS
        i_p_face(i) = i_p_face(i-1)*3
     END DO
 
-    CALL get_all_local_h (h_arr)
-    DO i=1,dim
-       hhx(i)=MINVAL(h_arr(i,:))
-       CALL parallel_global_sum( REALMINVAL=hhx(i) )
-    END DO
+    !CALL get_all_local_h (h_arr)
+    !DO i=1,dim
+    !   hhx(i)=MINVAL(h_arr(i,:))
+    !   CALL parallel_global_sum( REALMINVAL=hhx(i) )
+    !END DO
 
     IF (hyper_mode == 1) THEN
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)

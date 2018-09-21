@@ -147,6 +147,7 @@ MODULE user_case
   INTEGER, ALLOCATABLE :: n_mom_init(:)
 
   INTEGER :: presBC
+  LOGICAL :: user_debug
 
 CONTAINS
 
@@ -446,8 +447,6 @@ CONTAINS
 
   CALL get_local_h_phys (nlocal)
   CALL determine_deltamin(nlocal, delta_min)
-
-  IF (par_rank .EQ. 0) print *, 'delta_min = ', delta_min
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
 
@@ -1790,6 +1789,7 @@ END SUBROUTINE user_initial_conditions
        CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
+       IF (user_debug) THEN
          tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
          tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -1804,6 +1804,7 @@ END SUBROUTINE user_initial_conditions
            i = MAXLOC( temp(:), DIM=1)
            PRINT *, 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
          END IF
+       END IF
 
        !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
        !CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
@@ -2223,6 +2224,9 @@ END SUBROUTINE user_initial_conditions
     presBC = 1
     call input_integer ('presBC',presBC,'default','presBC: 1 - constant pressure BC, 2 - zero pressure grad BC')
 
+    user_debug = .FALSE.
+    call input_logical ('user_debug',user_debug,'default', 'user_debug: T to print out some debug results' )
+
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
     END IF
@@ -2407,8 +2411,8 @@ END SUBROUTINE user_initial_conditions
           local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
        END IF
        mom_inav        = 0.0_pr
+       IF (user_debug) &
        CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
-       IF( par_rank == 0 ) PRINT *, 'delta_min = ', delta_min
 
        !Bulk averaged values
        rho_m        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
@@ -2417,9 +2421,9 @@ END SUBROUTINE user_initial_conditions
    
        !PRINT *, 'summing on proc', par_rank
        !sum across processors
-       CALL parallel_global_sum(REAL    = rho_m                      )   
-       CALL parallel_global_sum(REAL    = volume_total               )   
-       CALL parallel_global_sum(REAL    = vel_bulk                   )   
+       !CALL parallel_global_sum(REAL    = rho_m                      )   
+       !CALL parallel_global_sum(REAL    = volume_total               )   
+       !CALL parallel_global_sum(REAL    = vel_bulk                   )   
 
 
        !!$!Inlet bulk mass flow rate
@@ -2438,8 +2442,8 @@ END SUBROUTINE user_initial_conditions
        !Re_inav        = Re * mom_inav
 
        !Bulk Averaging
-       rho_m    = rho_m/volume_total
-       vel_bulk = vel_bulk/volume_total
+       !rho_m    = rho_m/volume_total
+       !vel_bulk = vel_bulk/volume_total
 
  
         !Temporal averaging
@@ -2449,31 +2453,31 @@ END SUBROUTINE user_initial_conditions
        !inlet
        !Re_inav_hist(MOD(it,200)+1)    = Re_inav
        !bulk
-       Re_bulk_hist(MOD(it,200)+1)    = vel_bulk*Re 
-       Re_bulk                        = vel_bulk*Re 
+       !Re_bulk_hist(MOD(it,200)+1)    = vel_bulk*Re 
+       !Re_bulk                        = vel_bulk*Re 
 
        !
        !check control file <run name>.forcewrite in working directory,
        !
        INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
-       IF (t  >= twrite .OR. test_forcewrite ) THEN
-           !
-           ! save Time-Varying grav_coeff
-           !
-           IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
-              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
-              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
-              CLOSE (430)
-           END IF
-       END IF
+       !IF (t  >= twrite .OR. test_forcewrite ) THEN
+       !    !
+       !    ! save Time-Varying grav_coeff
+       !    !
+       !    IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
+       !       OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
+       !       WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
+       !       CLOSE (430)
+       !    END IF
+       !END IF
 
-       IF ( dynamic_gravity ) THEN
-          grav_coeff = grav_coeff*(1.0_pr + (0.72_pr - vel_bulk)*0.06_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
-          grav_coeff = MIN(0.10_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+       !IF ( dynamic_gravity ) THEN
+       !   grav_coeff = grav_coeff*(1.0_pr + (0.72_pr - vel_bulk)*0.06_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
+       !   grav_coeff = MIN(0.10_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
 
-          grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
-       END IF
+       !   grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
+       !END IF
 
        DO i = 1, Nspec
           IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
@@ -2481,11 +2485,6 @@ END SUBROUTINE user_initial_conditions
   
        !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
        !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
-
-       !
-       !check control file <run name>.forcewrite in working directory,
-       !
-       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
          tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
          tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
@@ -2506,17 +2505,17 @@ END SUBROUTINE user_initial_conditions
              PRINT *, '*********************************************************'
              !PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
              PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
-             PRINT *, 'Bulk mass flux', vel_bulk,                   'RHO_M          ', rho_m
-             PRINT *, 'Re_m          ', Re_bulk,                    'Re_m (t avg)   ', SUM(Re_bulk_hist)/200.0_pr 
+             !PRINT *, 'Bulk mass flux', vel_bulk,                   'RHO_M          ', rho_m
+             !PRINT *, 'Re_m          ', Re_bulk,                    'Re_m (t avg)   ', SUM(Re_bulk_hist)/200.0_pr 
              !IF (additional_lines_active .OR. additional_planes_active) THEN
              !  PRINT *, 'Re_inav       ', Re_inav,                    'Re_inav (t avg)', SUM(Re_inav_hist)/200.0_pr
              !  !PRINT *, 'Bulk mass flux', mom_inav,                  'Bulk inlet rho', rho_inav
              !END IF
-             IF (GRAV .AND. dynamic_gravity) THEN
-               PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
-             ELSE IF (GRAV .AND. .NOT. dynamic_gravity) THEN
-               PRINT '(A, E15.7)',           ' Grav_coeff    ', grav_coeff
-             END IF
+             !IF (GRAV .AND. dynamic_gravity) THEN
+             !  PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
+             !ELSE IF (GRAV .AND. .NOT. dynamic_gravity) THEN
+             !  PRINT '(A, E15.7)',           ' Grav_coeff    ', grav_coeff
+             !END IF
              PRINT *,'**********************************************************'
          END IF
     END IF
@@ -2828,7 +2827,7 @@ END SUBROUTINE user_initial_conditions
       cfl_out = MAX( cfl_out, freund_cal_cfl() )
     END IF 
 
-
+    IF (user_debug) THEN
     IF(dim .EQ. 3) THEN
        min_w = MINVAL(ulocal(:,n_mom(3))/ulocal(:,n_den)); tmp1 = min_w
        max_w = MAXVAL(ulocal(:,n_mom(3))/ulocal(:,n_den)); tmp2 = max_w
@@ -2851,6 +2850,7 @@ END SUBROUTINE user_initial_conditions
        !PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
        IF(dim .EQ.3)PRINT *, 'min/max w = ',min_w, max_w
        PRINT *, '**********************************************************'
+    END IF
        
     END IF
   END SUBROUTINE user_cal_cfl
@@ -3476,6 +3476,7 @@ END SUBROUTINE user_initial_conditions
       CALL error( 'Dimension is invalid. It should be either 2D or 3D' )
     END IF
 
+    IF (user_debug) THEN
 !    y_plus_sum = SUM( y_plus(:) )
 !    CALL parallel_global_sum( REAL = y_plus_sum )
 !    IF(par_rank .EQ. 0) PRINT *, 'y_plus_sum from y_plus field: ', y_plus_sum
@@ -3494,6 +3495,7 @@ END SUBROUTINE user_initial_conditions
 !      OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
 !      forcewrite_flag = .FALSE.
 !    END IF
+    END IF
 
   END SUBROUTINE u_tau_y_plus_sfield
 
@@ -3546,6 +3548,8 @@ END SUBROUTINE user_initial_conditions
     deltamin = MINVAL( deltamin_local(:) )
     deltamin_old = deltamin
     CALL parallel_global_sum( REALMINVAL=deltamin )
+
+    IF( par_rank == 0 ) PRINT *, 'delta_min = ', deltamin
 
     !IF (deltamin_old == deltamin) THEN
     !  imin = MINLOC( deltamin_local(:), DIM=1)

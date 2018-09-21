@@ -281,89 +281,89 @@ CONTAINS
     LOGICAL , SAVE       :: start = .TRUE.
 
     
-    ! only proc 0 writes the file
-    IF (par_rank.EQ.0) THEN
-       filename = TRIM(res_path)//TRIM(file_gen)//'case_turb.log'
-      !PRINT *,' SGS_stats, logging at proc #0 to : ', filename
-    END IF
-
-    ! Find the TKE and ... if the dA weights have been allocated (and it is
-    ! assumed that if they are allocated they have been calculated)
-
-    IF( ALLOCATED(dA) ) THEN
-
-       !
-       ! volume-averaged resolved kinetic energy
-       !
-       sumdA_cyl = SUM(dA*u(:,n_map(2)))
-       CALL parallel_global_sum (REAL=sumdA_cyl)
-       ttke = 0.5_pr * SUM( u(:,n_map(2))*dA(:)*SUM(u_in(:,1:dim)**2,DIM=2) ) /sumdA_cyl
-       CALL parallel_global_sum( REAL=ttke )
- 
-       !
-       ! volume-averaged Ksgs and Kdiss (fluid domain)
-       !
-       !IF( sgsmodel == compressible_KOME ) THEN
-       !   CALL KOME_compressible_stats ( u_in, total_Ksgs, total_Kdiss )
-       !ELSE
-          total_Ksgs          = 0.0_pr
-          total_Kdiss         = 0.0_pr
-       !END IF
-       
-       IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
-          PRINT *,' SGS_STATS'
-          PRINT *,'***********************************************'
-          WRITE(*,'(" (Approximate) TKE =",E12.5)') ttke
-          IF(sgsmodel >= compressible_KEPS .AND. sgsmodel <= compressible_KOMET) &
-               WRITE(*,'(" (Approximate) TKsgs =",E12.5," TKsgs/TKE=",E12.5)')  total_Ksgs, total_Ksgs/ttke
-       END IF
-       
-       !
-       ! active points on masks
-       !
-       IF( ALLOCATED(u_g_mdl_gridfilt_mask ) ) THEN
-          tmp1 = SUM(u_g_mdl_gridfilt_mask)
-          CALL parallel_global_sum( REAL=tmp1 )
-          count_u_g_mdl_gridfilt_mask = INT( tmp1 )
-       ELSE
-          count_u_g_mdl_gridfilt_mask = -1
-       ENDIF
-
-       IF( ALLOCATED(u_g_mdl_testfilt_mask ) ) THEN
-          tmp1 = SUM(u_g_mdl_testfilt_mask)
-          CALL parallel_global_sum( REAL=tmp1 )
-          count_u_g_mdl_testfilt_mask = INT( tmp1 )
-       ELSE
-          count_u_g_mdl_testfilt_mask = -1
-       ENDIF
-
-       IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
-          PRINT *,' # points on grid filt mask = ', count_u_g_mdl_gridfilt_mask
-          PRINT *,' # points on test filt mask = ', count_u_g_mdl_testfilt_mask
-          PRINT *,'***********************************************'
-          PRINT *,''
-       END IF
-
-       !
-       ! output on file (only proc 0 writes the file)
-       !
-       IF (par_rank.EQ.0) THEN
-          outputfileUNIT = 157
-          OPEN (UNIT = outputfileUNIT, FILE =filename, STATUS='unknown',&
-               POSITION='APPEND')
-         !PRINT *,'SGS_stats(), start = ', start 
-          IF( start ) THEN
-             write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
-             '%Time          avg_tke        gridfilt_mask  testfilt_mask  avg_Ksgs       eps            avg_Kdiss'
-          END IF
-          start = .FALSE.
-          write(UNIT=outputfileUNIT,ADVANCE='YES' , &
-               FMT='(  2(e14.7 , '' '') , 2(i14 , '' ''), 3(e14.7 , '' ''))' ) &
-               t, ttke, count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, total_Ksgs, eps, total_Kdiss
-          CLOSE(UNIT = outputfileUNIT)
-       END IF
-
-    END IF
+!    ! only proc 0 writes the file
+!    IF (par_rank.EQ.0) THEN
+!       filename = TRIM(res_path)//TRIM(file_gen)//'case_turb.log'
+!      !PRINT *,' SGS_stats, logging at proc #0 to : ', filename
+!    END IF
+!
+!    ! Find the TKE and ... if the dA weights have been allocated (and it is
+!    ! assumed that if they are allocated they have been calculated)
+!
+!    IF( ALLOCATED(dA) ) THEN
+!
+!       !
+!       ! volume-averaged resolved kinetic energy
+!       !
+!       sumdA_cyl = SUM(dA*u(:,n_map(2)))
+!       CALL parallel_global_sum (REAL=sumdA_cyl)
+!       ttke = 0.5_pr * SUM( u(:,n_map(2))*dA(:)*SUM(u_in(:,1:dim)**2,DIM=2) ) /sumdA_cyl
+!       CALL parallel_global_sum( REAL=ttke )
+! 
+!       !
+!       ! volume-averaged Ksgs and Kdiss (fluid domain)
+!       !
+!       !IF( sgsmodel == compressible_KOME ) THEN
+!       !   CALL KOME_compressible_stats ( u_in, total_Ksgs, total_Kdiss )
+!       !ELSE
+!          total_Ksgs          = 0.0_pr
+!          total_Kdiss         = 0.0_pr
+!       !END IF
+!       
+!       IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
+!          PRINT *,' SGS_STATS'
+!          PRINT *,'***********************************************'
+!          WRITE(*,'(" (Approximate) TKE =",E12.5)') ttke
+!          IF(sgsmodel >= compressible_KEPS .AND. sgsmodel <= compressible_KOMET) &
+!               WRITE(*,'(" (Approximate) TKsgs =",E12.5," TKsgs/TKE=",E12.5)')  total_Ksgs, total_Ksgs/ttke
+!       END IF
+!       
+!       !
+!       ! active points on masks
+!       !
+!       IF( ALLOCATED(u_g_mdl_gridfilt_mask ) ) THEN
+!          tmp1 = SUM(u_g_mdl_gridfilt_mask)
+!          CALL parallel_global_sum( REAL=tmp1 )
+!          count_u_g_mdl_gridfilt_mask = INT( tmp1 )
+!       ELSE
+!          count_u_g_mdl_gridfilt_mask = -1
+!       ENDIF
+!
+!       IF( ALLOCATED(u_g_mdl_testfilt_mask ) ) THEN
+!          tmp1 = SUM(u_g_mdl_testfilt_mask)
+!          CALL parallel_global_sum( REAL=tmp1 )
+!          count_u_g_mdl_testfilt_mask = INT( tmp1 )
+!       ELSE
+!          count_u_g_mdl_testfilt_mask = -1
+!       ENDIF
+!
+!       IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
+!          PRINT *,' # points on grid filt mask = ', count_u_g_mdl_gridfilt_mask
+!          PRINT *,' # points on test filt mask = ', count_u_g_mdl_testfilt_mask
+!          PRINT *,'***********************************************'
+!          PRINT *,''
+!       END IF
+!
+!       !
+!       ! output on file (only proc 0 writes the file)
+!       !
+!       IF (par_rank.EQ.0) THEN
+!          outputfileUNIT = 157
+!          OPEN (UNIT = outputfileUNIT, FILE =filename, STATUS='unknown',&
+!               POSITION='APPEND')
+!         !PRINT *,'SGS_stats(), start = ', start 
+!          IF( start ) THEN
+!             write(UNIT=outputfileUNIT,ADVANCE='YES', FMT='( a )' ) &
+!             '%Time          avg_tke        gridfilt_mask  testfilt_mask  avg_Ksgs       eps            avg_Kdiss'
+!          END IF
+!          start = .FALSE.
+!          write(UNIT=outputfileUNIT,ADVANCE='YES' , &
+!               FMT='(  2(e14.7 , '' '') , 2(i14 , '' ''), 3(e14.7 , '' ''))' ) &
+!               t, ttke, count_u_g_mdl_gridfilt_mask, count_u_g_mdl_testfilt_mask, total_Ksgs, eps, total_Kdiss
+!          CLOSE(UNIT = outputfileUNIT)
+!       END IF
+!
+!    END IF
 
   END SUBROUTINE URANS_compressible_stats
 

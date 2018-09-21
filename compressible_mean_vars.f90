@@ -565,7 +565,7 @@ CONTAINS
     INTEGER :: i, ie
     REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL, SAVE :: startup_init = .TRUE.
-    LOGICAL :: test_forcewrite
+    LOGICAL :: test_forcewrite, tmpl
     CHARACTER (LEN=u_variable_name_len) , DIMENSION(ne_local) :: u_variable_names_tmp
 
     !
@@ -731,12 +731,21 @@ CONTAINS
          !END IF
       END DO
 
-       IF(startup_init .AND. IC_prev_scales .AND. IC_restart_mode > 0) THEN
+       IF (IC_restart_mode == 3 .AND. flag .EQ. 0) THEN 
+         tmpl = .TRUE.
+       ELSE IF (IC_restart_mode > 0 .AND. IC_restart_mode /= 3 .AND. startup_init) THEN
+         tmpl = .TRUE.
+       ELSE
+         tmpl = .FALSE.
+       END IF
+
+       IF(IC_prev_scales .AND. tmpl ) THEN
          IF (par_rank.EQ.0) THEN
             OPEN  (UNIT=430, FILE = TRIM(file_gen)//'scales.log', FORM='formatted', STATUS='OLD')
-         DO ie=1,ne_local
+            PRINT *, 'Reading scales of prev IC'
+          DO ie=1,ne_local
             READ (430, FMT='(A,E12.5)')   u_variable_names_tmp(ie), scl(ie)
-         END DO
+          END DO
             CLOSE (430)
          ELSE
             scl = 0.0_pr
