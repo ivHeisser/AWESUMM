@@ -1080,7 +1080,7 @@ CONTAINS
       CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_p, "YAll_p:",Nspec)
       CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, "YAll_prev:",Nspec)
       CALL PRINT_MINMAX_ARRAY(pressure_prev, "pressure_prev")
-      CALL PRINT_MINMAX_ARRAY(p_prev, "p_prev")
+      CALL PRINT_MINMAX_ARRAY(Temp_prev, "Temp_prev")
       CALL PRINT_MINMAX_ARRAY_1D_ANY(int_Drhs, "int_Drhs:",ne*ng)
       IF (par_rank.EQ.0) PRINT*,'<><><> END debug internal_Drhs'
     END IF
@@ -1712,8 +1712,15 @@ CONTAINS
        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
        PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
        CALL PRINT_MINMAX_ARRAY(sound_prev, 'sound_prev')
+       WRITE(*,"(A,\)"), 'it was taken into considearation next cfl:'
+       IF (convcfl) THEN
+         WRITE(*,"(A,\)") 'convcfl'
+       ELSE
+         WRITE(*,"(A,\)") ' CFLnonl' 
+         IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK) .AND. visccfl>0.0_pr) WRITE(*,*) '(cflmax/visccfl)*[CFLvisc,CFLthrm,CFLspec]'
+         WRITE(*,*)
        PRINT *, '**********************************************************'
-
+      END IF
     END IF
 
     IF(debug_eq_compr) THEN
