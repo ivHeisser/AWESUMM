@@ -114,9 +114,9 @@ CONTAINS
         R_in (i) = 8.31_pr/MW_in(i)
         cv_in(i) = R_in(i)/(gamm(i)-1.0_pr)
         cp_in(i) = gamm(i)*cv_in(i)
-
+        Eu=1.0_pr ! before dimensionization. the fucntion will return physical value of density
         rho_in(i)= Density_gas_for_particular_spc(p0, T0, i)                ! Important only for liquids
-        C_sound_in(i) = sound_gas_for_particular_spc (p0, T0,i) ! Important only for liquids
+        C_sound_in(i) = sound_gas_for_particular_spc (p0, T0, i) ! Important only for liquids
         alpha_v_in(i) = 1.0_pr/T0  ! Not important for gases
         ! READ(1,*) rho_in(i)
         ! READ(1,*) C_sound_in(i)
@@ -214,14 +214,14 @@ CONTAINS
 
     IF (case_component.EQ.3 .AND. ANY(spc_EOS.EQ.1)) THEN !only gas
       pressure(:) = rho_mix*R_gas_prev*Temp_prev/Eu
-      print*, 'calc_pressure ideal gases'
+      ! print*, 'calc_pressure ideal gases'
     ELSEIF(Nliq.EQ.1 .AND. ANY(spc_EOS.EQ.1)) THEN
       b(:) = (Z_rho(iliq) - Z_T(iliq)*Temp_prev - rho_mix*(YAll_prev(:,iliq) + Z_P(iliq)*Temp_prev*R_gas_prev/Eu))/Z_P(iliq)
       c(:) = (Z_T(iliq)*Temp_prev - Z_rho(iliq))*Temp_prev*R_gas_prev*rho_mix/(Z_P(iliq)*Eu)
       pressure(:) = (-b + SQRT(b**2 - 4.0_pr*c))/2.0_pr
-      print*, 'calc_pressure: 1 linear liquid and ideal gases'
+      ! print*, 'calc_pressure: 1 linear liquid and ideal gases'
     ELSE
-      print*,'calc_pressure Newton iterations'
+      ! print*,'calc_pressure Newton iterations'
       pressure(:) = NEWTON(Function_EOS, pressure_prev, nwlt, max_iter_EOS, tol_EOS)
       ! pressure(:) = Fixed_point_iteration(Function_EOS, pressure_prev, nwlt, max_iter_EOS, tol_EOS)
     END IF
@@ -492,7 +492,7 @@ CONTAINS
       rho_prev = Density(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
       drho_dT = Density(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE., is_D=2)
       tmp = YAll_prev*SPREAD(rho_mix, DIM=2, NCOPIES=Nspec)/rho_prev**2
-      sound(:) = (1.0_pr - (Eu*pressure_prev/(rho_mix*Cv_mix_prev))*SUM(tmp*drho_dT, DIM=2))/(rho_mix*SUM(tmp/sound_spc**2,DIM=2))
+      sound(:) = SQRT((1.0_pr - (Eu*pressure_prev/(rho_mix*Cv_mix_prev))*SUM(tmp*drho_dT, DIM=2))/(rho_mix*SUM(tmp/sound_spc**2,DIM=2)))
     END IF
 
     IF (debug_eq_compr) THEN

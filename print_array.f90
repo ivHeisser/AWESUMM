@@ -66,8 +66,8 @@ CONTAINS
 
   SUBROUTINE PRINT_MINMAX_ARRAY_2D_ANY(A, S, ncolumn, MinA_opt, MaxA_opt)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN) :: A
-    REAL (pr), DIMENSION (ncolumn),           INTENT(INOUT), OPTIONAL  :: MinA_opt, MaxA_opt
+    REAL (pr), DIMENSION (nwlt,ncolumn), INTENT(IN)               :: A
+    REAL (pr), DIMENSION (ncolumn),      INTENT(INOUT), OPTIONAL  :: MinA_opt, MaxA_opt
     REAL (pr), DIMENSION (ncolumn) :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN) :: S
     INTEGER,          INTENT(IN) ::ncolumn
@@ -158,10 +158,10 @@ CONTAINS
 
   SUBROUTINE MIN_MAX_ARR(A, nlocal, MinA, MaxA, isMinMaxDef)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nlocal), INTENT(IN)   :: A
-    REAL (pr),                     INTENT(INOUT):: MaxA, MinA
-    INTEGER                                     :: nlocal
-    LOGICAL, OPTIONAL                           :: isMinMaxDef
+    REAL (pr), DIMENSION (nlocal), INTENT (IN)   :: A
+    REAL (pr),                     INTENT (INOUT):: MaxA, MinA
+    INTEGER,                       INTENT (IN)   :: nlocal
+    LOGICAL, OPTIONAL,             INTENT (IN)   :: isMinMaxDef
     IF (PRESENT(isMinMaxDef)) THEN
       MinA = MIN(MinA, MINVAL(A(:)))
       MaxA = MAX(MaxA, MAXVAL(A(:)))

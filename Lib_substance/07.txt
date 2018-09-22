@@ -6,7 +6,7 @@ watersmallrho       !spc_name
 0.853e-3    !mu_in dynamic viscosity      [Pa s]
 0.609       !kk_in heat conductivity      [W/(K m)]
 2.0e-7      !bD_in diffusion coefficient  [m^2/s]
-998.2       !rho_in                       [kg/m^3]
+9.982       !rho_in                       [kg/m^3]
 1481         !Cl sound velocity            [m/s]
 4200        !cp_in=cv_in specific heat    [J/(kg K)]
 207.0e-6    !alpha_v coefficient of volume expansion [1/K]

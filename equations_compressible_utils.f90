@@ -287,8 +287,9 @@ CONTAINS
 
   SUBROUTINE sort_properties()
     IMPLICIT NONE
+    INTEGER,   DIMENSION(Nspec) :: spc_name_loc, spc_phase_loc, spc_EOS_loc
     REAL (pr), DIMENSION(Nspec) :: mu_loc, kk_loc, cp_loc, cv_loc, R_loc, MW_loc, gamm_loc
-    REAL (pr), DIMENSION(Nspec) :: bD_loc, gr_loc, spc_name_loc, spc_phase_loc, rho_loc, C_sound_loc
+    REAL (pr), DIMENSION(Nspec) :: bD_loc, gr_loc, rho_loc, C_sound_loc
     REAL (pr), DIMENSION(Nspec,Nspec)  :: sigma_loc
     CHARACTER(LEN=20),DIMENSION(Nspec) :: spc_full_name_loc
     INTEGER :: i, j, l
@@ -313,6 +314,7 @@ CONTAINS
         spc_name_loc(l)  = spc_name(i)
         spc_phase_loc(l) = spc_phase(i)
         spc_full_name_loc(l) = spc_full_name(i)
+        spc_EOS_loc(l) = spc_EOS(i)
         DO j=1,Nspec
           sigma_loc(l,j)=sigma(i,j)
           sigma_loc(j,l)=sigma(j,i)
@@ -337,6 +339,7 @@ CONTAINS
         spc_name_loc(l)  = spc_name(i)
         spc_phase_loc(l) = spc_phase(i)
         spc_full_name_loc(l) = spc_full_name(i)
+        spc_EOS_loc(l) = spc_EOS(i)
         DO j=1,Nspec
           sigma_loc(l,j)=sigma(i,j)
           sigma_loc(j,l)=sigma(j,i)
@@ -357,12 +360,14 @@ CONTAINS
     spc_name   = spc_name_loc
     spc_phase  = spc_phase_loc
     spc_full_name = spc_full_name_loc
+    spc_EOS = spc_EOS_loc
     sigma = sigma_loc
     IF (par_rank.EQ.0) THEN
       PRINT*,'    ORDER OF SPECIES: ',spc_full_name
       PRINT*,'    Ngas = ', Ngas, ' Nliq = ', Nliq
       PRINT*, 'case_component=', case_component
       CALL Print_properties(REAL(spc_phase,pr),'spc_phase')
+      CALL Print_properties(REAL(spc_EOS,pr),'spc_EOS')
       CALL Print_properties(gamm,'gamm')
       PRINT*,' below is before dimensionization:'
     END IF
@@ -376,7 +381,9 @@ CONTAINS
     CALL Print_properties(R_in, 'R_in,  J/(kg K)')
     CALL Print_properties(mu_in,'mu_in, Pa s')
     CALL Print_properties(kk_in,'kk_in, W/(K m)')
+    CALL Print_properties(mu_in/rho_in,'nu_in, m^2/s')
     CALL Print_properties(bD_in,'bD_in, m^2/s')
+    CALL Print_properties(kk_in/rho_in/cp_in,'chi_in, m^2/s')
     DO i=1,Nspec
       CALL Print_properties(sigma(i,:), 'sigma, N/m')
     END DO
@@ -417,7 +424,7 @@ CONTAINS
     DO i=1,Nspec
       IF (dominant_spc.EQ.spc_name(i)) THEN
         dominant_ind = i
-        Print*, '   dominant_spc is ', spc_full_name(i), 'dominant index is', dominant_ind
+        IF (par_rank.EQ.0) PRINT*, '   dominant_spc is ', spc_full_name(i), 'dominant index is', dominant_ind
         rho_0     = rho_in(i)
         mu_0      = mu_in(i)
         kk_0      = kk_in(i)
@@ -470,8 +477,8 @@ CONTAINS
       S_l1(i)  = Eu*Z_T(i)
     END DO
 
-    Print*, '   Eu = ', Eu
-    Print*, '   v0 = ', v0
+    IF (par_rank.EQ.0) PRINT*, '   Eu = ', Eu
+    IF (par_rank.EQ.0) PRINT*, '   v0, m/s = ', v0
     CALL Print_properties(Re_in,'Re')
     CALL Print_properties(Re*(mu_0/rho_0)/(mu_in/rho_in),'Re_real')
     CALL Print_properties(Ma_in,'Ma')
@@ -491,7 +498,7 @@ CONTAINS
     rho_in     = rho_in/rho_0
     p0_in      = p0_in/p0
     T_in       = T_in/T0
-    C_sound_in = C_sound_in/C_sound_0
+    C_sound_in = C_sound_in/v0  !???
     alpha_v_in = alpha_v_in*T0
 
     DO i = 1, Nspec
@@ -526,9 +533,9 @@ CONTAINS
   END SUBROUTINE Define_dimensionless_vars
 
   SUBROUTINE Print_properties(A,S)
-    REAL (pr), DIMENSION (Nspec):: A
-    CHARACTER(LEN=*), INTENT(IN):: S
-    CHARACTER(LEN=20)           :: SL
+    REAL (pr), DIMENSION (Nspec), INTENT(IN):: A
+    CHARACTER(LEN=*),             INTENT(IN):: S
+    CHARACTER(LEN=20)                       :: SL
     INTEGER :: i
     IF (par_rank.EQ.0) THEN
       SL=ADJUSTL(S)

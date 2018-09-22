@@ -24,7 +24,7 @@ MPIFLAGS=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 
 # Zoltan library for domain partitioning
-SUPPORT_ZOLTAN=NO
+SUPPORT_ZOLTAN=YES
 ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_scales/ -lzoltan
 ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
