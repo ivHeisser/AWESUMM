@@ -1689,7 +1689,7 @@ CONTAINS
     ELSE
        cfl_out = MAX(cfl_out, CFLreport)
     END IF
-
+    CALL PRINT_MINMAX_ARRAY(sound_prev, 'sound_prev out of if')
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
@@ -1711,7 +1711,6 @@ CONTAINS
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
        PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
-       CALL PRINT_MINMAX_ARRAY(sound_prev, 'sound_prev')
        WRITE(*,"(A,\)"), 'it was taken into considearation next cfl:'
        IF (convcfl) THEN
          WRITE(*,"(A,\)") 'convcfl'
@@ -1726,6 +1725,7 @@ CONTAINS
     IF(debug_eq_compr) THEN
       IF (par_rank.EQ.0) PRINT*,'<><><> debug compressible_cal_cfl'
       CALL PRINT_MINMAX_ARRAY(sound_prev, 'sound_prev in cal_cfl', minsos, maxsos)  ! minsos, maxsos are calculated
+      IF (par_rank.EQ.0) PRINT*,'minsos=', minsos, ' maxsos=', maxsos
       IF (par_rank.EQ.0) PRINT*,'<><><> END debug compressible_cal_cfl'
     END IF
   END SUBROUTINE compressible_cal_cfl
@@ -1764,16 +1764,17 @@ CONTAINS
     CALL reallocate_vector (rho_p,      nwlt, Nspec)
 
     IF (IC_loop.EQ..FALSE.) THEN
+      Temp_prev     = u(:,n_temp)
       pressure_prev = u (:,n_prs) !interpolated value
-      CALL calc_temperature(Temp_prev, u(:,1:n_integrated), CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.)
-      CALL calc_pressure   (u(:,n_prs ), u(:,1:n_integrated), CALC_YALL_PREV=.FALSE.)
+      ! CALL calc_temperature(Temp_prev, u(:,1:n_integrated), CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.)
+      ! CALL calc_pressure   (u(:,n_prs ), u(:,1:n_integrated), CALC_YALL_PREV=.FALSE.)
       sound_prev    = calc_sound_mix (u, nwlt, n_var)
       IF(debug_eq_compr) THEN
         IF (par_rank.EQ.0) PRINT*,'<><><> debug compressible_pre_process'
-        CALL PRINT_MINMAX_ARRAY_2D_ANY (u,'pre_all u:',n_var)
-        CALL PRINT_MINMAX_ARRAY (Temp_prev,'Temp_prev_pre_proc')
-        CALL PRINT_MINMAX_ARRAY (pressure_prev,'pressure_pre_proc')
-        CALL PRINT_MINMAX_ARRAY (sound_prev,'sound_pre_proc')
+        CALL PRINT_MINMAX_ARRAY_2D_ANY (u,'u:',n_var)
+        CALL PRINT_MINMAX_ARRAY (Temp_prev,'Temp_prev')
+        CALL PRINT_MINMAX_ARRAY (pressure_prev,'pressure_prev')
+        CALL PRINT_MINMAX_ARRAY (sound_prev,'sound_prev')
         IF (par_rank.EQ.0) PRINT*,'<><><> END debug compressible_pre_process'
       END IF
     END IF

@@ -424,7 +424,7 @@ CONTAINS
     DO i=1,Nspec
       IF (dominant_spc.EQ.spc_name(i)) THEN
         dominant_ind = i
-        Print*, '   dominant_spc is ', spc_full_name(i), 'dominant index is', dominant_ind
+        IF (par_rank.EQ.0) PRINT*, '   dominant_spc is ', spc_full_name(i), 'dominant index is', dominant_ind
         rho_0     = rho_in(i)
         mu_0      = mu_in(i)
         kk_0      = kk_in(i)
@@ -477,8 +477,8 @@ CONTAINS
       S_l1(i)  = Eu*Z_T(i)
     END DO
 
-    Print*, '   Eu = ', Eu
-    Print*, '   v0, m/s = ', v0
+    IF (par_rank.EQ.0) PRINT*, '   Eu = ', Eu
+    IF (par_rank.EQ.0) PRINT*, '   v0, m/s = ', v0
     CALL Print_properties(Re_in,'Re')
     CALL Print_properties(Re*(mu_0/rho_0)/(mu_in/rho_in),'Re_real')
     CALL Print_properties(Ma_in,'Ma')

@@ -214,14 +214,14 @@ CONTAINS
 
     IF (case_component.EQ.3 .AND. ANY(spc_EOS.EQ.1)) THEN !only gas
       pressure(:) = rho_mix*R_gas_prev*Temp_prev/Eu
-      print*, 'calc_pressure ideal gases'
+      ! print*, 'calc_pressure ideal gases'
     ELSEIF(Nliq.EQ.1 .AND. ANY(spc_EOS.EQ.1)) THEN
       b(:) = (Z_rho(iliq) - Z_T(iliq)*Temp_prev - rho_mix*(YAll_prev(:,iliq) + Z_P(iliq)*Temp_prev*R_gas_prev/Eu))/Z_P(iliq)
       c(:) = (Z_T(iliq)*Temp_prev - Z_rho(iliq))*Temp_prev*R_gas_prev*rho_mix/(Z_P(iliq)*Eu)
       pressure(:) = (-b + SQRT(b**2 - 4.0_pr*c))/2.0_pr
-      print*, 'calc_pressure: 1 linear liquid and ideal gases'
+      ! print*, 'calc_pressure: 1 linear liquid and ideal gases'
     ELSE
-      print*,'calc_pressure Newton iterations'
+      ! print*,'calc_pressure Newton iterations'
       pressure(:) = NEWTON(Function_EOS, pressure_prev, nwlt, max_iter_EOS, tol_EOS)
       ! pressure(:) = Fixed_point_iteration(Function_EOS, pressure_prev, nwlt, max_iter_EOS, tol_EOS)
     END IF

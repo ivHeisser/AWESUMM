@@ -2,6 +2,9 @@
 *.res
 *.vtk
 *.dat
+par
+err
+i.log
 
 # results folder, excludes everything in it, at any level of deepness
 results

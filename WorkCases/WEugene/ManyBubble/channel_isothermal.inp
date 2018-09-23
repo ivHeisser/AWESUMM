@@ -57,11 +57,11 @@ eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
 eps_run  = 1.0000000e-3  	#  EPS used in run
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
-N_predict = 2           #  N_predict
+N_predict = 3           #  N_predict
 N_predict_low_order = 1 #  N_predict_low_order
 N_update = 0           	#  N_update
 N_update_low_order = 1  #  N_update_low_order
-N_diff = 2              #  N_diff
+N_diff = 3              #  N_diff
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
@@ -136,7 +136,7 @@ t_end = 4.00000e+02	#  tend
 dt =   1.0000e-5      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 1.0000000e-3	#  dtwrite 1.0000000e-02
+dtwrite = 1.0000000e-5	#  dtwrite 1.0000000e-02
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 0.5000000e-00 	#  cflmax
@@ -263,12 +263,12 @@ U_top = 1.0               # U_top: Velocity of the top surface
 U_bottom = -1.0           # U_bottom: Velocity of the bottom surface
 velocity_profile = 3      # velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile
 
-number_of_centers = 5     # number_of_centers: number of bubbles
+number_of_centers = 10     # number_of_centers: number of bubbles
 bubble_radius = 0.1     # bubble radius in terms of x_phys
-transition_thickness = 0.05 # transition_thickness: transition thickness between phases for Tanh_jump function
+transition_thickness = 0.1 # transition_thickness: transition thickness between phases for Tanh_jump function
 coor_min = -4, -0.8
 coor_max =  4, 0.8
-min_length = 0.5
+min_length = 1
 
 debug_eq_compr = F       # debugging of equation compressible module
 ################################
@@ -349,7 +349,7 @@ buff_thick = 0.1
       engScale = 1.0
     adaptspc = 2  # adapt on species equations
       specScale = 1.0
-    adaptprs = 0  # adapt on pressure
+    adaptprs = 2  # adapt on pressure
       prsScale = 10.0
 
     adapttmp = 0  # adapttmponly: T to adapt on temperature
@@ -358,7 +358,7 @@ buff_thick = 0.1
     adaptvelonly = T  # adaptvelonly: T to adapt on velocity instead of momentum
     adaptengonly = F  # adaptengonly: T to adapt on specific energy instead of total energy
     adaptspconly = T  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
-      specYScale = 5.0 # specscl: scale for species, set < 0 for default
+      specYScale = 1.0 # specscl: scale for species, set < 0 for default
     adaptdpdxonly = F # adaptdpdxonly: T to adapt on Gradient of Pressure instead of Pressure
       dpdxScale = 100.0 # dpdxScale: scale for Gradient of Pressure
     adaptbuoy = 0  # adaptbuoy: T to adapt on buoy term
