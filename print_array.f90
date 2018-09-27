@@ -98,8 +98,18 @@ CONTAINS
     INTEGER, DIMENSION (nwlt) :: iloc
     INTEGER, DIMENSION (2*dim):: face_exist
     CHARACTER(LEN=10), DIMENSION(6):: name_face = (/'left','right','bottom','top','behind','front'/)
-    MinA=1.0_pr
-    MaxA=-1.0_pr
+    IF (PRESENT(MinA_opt)) THEN
+      MinA = MinA_opt
+    ELSE
+      MinA=1.0E+20_pr
+    END IF
+
+    IF (PRESENT(MaxA_opt)) THEN
+      MaxA = MaxA_opt
+    ELSE
+      MaxA=-1.0E+20_pr
+    END IF
+
     face_exist = 0
     IF (par_rank.EQ.0) PRINT*, '    ',S, ', ncolumns=', ncolumn, ', shape=',SHAPE(A)
     i_p_face(0) = 1

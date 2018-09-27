@@ -453,34 +453,32 @@ CONTAINS
 !  for gases: c^2 = (gamma*P/rho)*Eu, P=rho*R*T/Eu, R=Cv(gam-1)
 ! Next GLOBAL vars are calculated:
 !       * rho_prev (if liquids exist)
-!       * Temp_prev (takes from prev step (interpolated value))
 !       * YAll_prev
-! Requirement. Next vars MUST be calculated BEFORE calc_pressure_drhs function:
+! Requirement. Next vars MUST be calculated BEFORE calc_sound_mix function:
 !       * pressure_prev (if liquids exist)
-!       * Temp_p        (CALC_DIAG=FALSE or nothing)
-!       * Cv_mix_prev   (CALC_DIAG=TRUE)
+!       * ulocal (:,n_temp)
 !--******************************************************************
   FUNCTION calc_sound_mix (ulocal, nlocal, ne_local) RESULT(sound)
     IMPLICIT NONE
     INTEGER,                               INTENT(IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local),INTENT(IN) :: ulocal
-    REAL (pr), DIMENSION (nlocal)       :: sound, Temp_prev, rho_mix
+    REAL (pr), DIMENSION (nlocal)       :: sound, Temp, rho_mix
     REAL (pr), DIMENSION (nlocal)       :: a, b, gam
     REAL (pr), DIMENSION (nlocal,2)     :: props_t
     REAL (pr), DIMENSION (nlocal,Nspec) :: YAll_tmp, sound_spc, drho_dT, tmp
-    Temp_prev = ulocal (:,n_temp)
+    Temp = ulocal (:,n_temp)
     rho_mix = ulocal (:,n_den)
 
     IF (case_component.EQ.3 .AND. ANY(spc_EOS.EQ.1)) THEN
       CALL fraction_avg2(props_t, cv_in, cp_in, YAll_prev, U_LOCAL=ulocal)
       gam(:)   = props_t(:,2)/props_t(:,1)
-      sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*props_t(:,1)*Temp_prev)
+      sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*props_t(:,1)*Temp)
     ! ELSEIF (ANY(spc_EOS.EQ.1)) THEN
     !   CALL fraction_avg1(props_t(:,1), cv_in, YAll_prev, U_LOCAL=ulocal)         ! props_t(:,1) and YAll_prev are calculated
     !   CALL fraction_avg1(props_t(:,2), R_in,  YAll_prev, N_GAS_ONLY_FLAG=.TRUE.) ! props_t(:,2) R_mix only for gases
-    !   ! CALL calc_temperature(Temp_prev, ulocal, CALC_CV_PREV=.FALSE., CALC_YALL_PREV=.FALSE.)
-    !   rho_prev(:,:) = Density(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
-    !   sound_spc = calc_sound_speed(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
+    !   ! CALL calc_temperature(Temp, ulocal, CALC_CV_PREV=.FALSE., CALC_YALL_PREV=.FALSE.)
+    !   rho_prev(:,:) = Density(pressure_prev, Temp, is_gas=.TRUE., is_liq=.TRUE.)
+    !   sound_spc = calc_sound_speed(pressure_prev, Temp, is_gas=.TRUE., is_liq=.TRUE.)
     !   YAll_tmp = YAll_prev*SPREAD(ulocal(:,n_den),DIM=2,NCOPIES=Nspec)/(rho_prev**2) ! here YAll_tmp is not mass fraction: n_i/rho_i^2
     !   a(:) = 1.0_pr + props_t(:,2)/props_t(:,1)
     !   a(:) = a(:) + (pressure_prev/(ulocal(:,n_den)*props_t(:,1)))*MATMUL(YAll_tmp(:,Ngas+1:Nspec),S_l1(Ngas+1:Nspec))
@@ -488,9 +486,9 @@ CONTAINS
     !   sound(:) = SQRT(a/b)
     ELSE
       CALL fraction_avg1(Cv_mix_prev, cv_in, YAll_prev, U_LOCAL=ulocal)
-      sound_spc = calc_sound_speed(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
-      rho_prev = Density(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
-      drho_dT = Density(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE., is_D=2)
+      sound_spc = calc_sound_speed(pressure_prev, Temp, is_gas=.TRUE., is_liq=.TRUE.)
+      rho_prev = Density(pressure_prev, Temp, is_gas=.TRUE., is_liq=.TRUE.)
+      drho_dT = Density(pressure_prev, Temp, is_gas=.TRUE., is_liq=.TRUE., is_D=2)
       tmp = YAll_prev*SPREAD(rho_mix, DIM=2, NCOPIES=Nspec)/rho_prev**2
       sound(:) = SQRT((1.0_pr - (Eu*pressure_prev/(rho_mix*Cv_mix_prev))*SUM(tmp*drho_dT, DIM=2))/(rho_mix*SUM(tmp/sound_spc**2,DIM=2)))
     END IF
@@ -498,7 +496,7 @@ CONTAINS
     IF (debug_eq_compr) THEN
       IF (par_rank.EQ.0) PRINT*,'<><><> debug calc_sound_mix'
       CALL PRINT_MINMAX_ARRAY_2D_ANY (YAll_prev, 'YAll_prev', Nspec)
-      CALL PRINT_MINMAX_ARRAY        (Temp_prev, 'Temp_prev')
+      CALL PRINT_MINMAX_ARRAY        (Temp, 'Temp')
       CALL PRINT_MINMAX_ARRAY        (sound, 'sound')
       IF (case_component.EQ.3 .AND. ANY(spc_EOS.EQ.1)) THEN
         CALL PRINT_MINMAX_ARRAY        (props_t(:,1), 'props_t(:,1): cv_mix')

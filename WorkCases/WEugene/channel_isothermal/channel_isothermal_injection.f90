@@ -217,7 +217,7 @@ CONTAINS
     REAL (pr) :: width, length_of_canal
     REAL (pr) :: floor = 1.0E-10_pr
     REAL (pr), DIMENSION (nlocal):: cv_m, rho_mix
-    REAL (pr), DIMENSION(nlocal,Nspec) :: fi, rho
+    REAL (pr), DIMENSION(nlocal,Nspec) :: fi, rho, YAll_pr
 
     LOGICAL::use_default
 
@@ -245,12 +245,12 @@ CONTAINS
 !===============================================================================
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
     ! calculate fi
-    CALL calc_YAll(u, YAll_prev)
-    CALL fraction_avg1( cv_m, cv_in, YAll_prev )
+    CALL calc_YAll(u, YAll_pr)
+    CALL fraction_avg1( cv_m, cv_in, YAll_pr )
 
     rho_mix =u(:,n_den)
     rho(:,:) = Density(u(:,n_prs), u(:,n_temp), is_gas=.TRUE., is_liq=.TRUE.)
-    fi = (YAll_prev/rho)*SPREAD(rho_mix, DIM=2, NCOPIES=Nspec)
+    fi = (YAll_pr/rho)*SPREAD(rho_mix, DIM=2, NCOPIES=Nspec)
   ELSE IF (IC_restart_mode.EQ.0) THEN
 !===============================================================================
     u(:,n_prs) = 1.0_pr
@@ -260,11 +260,13 @@ CONTAINS
     fi = 1.0_pr
 
     IF (Nspec>1) THEN
-      min_length  = 1.0_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
-      coor_min(1) = -5.5_pr
-      coor_min(2) = -0.5
-      coor_max(1) = -1.0_pr
-      coor_max(2) = 0.5_pr
+      IF (number_of_centers<1) THEN
+        min_length  = 1.0_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
+        coor_min(1) = -5.5_pr
+        coor_min(2) = -0.5
+        coor_max(1) = -1.0_pr
+        coor_max(2) = 0.5_pr
+      END IF
       IF (.NOT.ALLOCATED(coord)) ALLOCATE(coord(dim, number_of_centers, Nspec))
       coord(:,:,:) = 0.0_pr!SPREAD((x_phys_limits(1,:) + x_phys_limits(2,:))/2.0_pr,DIM=2,NCOPIES=number_of_centers)
       IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
@@ -289,7 +291,7 @@ CONTAINS
         fi (:,dominant_ind) = 1.0_pr
       END IF
       CALL renormalize_Array( fi, nlocal )
-
+      ! print*,'2shape=',SHAPE(YAll_pr),'shaperho=',SHAPE(rho), 'nwlt=', nwlt,'nlocal=', nlocal, 'par_rank=',par_rank
       DO i=1, Nspecm
         u(:,n_spc(i)) = rho(:,i)*fi(:,i)
       END DO
@@ -297,11 +299,13 @@ CONTAINS
 
     u(:,n_den) = SUM(rho(:,:)*fi(:,:),DIM=2)
     DO i=1,Nspec
-     YAll_prev(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
+      YAll_pr(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
     END DO
+    ! print*,'3shape=',SHAPE(YAll_pr),'shaperho=',SHAPE(rho), 'nwlt=', nwlt, 'par_rank=',par_rank
     IF (adaptspc  .GT. 0 .AND. adaptspconly .AND. Nspec>1 ) THEN
-      u(:,n_son(1):n_son(Nspecm)) = YAll_prev(:,1:Nspecm)
+      u(:,n_son(1):n_son(Nspecm)) = YAll_pr(:,1:Nspecm)
     END IF
+    ! print*, ' debug_eq_compr in proc=',par_rank
     IF (debug_eq_compr) THEN
       CALL PRINT_MINMAX_ARRAY_2D_ANY(rho,'rho',Nspec)
       CALL PRINT_MINMAX_ARRAY(u(:,n_den),'u(:,n_den)')
@@ -310,6 +314,7 @@ CONTAINS
     DO i=1,dim
       u(:,n_mom(i)) = 0.0_pr
     END DO
+    print*, ' velocity_profile in proc=',par_rank
     IF (velocity_profile.EQ.1) THEN
       u(:,n_mom(1)) = U_front
     ELSEIF (velocity_profile.EQ.2) THEN
@@ -317,7 +322,7 @@ CONTAINS
     ELSEIF (velocity_profile.EQ.3) THEN
       u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2)
     ELSEIF (velocity_profile.EQ.4) THEN ! In a bubble speed is zero
-      WHERE(ANY(YAll_prev(:,1:Nspecm)>0.05_pr,DIM=2))
+      WHERE(ANY(YAll_pr(:,1:Nspecm)>0.05_pr,DIM=2))
         u(:,n_mom(1)) = 0.0_pr
       ELSEWHERE
         u(:,n_mom(1)) = U_front
@@ -334,7 +339,7 @@ CONTAINS
     END IF
     u(:,n_mom(1)) = u(:,n_den)*u(:,n_mom(1))
     ! Set total energy
-    CALL fraction_avg1( cv_m, cv_in, YAll_prev )
+    CALL fraction_avg1( cv_m, cv_in, YAll_pr )
     u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_m*u(:,n_temp)
   END IF ! IC_restart_mode=0
 
@@ -377,7 +382,7 @@ CONTAINS
   CALL parallel_global_sum(INTEGERMAXVAL=nwlt_max)
   IF (par_rank.EQ.0) PRINT *, 'nwlt_max:', nwlt_max
   CALL PRINT_MINMAX_ARRAY_2D_ANY(fi,'fi',Nspec)
-  CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev,'YAll_prev',Nspec)
+  CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_pr,'YAll_pr',Nspec)
 
   nwlt_total = nwlt
   CALL parallel_global_sum(INTEGER=nwlt_total)

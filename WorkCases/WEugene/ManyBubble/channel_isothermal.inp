@@ -133,7 +133,7 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 t_begin = 0.0000e+0   	#  tbeg
 t_end = 4.00000e+02	#  tend
-dt =   1.0000e-5      #  dt
+dt =   1.0000e-4      #  dt
 dtmax = 1.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 1.0000000e-5	#  dtwrite 1.0000000e-02
@@ -266,8 +266,8 @@ velocity_profile = 3      # velocity_profile: 0 - at rest, 1 - constant, 2 - lin
 number_of_centers = 10     # number_of_centers: number of bubbles
 bubble_radius = 0.1     # bubble radius in terms of x_phys
 transition_thickness = 0.1 # transition_thickness: transition thickness between phases for Tanh_jump function
-coor_min = -4, -0.8
-coor_max =  4, 0.8
+coor_min = -3, -0.8
+coor_max =  3, 0.8
 min_length = 1
 
 debug_eq_compr = F       # debugging of equation compressible module
