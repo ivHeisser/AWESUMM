@@ -262,7 +262,7 @@ ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 
 number_of_centers = 1       # number_of_centers: number of bubbles
-bubble_radius = 0.1         # bubble radius in terms of x_phys
+obj_radius = 0.1         # bubble radius in terms of x_phys
 transition_thickness = 0.1  # transition_thickness: transition thickness between phases for Tanh_jump function
 coor_min = -1, -1
 coor_max =  1, 1

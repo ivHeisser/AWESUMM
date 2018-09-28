@@ -83,6 +83,11 @@ CONTAINS
 
     CALL input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
     CALL input_logical ('SURF_TENSION',SURF_TENSION,'default', 'SURF_TENSION: T to include surface tension term, F to ingore them')
+    IF (SURF_TENSION) THEN
+      CALL input_real('level_set_delta', level_set_delta, 'stop', 'level_set_delta: thickness of transition' )
+      CALL input_real('level_set_alpha', level_set_alpha, 'stop', 'level_set_alpha: width of the normal regularization band' )
+      CALL input_real('level_set_beta',  level_set_beta,  'stop', 'level_set_beta:  setting of transition zone of the normal regularization band zone' )
+    END IF
     CALL input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
     CALL input_logical ('NSdiag',NSdiag,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
@@ -666,14 +671,16 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_rhs
     INTEGER, INTENT(IN) :: meth
 
-    INTEGER :: i, j, l, ie, shift, tempintd, jshift
+    INTEGER :: i, j, l, ie, shift, tempintd, jshift, engshift, momshift
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,ne*dim) :: F
+    REAL (pr), DIMENSION (ng,(dim+1)*dim) :: Ftmp
     REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
-    REAL (pr), DIMENSION (dim+Nspec,ng,dim) :: dv, d2v
+    ! REAL (pr), DIMENSION (dim+Nspec,ng,dim) :: dv, d2v
     REAL (pr) :: usej
     REAL (pr), DIMENSION (ng)   :: p, press_prev, tmp
     REAL (pr), DIMENSION (ng,3) :: props! viscosity, conductivity, diffusion
+    REAL (pr), DIMENSION (ng,dim,dim) :: Force_surf
     int_rhs = 0.0_pr
     DO i = 1, dim
         v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
@@ -711,7 +718,7 @@ CONTAINS
 ! --************************************************
     IF (IMEXswitch .GE. 0) THEN
       IF(NS) THEN
-         CALL c_diff_fast(v, dv, d2v, j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+         CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
          CALL fraction_avg3( props, mu_in, kk_in, bD_in, YAll_prev)
 
          IF (kinevisc .GT. 0) THEN
@@ -723,9 +730,9 @@ CONTAINS
            props(:,1) = props(:,1) * calc_nondim_sutherland_visc( v(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
            props(:,2) = props(:,2) * calc_nondim_sutherland_visc( v(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
          END IF
-         p(:) = dv(1,:,1) !reuse of a variable = du/dx???
+         p(:) = du(1,:,1) !reuse of a variable = du/dx???
          DO i = 2, dim
-            p(:) = p(:) + dv(i,:,i) !dv_i/dx_i  calc divergence
+            p(:) = p(:) + du(i,:,i) !dv_i/dx_i  calc divergence
          END DO
          IF (dervFlux==1) THEN   !off  0 to set fluxes to 0 on boundary only
             CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
@@ -735,32 +742,67 @@ CONTAINS
          DO j = 1, dim
             jshift=ne*(j-1)
             DO i = 1, dim
-               F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - props(:,1)*( dv(i,:,j)+dv(j,:,i) ) * d2u(i,:,j)  !rho*u_i*u_j - 2*mu*S_ij/Re
+               F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - props(:,1)*( du(i,:,j)+du(j,:,i) ) * d2u(i,:,j)  !rho*u_i*u_j - 2*mu*S_ij/Re
             END DO
             F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:) * d2u(j,:,j)  !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ]
             DO i = 1, dim
-               F(:,n_eng+jshift) =  F(:,n_eng+jshift) - props(:,1)*( dv(i,:,j)+dv(j,:,i) )*v(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
+               F(:,n_eng+jshift) =  F(:,n_eng+jshift) - props(:,1)*( du(i,:,j)+du(j,:,i) )*v(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
             END DO
-            F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) -  props(:,2)*dv(dim+1,:,j) * d2u(2,:,j) !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+            F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) -  props(:,2)*du(dim+1,:,j) * d2u(2,:,j) !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
             IF (Nspec>1) THEN
+              tmp = 0.0_pr
               DO l=1,Nspecm
-                F(:,n_eng+jshift) =  F(:,n_eng+jshift) - u_integrated(:,n_den)*cp_in(l)*v(:,dim+1)*props(:,3)*dv(dim+1+l,:,j) * d2u(2,:,j)
+                tmp =  tmp - cp_in(l)*du(dim+1+l,:,j) ! cp_l*dY_l/dx_j
               END DO
-              F(:,n_eng+jshift) =  F(:,n_eng+jshift) +  u_integrated(:,n_den)*cp_in(Nspec)*v(:,dim+1)*props(:,3)*SUM(dv(dim+2:dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
+              tmp =  tmp + cp_in(Nspec)*SUM(du(dim+2:dim+Nspec,:,j), DIM=1)
+              F(:,n_eng+jshift) =  F(:,n_eng+jshift) + u_integrated(:,n_den)*v(:,dim+1)*props(:,3)*tmp * d2u(2,:,j) ! rho *T*D*tmp
               DO l=1,Nspecm
-                F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - u_integrated(:,n_den)*props(:,3)*dv(dim+1+l,:,j) * d2u(2,:,j)
+                F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - u_integrated(:,n_den)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
               END DO
             END IF
          END DO
       END IF
     END IF
-    IF (GRAV .AND. IMEXswitch .LE. 0) THEN
-      shift = (n_eng-1)*ng
+    IF (SURF_TENSION .AND. IMEXswitch .LE. 0) THEN
+      Force_surf = calc_omega ( du (dim+2:dim+Nspec,:,:), u_integrated, meth) !  (nwlt,dim,dim)
+      Ftmp = 0.0_pr
       DO j=1,dim
-        CALL fraction_avg1 (tmp, gr_in(j), YAll_prev)
-        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,n_mom(j))*tmp
+        jshift=(dim+1)*(j-1)
+        DO i = 1, dim
+          Ftmp(:,i+jshift)     = Ftmp(:,i+jshift)     - Force_surf(:,j,i)        * d2u(i,:,j) ! - sigma*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+          Ftmp(:,dim+1+jshift) = Ftmp(:,dim+1+jshift) - Force_surf(:,j,i)*v(:,i) * d2u(2,:,j) ! - sigma*u_i*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+        END DO
+      END DO
+      tempintd=(dim+1)*dim
+      CALL c_diff_fast(Ftmp(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+
+      print*, 'momnetum tension',MINVAL(du(1:dim,:,:)), MAXVAL(du(1:dim,:,:))
+      print*, 'energy tension',  MINVAL(du(1+dim,:,:)), MAXVAL(du(1+dim,:,:))
+
+      ! DO j=1,dim
+      !   jshift=ne*(j-1)
+      !   DO i = 1, dim
+      !     F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - Force_surf(:,j,i)        * d2u(i,:,j)  ! - sigma*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+      !     F(:,n_eng+jshift)   =  F(:,n_eng+jshift)    - Force_surf(:,j,i)*v(:,i) * d2u(2,:,j) ! - sigma*u_i*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+      !   END DO
+      ! END DO
+    END IF
+
+    IF (GRAV .AND. IMEXswitch .LE. 0) THEN
+      engshift = (n_eng-1)*ng
+      DO j=1,dim
+        shift = (n_mom(j)-1)*ng
+        IF (Nspec>1) THEN
+          CALL fraction_avg1 (tmp, gr_in(1+Nspec*(j-1):Nspec*j), YAll_prev)
+        ELSE
+          tmp = gr_in(Nspec*j)
+        END IF
+        int_rhs(engshift+1:engshift+ng) = int_rhs(engshift+1:engshift+ng) - u_integrated(:,n_mom(j))*tmp
+        int_rhs(shift+1:shift+ng)       = int_rhs(shift+1:shift+ng)       - u_integrated(:,n_den)   *tmp
       END DO
     END IF
+
+
     tempintd=ne*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
@@ -770,49 +812,44 @@ CONTAINS
         shift=(i-1)*ng
         int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
       END DO
-      IF (GRAV .AND. IMEXswitch .LE. 0) THEN
-        shift = (n_mom(j)-1)*ng
-        CALL fraction_avg1 (tmp, gr_in(j), YAll_prev)
-        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - tmp*u_integrated(:,n_den)
-      END IF
     END DO
     ! ERIC: check for single species ??? what purpose for this?
-    IF (NS .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
-       CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-       DO i = 2, dim
-          F(:,i-1) = props(:,1)*( du(i,:,1)+du(1,:,i) )  ! 2*mu*S_ij !??? why?! for moments
-       END DO
-       F(:,dim) =  props(:,2)*du(dim+1,:,1)  ! q_j = kk dT/dx_j      ! for energy
-       IF (Nspec>1) THEN
-          DO l=1,Nspecm
-            F(:,dim+l) =  u_integrated(:,n_den)*props(:,3)*du(dim+1+l,:,1)   ! for species equation
-          END DO
-          F(:,dim+Nspec) = -u_integrated(:,n_den)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,1),DIM=1)
-          CALL c_diff_fast(F(:,1:dim+Nspec), du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec)  !du(i,:,k)=dF_ij/dx_k
-       ELSE
-          CALL c_diff_fast(F(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, ng, meth, 10, dim, 1, dim)  !du(i,:,k)=dF_ij/dx_k ERIC: just different in the number of fields
-       END IF
-       CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
-       d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
-       DO i=2,dim
-          shift=(n_mom(i)-1)*ng
-          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i-1,:,1)*d2u(2,:,1)  ! - d(2*mu*S_ij)/dx
-       END DO
-       shift=(n_eng-1)*ng
-       DO i=2,dim
-          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i-1,:,1)*v(:,i)*d2u(2,:,1)  !- d(2*mu*S_ij*v_i)/dx
-       END DO
-       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(dim,:,1)*d2u(2,:,1)  ! - d(kk dT/dx_j)/dx
-       IF (Nspec>1) THEN
-          DO l=1,Nspec
-             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - v(:,dim+1)*cp_in(l)*du(dim+l,:,1)*d2u(2,:,1) ! -T*cp_in(l)*d(rho*D*dY(l)/dx)/dx
-          END DO
-          DO l=1,Nspecm
-             shift=(n_spc(l)-1)*ng
-             int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(dim+l,:,1)*d2u(2,:,1) !-rho*D*dY(l)/dx
-          END DO
-       END IF
-    END IF
+    ! IF (NS .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
+    !    CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+    !    DO i = 2, dim
+    !       F(:,i-1) = props(:,1)*( du(i,:,1)+du(1,:,i) )  ! 2*mu*S_ij !??? why?! for moments
+    !    END DO
+    !    F(:,dim) =  props(:,2)*du(dim+1,:,1)  ! q_j = kk dT/dx_j      ! for energy
+    !    IF (Nspec>1) THEN
+    !       DO l=1,Nspecm
+    !         F(:,dim+l) =  u_integrated(:,n_den)*props(:,3)*du(dim+1+l,:,1)   ! for species equation
+    !       END DO
+    !       F(:,dim+Nspec) = -u_integrated(:,n_den)*props(:,3)*SUM(du(dim+2:dim+Nspec,:,1),DIM=1)
+    !       CALL c_diff_fast(F(:,1:dim+Nspec), du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1, dim+Nspec)  !du(i,:,k)=dF_ij/dx_k
+    !    ELSE
+    !       CALL c_diff_fast(F(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, ng, meth, 10, dim, 1, dim)  !du(i,:,k)=dF_ij/dx_k ERIC: just different in the number of fields
+    !    END IF
+    !    CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
+    !    d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
+    !    DO i=2,dim
+    !       shift=(n_mom(i)-1)*ng
+    !       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i-1,:,1)*d2u(2,:,1)  ! - d(2*mu*S_ij)/dx
+    !    END DO
+    !    shift=(n_eng-1)*ng
+    !    DO i=2,dim
+    !       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i-1,:,1)*v(:,i)*d2u(2,:,1)  !- d(2*mu*S_ij*v_i)/dx
+    !    END DO
+    !    int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(dim,:,1)*d2u(2,:,1)  ! - d(kk dT/dx_j)/dx
+    !    IF (Nspec>1) THEN
+    !       DO l=1,Nspec
+    !          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - v(:,dim+1)*cp_in(l)*du(dim+l,:,1)*d2u(2,:,1) ! -T*cp_in(l)*d(rho*D*dY(l)/dx)/dx
+    !       END DO
+    !       DO l=1,Nspecm
+    !          shift=(n_spc(l)-1)*ng
+    !          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(dim+l,:,1)*d2u(2,:,1) !-rho*D*dY(l)/dx
+    !       END DO
+    !    END IF
+    ! END IF
     IF(debug_eq_compr.EQ..TRUE.) THEN
       IF (par_rank.EQ.0) PRINT*,'<><><> debug internal_rhs'
       CALL PRINT_MINMAX_ARRAY_2D(u_integrated, 'u_integrated')
@@ -831,13 +868,13 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
 
-    INTEGER :: i, j, l, ie, shift, vshift, jshift, tempintd
+    INTEGER :: i, j, l, ie, shift, vshift, jshift, tempintd, engshift
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,ne*dim) :: F
-    REAL (pr), DIMENSION (ng,(dim+Nspec)*2) :: v_prev ! velocity components + temperature. Prev + disturbance
-    REAL (pr), DIMENSION (ng) :: p, p_prev
+    REAL (pr), DIMENSION (ng,(dim+Nspec)*2) :: v_prev ! velocity components + temperature + Mass fraction: Prev + disturbance
+    REAL (pr), DIMENSION (ng) :: p, p_prev, tmp
     REAL (pr), DIMENSION (ng,3) :: props, props_prev
-
+    REAL (pr), DIMENSION (ng,dim,dim) :: Force_surf, Force_surf_p
 
 
     int_Drhs = 0.0_pr
@@ -846,31 +883,35 @@ CONTAINS
        v_prev(:,i) = u_prev(:,n_mom(i)) / u_prev(:,n_den) ! u_i
        v_prev(:,vshift+i) = u_p(:,n_mom(i)) / u_prev(:,n_den) -  u_prev(:,n_mom(i)) * u_p(:,n_den)/ u_prev(:,n_den)**2 ! u_i'
     END DO
-    IF (time_integration_method == TIME_INT_Krylov) CALL calc_temperature(Temp_prev, u_prev, CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.) !Temp_prev, YAll_prev, Cv_mix_prev are calculated in it
-    v_prev(:,dim+1) = Temp_prev
+    IF (time_integration_method == TIME_INT_Krylov) THEN
+      CALL calc_temperature(v_prev(:,dim+1), u_prev, CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.TRUE.) !Temp_prev, YAll_prev, Cv_mix_prev are calculated in it
+    ELSE
+      v_prev(:,dim+1) = Temp_prev ! it was calculated in rhs, because u_prev = u_prev_timestep
+    END IF
     v_prev(:,dim+2:dim+Nspec) = YAll_prev(:,1:Nspecm)
+    CALL calc_temperature(v_prev(:,vshift+dim+1), u_prev, CALC_CV_PREV=.FALSE., CALC_YALL_PREV=.FALSE., is_p=.TRUE., ULOCAL_P=u_p, CALC_CV_P=.TRUE., CALC_YALL_P=.TRUE.) ! Temp_p, YAll_p, Cv_mix_p are calculated in it. Temp_prev, YAll_prev, Cv_mix_prev are already calculated above
+    v_prev(:,vshift+dim+2:vshift+dim+Nspec) = YAll_p(:,1:Nspecm) ! it was calculated in calc_temperature(..., is_p=TRUE)
 
-    CALL calc_temperature(Temp_p, u_prev, CALC_CV_PREV=.FALSE., CALC_YALL_PREV=.FALSE., is_p=.TRUE., ULOCAL_P=u_p, CALC_CV_P=.TRUE., CALC_YALL_P=.TRUE.) ! Temp_p, YAll_p, Cv_mix_p are calculated in it. Temp_prev, YAll_prev, Cv_mix_prev are already calculated above
-    v_prev(:,vshift+dim+1) = Temp_p
-    v_prev(:,vshift+dim+2:vshift+dim+Nspec) = YAll_p(:,1:Nspecm)
-
-    IF (time_integration_method == TIME_INT_Krylov) CALL calc_pressure (p_prev, u_prev, CALC_YALL_PREV=.FALSE.) ! Recalculating of pressure only in Krylov method, because u_prev is different. Temp_prev is already calculated above
-    p_prev = pressure_prev
+    IF (time_integration_method == TIME_INT_Krylov) THEN
+      CALL calc_pressure (p_prev, u_prev, CALC_YALL_PREV=.FALSE.) ! Recalculating of pressure only in Krylov method, because u_prev is different. Temp_prev is already calculated above
+    ELSE
+      p_prev = pressure_prev
+    END IF
     CALL calc_pressure_drhs(p, u_prev, u_p, CALC_YALL_PREV=.FALSE., CALC_YALL_P=.FALSE., CALC_DIAG=.FALSE.) ! p, rho_prev (useless) are calculated in it. YAll_prev, YAll_p,  Temp_prev, Temp_p is already calculated above
 
     F(:,:) = 0.0_pr
   IF (IMEXswitch .LE. 0) THEN
     DO j = 1, dim
        jshift=ne*(j-1)
-       F(:,n_den+jshift) = F(:,n_den+jshift) + u_p(:,n_mom(j)) ! rho*u_j
-       DO i = 1, dim ! (rho*u_i*u_j)'
-          F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) + u_prev(:,n_mom(i))*v_prev(:,vshift+j) + u_p(:,n_mom(i))*v_prev(:,j)
+       F(:,n_den+jshift) = F(:,n_den+jshift) + u_p(:,n_mom(j)) ! (rho*u_j)'
+       DO i = 1, dim
+          F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) + u_prev(:,n_mom(i))*v_prev(:,vshift+j) + u_p(:,n_mom(i))*v_prev(:,j) ! (rho*u_i)'*u_j+rho*u_i*(u_j)'
        END DO
-       F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + Eu * p(:) ! (rho*u_i^2)'+p'
-       F(:,n_eng+jshift) = F(:,n_eng+jshift) + (u_p(:,n_eng) + Eu * p(:))*v_prev(:,j) + (u_prev(:,n_eng) + Eu * p_prev(:))*v_prev(:,vshift+j)  ! ((e+p)*u_j)'
+       F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + Eu * p(:) ! Eu*p'
+       F(:,n_eng+jshift) = F(:,n_eng+jshift) + (u_p(:,n_eng) + Eu * p(:))*v_prev(:,j) + (u_prev(:,n_eng) + Eu * p_prev(:))*v_prev(:,vshift+j)  ! (e'+Eu*p')*u_j+(e+Eu*p)*(u_j)'
 
        DO l=1,Nspecm
-          F(:,n_spc(l)+jshift) = F(:,n_spc(l)+jshift) + v_prev(:,vshift+dim+1+l)*u_prev(:,n_mom(j))+v_prev(:,dim+1+l)*u_p(:,n_mom(j))
+          F(:,n_spc(l)+jshift) = F(:,n_spc(l)+jshift) + v_prev(:,vshift+dim+1+l)*u_prev(:,n_mom(j)) + v_prev(:,dim+1+l)*u_p(:,n_mom(j)) ! (rho*u_j)*(Y_l)' + (rho*u_j)'*Y_l
        END DO
     END DO
     IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
@@ -885,7 +926,7 @@ CONTAINS
 ! --************************************************
     IF(NS .AND. IMEXswitch .GE. 0) THEN
        tempintd = 2*vshift
-       CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
+       CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du_i/dx_j & dT/dx_j & dY/dx_j && du'_i/dx_j & dT'/dx_j & dY'/dx_j
 
        CALL fraction_avg3( props_prev, mu_in, kk_in, bD_in, YAll_prev )
        CALL fraction_avg3( props,      mu_in, kk_in, bD_in, YAll_p)
@@ -917,24 +958,26 @@ CONTAINS
           d2u(:,:,:) = 1.0_pr
        END IF
        DO j = 1, dim
-          jshift=ne*(j-1)
+          jshift=ne*(j-1)  ! tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij )
           DO i = 1, dim
-             F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - props_prev(:,1)*( du(vshift+i,:,j)+du(vshift+j,:,i) ) * d2u(i,:,j)  !rho*u_i*u_j - 2*mu*S_ij/Re
+             F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - props_prev(:,1)*( du(vshift+i,:,j)+du(vshift+j,:,i) ) * d2u(i,:,j)  ! - 2*mu*(S_ij)'
           END DO
-          F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:) * d2u(j,:,j) !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ]
+          F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:) * d2u(j,:,j) ! + 2/3*mu*(div u)'
           DO i = 1, dim
-             F(:,n_eng+jshift) =  F(:,n_eng+jshift) - props_prev(:,1)*( du(vshift+i,:,j)+du(vshift+j,:,i) )*v_prev(:,i) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
+             F(:,n_eng+jshift) =  F(:,n_eng+jshift) - props_prev(:,1)*( du(vshift+i,:,j)+du(vshift+j,:,i) )*v_prev(:,i) * d2u(i,:,j)  ! - u_i*2*mu*(S_ij)'
           END DO
-          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:)*v_prev(:,j) * d2u(j,:,j) -  props_prev(:,2)*du(vshift+dim+1,:,j) * d2u(2,:,j)   !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
+          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:)*v_prev(:,j) * d2u(j,:,j) -  props_prev(:,2)*du(vshift+dim+1,:,j) * d2u(2,:,j)   !+ 2/3*mu*(div u)'*u_j - kk*(dT/dx_j)'
 
           IF (Nspec>1) THEN
-             DO l=1,Nspecm
-                F(:,n_eng+jshift) =  F(:,n_eng+jshift) - u_prev(:,n_den)*cp_in(l)*v_prev(:,dim+1)*props_prev(:,3)*du(vshift+dim+1+l,:,j) * d2u(2,:,j)
-             END DO
-             F(:,n_eng+jshift) =  F(:,n_eng+jshift) +  u_prev(:,n_den)*cp_in(Nspec)*v_prev(:,dim+1)*props_prev(:,3)*SUM(du(vshift+dim+2:vshift+dim+Nspec,:,j),DIM=1) * d2u(2,:,j)
-             DO l=1,Nspecm
-                F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - u_prev(:,n_den)*props_prev(:,3)*du(vshift+dim+1+l,:,j) * d2u(2,:,j)
-             END DO
+            tmp = 0.0_pr
+            DO l=1,Nspecm
+              tmp =  tmp - cp_in(l)*du(vshift+dim+1+l,:,j) ! - cp_l*(dY_l/dx_j)'
+            END DO
+            tmp = tmp + cp_in(Nspec)*SUM(du(vshift+dim+2:vshift+dim+Nspec,:,j),DIM=1) ! - cp(Nspec)*dY'(Nspec)/dx_j = cp(Nspec)*SUM[dY'_l/dx_j]
+            F(:,n_eng+jshift) =  F(:,n_eng+jshift) +  u_prev(:,n_den)*v_prev(:,dim+1)*props_prev(:,3)*tmp * d2u(2,:,j) ! rho*T*D*[cp(l)*dY'(Nspec)/dx_j].  dY'(Nspec)/dx_j = - SUM[dY'_l/dx_j]
+            DO l=1,Nspecm
+              F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - u_prev(:,n_den)*props_prev(:,3)*du(vshift+dim+1+l,:,j) * d2u(2,:,j) ! - rho*D*(dY(l)/dx_j)'
+            END DO
           END IF
        END DO
        p_prev(:) = du(1,:,1) !reuse of a variable
@@ -944,129 +987,132 @@ CONTAINS
        DO j = 1, dim
           jshift=ne*(j-1)
           DO i = 1, dim
-             F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - props(:,1)*( du(i,:,j)+du(j,:,i) ) * d2u(i,:,j)  !rho*u_i*u_j - 2*mu*S_ij/Re
+             F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - props(:,1)*( du(i,:,j)+du(j,:,i) ) * d2u(i,:,j)  ! - 2*mu'*S_ij
           END DO
-          F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + 2.0_pr/3.0_pr*props(:,1)*p_prev(:) * d2u(j,:,j) !rho*u_i*u_j - tau_ij/Re  [ tau_ij = 2*mu*( S_ij - 2/3*S_kk*delta_ij ) ]
+          F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + 2.0_pr/3.0_pr*props(:,1)*p_prev(:) * d2u(j,:,j) ! + 2/3*mu'*div u
           DO i = 1, dim
-             F(:,n_eng+jshift) =  F(:,n_eng+jshift) - ( du(i,:,j)+du(j,:,i) )*(v_prev(:,i)*props(:,1)+v_prev(:,vshift+i)*props_prev(:,1)) * d2u(i,:,j)  !(e+p)*u_j - u_i*2*mu*S_ij/Re
+             F(:,n_eng+jshift) =  F(:,n_eng+jshift) - ( du(i,:,j)+du(j,:,i) )*(v_prev(:,i)*props(:,1) + v_prev(:,vshift+i)*props_prev(:,1)) * d2u(i,:,j)  ! - 2*S_ij*(u_i*mu'+(u_i)'*mu)
           END DO
-          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*p_prev(:)*(v_prev(:,j)*props(:,1)+v_prev(:,vshift+j)*props_prev(:,1)) * d2u(j,:,j) -  props(:,2)*du(dim+1,:,j) * d2u(2,:,j)
+          F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*p_prev(:)*(v_prev(:,j)*props(:,1) + v_prev(:,vshift+j)*props_prev(:,1)) * d2u(j,:,j) -  props(:,2)*du(dim+1,:,j) * d2u(2,:,j) ! 2/3*(div u)*(v_j*mu' + v_j'*mu)-kk'*dT/dx_j
           IF (Nspec>1) THEN
-             DO l=1,Nspecm
-                F(:,n_eng+jshift) =  F(:,n_eng+jshift) - cp_in(l)*du(dim+1+l,:,j) * &
-                                ( u_p(:,n_den)*v_prev(:,dim+1)*props_prev(:,3) + u_prev(:,n_den)*(v_prev(:,vshift+dim+1)*props_prev(:,3) + v_prev(:,dim+1)*props(:,3)) ) * d2u(2,:,j)
-             END DO
-             F(:,n_eng+jshift) =  F(:,n_eng+jshift) +  cp_in(Nspec)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) * &
-                                ( u_p(:,n_den)*v_prev(:,dim+1)*props_prev(:,3) + u_prev(:,n_den)*(v_prev(:,vshift+dim+1)*props_prev(:,3) + v_prev(:,dim+1)*props(:,3)) ) * d2u(2,:,j)
-             DO l=1,Nspecm
-                F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - (u_p(:,n_den)*props_prev(:,3)+u_prev(:,n_den)*props(:,3))*du(dim+1+l,:,j) * d2u(2,:,j)
-             END DO
+            tmp = 0.0_pr
+            DO l=1,Nspecm
+              tmp = tmp - cp_in(l)*du(dim+1+l,:,j) ! - cp_l*dY_l/dx_j
+            END DO
+            tmp = tmp + cp_in(Nspec)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) ! - cp(Nspec)*dY(Nspec)/dx_j =  cp(Nspec)*SUM[dY_l/dx_j]
+            F(:,n_eng+jshift) =  F(:,n_eng+jshift) +  ( u_p(:,n_den)*v_prev(:,dim+1)*props_prev(:,3) + u_prev(:,n_den)*(v_prev(:,vshift+dim+1)*props_prev(:,3) + v_prev(:,dim+1)*props(:,3)) )*tmp * d2u(2,:,j)  ! cp_l*dY_dx_j * (rho'*T*D + rho*(T'D + T*D'))
+            DO l=1,Nspecm
+              F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - (u_p(:,n_den)*props_prev(:,3) + u_prev(:,n_den)*props(:,3))*du(dim+1+l,:,j) * d2u(2,:,j) ! - (rho'*D+rho*D')*dY_l/dx_j
+            END DO
           END IF
        END DO
     END IF
-    IF (GRAV .AND. IMEXswitch .LE. 0) THEN
-      shift = (n_eng-1)*ng
+
+    IF (SURF_TENSION .AND. IMEXswitch .LE. 0) THEN
+      Force_surf   = calc_omega ( du (dim+2:dim+Nspec,:,:), u_prev, meth) !  (nwlt,dim,dim)
+      Force_surf_p = calc_omega ( du (dim+2:dim+Nspec,:,:), u_prev, meth, is_p=.TRUE., gradY_p=du (vshift+dim+2:vshift+dim+Nspec,:,:), u_p=u_p) !  (nwlt,dim,dim)
       DO j=1,dim
-         IF (Nspec>1) THEN
-            DO l=1,Nspecm
-               int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng)-(v_prev(:,dim+1+l)*u_p(:,n_mom(j))+v_prev(:,vshift+dim+1+l)*u_prev(:,n_mom(j)))*gr_in(l+Nspec*(j-1))
-            END DO
-            int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (YAll_prev(:,Nspec)*u_p(:,n_mom(j))+YAll_p(:,Nspec)*u_prev(:,n_mom(j)) )*gr_in(Nspec*j)
-         ELSE
-            int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - u_p(:,n_mom(j)) * gr_in(Nspec*j)
-         END IF
+        jshift=ne*(j-1)
+        DO i = 1, dim
+          F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) -  Force_surf_p(:,j,i) * d2u(i,:,j)  ! - sigma*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+          F(:,n_eng+jshift)   =  F(:,n_eng+jshift)    - (Force_surf_p(:,j,i)*v_prev(:,i) + Force_surf(:,j,i)*v_prev(:,vshift+i))* d2u(2,:,j) ! - sigma*u_i*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+        END DO
+      END DO
+    END IF
+
+    IF (GRAV .AND. IMEXswitch .LE. 0) THEN
+      engshift = (n_eng-1)*ng
+      DO j=1,dim
+        shift = (n_mom(j)-1)*ng
+        IF (Nspec>1) THEN
+          CALL fraction_avg1 (tmp, gr_in(1+Nspec*(j-1):Nspec*j), YAll_prev) ! gives g_m
+          CALL fraction_avg1 (p,   gr_in(1+Nspec*(j-1):Nspec*j), YAll_p)    ! gives g'_m
+          int_Drhs(engshift+1:engshift+ng) = int_Drhs(engshift+1:engshift+ng) - (tmp*u_p(:,n_mom(j)) + p*u_prev(:,n_mom(j)) ) ! (rho*u_j)'*g_m + (rho*u_j)*g'_m
+          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - tmp*u_p(:,n_den) - p*u_prev(:,n_den)
+        ELSE
+          int_Drhs(engshift+1:engshift+ng) = int_Drhs(engshift+1:engshift+ng) - u_p(:,n_mom(j))*gr_in(Nspec*j)              ! (rho*u_j)'*g_m
+          int_Drhs(shift+1:shift+ng)       = int_Drhs(shift+1:shift+ng)       - u_p(:,n_den)   *gr_in(Nspec*j)
+        END IF
       END DO
     END IF
     tempintd=ne*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
     DO j = 1, dim
-       jshift=ne*(j-1)
-       DO i = 1, dim+1+Nspec
-          shift=(i-1)*ng
-          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
-       END DO
-
-       IF (GRAV .AND. IMEXswitch .LE. 0) THEN
-          shift = (n_mom(j)-1)*ng
-          IF (Nspec>1) THEN
-             DO l=1,Nspecm
-                int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(l+Nspec*(j-1))*u_p(:,n_spc(l))
-             END DO
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(Nspec*j)*(u_p(:,n_den)-SUM(u_p(:,n_spc(1):n_spc(Nspecm)),DIM=2))
-          ELSE
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - gr_in(Nspec*j) * u_p(:,n_den)
-          END IF
-       END IF
+      jshift=ne*(j-1)
+      DO i = 1, dim+1+Nspec
+        shift=(i-1)*ng
+        int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
+      END DO
     END DO
 
-    IF (NS .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
-       tempintd = 2*vshift
-       CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-       DO i = 2, dim
-          F(:,i-1) = props_prev(:,1)*( du(vshift+i,:,1)+du(vshift+1,:,i) )  !2*mu*S_ij/Re
-       END DO
-       F(:,dim) =  props_prev(:,2)*du(vshift+dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
-       IF (Nspec>1) THEN
-          DO l=1,Nspecm
-             F(:,dim+l) =  u_prev(:,n_den)*props_prev(:,3)*du(vshift+dim+1+l,:,1)
-          END DO
-          F(:,dim+Nspec) =  -u_prev(:,n_den)*props_prev(:,3)*SUM(du(vshift+dim+2:vshift+dim+Nspec,:,1),DIM=1)
-       END IF
-       DO i = 2, dim
-          F(:,i-1) = F(:,i-1) + props(:,1)*( du(i,:,1)+du(1,:,i) )  !2*mu*S_ij/Re
-       END DO
-       F(:,dim) = F(:,dim) +  props(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
-       IF (Nspec>1) THEN
-          DO l=1,Nspecm
-             F(:,dim+l) = F(:,dim+l) + (u_prev(:,n_den)*props(:,3)+u_p(:,n_den)*props_prev(:,3))*du(dim+1+l,:,1)
-          END DO
-          F(:,dim+Nspec) =  F(:,dim+Nspec) - (u_prev(:,n_den)*props(:,3)+u_p(:,n_den)*props_prev(:,3))*SUM(du(dim+2:dim+Nspec,:,1),DIM=1)
-          DO l=1,Nspecm
-             F(:,dim+l+ne) = u_prev(:,n_den)*props_prev(:,3)*du(dim+1+l,:,1)
-          END DO
-          F(:,dim+Nspec+ne) = -u_prev(:,n_den)*props_prev(:,3)*SUM(du(dim+2:dim+Nspec,:,1),DIM=1)
-       END IF
-       DO i = 2, dim
-          F(:,i-1+ne) = props_prev(:,1)*( du(i,:,1)+du(1,:,i) )  !2*mu*S_ij/Re
-       END DO
-       F(:,dim+ne) =  props_prev(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
+    ! IF (NS .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
+    !    tempintd = 2*vshift
+    !    CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
+    !    DO i = 2, dim
+    !       F(:,i-1) = props_prev(:,1)*( du(vshift+i,:,1)+du(vshift+1,:,i) )  !2*mu*S_ij/Re
+    !    END DO
+    !    F(:,dim) =  props_prev(:,2)*du(vshift+dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
+    !    IF (Nspec>1) THEN
+    !       DO l=1,Nspecm
+    !          F(:,dim+l) =  u_prev(:,n_den)*props_prev(:,3)*du(vshift+dim+1+l,:,1)
+    !       END DO
+    !       F(:,dim+Nspec) =  -u_prev(:,n_den)*props_prev(:,3)*SUM(du(vshift+dim+2:vshift+dim+Nspec,:,1),DIM=1)
+    !    END IF
+    !    DO i = 2, dim
+    !       F(:,i-1) = F(:,i-1) + props(:,1)*( du(i,:,1)+du(1,:,i) )  !2*mu*S_ij/Re
+    !    END DO
+    !    F(:,dim) = F(:,dim) +  props(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
+    !    IF (Nspec>1) THEN
+    !       DO l=1,Nspecm
+    !          F(:,dim+l) = F(:,dim+l) + (u_prev(:,n_den)*props(:,3)+u_p(:,n_den)*props_prev(:,3))*du(dim+1+l,:,1)
+    !       END DO
+    !       F(:,dim+Nspec) =  F(:,dim+Nspec) - (u_prev(:,n_den)*props(:,3)+u_p(:,n_den)*props_prev(:,3))*SUM(du(dim+2:dim+Nspec,:,1),DIM=1)
+    !       DO l=1,Nspecm
+    !          F(:,dim+l+ne) = u_prev(:,n_den)*props_prev(:,3)*du(dim+1+l,:,1)
+    !       END DO
+    !       F(:,dim+Nspec+ne) = -u_prev(:,n_den)*props_prev(:,3)*SUM(du(dim+2:dim+Nspec,:,1),DIM=1)
+    !    END IF
+    !    DO i = 2, dim
+    !       F(:,i-1+ne) = props_prev(:,1)*( du(i,:,1)+du(1,:,i) )  !2*mu*S_ij/Re
+    !    END DO
+    !    F(:,dim+ne) =  props_prev(:,2)*du(dim+1,:,1)  !q_j/Re/Pra [ q_j = mu dT/dx_j ]
+    !
+    !    tempintd = 2*vshift
+    !    CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)
+    !    CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
+    !    d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
+    !    DO i=2,dim
+    !       shift=(n_mom(i)-1)*ng
+    !       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i-1,:,1)*d2u(2,:,1)
+    !    END DO
+    !    shift=(n_eng-1)*ng
+    !    DO i=2,dim
+    !       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i-1,:,1)*v_prev(:,i)*d2u(2,:,1)
+    !    END DO
+    !    int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(dim,:,1)*d2u(2,:,1)
+    !    IF (Nspec>1) THEN
+    !       DO l=1,Nspec
+    !          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - v_prev(:,dim+1)*cp_in(l)*du(dim+l,:,1)*d2u(2,:,1)
+    !       END DO
+    !       DO l=1,Nspecm
+    !          shift=(n_spc(l)-1)*ng
+    !          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(dim+l,:,1)*d2u(2,:,1)
+    !       END DO
+    !    END IF
+    !
+    !    shift=(n_eng-1)*ng
+    !    DO i=2,dim
+    !       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i-1+ne,:,1)*v_prev(:,vshift+i)*d2u(2,:,1)
+    !    END DO
+    !    IF (Nspec>1) THEN
+    !       DO l=1,Nspec
+    !          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - v_prev(:,vshift+dim+1)*cp_in(l)*du(dim+l+ne,:,1)*d2u(2,:,1)
+    !       END DO
+    !    END IF
+    ! END IF
 
-       tempintd = 2*vshift
-       CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)
-       CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
-       d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
-       DO i=2,dim
-          shift=(n_mom(i)-1)*ng
-          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i-1,:,1)*d2u(2,:,1)
-       END DO
-       shift=(n_eng-1)*ng
-       DO i=2,dim
-          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i-1,:,1)*v_prev(:,i)*d2u(2,:,1)
-       END DO
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(dim,:,1)*d2u(2,:,1)
-       IF (Nspec>1) THEN
-          DO l=1,Nspec
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - v_prev(:,dim+1)*cp_in(l)*du(dim+l,:,1)*d2u(2,:,1)
-          END DO
-          DO l=1,Nspecm
-             shift=(n_spc(l)-1)*ng
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(dim+l,:,1)*d2u(2,:,1)
-          END DO
-       END IF
-
-       shift=(n_eng-1)*ng
-       DO i=2,dim
-          int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i-1+ne,:,1)*v_prev(:,vshift+i)*d2u(2,:,1)
-       END DO
-       IF (Nspec>1) THEN
-          DO l=1,Nspec
-             int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - v_prev(:,vshift+dim+1)*cp_in(l)*du(dim+l+ne,:,1)*d2u(2,:,1)
-          END DO
-       END IF
-    END IF
-
-    CALL CHECK_NAN(int_Drhs,'drhs...')
+    CALL CHECK_NAN(RESHAPE(int_Drhs, (/ng,ne/)),'drhs...')
 
     IF(debug_eq_compr) THEN
       IF (par_rank.EQ.0) PRINT*,'<><><> debug internal_Drhs'
@@ -1094,7 +1140,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng, Nspec) :: YAll_prev, rho_liq
     REAL (pr), DIMENSION (ng,6) :: props_prev
-    REAL (pr), DIMENSION (ng) :: press_util
+    REAL (pr), DIMENSION (ng) :: press_util, tmp
     REAL (pr), DIMENSION (ng,dim) :: vel
 
     int_diag = 0.0_pr
@@ -1128,15 +1174,18 @@ CONTAINS
     F(:,:,:) = 0.0_pr
     IF (IMEXswitch .LE. 0) THEN
       DO j = 1, dim
-         ! (rho*u_i*u_j)' = (rho*u_i)'* (rho*u_j)/rho + (rho*u_i)*(rho*u_j)'/rho + rho'*u_i*u_j
-         F(:,n_mom(j),j) = F(:,n_mom(j),j) + vel(:,j)    ! u_prev(:,n_mom(j))/u_prev(:,n_den) ! (rho*u_j)/rho* { (rho*u_j)' }
+         ! (rho*u_i*u_j)' = DIAG{ (rho*u_i)'*u_j + u_i*(rho*u_j)'} - rho'*u_i*u_j
+         ! 2u  u  u
+         ! v  2v  v
+         ! w  w  2w
+         F(:,n_mom(j),j) = F(:,n_mom(j),j) + vel(:,j)
          DO i = 1, dim
-            F(:,n_mom(i),j) = F(:,n_mom(i),j) + vel(:,j) !u_prev(:,n_mom(j))/u_prev(:,n_den) ! { (rho*u_i)' } * (rho*u_j)/rho
+            F(:,n_mom(i),j) = F(:,n_mom(i),j) + vel(:,j)
          END DO
          F(:,n_mom(j),j) = F(:,n_mom(j),j) - Eu * vel(:,j)*press_util    !dP_{rhov_i} = - v_i press_util d(rhov_i)
          F(:,n_eng,j)    = F(:,n_eng,j)    + Eu * vel(:,j)*press_util    !dP_{e_{mT}} =       press_util d(e_{mT})
          DO l=1,Nspecm
-            F(:,n_spc(l),j) = F(:,n_spc(l),j) + u_prev(:,n_mom(j))/u_prev(:,n_den)
+            F(:,n_spc(l),j) = F(:,n_spc(l),j) + vel(:,j)
          END DO
       END DO
       IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
@@ -1155,9 +1204,8 @@ CONTAINS
           d2u(:,:,:) = 1.0_pr
        END IF
        DO j = 1, dim
-          DO l=1,Nspec
-             F(:,n_eng,j) =  F(:,n_eng,j) - du(l,:,j)*cp_in(l)*(props_prev(:,6)/props_prev(:,2))*d2u(2,:,j)
-          END DO
+         tmp = MATMUL(cp_in, du(1:Nspec,:,j))
+         F(:,n_eng,j) =  F(:,n_eng,j) - tmp* (props_prev(:,6)/props_prev(:,2))*d2u(2,:,j) ! why in d2u index 2?
        END DO
        DO j = 1, dim
           DO i = 1, dim
@@ -1181,31 +1229,31 @@ CONTAINS
        END DO
     END DO
 
-    IF (NS .AND. NSdiag .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
-       CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
-       d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
-       DO i = 2, dim
-          shift=(n_mom(i)-1)*ng
-          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,1) * d2u(2,:,1)
-       END DO
-       IF (Nspec>1) THEN
-          DO l = 1, Nspecm
-             shift=(n_spc(l)-1)*ng
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (props_prev(:,6)*d2u_diag(:,1)+bD_in(l)*du(l,:,1)) * d2u(2,:,1)
-          END DO
-       END IF
-       shift=(n_eng-1)*ng
-       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
-       IF (Nspec>1) THEN
-          DO l = 1, Nspec
-             YAll_prev(:,l) = du(l,:,1)*props_prev(:,6)*u_prev(:,n_den)
-          END DO
-          CALL c_diff_fast(YAll_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! d/dx_j(rho0*D0*dY_l/dx)
-          DO l = 1, Nspec
-             int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - cp_in(l)/u_prev(:,n_den)/(props_prev(:,2))*du(l,:,1) * d2u(2,:,1)
-          END DO
-       END IF
-    END IF
+    ! IF (NS .AND. NSdiag .AND. dervFlux==2 .AND. IMEXswitch .GE. 0) THEN
+    !    CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
+    !    d2u(1:dim,:,1:dim) = 1.0_pr - d2u(1:dim,:,1:dim)
+    !    DO i = 2, dim
+    !       shift=(n_mom(i)-1)*ng
+    !       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,1) * d2u(2,:,1)
+    !    END DO
+    !    IF (Nspec>1) THEN
+    !       DO l = 1, Nspecm
+    !          shift=(n_spc(l)-1)*ng
+    !          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - (props_prev(:,6)*d2u_diag(:,1)+bD_in(l)*du(l,:,1)) * d2u(2,:,1)
+    !       END DO
+    !    END IF
+    !    shift=(n_eng-1)*ng
+    !    int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
+    !    IF (Nspec>1) THEN
+    !       DO l = 1, Nspec
+    !          YAll_prev(:,l) = du(l,:,1)*props_prev(:,6)*u_prev(:,n_den)
+    !       END DO
+    !       CALL c_diff_fast(YAll_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! d/dx_j(rho0*D0*dY_l/dx)
+    !       DO l = 1, Nspec
+    !          int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - cp_in(l)/u_prev(:,n_den)/(props_prev(:,2))*du(l,:,1) * d2u(2,:,1)
+    !       END DO
+    !    END IF
+    ! END IF
 
     IF(debug_eq_compr) THEN
       IF (par_rank.EQ.0) PRINT*,'<><><> debug internal_Drhs_diag'

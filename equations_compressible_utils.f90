@@ -192,7 +192,7 @@ CONTAINS
     REAL (pr), INTENT(IN) :: sigma_loc (1:Nspec)
     IF ( species .LE. Nspec ) THEN
       sigma(species,:) = sigma_loc(:)
-      IF(ANY(sigma(species,:).LE.0.0_pr)) CALL error("Sigma: surface tension must be >= 0")
+      IF(ANY(sigma(species,:).LT.0.0_pr)) CALL error("Sigma: surface tension must be >= 0")
     ELSE
       CALL error("out of bounds setting of sigma: surface tension")
     END IF

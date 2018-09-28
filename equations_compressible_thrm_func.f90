@@ -22,6 +22,8 @@ MODULE equations_compressible_thrm_func
     Density, &
     Density_liq_for_particular_spc, &
     Density_gas_for_particular_spc
+
+
 CONTAINS
 ! --****************************************************************************
 ! Read_species reads
@@ -548,44 +550,57 @@ CONTAINS
 !               df(|x|)/dx = sgn(x)*df(x)/dx
 ! domega = sigma*(|grad dY|*I - 2*grad Y*grad dY/|grad Y| + grad Y*grad Y*|grad dY|/|grad Y|^2)      (only if is_p = TRUE)
 !--*****************************************************************************
-  FUNCTION calc_omega(Temp_prev, u_prev, meth, is_p, Temp_p, u_p) RESULT(omega)
+  FUNCTION calc_omega(gradY_prev, u_prev, meth, is_p, gradY_p, u_p) RESULT(omega)
     IMPLICIT NONE
-    INTEGER,                        INTENT(IN) :: meth
-    REAL (pr), DIMENSION (nwlt),    INTENT(IN) :: Temp_prev
-    REAL (pr), DIMENSION (nwlt,ne), INTENT(IN) :: u_prev
-    REAL (pr), DIMENSION (nwlt),    INTENT(IN), OPTIONAL :: Temp_p!,
-    REAL (pr), DIMENSION (nwlt,ne), INTENT(IN), OPTIONAL :: u_p
-    LOGICAL,                        INTENT(IN), OPTIONAL :: is_p
+    INTEGER,                                INTENT(IN) :: meth
+    REAL (pr), DIMENSION (Nspecm,nwlt,dim), INTENT(IN) :: gradY_prev
+    REAL (pr), DIMENSION (nwlt,ne),         INTENT(IN) :: u_prev
+    REAL (pr), DIMENSION (Nspecm,nwlt,dim), INTENT(IN), OPTIONAL :: gradY_p
+    REAL (pr), DIMENSION (nwlt,ne),         INTENT(IN), OPTIONAL :: u_p
+    LOGICAL,                                INTENT(IN), OPTIONAL :: is_p
     INTEGER                                              :: i
-    REAL (pr), DIMENSION (nwlt,dim,dim)                  :: omega, tmp_prev, tmp_p
-    REAL (pr), DIMENSION (Nspecm,nwlt,dim)               :: du_prev, du_p, d2u
-    REAL (pr), DIMENSION (nwlt,Nspecm)                   :: gradY_prev, gradY_p
+    REAL (pr)                                            :: MinA, MaxA
+    REAL (pr), DIMENSION (nwlt,dim,dim)                  :: omega, tmp_prev, tmp_p1, tmp_p2
+    REAL (pr), DIMENSION (nwlt,Nspecm)                   :: NgradY_prev, NgradY_p
     REAL (pr), DIMENSION (dim,dim)                       :: identity
 
     identity = 0.0_pr
     FORALL (i = 1:dim) identity(i,i) = 1.0_pr
-    CALL c_diff_fast(u_prev(:,n_spc(1):n_spc(Nspecm)), du_prev, d2u, j_lev, nwlt, meth, 10, Nspecm, 1, Nspecm)
     DO i=1,Nspecm
-      gradY_prev(:,i) = L2_norm (du_prev(i,:,:),2)
+      NgradY_prev(:,i) = L2_norm (gradY_prev(i,:,:),2)
     END DO
-    tmp_prev = Dyadic_product(du_prev(1,:,:), du_prev(1,:,:), nwlt, dim)
+    tmp_prev = Dyadic_product(gradY_prev(1,:,:), gradY_prev(1,:,:), nwlt, dim)
 
-    IF (ISPRESENT(is_p)) THEN
+    IF (NOTPRESENT(is_p)) THEN
       IF (Nspecm==1) THEN
-        FORALL (i = 1:nwlt) omega(i,:,:) = sigma(1,2)*(gradY_prev(i,1)*identity - tmp_prev(i,:,:)/gradY_prev(i,1))
+        FORALL (i = 1:nwlt) omega(i,:,:) = sigma(1,2)*(NgradY_prev(i,1)*identity - tmp_prev(i,:,:)/regularization(NgradY_prev(i,1)))
       END IF
     ELSE
-      CALL c_diff_fast(u_p(:,n_spc(1):n_spc(Nspecm)), du_p, d2u, j_lev, nwlt, meth, 10, Nspecm, 1, Nspecm)
+      IF (.NOT. PRESENT(gradY_p) .OR. .NOT. PRESENT(u_p)) CALL error ("ERROR: incorrect calling of calc_omega")
       DO i=1,Nspecm
-        gradY_p(:,i) = L2_norm (du_p(i,:,:),2)
+        NgradY_p(:,i) = L2_norm (gradY_p(i,:,:),2)
       END DO
+
       IF (Nspecm==1) THEN
-        tmp_p = Dyadic_product(du_prev(1,:,:), du_p(1,:,:), nwlt, dim)
-        FORALL (i = 1:nwlt) omega(i,:,:) = sigma(1,2)*(gradY_p(i,1)*identity - 2.0_pr*tmp_p(i,:,:)/gradY_prev(i,1) + tmp_prev(i,:,:)*gradY_p(i,1)/gradY_prev(i,1)**2)
+        tmp_p1 = Dyadic_product(gradY_p(1,:,:), gradY_prev(1,:,:), nwlt, dim)
+        tmp_p2 = Dyadic_product(gradY_prev(1,:,:), gradY_p(1,:,:), nwlt, dim)
+        FORALL (i = 1:nwlt) omega(i,:,:) = sigma(1,2)*(NgradY_p(i,1)*identity - tmp_p1(i,:,:)/regularization(NgradY_prev(i,1)) - tmp_p2(i,:,:)/regularization(NgradY_prev(i,1)) + tmp_prev(i,:,:)*NgradY_p(i,1)/regularization(NgradY_prev(i,1))**2)
       END IF
     END IF
+
+    print*, 'calc_omega: tmp_prev', minval(tmp_prev), maxval(tmp_prev)
+    print*, 'calc_omega: NgradY_prev', minval(NgradY_prev(:,1)), maxval(NgradY_prev(:,1))
+    print*, 'calc_omega: NgradY_prev', minval(regularization(NgradY_prev(:,1))), maxval(regularization(NgradY_prev(:,1)))
+
+    print*, '§ MIN MAX val=',minval(omega), maxval(omega), 'NOTPRESENT(is_p)=', NOTPRESENT(is_p)
   END FUNCTION calc_omega
 
+  ELEMENTAL FUNCTION regularization(a) RESULT(b)
+    IMPLICIT NONE
+    REAL (pr), INTENT(IN) :: a
+    REAL (pr)             :: b
+    b = SQRT(a**2 + (level_set_alpha/level_set_delta)**2* EXP(-level_set_beta*(level_set_delta*a)**2))
+  END FUNCTION
 !--*****************************************************************************
 ! calc_sigma calculates surface tension tensor
 !

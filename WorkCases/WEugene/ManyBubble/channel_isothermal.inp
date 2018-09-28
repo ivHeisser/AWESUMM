@@ -264,7 +264,7 @@ U_bottom = -1.0           # U_bottom: Velocity of the bottom surface
 velocity_profile = 3      # velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile
 
 number_of_centers = 10     # number_of_centers: number of bubbles
-bubble_radius = 0.1     # bubble radius in terms of x_phys
+obj_radius = 0.1     # bubble radius in terms of x_phys
 transition_thickness = 0.1 # transition_thickness: transition thickness between phases for Tanh_jump function
 coor_min = -3, -0.8
 coor_max =  3, 0.8

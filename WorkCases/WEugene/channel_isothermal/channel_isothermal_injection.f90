@@ -66,7 +66,7 @@ MODULE user_case
   REAL (pr) :: U_bottom = 0.0_pr, U_top = 0.0_pr, U_front = 0.0_pr
   REAL (pr) :: U_bottom_max = 0.0_pr, U_top_max = 0.0_pr, U_front_max = 0.0_pr
   INTEGER   :: number_of_centers = 0
-  REAL (pr) :: bubble_radius = 0.1, transition_thickness = 0.001
+  REAL (pr) :: obj_radius = 0.1, transition_thickness = 0.001
   REAL (pr), DIMENSION(2,1:3) :: x_phys_limits
 ! Area of bubbles and min lendth between each of them
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: coor_min, coor_max
@@ -831,7 +831,7 @@ END SUBROUTINE user_initial_conditions
     call input_real ('U_front',U_front,'default',' U_front: Velocity of bulk')
     call input_integer ('velocity_profile',velocity_profile,'default','velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile' )
     call input_integer ('number_of_centers',number_of_centers,'default',' number of bubbles' )
-    IF (number_of_centers>0) call input_real ('bubble_radius',bubble_radius,'stop','bubble_radius: bubble radius in x_phys terms')
+    IF (number_of_centers>0) call input_real ('obj_radius',obj_radius,'stop','obj_radius: bubble radius in x_phys terms')
     IF (number_of_centers>0) call input_real ('transition_thickness',transition_thickness,'stop','transition_thickness: transition thickness between phases for tanh_jump')
     IF (number_of_centers>0) call input_real_vector ('coor_min',coor_min, dim, 'stop',' coor_min: Min coord where bubble can be')
     IF (number_of_centers>0) call input_real_vector ('coor_max',coor_max, dim, 'stop',' coor_max: Max coord where bubble can be')
@@ -1485,8 +1485,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: coor
     REAL (pr), DIMENSION (dim),        INTENT(IN) :: cyl
     REAL (pr), DIMENSION (nlocal) :: r, mask
-    r = SQRT(SUM((coor(:,:)-SPREAD(cyl(:),DIM=1,NCOPIES=nlocal))**2,DIM=2))/bubble_radius
-    mask = 0.5_pr*(1.0_pr-TANH((r-1.0_pr)/transition_thickness))
+    r = SQRT(SUM((coor(:,:)-SPREAD(cyl(:),DIM=1,NCOPIES=nlocal))**2,DIM=2))/obj_radius
+    mask = 0.5_pr*(1.0_pr+TANH((r-1.0_pr)/(0.25*transition_thickness))) ! in a circle 1, outside is 0
 
   END FUNCTION tanh_jump
 

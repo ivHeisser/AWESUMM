@@ -110,5 +110,5 @@ MODULE equations_compressible_vars
   LOGICAL,   PUBLIC :: inject_source_term =.FALSE.
   LOGICAL,   PUBLIC :: debug_eq_compr =.FALSE.
 
-
+  REAL(pr) :: level_set_delta, level_set_alpha, level_set_beta
 END MODULE equations_compressible_vars
