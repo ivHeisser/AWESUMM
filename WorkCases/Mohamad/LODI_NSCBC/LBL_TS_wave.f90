@@ -84,10 +84,12 @@ MODULE user_case
   REAL (pr) :: r_wave_num = 0.1263_pr
   REAL (pr), DIMENSION(82) ::temp_image,temp_real
   REAL (pr), DIMENSION(:), ALLOCATABLE :: p_corrected
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: meanflow_aux
   REAL (pr), DIMENSION(82,5) :: Fpert
   REAL (pr), DIMENSION(82,5) :: Ipert
   REAL (pr), DIMENSION(101,6) :: Finp
-  LOGICAL :: tvInflow= .FALSE.,pressure_pulse=.FALSE., IC_with_Avg = .FALSE., use_mean_freund = .FALSE.,pressure_correction=.FALSE. !time varying inflow
+  LOGICAL :: tvInflow= .FALSE.,pressure_pulse=.FALSE., IC_with_Avg = .FALSE., use_mean_freund = .FALSE.,pressure_correction=.FALSE.,inflow_mean = .TRUE.,wlt_filtering=.FALSE.,enforce_BL_inflow=.FALSE.,IC_with_TS=.FALSE.,modified_inflow_TS=.FALSE. !time varying inflow
+  LOGICAL :: blasius_mean = .FALSE., outflow_pressure_mean = .FALSE.
   REAL (pr), DIMENSION(2,2) :: x_phys_limits
   REAL (pr) :: p_drop = 1.0_pr!!0.9999952482_pr !0.999999_pr!1.000_pr!!0.9996_pr
  !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -101,6 +103,7 @@ CONTAINS
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
     INTEGER :: n_int_comp, n_add_comp
+    INTEGER :: nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low
     
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
@@ -159,6 +162,35 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
     
+
+!================ Assymetry is put here to ensure that the same assymery is used all the time whetehr curvilinbear module is used or not
+
+     !**************** Predefine maximum assymetry allowed
+     !***********************************
+     CALL set_max_assymetry   ! from wlt_vars module
+
+     nd_assym_high        = 1 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high
+     nd_assym_bnd_high    = 2 !n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 %
+     nd2_assym_high       = 0 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high
+     nd2_assym_bnd_high   = 2 !n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                %
+     nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low
+     nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low
+     nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low
+     nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low
+     !**********************************************************************************
+
+     nd_assym = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/)
+     nd2_assym = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+     nd2_assym_bnd = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+
+     DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+       n_assym_prdct(:,i)     = 1 !  N_assym_prdct for regualr wavelet transform       %
+       n_assym_prdct_bnd(:,i) = 2 !  N_assym_prdct_bnd for regualr wavelet transform   %
+       n_assym_updt(:,i)      = 0 !  N_assym_updt for regualr wavelet transform        %
+       n_assym_updt_bnd(:,i)  = 1 !  N_assym_updt_bnd for regualr wavelet transform    %
+     END DO
+
   END SUBROUTINE  user_setup_pde
   
 
@@ -221,7 +253,7 @@ CONTAINS
 
 !!$$$$$$$$$$$ Related to the BL problem only
 
-    REAL (pr), DIMENSION(nlocal) :: eta_temp
+    REAL (pr), DIMENSION(nlocal) :: eta_temp,tmp_rho
     !REAL (pr), DIMENSION(81) :: lociy, p_r, u_r, v_r, T_r,temp_imag
     INTEGER :: jj,iii
     REAL (pr) :: lambda0,lambda1,lambda2,lambda3,lambda4,tmpMaxval,tmpxphys,edge_shift,maxval_v
@@ -437,22 +469,6 @@ CONTAINS
           
 	  END IF
 
-
- !!!!!!!!!!!!!!! %%%%%%%%%%%%%%% This is to restart from mean %%%%%%%%%%%%% !!!!!!!!!!!!!!!
-	  IF (IC_restart_mode .EQ. 1 .AND. IC_with_Avg) THEN !in the case of restart
-             
- 	        u(:,n_den)    = u(:,n_den_avg)
-                u(:,n_mom(1:dim)) = u(:,n_mom_avg(1:dim))
-                u(:,n_eng)    = u(:,n_eng_avg)
-
-          CALL compressible_cal_mean( t_local, 0 )
-            IF (par_rank .EQ. 0) THEN
-               PRINT*, '********The Averaged (mean) quantities are used for the initial condition *******'
-            END IF
-         END IF
- !!!!!!!!!!!!!!! %%%%%%%%%%%%%%%%%%%%%%%%%%%% !!!!!!!!!!!!!!!
-
-
 !! Read the F and I perturbations from the file and map it to the finest level of Res.
 
           Fpert(:,:) = 0.0_pr
@@ -514,6 +530,49 @@ CONTAINS
 !! Normalize them WRT to the current problem
 
           
+!!!!!!!!!!!!!!! %%%%%%%%%%%%%%% This is to restart from mean %%%%%%%%%%%%% !!!!!!!!!!!!!!!
+	  IF (IC_restart_mode .NE. 0 .AND. IC_with_Avg) THEN !in the case of restart
+             
+ 	        u(:,n_den)    = u(:,n_den_avg)
+                u(:,n_mom(1:dim)) = u(:,n_mom_avg(1:dim))
+                u(:,n_eng)    = u(:,n_eng_avg)
+                u(:,n_temp) = u(:,n_temp_avg)
+
+          CALL compressible_cal_mean( t_local, 0 )
+            IF (par_rank .EQ. 0) THEN
+               PRINT*, '********The Averaged (mean) quantities are used for the initial condition *******'
+            END IF
+	 END IF
+         
+         IF (IC_restart_mode .NE. 0 .AND. IC_with_TS) THEN !in the case of restart
+         !IF (IC_with_TS) THEN !in the case of restart
+
+              tmp_rho(:) = (map_perturb_inflow(2) - u(:,n_den)*map_perturb_inflow(5))/u(:,n_temp)
+
+!               tmp_rho(:) = u(:,n_den)*(map_perturb_inflow(2) - u(:,n_den)*map_perturb_inflow(5))
+
+                u(:,n_mom(1)) = u(:,n_mom(1))/u(:,n_den) 
+                u(:,n_mom(2)) = u(:,n_mom(2))/u(:,n_den) 
+ 		
+ 	        u(:,n_den)    = u(:,n_den) + tmp_rho(:)
+           
+                u(:,n_mom(1)) = (u(:,n_mom(1)) + map_perturb_inflow(3))*u(:,n_den) 
+                u(:,n_mom(2)) = (u(:,n_mom(2)) + map_perturb_inflow(4))*u(:,n_den) 
+ 
+                u(:,n_eng) = u(:,n_den)*(u(:,n_temp) + map_perturb_inflow(5))/(gamma_inp - 1.0_pr)*F_compress + 0.5_pr*(u(:,n_mom(1))**2 + u(:,n_mom(2))**2)/u(:,n_den)
+
+                !u(:,n_eng)    = (1.0_pr + map_perturb_inflow(2))/(gamma_inp - 1.0_pr)*F_compress + 0.5_pr*(u(:,n_mom(1))**2 + u(:,n_mom(2))**2)/u(:,n_den)
+
+            IF (par_rank .EQ. 0) THEN
+               PRINT*, '********The Averaged (mean) quantities are used for the initial condition *******'
+            END IF
+         END IF
+
+         PRINT*, n_den,n_mom(1:dim),n_eng,n_prs
+         PRINT*, n_den_avg,n_mom_avg(1:dim),n_eng_avg,n_prs_avg
+
+ !!!!!!!!!!!!!!! %%%%%%%%%%%%%%%%%%%%%%%%%%%% !!!!!!!!!!!!!!!
+
           ! Initialize Freund zone ====> For top freestream and Outflow BCs
           ! Regions are ordered as following:
           ! (1,1) Xmin (1,2) Ymin (2,1) Xmax (2,2) Ymax
@@ -615,10 +674,16 @@ CONTAINS
     END DO
     eshift    = nlocal*(n_eng-1)
 
-    f_u(:)   = map_initial_inflow(2) !! U velocity
-    f_v(:)   = map_initial_inflow(3) !! V velocity
-    S_eng(:) = 1.0_pr/map_initial_inflow(5) !! Temperature
-
+    IF(inflow_mean .AND. .NOT. blasius_mean) THEN
+       f_u(:)   = meanflow_aux(:,2)!u(:,n_mom_avg(1))/u(:,n_den_avg)
+       f_v(:)   = meanflow_aux(:,3)!u(:,n_mom_avg(2))/u(:,n_den_avg)
+       S_eng(:) = meanflow_aux(:,4)/meanflow_aux(:,1)!u(:,n_temp_avg)
+    ELSE
+       f_u(:)   = map_initial_inflow(2) !! U velocity
+       f_v(:)   = map_initial_inflow(3) !! V velocity
+       S_eng(:) = 1.0_pr/map_initial_inflow(5) !! Temperature
+    ENDIF
+    
     eigen_p = 0.0_pr
     eigen_u = 0.0_pr
     eigen_v = 0.0_pr
@@ -659,7 +724,7 @@ CONTAINS
              IF(nloc > 0 ) THEN 
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 		!! Left Boundary or X_min: Inflow boundary conidtions [Similarity Solution given initial thickness]
-                IF( face(1) == -1 .AND. ABS(face(2)) .NE. 1) THEN !.AND. face(2) /= -1) THEN
+                IF( face(1) == -1 ) THEN !.AND. face(2) /= -1) THEN
  		   IF(ie == n_den) THEN  !density
                       !Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(eshift+iloc(1:nloc))/(S_eng(iloc(1:nloc))/(gamma_inp - 1.0_pr)*F_compress + 0.5_pr*(f_u(iloc(1:nloc))**2 + f_v(iloc(1:nloc))**2))      !Dirichlet conditions
                    ELSE IF(ie == n_mom(1)) THEN  !Momentums
@@ -777,7 +842,7 @@ CONTAINS
              IF(nloc > 0 ) THEN 
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 		!! Left Boundary or X_min: Inflow boundary considtions [Similarity Solution given initial thickness]
-                IF(face(1) == -1 .AND. ABS(face(2)) .NE. 1) THEN !.AND. face(2) /= -1) THEN 
+                IF(face(1) == -1 ) THEN !.AND. face(2) /= -1) THEN 
                    IF(ie == n_den) THEN  !density
                       !Lu_diag(shift+iloc(1:nloc)) = 1.0_pr
                    ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
@@ -922,7 +987,7 @@ CONTAINS
              IF(nloc > 0 ) THEN 
                 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
                 !! !! Left Boundary or X_min: Inflow boundary considtions [Similarity Solution given initial thickness]
-                IF(face(1) == -1 .AND. ABS(face(2)) .NE. 1) THEN !.AND. face(2) /= -1) THEN
+                IF(face(1) == -1 ) THEN !.AND. face(2) /= -1) THEN
 		  IF(ie == n_den) THEN  !density
                      !rhs(shift + iloc(1:nloc)) = 0.0_pr!!  S_eng(iloc(1:nloc))  + eigen_rho(iloc(1:nloc))
 
@@ -1047,7 +1112,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION(nwlt) :: sos, press,Uvel,f_u,f_v,f_T,fp_u,fp_T
+    REAL (pr), DIMENSION(nwlt) :: sos, press,Uvel,f_u,f_v,f_T,fp_u,fp_T,f_P,fp_P,fp_rho
     REAL (pr), DIMENSION (ng,3) :: aux_var
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
@@ -1059,26 +1124,37 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        CALL disturbance_band_func(user_rhs,0)
     END IF
 
-
-    f_u(:)   = map_initial_inflow(2) !! U velocity
-    f_v(:)   = map_initial_inflow(3) !! V velocity
-    f_T(:) = 1.0_pr/map_initial_inflow(5) !! Temperature
-
-    IF(tvinflow) THEN
-       fp_u(:) = map_perturb_inflow(2,.TRUE.)
-       fp_T(:) = map_perturb_inflow(5,.TRUE.)
+    IF (inflow_mean) THEN
+	f_u(:) = meanflow_aux(:,2)
+        f_v(:) = meanflow_aux(:,3)
+        f_T(:) = meanflow_aux(:,4)/meanflow_aux(:,1)
+	f_P(:) = meanflow_aux(:,4)
+    ELSE
+       !! Blasius
+       f_u(:)   = map_initial_inflow(2) !! U velocity
+       f_v(:)   = map_initial_inflow(3) !! V velocity
+       f_T(:) = 1.0_pr/map_initial_inflow(5) !! Temperature
+       f_P(:) = 1.0_pr !! pressure
     END IF
+
+    !! fluctuations based on the time derivatives 
+    IF(tvinflow) THEN
+       fp_u(:) = map_perturb_inflow(3,.TRUE.)
+       fp_T(:) = map_perturb_inflow(5,.TRUE.)
+       fp_P(:) = map_perturb_inflow(2,.TRUE.)
+       fp_rho(:) = 1.0_pr/f_T(:)*(fp_P(:) - f_P(:)/f_T(:)*fp_T(:))
+    END IF
+
     !! Calculate the speed of sounds
-    !sos(:) = calc_speed_of_sound( u_integrated, nwlt, ne )
-    sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution
+    sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution or mean flow
     !! calculate the pressure 
     press(:) = calc_pressure( u_integrated, nwlt, ne ) 
     !! Calcualte the U velocity
     Uvel = u_integrated(:,n_mom(1))/u_integrated(:,n_den)
 
     aux_var(:,1) = Uvel(:) - f_u(:)
-    aux_var(:,2) = press(:) - 1.0_pr
-    aux_var(:,3) = u_integrated(:,n_mom(2)) - f_v(:)/f_T(:)
+    aux_var(:,2) = press(:) - f_P(:)
+    aux_var(:,3) = u_integrated(:,n_mom(2)) - f_v(:)/f_T(:)*f_P(:)
 
     !! Forward derivative
     CALL c_diff_fast( aux_var(:,1:3), duF(1:3,1:nwlt,1:dim), d2u(1:3,1:nwlt,1:dim), j_lev, nwlt, 1, 10, 3, 1, 3) !! derivatives are low order downwind or forward-biased
@@ -1094,14 +1170,16 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          IF( face(1) == -1 .AND. ABS(face(2)) .NE. 1) THEN  ! Xmin face (internal points) 
+          IF( face(1) == -1) THEN  ! Xmin face (internal points) 
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 shift = ng*(n_den-1)
-                user_rhs(shift+iloc(1:nloc)) = - gamma_inp*(Uvel(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(duF(2,iloc(1:nloc),1)*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
+                user_rhs(shift+iloc(1:nloc)) = - gamma_inp*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(duF(2,iloc(1:nloc),1)*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
                                              - duF(3,1:nwlt,2)
                 !user_rhs(shift+iloc(1:nloc)) = - (f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/F_compress/f_T(iloc(1:nloc))*(duF(2,iloc(1:nloc),1)*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))
-		IF(tvinflow)  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + u_integrated(iloc(1:nloc),n_den)*(fp_T(iloc(1:nloc))/f_T(iloc(1:nloc)) + gamma_inp/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
+		IF(tvinflow .AND. .NOT. modified_inflow_TS)  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - u_integrated(iloc(1:nloc),n_den)*(fp_T(iloc(1:nloc))/f_T(iloc(1:nloc)) - gamma_inp/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
+		IF(tvinflow .AND. modified_inflow_TS)  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + fp_rho(iloc(1:nloc))  &
+                                                                                    - r_wave_num/perturb_freq*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(fp_P(iloc(1:nloc)) - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*fp_u(iloc(1:nloc)))
 
             END IF
           END IF
@@ -1151,16 +1229,17 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     !REAL (pr), DIMENSION (2*ne,ng,dim) :: du
-    !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
+    REAL (pr), DIMENSION (dim+3,ng,dim)   :: d2u
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     INTEGER :: face_type, nloc, meth_local,i,shift
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION(nwlt) :: sos, press,Uvel,f_u,f_v,f_T,fp_u,fp_T
-    REAL (pr), DIMENSION(nwlt) :: p_prev
-    REAL (pr), DIMENSION (ng,3) :: aux_var
+    REAL (pr), DIMENSION(nwlt) :: sos, press,Uvel,f_u,f_v,f_T,fp_u,fp_T,f_P,fp_P,fp_rho
+    REAL (pr), DIMENSION(nwlt) :: p_prev,p,Uvelp,Uvel_prev,DUvel
+    REAL (pr), DIMENSION (ng,dim+3) :: aux_var
+    REAL (pr), DIMENSION (dim+3,ng,dim) :: duF
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
@@ -1171,32 +1250,42 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        CALL disturbance_band_func(user_Drhs,1)
     END IF
 
+    IF (inflow_mean) THEN
+	f_u(:) = meanflow_aux(:,2)
+        f_v(:) = meanflow_aux(:,3)
+        f_T(:) = meanflow_aux(:,4)/meanflow_aux(:,1)
+	f_P(:) = meanflow_aux(:,4)
+    ELSE
+       f_u(:)   = map_initial_inflow(2) !! U velocity
+       f_v(:)   = map_initial_inflow(3) !! V velocity
+       f_T(:) = 1.0_pr/map_initial_inflow(5) !! Temperature
+       f_P(:) = 1.0_pr !! pressure
+    END IF
 
-    !f_u(:)   = map_initial_inflow(2) !! U velocity
-    !f_v(:)   = map_initial_inflow(3) !! U velocity
-    !f_T(:) = 1.0_pr/map_initial_inflow(5) !! Temperature
+    IF(tvinflow) THEN
+       fp_u(:) = map_perturb_inflow(3,.TRUE.)
+       fp_T(:) = map_perturb_inflow(5,.TRUE.)
+       !fp_P(:) = map_perturb_inflow(2,.TRUE.)
+       !fp_rho(:) = 1.0_pr/f_T(:)*(fp_P(:) - f_P(:)/f_T(:)*fp_T(:))
+    END IF
 
-    !IF(tvinflow) THEN
-    !   fp_u(:) = map_perturb_inflow(2,.TRUE.)
-    !   fp_T(:) = map_perturb_inflow(5,.TRUE.)
-    !END IF
+    p(:) = (u_p(:,n_eng) &
+         + 0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2*u_p(:,n_den) &
+         - SUM(u_prev(:,n_mom(1):n_mom(dim))*u_p(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den))*(gamma_inp - 1.0_pr)/F_compress
 
-    !p_prev(:) = (gamma_inp - 1.0_pr)/F_compress*(u_prev(:,n_eng) + SUM(u_p))
+    Uvel_prev(:) = u_prev(:,n_mom(1))/u_prev(:,n_den)
+    DUvel(:)     = (u_p(:,n_mom(1)) - u_p(:,n_den)*Uvel_prev(:))/u_prev(:,n_den)
+
+    aux_var(:,1) = p(:)
+    aux_var(:,2) = Uvel_prev(:) 
+    aux_var(:,3) = DUvel(:)
+    aux_var(:,4) = u_p(:,n_mom(2))
+    aux_var(:,5) = f_u(:)
+
+    CALL c_diff_fast( aux_var(:,1:dim+3), duF(1:dim+3,1:nwlt,1:dim), d2u(1:dim+3,1:nwlt,1:dim), j_lev, nwlt, 1, 10, dim+3, 1, dim+3) !! derivatives are low order downwind or forward-biased
+
     !! Calculate the speed of sounds
-    !sos(:) = calc_speed_of_sound( u_integrated, nwlt, ne )
-    !sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution
-    !! calculate the pressure 
-    !press(:) = calc_pressure( u_integrated, nwlt, ne ) 
-    !! Calcualte the U velocity
-    !Uvel = u_integrated(:,n_mom(1))/u_integrated(:,n_den)
-
-    !aux_var(:,1) = Uvel(:) - f_u(:)
-    !aux_var(:,2) = press(:) - 1.0_pr
-    !aux_var(:,3) = u_integrated(:,n_mom(2))
-
-    !! Forward derivative
-    !CALL c_diff_fast( aux_var(:,1:3), duF(1:3,1:nwlt,1:dim), d2u(1:3,1:nwlt,1:dim), j_lev, nwlt, 1, 10, 3, 1, 3) !! derivatives are low order downwind or forward-biased
-
+    sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution
 
 !--Go through all Boundary points that are specified!
     i_p_face(0) = 1
@@ -1210,7 +1299,12 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 shift = ng*(n_den-1)
-                user_Drhs(shift+iloc(1:nloc)) = 0.0_pr
+                user_Drhs(shift+iloc(1:nloc)) = -gamma_inp*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(F_compress*duF(1,iloc(1:nloc),1) & 
+                                              - sos(iloc(1:nloc))*(u_p(iloc(1:nloc),n_den)*(duF(2,iloc(1:nloc),1) - duF(5,iloc(1:nloc),1)) + u_prev(iloc(1:nloc),n_den)*duF(3,iloc(1:nloc),1))) &
+                                              - duF(4,iloc(1:nloc),2)
+                IF(tvinflow .AND. .NOT. modified_inflow_TS)  user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - (fp_T(iloc(1:nloc))/f_T(iloc(1:nloc)) - gamma_inp/sos(iloc(1:nloc))*fp_u(iloc(1:nloc)))*u_p(iloc(1:nloc),n_den)
+                IF(tvinflow .AND. modified_inflow_TS)        user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + r_wave_num/perturb_freq*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))*u_p(iloc(1:nloc),n_den)*fp_u(iloc(1:nloc))
+                                              
             END IF
           END IF
        END IF
@@ -1236,8 +1330,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
-    !REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy
-    !REAL (pr), DIMENSION (ng,dim)    :: du_diag, d2u_diag 
+    REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy
+    REAL (pr), DIMENSION (ng,dim)    :: du_diag, d2u_diag 
     INTEGER :: ie, shift
     !REAL (pr), DIMENSION(ng) :: hyper_mask
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -1245,6 +1339,10 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+    REAL (pr), DIMENSION(nwlt) :: p_diag
+    REAL (pr), DIMENSION (ng,3) :: aux_var
+    REAL (pr), DIMENSION (3,ng,dim) :: duF
+    REAL (pr), DIMENSION(nwlt) :: sos, press,Uvel,f_u,f_v,f_T,f_P,fp_u,fp_T
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     DO ie = 1, ne
@@ -1261,23 +1359,60 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     END IF 
 
 
+    CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
+
+
+    p_diag(:) = 0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2*(gamma_inp - 1.0_pr)/F_compress
+
+    IF (inflow_mean) THEN
+	f_u(:) = meanflow_aux(:,2)
+        !f_v(:) = meanflow_aux(:,3)
+        f_T(:) = meanflow_aux(:,4)/meanflow_aux(:,1)
+	f_P(:) = meanflow_aux(:,4)
+    ELSE
+       f_u(:)   = map_initial_inflow(2) !! U velocity
+       !f_v(:)   = map_initial_inflow(3) !! V velocity
+       f_T(:) = 1.0_pr/map_initial_inflow(5) !! Temperature
+       f_P(:) = 1.0_pr !! pressure
+    END IF
+
+    IF(tvinflow) THEN
+       fp_u(:) = map_perturb_inflow(3,.TRUE.)
+       fp_T(:) = map_perturb_inflow(5,.TRUE.)
+    END IF
+
+
+    aux_var(:,1) = f_u(:)
+    aux_var(:,2) = u_prev(:,n_mom(1))/u_prev(:,n_den)
+
+    CALL c_diff_fast( aux_var(:,1:2), duF(1:2,1:nwlt,1:dim), du_dummy(1:2,1:nwlt,1:dim), j_lev, nwlt, 1, 10, 2, 1, 2) !! derivatives are low order downwind or forward-biased
+
+    !! Calculate the speed of sounds
+    sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution
+
 !--Go through all Boundary points that are specified
-    !i_p_face(0) = 1
-    !DO i=1,dim
-    !   i_p_face(i) = i_p_face(i-1)*3
-    !END DO
-    !DO face_type = 0, 3**dim - 1
-    !   face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-    !      IF( face(1) == -1  ) THEN  ! Xmin face (internal points) 
-    !         CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-    !         IF(nloc > 0 ) THEN 
-    !            shift = ng*(n_den-1)
-    !            user_Drhs_diag(shift+iloc(1:nloc)) = 0.0_pr
-    !        END IF
-    !      END IF
-    !   END IF
-    !END DO
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          IF( face(1) == -1  ) THEN  ! Xmin face (internal points) 
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                shift = ng*(n_den-1)
+                user_Drhs_diag(shift+iloc(1:nloc)) = -gamma_inp*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2 & 
+                                                   *(F_compress*du_diag(iloc(1:nloc),1)*p_diag(iloc(1:nloc)) & 
+                                                   - sos(iloc(1:nloc))*(duF(2,iloc(1:nloc),1) - duF(1,iloc(1:nloc),1) - u_prev(iloc(1:nloc),n_mom(1))/u_prev(iloc(1:nloc),n_den)*du_diag(iloc(1:nloc),1)))
+
+                IF(tvinflow .AND. .NOT. modified_inflow_TS) user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - fp_T(iloc(1:nloc))/f_T(iloc(1:nloc)) + gamma_inp/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))
+		IF(tvinflow .AND. modified_inflow_TS)       user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) + r_wave_num/perturb_freq*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))
+ 
+            END IF
+          END IF
+       END IF
+    END DO
 
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
@@ -1363,6 +1498,28 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
 
 
+    outflow_pressure_mean = .FALSE.
+    call input_logical ('outflow_pressure_mean',outflow_pressure_mean,'default', 'outflow_pressure_mean: T to use average pressure at outflow ' )
+
+    blasius_mean = .FALSE.
+    call input_logical ('blasius_mean',blasius_mean,'default', 'blasius_mean: T to use blasius profile at the inflow for mean u, v and T ' )
+
+    modified_inflow_TS = .FALSE.
+    call input_logical ('modified_inflow_TS',modified_inflow_TS,'default', 'modified_inflow_TS: modify the inflow according to the new TS formulation' )  
+
+    wlt_filtering = .FALSE.
+    call input_logical ('wlt_filtering',wlt_filtering,'default', 'wlt_filtering: filter wavelet coef on jmax' )
+
+
+
+    IC_with_TS = .FALSE.
+    call input_logical ('IC_with_TS',IC_with_TS,'default', 'IC_with_TS: Add TS waves on top of the intial condition' )
+
+    enforce_BL_inflow = .FALSE.
+    call input_logical ('enforce_BL_inflow',enforce_BL_inflow,'default', 'enforce_BL_inflow: enforce blasius solution at the left (inflow) boundary' )
+
+    inflow_mean = .FALSE.
+    call input_logical ('inflow_mean',inflow_mean,'default', 'inflow_mean: T to use mean profiles for inflow BC' )
 
     tvInflow = .FALSE.
     call input_logical ('tvInflow',tvInflow,'default', 'tvInflow: T to use time varying inflow profiles' )
@@ -1665,21 +1822,16 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     ALLOCATE( p_corrected(nwlt) )
     p_corrected = 1.0_pr 
 
+    IF( ALLOCATED(meanflow_aux) ) DEALLOCATE( meanflow_aux )
+    ALLOCATE( meanflow_aux(nwlt,dim+2) )
+    meanflow_aux(:,1) = u(1:nwlt,n_den_avg)
+    meanflow_aux(:,2) = u(1:nwlt,n_mom_avg(1))/u(1:nwlt,n_den_avg)
+    meanflow_aux(:,3) = u(1:nwlt,n_mom_avg(2))/u(1:nwlt,n_den_avg)
+    meanflow_aux(:,4) = u(1:nwlt,n_prs_avg)
+
     IF(pressure_correction) THEN
         p_corrected = calc_pressure( u(1:nwlt,1:n_integrated), nwlt, n_integrated ) 
     END IF
-
-    !IF(pressure_correction) THEN
-       !! To correct the pressure term
-      !CALL c_diff_fast( p_corrected, duF(1,1:nwlt,1:dim), d2u(1,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 1, 1, 1)
-       !CALL c_diff_fast( Uvel, duF(2,1:nwlt,1:dim), d2u(2,1:nwlt,1:dim), j_lev, nwlt, 1, 10, 1, 1, 1)
-      !CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nwlt, 4, 1, 10)
-
-      !p_corrected(:) = p_corrected(:) - 1.0_pr/du_diag(:,1)*duF(1,1:nwlt,1)  
-     !p_corrected(:) = p_corrected(:) + 0.01_pr/du_diag(:,1)*(gamma_inp*Ma_inp*u(1:nwlt,n_den)*SQRT(Temperature(:))*duF(2,1:nwlt,1) - duF(1,1:nwlt,1))
-    !ELSE
-       !p_corrected(:) = 1.0_pr
-    !END IF
 
     IF (use_freund_damping) THEN
 
@@ -1702,16 +1854,15 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) = freund_damping_target_varying(1:nwlt,1,1,n_den)*f_u
        freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) = freund_damping_target_varying(1:nwlt,1,1,n_den)*f_v
        
-       ! Calculate the energy term
-       
-       !IF(pressure_correction) freund_damping_target_varying(1:nwlt,1,1,n_eng) = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
-       !                                                + p_corrected(:)/(gamma_inp - 1.0_pr)*F_compress
-
-
 !! ************ XMAX Region: Outflow stream ********* !!
        !outflow target fields: no density or momentum
-       freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-                                                          + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
+       IF (outflow_pressure_mean) THEN
+           freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+                                                           + u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
+       ELSE
+            freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+                                                            + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress !!+ u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
+       END IF
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 
@@ -1720,49 +1871,10 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        freund_damping_target_varying(1:nwlt,1,2,1:n_integrated) = freund_damping_target_varying(1:nwlt,1,1,1:n_integrated)
     END IF
 
-    eigen_p(1:nwlt) = 0.0_pr
-    eigen_u(1:nwlt) = 0.0_pr
-    eigen_v(1:nwlt) = 0.0_pr
-    eigen_T(1:nwlt) = 0.0_pr
-    eigen_rho(1:nwlt) = 0.0_pr
-
-    IF (tvInflow) THEN
-      !! Eigen functions are stored in f_Variable
-      !eigen_p(1:nwlt) = map_perturb_inflow(2,5.0_pr) !! Pressure
-      !eigen_u(1:nwlt) = map_perturb_inflow(3,5.0_pr) !! U velocity
-      !eigen_v(1:nwlt) = map_perturb_inflow(4,5.0_pr) !! V velocity
-      !eigen_T(1:nwlt) = map_perturb_inflow(5,5.0_pr) !! Temprature
-
-      !eigen_p(1:nwlt) = map_perturb_inflow(2) !! Pressure
-      !eigen_u(1:nwlt) = map_perturb_inflow(3) !! U velocity
-      !eigen_v(1:nwlt) = map_perturb_inflow(4) !! V velocity
-      !eigen_T(1:nwlt) = map_perturb_inflow(5) !! Temprature
-
-     !! calculate density prime from temperature and pressure	
-      !eigen_rho = freund_damping_target_varying(1:nwlt,1,1,n_den)/u(1:nwlt,n_prs_avg)*(eigen_p(:) - freund_damping_target_varying(1:nwlt,1,1,n_den)*eigen_T(:))
-   
-
-    !freund_damping_target_varying(1:nwlt,1,1,n_den) = freund_damping_target_varying(1:nwlt,1,1,n_den) + eigen_rho(:)  
-
-    !freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) = freund_damping_target_varying(1:nwlt,1,1,n_mom(1))  & 
-	!					       + eigen_rho(:)*freund_damping_target_varying(1:nwlt,1,1,n_mom(1))/freund_damping_target_varying(1:nwlt,1,1,n_den)  & 
-        !                                               + eigen_u(:)*freund_damping_target_varying(1:nwlt,1,1,n_den) 
-
-    !freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) = freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) & 
-!						       + eigen_rho(:)*freund_damping_target_varying(1:nwlt,1,1,n_mom(2))/freund_damping_target_varying(1:nwlt,1,1,n_den) &
-!                                                      + eigen_v(:)*freund_damping_target_varying(1:nwlt,1,1,n_den)  
-
- !   freund_damping_target_varying(1:nwlt,1,1,n_eng) = freund_damping_target_varying(1:nwlt,1,1,n_eng) + eigen_p(:)/(gamma_inp-1.0_pr)*F_compress &  
-!	                                            + 0.5_pr*eigen_rho(:)*((freund_damping_target_varying(1:nwlt,1,1,n_mom(1))/freund_damping_target_varying(1:nwlt,1,1,n_den))**2 + & 
- !                                                                          (freund_damping_target_varying(1:nwlt,1,1,n_mom(2))/freund_damping_target_varying(1:nwlt,1,1,n_den))**2) &
-  !                                                  + freund_damping_target_varying(1:nwlt,1,1,n_den)*(freund_damping_target_varying(1:nwlt,1,1,n_mom(1))*eigen_u(:)/freund_damping_target_varying(1:nwlt,1,1,n_den)  + & 
-   !                                                                                                    freund_damping_target_varying(1:nwlt,1,1,n_mom(2))*eigen_v(:)/freund_damping_target_varying(1:nwlt,1,1,n_den)) 
-
-
-   END IF
-
-
   END IF
+
+
+   IF(wlt_filtering) CALL wlt_lowpass_filt(u,n_integrated,j_mx-1)
 
    IF (use_disturbance_band) THEN
       CALL disturbance_band_setup()
@@ -1775,9 +1887,53 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     USE variable_mapping
     IMPLICIT NONE
 
+!!!!!!!!!!!!!!!!!1
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+   
+    INTEGER :: ie,i
+    !!-- Aux. vars for BL problem
+    REAL (pr), DIMENSION (nwlt) :: f_v,f_u,S_eng
+
+
+    f_u(:)   = map_initial_inflow(2) !! U velocity
+    f_v(:)   = map_initial_inflow(3) !! V velocity
+    S_eng(:) = 1.0_pr/map_initial_inflow(5) !! Temperature
+!!!!!!
+
     CALL compressible_post_process() 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
-
+    
+IF(enforce_BL_inflow) THEN
+   DO ie = 1, n_integrated
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+!! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+		!! Left Boundary or X_min: Inflow boundary conidtions [Similarity Solution given initial thickness]
+                IF( face(1) == -1 ) THEN !.AND. face(2) /= -1) THEN
+                   IF(ie == n_mom(1)) THEN  !Momentums
+                      u(iloc(1:nloc),ie) = u(iloc(1:nloc),n_den)*f_u(iloc(1:nloc))       !Dirichlet conditions
+                   ELSE IF(ie == n_mom(2)) THEN  !Momentums
+                      u(iloc(1:nloc),ie) = u(iloc(1:nloc),n_den)*f_v(iloc(1:nloc))       !Dirichlet conditions
+                   ELSE IF(ie == n_eng) THEN
+                      u(iloc(1:nloc),ie) = u(iloc(1:nloc),n_den)*(S_eng(iloc(1:nloc))/(gamma_inp-1.0_pr)*F_compress + 0.5_pr*(f_u(iloc(1:nloc))**2 + f_v(iloc(1:nloc))**2))       !Dirichlet conditions - Isothermal, no slip
+                   END IF
+		END IF
+             END IF
+          END IF
+       END DO
+    END DO
+END IF
 
   END SUBROUTINE user_post_process
 
@@ -2041,7 +2197,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
           !map_initial_inflow(jj) =  map_initial_inflow(jj)*SQRT(Re_inp*0.698_pr/0.00138643_pr)/SQRT(Re_inp*0.698_pr/0.00138643_pr)
           map_initial_inflow(jj) =  map_initial_inflow(jj)*100.0_pr/SQRT(Re_inp)/SQRT(x_phys(jj,1) + edge_shift) 
        ELSE
-          map_initial_inflow(jj) = 1.0_pr/map_initial_inflow(jj)
+          map_initial_inflow(jj) = 1.0_pr/map_initial_inflow(jj) !! change Tepmerature to density 
        END IF
 
     !END IF !! TEST
@@ -2369,18 +2525,26 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
           END IF
           IF (eta_temp(jj) > Fpert(80,1) .AND. eta_temp(jj) < Fpert(81,1)) THEN !!! FINAL points
              !!ii = 100 change index for interpolation
-             iii = 80
-             Coef_tot1 = Fpert(iii+1,1) - Fpert(iii  ,1)
-	     Coef_tot2 = Fpert(iii,1  ) - Fpert(iii+1,1)
+             iii = 81
+             Coef_tot1 = (Fpert(iii-1,1) - Fpert(iii  ,1))*(Fpert(iii-1,1) - Fpert(iii+1,1))
+             Coef_tot2 = (Fpert(iii,1  ) - Fpert(iii-1,1))*(Fpert(iii,1  ) - Fpert(iii+1,1))
+             Coef_tot3 = (Fpert(iii+1,1) - Fpert(iii-1,1))*(Fpert(iii+1,1) - Fpert(iii  ,1))
              
-             lambda1 = eta_temp(jj) - Fpert(iii,1);
-             lambda2 = eta_temp(jj) - Fpert(iii+1,1);
-            
+             lambda1 =         (eta_temp(jj) - Fpert(iii  ,1));
+             lambda1 = lambda1*(eta_temp(jj) - Fpert(iii+1,1));
+             
+             lambda2 =         (eta_temp(jj) - Fpert(iii-1,1));
+             lambda2 = lambda2*(eta_temp(jj) - Fpert(iii+1,1));
+             
+             lambda3 =         (eta_temp(jj) - Fpert(iii-1,1));
+             lambda3 = lambda3*(eta_temp(jj) - Fpert(iii  ,1));
+
              lambda1 = lambda1/Coef_tot1;
              lambda2 = lambda2/Coef_tot2;
+             lambda3 = lambda3/Coef_tot3;
              
-             perturb_R(jj) = lambda1*Fpert(iii+1,type_p) + lambda2*Fpert(iii,type_p)
-             perturb_I(jj) = lambda1*Ipert(iii+1,type_p) + lambda2*Ipert(iii,type_p)
+             perturb_R(jj) = lambda1*Fpert(iii-1,type_p) + lambda2*Fpert(iii,type_p) + lambda3*Fpert(iii+1,type_p)
+             perturb_I(jj) = lambda1*Ipert(iii-1,type_p) + lambda2*Ipert(iii,type_p) + lambda3*Ipert(iii+1,type_p)
 
           END IF
           IF (eta_temp(jj) > Fpert(81,1) .AND. eta_temp(jj) < Fpert(82,1)) THEN !!! FINAL points
@@ -2426,13 +2590,20 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 	!END IF
 
 	IF (PRESENT(time_derv)) THEN
+	   !! Forcing time derivative multiply by the control function
            map_perturb_inflow(:) =                         perturb_R(:)*perturb_amp*perturb_freq*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
            map_perturb_inflow(:) = map_perturb_inflow(:) + perturb_I(:)*perturb_amp*perturb_freq*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
-           map_perturb_inflow(:) = map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/10.0_pr))/(PI/perturb_freq/10.0_pr)))
+           map_perturb_inflow(:) = map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr))/(PI/perturb_freq/2.0_pr)))
+           !! the control func. time derivative:
+           eta_temp(:) =               perturb_R(:)*perturb_amp*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
+           eta_temp(:) = eta_temp(:) - perturb_I(:)*perturb_amp*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
+           eta_temp(:) = eta_temp(:)*(0.5_pr*3.0_pr/(PI/perturb_freq/2.0_pr)*(1.0_pr - TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr)))**2))
+           !! Sum them up
+           map_perturb_inflow(:) = map_perturb_inflow(:) + eta_temp(:) 
 	ELSE
            map_perturb_inflow(:) =                         perturb_R(:)*perturb_amp*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
            map_perturb_inflow(:) = map_perturb_inflow(:) - perturb_I(:)*perturb_amp*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
-           map_perturb_inflow(:) = map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/10.0_pr))/(PI/perturb_freq/10.0_pr)))
+           map_perturb_inflow(:) = map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr))/(PI/perturb_freq/2.0_pr)))
         END IF 
     
   END FUNCTION map_perturb_inflow
@@ -2664,6 +2835,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 
 
 ! Length integration (physical space) across an additional_line
+
 
   FUNCTION user_chi (nlocal, t_local)
     USE parallel

@@ -82,6 +82,7 @@ MODULE user_case
   REAL (pr) :: t0_perturb = 1740.0_pr
   REAL (pr) :: perturb_amp = 0.001_pr, perturb_freq = 0.0399952861_pr   !450 Hz converted to non dim variables for angular speed
   REAL (pr) :: r_wave_num = 0.1263_pr
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: perturb_R,perturb_I
   REAL (pr), DIMENSION(82) ::temp_image,temp_real
   REAL (pr), DIMENSION(82,5) :: Fpert
   REAL (pr), DIMENSION(82,5) :: Ipert
@@ -241,22 +242,20 @@ CONTAINS
        IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
     END DO
 
-       !IF ( par_rank .EQ. 0 ) THEN
-       OPEN (30, FILE='fieldx0.dat')
-       DO i = 1,101
-          READ(30,*)  Finp(i,1),Finp(i,2),Finp(i,3),Finp(i,4),Finp(i,5),Finp(i,6) !! 1-y 2-u 3-v 4-w 5-T 6-P
-       END DO
-       CLOSE(30)
-       ! END IF
+    OPEN (30, FILE='fieldx0.dat')
+    DO i = 1,101
+       READ(30,*)  Finp(i,1),Finp(i,2),Finp(i,3),Finp(i,4),Finp(i,5),Finp(i,6) !! 1-y 2-u 3-v 4-w 5-T 6-P
+    END DO
+    CLOSE(30)
 
-       maxval_v = MAXVAL(Finp(:,3))
-       CALL parallel_global_sum( REALMAXVAL=maxval_v )
+    maxval_v = MAXVAL(Finp(:,3))
+    CALL parallel_global_sum( REALMAXVAL=maxval_v )
 
-       IF (IC_restart_mode .EQ. 0 ) THEN !in the case of restart
+    IF (IC_restart_mode .EQ. 0 ) THEN !in the case of restart
 
-          !! Initialize everything with zero
-          u(:,n_den:n_eng) = 0.0_pr
-          !! Similarity solution for boundary layer   
+       !! Initialize everything with zero
+       u(:,n_den:n_eng) = 0.0_pr
+      !! Similarity solution for boundary layer   
           DO jj=1,nlocal
              
              !! Fix for the intel freund non-F BC
@@ -486,6 +485,17 @@ CONTAINS
           Ipert(:,5) = Ipert(:,5)/tmpMaxval
 
           Fpert(82,1) = x_phys_limits(2,2) 
+          
+           IF( ALLOCATED(perturb_R) ) DEALLOCATE( perturb_R)
+           ALLOCATE( perturb_R(PRODUCT(mxyz(1:dim)*2**(j_mx-1)),4) )
+           perturb_R = 0.0_pr
+
+           IF( ALLOCATED(perturb_I) ) DEALLOCATE( perturb_I )
+           ALLOCATE( perturb_I(PRODUCT(mxyz(1:dim)*2**(j_mx-1)),4) )
+           perturb_I = 0.0_pr
+
+
+	   CALL interpolate_pert_to_max
           
 !!$# --^^-- Parameters used for normalizatons --^^--
 !!$#  Mach number       = 0.299979
@@ -1625,15 +1635,6 @@ freund_damping_target_varying(1:nwlt,1,2,1:n_integrated) = freund_damping_target
     CALL parallel_global_sum( REALMAXVAL=maxval_v )
 	
     edge_shift  = Rel0_inp**2/Re_inp
-    
-    map_initial_inflow(:) = 0.0_pr	
-    
-    
-   REAL (pr), DIMENSION (mxyz(2)*2**(jmax-1)) :: eta_temp
-   INTEGER, DIMENSION (dim) :: eta_temp
-   
-   nwlt_dir(1:dim) = mxyz(1:dim)*2**(jmax-1)
-
 
     DO jj=1,nwlt
 
@@ -2152,71 +2153,302 @@ freund_damping_target_varying(1:nwlt,1,2,1:n_integrated) = freund_damping_target
     
   END FUNCTION map_perturb_inflow
 
-!!$
-!!$  SUBROUTINE disturbance_band_setup()
-!!$  USE variable_mapping
-!!$  USE sizes
-!!$  IMPLICIT NONE
-!!$
-!!$  IF ( use_disturbance_band ) THEN
-!!$     IF( ALLOCATED(disturbance_band_source) ) DEALLOCATE( disturbance_band_source )
-!!$     ALLOCATE( disturbance_band_source(nwlt,n_integrated) )
-!!$     disturbance_band_source = 0.0_pr 
-!!$
-!!$     IF( ALLOCATED(disturbance_band_rhs) ) DEALLOCATE( disturbance_band_rhs )
-!!$     ALLOCATE( disturbance_band_rhs(nwlt,n_integrated) )
-!!$     disturbance_band_rhs = 0.0_pr 
-!!$
-!!$     IF( ALLOCATED(disturbance_band_Drhs) ) DEALLOCATE( disturbance_band_Drhs )
-!!$     ALLOCATE( disturbance_band_Drhs(nwlt,n_integrated) )
-!!$     disturbance_band_Drhs = 0.0_pr 
-!!$
-!!$     IF( ALLOCATED(disturbance_band_Drhs_diag) ) DEALLOCATE( disturbance_band_Drhs_diag )
-!!$     ALLOCATE( disturbance_band_Drhs_diag(nwlt,n_integrated) )
-!!$     disturbance_band_Drhs_diag = 0.0_pr 
-!!$
-!!$     IF( ALLOCATED(u_target) ) DEALLOCATE( u_target )
-!!$     ALLOCATE( u_target(nwlt,dim+2) )
-!!$     u_target = 0.0_pr
-!!$
-!!$  END IF
-!!$
-!!$  END SUBROUTINE disturbance_band_setup
-!!$
-!!$
-!!$  SUBROUTINE disturbance_band_func(rhs_loc,id)
-!!$  USE variable_mapping
-!!$  USE sizes
-!!$  USE compressible_mean_vars
-!!$  IMPLICIT NONE
-!!$  REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: rhs_loc
-!!$  INTEGER, INTENT(IN) :: id !! id=0 for rhs, id=1 for Drhs, and id=2 for Drhs_diag
-!!$  REAL (pr), PARAMETER :: PI = 3.14159265358979323846
-!!$  REAL (pr), DIMENSION (nwlt) :: pert_zone
-!!$  
-!!$  INTEGER :: ie,shift
-!!$
-!!$  !! User deinfed Perturbation zone defined as following:
-!!$  pert_zone(1:nwlt) = 1.0_pr/SQRT(2.0_pr*PI*sigma_sq)*EXP(-(x(1:nwlt,1)- pert_center)**2/2.0_pr/sigma_sq)
-!!$
-!!$  SELECT CASE (id)
-!!$     CASE (0)
-!!$        disturbance_band_source(1:nwlt,1:n_integrated) = disturbance_band_rhs(1:nwlt,1:n_integrated)
-!!$     CASE (1)
-!!$        disturbance_band_source(1:nwlt,1:n_integrated) = disturbance_band_Drhs(1:nwlt,1:n_integrated) 
-!!$     CASE (2)
-!!$        disturbance_band_source(1:nwlt,1:n_integrated) = disturbance_band_Drhs_diag(1:nwlt,1:n_integrated)
-!!$  END SELECT
-!!$
-!!$  DO ie=1, n_integrated
-!!$     shift = (ie-1)*nwlt
-!!$        rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) +  pert_zone(1:nwlt) * disturbance_band_source(1:nwlt,ie)  
-!!$  END DO
-!!$
-!!$  END SUBROUTINE disturbance_band_func
-!!$
-!!$
-  SUBROUTINE user_disturbance_target(u_loc)
+    
+  FUNCTION new_map_perturb_inflow(type_p,time_derv)
+    USE variable_mapping
+    IMPLICIT NONE
+
+    LOGICAL (pr), INTENT (IN), OPTIONAL :: time_derv
+    INTEGER, INTENT (IN) :: type_p !! type_u is either 2,3 or 5 
+    REAL (pr), DIMENSION (nwlt):: new_map_perturb_inflow,p_adaptiveR, p_adaptiveI, eta_temp   
+
+    REAL (pr), DIMENSION(nwlt,dim) :: x_phys 
+
+    x_phys(:,:) = user_mapping(x, nwlt, t)
+
+    p_adaptiveR(1:nwlt) = 0.0_pr
+    p_adaptiveI(1:nwlt) = 0.0_pr
+
+    CALL max_res_to_adaptive(perturb_R(:,type_p), nwlt, p_adaptiveR)
+    CALL max_res_to_adaptive(perturb_I(:,type_p), nwlt, p_adaptiveI)
+
+    IF (PRESENT(time_derv)) THEN
+	   !! Forcing time derivative multiply by the control function
+           new_map_perturb_inflow(:) =                             p_adaptiveR(:)*perturb_amp*perturb_freq*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
+           new_map_perturb_inflow(:) = new_map_perturb_inflow(:) + p_adaptiveI(:)*perturb_amp*perturb_freq*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
+           new_map_perturb_inflow(:) = new_map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr))/(PI/perturb_freq/2.0_pr)))
+           !! the control func. time derivative:
+           eta_temp(:) =               p_adaptiveR(:)*perturb_amp*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
+           eta_temp(:) = eta_temp(:) - p_adaptiveI(:)*perturb_amp*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
+           eta_temp(:) = eta_temp(:)*(0.5_pr*3.0_pr/(PI/perturb_freq/2.0_pr)*(1.0_pr - TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr)))**2))
+           !! Sum them up
+           new_map_perturb_inflow(:) = new_map_perturb_inflow(:) + eta_temp(:) 
+    ELSE
+           new_map_perturb_inflow(:) =                             p_adaptiveR(:)*perturb_amp*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
+           new_map_perturb_inflow(:) = new_map_perturb_inflow(:) - p_adaptiveI(:)*perturb_amp*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
+           new_map_perturb_inflow(:) = new_map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr))/(PI/perturb_freq/2.0_pr)))
+    END IF 
+    
+  END FUNCTION new_map_perturb_inflow
+
+
+
+ SUBROUTINE  max_res_to_adaptive(u_maxres, nlocal, u_adaptive)
+    USE variable_mapping
+    IMPLICIT NONE
+    INTEGER :: type_u !! type_u is either 2,3 or 5
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION(nwlt), INTENT(OUT)  :: u_adaptive
+    REAL (pr), DIMENSION(PRODUCT(mxyz(1:dim)*2**(j_mx-1))), INTENT(IN)  :: u_maxres
+
+    INTEGER, DIMENSION(dim) :: nwlt_dir,ixyz
+    INTEGER, DIMENSION(0:dim) :: i_p
+    INTEGER :: i,j,ii,jj,iii,wlt_type,face_type,j_df,k
+   
+    nwlt_dir(1:dim) = mxyz(1:dim)*2**(j_mx-1)    
+
+    i_p(0) = 1
+    DO i=1,dim
+	i_p(i) = i_p(i-1)*(1+nxyz(i))  
+    END DO
+    
+    DO j=1,j_lev
+    	DO wlt_type= MIN(j-1,1),2**dim-1
+		DO face_type = 0, 3**dim - 1
+			DO j_df = j,j_lev
+				DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+    					ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz - 1
+					ixyz(1:dim) = INT(MOD(ii,i_p(1:dim))/i_p(0:dim-1))
+					i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+					!! Assign to adaptive grid from max resolution					
+					u_adaptive(i) = u_maxres(i)
+				END DO
+			END DO
+		END DO
+    	END DO
+    END DO
+
+
+
+  END SUBROUTINE max_res_to_adaptive
+
+
+  SUBROUTINE  interpolate_pert_to_max
+   USE variable_mapping
+   USE io_3d_vars
+
+    IMPLICIT NONE
+    
+    INTEGER :: ii,jj,iii,nwlt_max,idim,type_p
+    INTEGER, DIMENSION(dim) :: nwlt_dir
+    
+    !REAL (pr), DIMENSION (PRODUCT(mxyz(1:dim)*2**(j_mx-1))), INTENT (INOUT) :: perturb_I,perturb_R
+    REAL (pr) :: Coef_tot1, Coef_tot2, Coef_tot3, Coef_tot4
+    REAL (pr) :: lambda1, lambda2, lambda3, lambda4, eta_temp
+    REAL (pr), DIMENSION(PRODUCT(mxyz(1:dim)*2**(j_mx-1)),dim) :: x_phys, xx_local
+    REAL (pr), DIMENSION(dim) :: dxyz
+
+    nwlt_dir(1:dim) = mxyz(1:dim)*2**(j_mx-1)
+    nwlt_max = PRODUCT(nwlt_dir(1:dim)) 
+
+    DO idim = 1,dim
+       dxyz(idim)=(xyzlimits(2,idim)-xyzlimits(1,idim))/REAL(nxyz(idim),pr)
+       DO ii=0,nxyz(idim)
+          xx_local(ii,idim) = xyzlimits(1,idim) + dxyz(idim)*REAL(ii,pr)
+       END DO
+    END DO
+
+    x_phys(:,:) = user_mapping(xx_local, nwlt_max, t)
+
+    perturb_R(:,:) = 0.0_pr
+    perturb_I(:,:) = 0.0_pr
+    
+    DO jj=1,nwlt_max
+       
+       eta_temp = ABS(x_phys(jj,2))
+       
+       IF (eta_temp .LT. Fpert(82,1)) THEN
+          DO ii=2,79
+             IF (eta_temp .GE. Fpert(ii,1) .AND. eta_temp .LE. Fpert(ii+1,1)) THEN !!! other points
+                
+                Coef_tot1 = (Fpert(ii-1,1) - Fpert(ii  ,1))*(Fpert(ii-1,1) - Fpert(ii+1,1))*(Fpert(ii-1,1) - Fpert(ii+2,1));
+                Coef_tot2 = (Fpert(ii,1  ) - Fpert(ii-1,1))*(Fpert(ii,1  ) - Fpert(ii+1,1))*(Fpert(ii  ,1) - Fpert(ii+2,1));
+                Coef_tot3 = (Fpert(ii+1,1) - Fpert(ii-1,1))*(Fpert(ii+1,1) - Fpert(ii  ,1))*(Fpert(ii+1,1) - Fpert(ii+2,1));
+                Coef_tot4 = (Fpert(ii+2,1) - Fpert(ii-1,1))*(Fpert(ii+2,1) - Fpert(ii  ,1))*(Fpert(ii+2,1) - Fpert(ii+1,1));
+                
+                lambda1 =         (eta_temp - Fpert(ii  ,1));
+                lambda1 = lambda1*(eta_temp - Fpert(ii+1,1));
+                lambda1 = lambda1*(eta_temp - Fpert(ii+2,1));
+                
+                lambda2 =         (eta_temp - Fpert(ii-1,1));
+                lambda2 = lambda2*(eta_temp - Fpert(ii+1,1));
+                lambda2 = lambda2*(eta_temp - Fpert(ii+2,1));
+               
+                lambda3 =         (eta_temp - Fpert(ii-1,1));
+                lambda3 = lambda3*(eta_temp - Fpert(ii  ,1));
+                lambda3 = lambda3*(eta_temp - Fpert(ii+2,1));
+                
+                lambda4 =         (eta_temp - Fpert(ii-1,1));
+                lambda4 = lambda4*(eta_temp - Fpert(ii  ,1));
+                lambda4 = lambda4*(eta_temp - Fpert(ii+1,1));
+                
+                lambda1 = lambda1/Coef_tot1;
+                lambda2 = lambda2/Coef_tot2;
+                lambda3 = lambda3/Coef_tot3;
+                lambda4 = lambda4/Coef_tot4;
+                
+		type_p = 2
+                perturb_R(jj,1) = lambda1*Fpert(ii-1,type_p) + lambda2*Fpert(ii,type_p) + lambda3*Fpert(ii+1,type_p) + lambda4*Fpert(ii+2,type_p)
+                perturb_I(jj,1) = lambda1*Ipert(ii-1,type_p) + lambda2*Ipert(ii,type_p) + lambda3*Ipert(ii+1,type_p) + lambda4*Ipert(ii+2,type_p)
+		type_p = 3
+                perturb_R(jj,2) = lambda1*Fpert(ii-1,type_p) + lambda2*Fpert(ii,type_p) + lambda3*Fpert(ii+1,type_p) + lambda4*Fpert(ii+2,type_p)
+                perturb_I(jj,2) = lambda1*Ipert(ii-1,type_p) + lambda2*Ipert(ii,type_p) + lambda3*Ipert(ii+1,type_p) + lambda4*Ipert(ii+2,type_p)
+		type_p = 4
+                perturb_R(jj,3) = lambda1*Fpert(ii-1,type_p) + lambda2*Fpert(ii,type_p) + lambda3*Fpert(ii+1,type_p) + lambda4*Fpert(ii+2,type_p)
+                perturb_I(jj,3) = lambda1*Ipert(ii-1,type_p) + lambda2*Ipert(ii,type_p) + lambda3*Ipert(ii+1,type_p) + lambda4*Ipert(ii+2,type_p)
+		type_p = 5
+                perturb_R(jj,4) = lambda1*Fpert(ii-1,type_p) + lambda2*Fpert(ii,type_p) + lambda3*Fpert(ii+1,type_p) + lambda4*Fpert(ii+2,type_p)
+                perturb_I(jj,4) = lambda1*Ipert(ii-1,type_p) + lambda2*Ipert(ii,type_p) + lambda3*Ipert(ii+1,type_p) + lambda4*Ipert(ii+2,type_p)
+
+                EXIT
+             END IF
+          END DO
+          !! Set the initial points
+          IF (eta_temp > Fpert(1,1) .AND. eta_temp < Fpert(2,1)) THEN !!! INITIAL points
+             !!ii = 2 change index for interpolation
+             iii = 2
+             Coef_tot1 = (Fpert(iii-1,1) - Fpert(iii  ,1))*(Fpert(iii-1,1) - Fpert(iii+1,1))*(Fpert(iii-1,1) - Fpert(iii+2,1));
+             Coef_tot2 = (Fpert(iii,1  ) - Fpert(iii-1,1))*(Fpert(iii,1  ) - Fpert(iii+1,1))*(Fpert(iii  ,1) - Fpert(iii+2,1));
+             Coef_tot3 = (Fpert(iii+1,1) - Fpert(iii-1,1))*(Fpert(iii+1,1) - Fpert(iii  ,1))*(Fpert(iii+1,1) - Fpert(iii+2,1));
+             Coef_tot4 = (Fpert(iii+2,1) - Fpert(iii-1,1))*(Fpert(iii+2,1) - Fpert(iii  ,1))*(Fpert(iii+2,1) - Fpert(iii+1,1));
+             
+             lambda1 =         (eta_temp - Fpert(iii  ,1));
+             lambda1 = lambda1*(eta_temp - Fpert(iii+1,1));
+             lambda1 = lambda1*(eta_temp - Fpert(iii+2,1));
+             
+             lambda2 =         (eta_temp - Fpert(iii-1,1));
+             lambda2 = lambda2*(eta_temp - Fpert(iii+1,1));
+             lambda2 = lambda2*(eta_temp - Fpert(iii+2,1));
+             
+             lambda3 =         (eta_temp - Fpert(iii-1,1));
+             lambda3 = lambda3*(eta_temp - Fpert(iii  ,1));
+             lambda3 = lambda3*(eta_temp - Fpert(iii+2,1));
+             
+             lambda4 =         (eta_temp - Fpert(iii-1,1));
+             lambda4 = lambda4*(eta_temp - Fpert(iii  ,1));
+             lambda4 = lambda4*(eta_temp - Fpert(iii+1,1));
+             
+             lambda1 = lambda1/Coef_tot1;
+             lambda2 = lambda2/Coef_tot2;
+             lambda3 = lambda3/Coef_tot3;
+             lambda4 = lambda4/Coef_tot4;
+
+
+	     type_p = 2
+             perturb_R(jj,1) = lambda1*Fpert(ii-1,type_p) + lambda2*Fpert(ii,type_p) + lambda3*Fpert(ii+1,type_p) + lambda4*Fpert(ii+2,type_p)
+             perturb_I(jj,1) = lambda1*Ipert(ii-1,type_p) + lambda2*Ipert(ii,type_p) + lambda3*Ipert(ii+1,type_p) + lambda4*Ipert(ii+2,type_p)
+	     type_p = 3
+             perturb_R(jj,2) = lambda1*Fpert(ii-1,type_p) + lambda2*Fpert(ii,type_p) + lambda3*Fpert(ii+1,type_p) + lambda4*Fpert(ii+2,type_p)
+             perturb_I(jj,2) = lambda1*Ipert(ii-1,type_p) + lambda2*Ipert(ii,type_p) + lambda3*Ipert(ii+1,type_p) + lambda4*Ipert(ii+2,type_p)
+	     type_p = 4
+             perturb_R(jj,3) = lambda1*Fpert(ii-1,type_p) + lambda2*Fpert(ii,type_p) + lambda3*Fpert(ii+1,type_p) + lambda4*Fpert(ii+2,type_p)
+             perturb_I(jj,3) = lambda1*Ipert(ii-1,type_p) + lambda2*Ipert(ii,type_p) + lambda3*Ipert(ii+1,type_p) + lambda4*Ipert(ii+2,type_p)
+	     type_p = 5
+             perturb_R(jj,4) = lambda1*Fpert(ii-1,type_p) + lambda2*Fpert(ii,type_p) + lambda3*Fpert(ii+1,type_p) + lambda4*Fpert(ii+2,type_p)
+             perturb_I(jj,4) = lambda1*Ipert(ii-1,type_p) + lambda2*Ipert(ii,type_p) + lambda3*Ipert(ii+1,type_p) + lambda4*Ipert(ii+2,type_p)
+                        
+          END IF
+          IF (eta_temp > Fpert(80,1) .AND. eta_temp < Fpert(81,1)) THEN !!! FINAL points
+             !!ii = 100 change index for interpolation
+             iii = 80
+             Coef_tot1 = Fpert(iii+1,1) - Fpert(iii  ,1)
+	     Coef_tot2 = Fpert(iii,1  ) - Fpert(iii+1,1)
+             
+             lambda1 = eta_temp - Fpert(iii,1);
+             lambda2 = eta_temp - Fpert(iii+1,1);
+            
+             lambda1 = lambda1/Coef_tot1;
+             lambda2 = lambda2/Coef_tot2;
+             
+             type_p = 2
+             perturb_R(jj,1) = lambda1*Fpert(iii+1,type_p) + lambda2*Fpert(iii,type_p)
+             perturb_I(jj,1) = lambda1*Ipert(iii+1,type_p) + lambda2*Ipert(iii,type_p)
+             type_p = 3
+             perturb_R(jj,2) = lambda1*Fpert(iii+1,type_p) + lambda2*Fpert(iii,type_p)
+             perturb_I(jj,2) = lambda1*Ipert(iii+1,type_p) + lambda2*Ipert(iii,type_p)
+             type_p = 4
+             perturb_R(jj,3) = lambda1*Fpert(iii+1,type_p) + lambda2*Fpert(iii,type_p)
+             perturb_I(jj,3) = lambda1*Ipert(iii+1,type_p) + lambda2*Ipert(iii,type_p)
+             type_p = 5
+             perturb_R(jj,4) = lambda1*Fpert(iii+1,type_p) + lambda2*Fpert(iii,type_p)
+             perturb_I(jj,4) = lambda1*Ipert(iii+1,type_p) + lambda2*Ipert(iii,type_p)
+
+          END IF
+          IF (eta_temp > Fpert(81,1) .AND. eta_temp < Fpert(82,1)) THEN !!! FINAL points
+             !!ii = 100 change index for interpolation
+             iii = 81
+             Coef_tot1 = Fpert(iii+1,1) - Fpert(iii  ,1)
+	     Coef_tot2 = Fpert(iii,1  ) - Fpert(iii+1,1)
+             
+             lambda1 = eta_temp - Fpert(iii,1);
+             lambda2 = eta_temp - Fpert(iii+1,1);
+            
+             lambda1 = lambda1/Coef_tot1;
+             lambda2 = lambda2/Coef_tot2;
+             
+             type_p = 2
+             perturb_R(jj,1) = lambda1*Fpert(iii+1,type_p) + lambda2*Fpert(iii,type_p)
+             perturb_I(jj,1) = lambda1*Ipert(iii+1,type_p) + lambda2*Ipert(iii,type_p)
+             type_p = 3
+             perturb_R(jj,2) = lambda1*Fpert(iii+1,type_p) + lambda2*Fpert(iii,type_p)
+             perturb_I(jj,2) = lambda1*Ipert(iii+1,type_p) + lambda2*Ipert(iii,type_p)
+             type_p = 4
+             perturb_R(jj,3) = lambda1*Fpert(iii+1,type_p) + lambda2*Fpert(iii,type_p)
+             perturb_I(jj,3) = lambda1*Ipert(iii+1,type_p) + lambda2*Ipert(iii,type_p)
+             type_p = 5
+             perturb_R(jj,4) = lambda1*Fpert(iii+1,type_p) + lambda2*Fpert(iii,type_p)
+             perturb_I(jj,4) = lambda1*Ipert(iii+1,type_p) + lambda2*Ipert(iii,type_p)
+
+          END IF
+
+          IF(ABS(eta_temp - Fpert(1,1)) .LE. 1e-6) THEN !!! y~0 points
+ 		type_p = 2
+                perturb_R(jj,1) = Fpert(1,type_p)
+                perturb_I(jj,1) = Ipert(1,type_p)
+ 		type_p = 3
+                perturb_R(jj,2) = Fpert(1,type_p)
+                perturb_I(jj,2) = Ipert(1,type_p)
+ 		type_p = 4
+                perturb_R(jj,3) = Fpert(1,type_p)
+                perturb_I(jj,3) = Ipert(1,type_p)
+ 		type_p = 5
+                perturb_R(jj,4) = Fpert(1,type_p)
+                perturb_I(jj,4) = Ipert(1,type_p)
+
+          END IF
+
+       ELSE !! Free stream points
+ 	  type_p = 2
+          perturb_R(jj,1) = Fpert(82,type_p)
+          perturb_I(jj,1) = Ipert(82,type_p)
+ 	  type_p = 3
+          perturb_R(jj,2) = Fpert(82,type_p)
+          perturb_I(jj,2) = Ipert(82,type_p)
+ 	  type_p = 4
+          perturb_R(jj,3) = Fpert(82,type_p)
+          perturb_I(jj,3) = Ipert(82,type_p)
+ 	  type_p = 5
+          perturb_R(jj,4) = Fpert(82,type_p)
+          perturb_I(jj,4) = Ipert(82,type_p)
+          
+       END IF
+          
+    END DO
+    
+  END SUBROUTINE  interpolate_pert_to_max
+
+
+SUBROUTINE user_disturbance_target(u_loc)
   USE variable_mapping
   USE sizes
   USE compressible_mean_vars
@@ -2243,142 +2475,6 @@ freund_damping_target_varying(1:nwlt,1,2,1:n_integrated) = freund_damping_target
 
 
   END SUBROUTINE user_disturbance_target
-!!$
-!!$  SUBROUTINE disturbance_band_calc_rhs(u_loc)
-!!$  USE variable_mapping
-!!$  USE sizes
-!!$  USE compressible_mean_vars
-!!$  IMPLICIT NONE
-!!$  REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(IN) :: u_loc
-!!$  REAL (pr), DIMENSION (nwlt) :: press,temp
-!!$
-!!$  press(:) = (u_loc(:,n_eng)-0.5_pr*SUM(u_loc(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_loc(:,n_den))/(1.0_pr/(gamm(1)-1.0_pr)) / F_compress  !pressure
-!!$ 
-!!$  temp(:) = press(:)/u_loc(:,n_den)  !Temperature
-!!$
-!!$  disturbance_band_rhs(:,:) = 0.0_pr
-!!$
-!!$ !! *** Set the goal first *** !!
-!!$
-!!$!! Density
-!!$  disturbance_band_rhs(1:nwlt,n_den) = u_target(:,n_den)*u_target(:,n_mom(1))
-!!$ 
-!!$!! U mom
-!!$  disturbance_band_rhs(1:nwlt,n_mom(1)) = disturbance_band_rhs(1:nwlt,n_den)*u_target(:,n_mom(1))
-!!$  
-!!$!! V mom
-!!$  disturbance_band_rhs(1:nwlt,n_mom(2)) = disturbance_band_rhs(1:nwlt,n_den)*u_target(:,n_mom(2))
-!!$
-!!$!! Energy
-!!$  disturbance_band_rhs(1:nwlt,n_eng) = disturbance_band_rhs(1:nwlt,n_den)*u_target(:,dim+2)*F_compress/(gamm(1) - 1.0_pr)
-!!$
-!!$!! *** goal minus the inst. part *** !!
-!!$  disturbance_band_rhs(1:nwlt,n_den) = disturbance_band_rhs(1:nwlt,n_den) - u_loc(:,n_mom(1)) 
-!!$
-!!$  disturbance_band_rhs(1:nwlt,n_mom(1)) = disturbance_band_rhs(1:nwlt,n_mom(1)) - u_loc(:,n_mom(1))*u_loc(:,n_mom(1))/u_loc(:,n_den)   
-!!$
-!!$  disturbance_band_rhs(1:nwlt,n_mom(2)) = disturbance_band_rhs(1:nwlt,n_mom(2)) - u_loc(:,n_mom(1))*u_loc(:,n_mom(2))/u_loc(:,n_den)  
-!!$
-!!$  disturbance_band_rhs(1:nwlt,n_eng) = disturbance_band_rhs(1:nwlt,n_eng) - u_loc(:,n_mom(1))*temp(:)*F_compress/(gamm(1) - 1.0_pr)
-!!$
-!!$  !! *** Kinetic terms for energy Eq. *** !!
-!!$  disturbance_band_rhs(1:nwlt,n_eng) = disturbance_band_rhs(1:nwlt,n_eng) & 
-!!$                                        + SUM(u_loc(:,n_mom(1):n_mom(dim))*disturbance_band_rhs(1:nwlt,n_mom(1):n_mom(dim)),DIM=2)/u_loc(:,n_den) &
-!!$                                        - SUM(u_loc(:,n_mom(1):n_mom(dim))**2,DIM=2)*disturbance_band_rhs(1:nwlt,n_den)/u_loc(:,n_den)**2/2.0_pr
-!!$
-!!$  END SUBROUTINE disturbance_band_calc_rhs 
-!!$
-!!$  SUBROUTINE disturbance_band_calc_Drhs(u_p, u_prev)
-!!$  USE variable_mapping
-!!$  USE sizes
-!!$  USE compressible_mean_vars
-!!$  IMPLICIT NONE
-!!$  REAL (pr), DIMENSION (nwlt,n_var), INTENT(IN) :: u_p,u_prev
-!!$
-!!$  REAL (pr), DIMENSION (nwlt) :: p,p_prev,temp,temp_prev
-!!$  REAL (pr), DIMENSION (nwlt,dim) :: vel,vel_prev
-!!$  REAL (pr), DIMENSION (nwlt,dim+1) :: rhs_prev
-!!$  INTEGER :: idim  	
-!!$
-!!$  !! Density
-!!$  rhs_prev(1:nwlt,n_den) = u_target(:,n_den)*u_target(:,n_mom(1))
-!!$  !! U mom
-!!$  rhs_prev(1:nwlt,n_mom(1)) = rhs_prev(1:nwlt,n_den)*u_target(:,n_mom(1))  
-!!$  !! V mom
-!!$  rhs_prev(1:nwlt,n_mom(2)) = rhs_prev(1:nwlt,n_den)*u_target(:,n_mom(2))
-!!$
-!!$!! *** goal minus the inst. part *** !!
-!!$  rhs_prev(1:nwlt,n_den) = rhs_prev(1:nwlt,n_den) - u_prev(:,n_mom(1)) 
-!!$
-!!$  rhs_prev(1:nwlt,n_mom(1)) = rhs_prev(1:nwlt,n_mom(1)) - u_prev(:,n_mom(1))*u_prev(:,n_mom(1))/u_prev(:,n_den)   
-!!$
-!!$  rhs_prev(1:nwlt,n_mom(2)) = rhs_prev(1:nwlt,n_mom(2)) - u_prev(:,n_mom(1))*u_prev(:,n_mom(2))/u_prev(:,n_den)  
-!!$
-!!$
-!!$  p_prev(:) = (u_prev(:,n_eng) - 0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/(1.0_pr/(gamm(1)-1.0_pr)) / F_compress  !pressure
-!!$
-!!$  p(:) = (u_p(:,n_eng) + 0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2*u_p(:,n_den) - SUM(u_prev(:,n_mom(1):n_mom(dim))*u_p(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den)) /  &
-!!$         (1.0_pr/(gamm(1)-1.0_pr) ) / F_compress
-!!$
-!!$  temp_prev(:) = p_prev(:)/u_prev(:,n_den)  !Temperature
-!!$    
-!!$  temp(:) = (p(:) - p_prev(:)*(u_p(:,n_den)/u_prev(:,n_den)))/u_prev(:,n_den)  !Temperature
-!!$
-!!$
-!!$  DO idim=1,dim      
-!!$     vel_prev(:,idim) = u_prev(:,n_mom(idim))/u_prev(:,n_den)
-!!$
-!!$     vel(:,idim) = 1.0_pr/u_prev(:,n_den)*(u_p(:,n_mom(idim)) - vel_prev(:,idim)*u_p(:,n_den))
-!!$  END DO
-!!$
-!!$  disturbance_band_Drhs(nwlt,:) = 0.0_pr
-!!$
-!!$  disturbance_band_Drhs(1:nwlt,n_den) = - u_p(:,n_mom(1)) 
-!!$
-!!$  disturbance_band_Drhs(1:nwlt,n_mom(1)) = vel_prev(:,1)**2*u_p(:,n_den) - 2.0_pr*vel_prev(:,1)*u_p(:,n_mom(1)) 
-!!$
-!!$  disturbance_band_Drhs(1:nwlt,n_mom(2)) = vel_prev(:,1)*vel_prev(:,2)*u_p(:,n_den) & 
-!!$                                         - vel_prev(:,2)*u_p(:,n_mom(1)) - vel_prev(:,1)*u_p(:,n_mom(2))   
-!!$
-!!$
-!!$  !! Temperature terms
-!!$  disturbance_band_Drhs(1:nwlt,n_eng) = - F_compress/(gamm(1) - 1.0_pr)*(temp_prev(:)*u_p(:,n_mom(1)) + u_prev(:,n_mom(1))*temp(:))
-!!$  !! Kinetic Terms
-!!$  disturbance_band_Drhs(1:nwlt,n_eng) =	disturbance_band_Drhs(1:nwlt,n_eng) & 
-!!$                                      + vel_prev(:,1)*disturbance_band_Drhs(1:nwlt,n_mom(1)) + vel_prev(:,2)*disturbance_band_Drhs(1:nwlt,n_mom(2)) &
-!!$                                      + rhs_prev(1:nwlt,n_mom(1))*vel(:,1) + rhs_prev(1:nwlt,n_mom(2))*vel(:,2) &
-!!$                                      - disturbance_band_Drhs(1:nwlt,n_den)/2.0_pr*(vel_prev(:,1)**2 + vel_prev(:,2)**2) &
-!!$                                      - rhs_prev(1:nwlt,n_den)*(vel_prev(:,1)*vel(:,1) + vel_prev(:,2)*vel(:,2))
-!!$ 
-!!$
-!!$  END SUBROUTINE disturbance_band_calc_Drhs 
-!!$
-!!$  SUBROUTINE disturbance_band_calc_Drhs_diag( u_prev)
-!!$  USE variable_mapping
-!!$  USE sizes
-!!$  USE compressible_mean_vars
-!!$  IMPLICIT NONE
-!!$  REAL (pr), DIMENSION (nwlt,n_var), INTENT(IN) :: u_prev
-!!$  	
-!!$ !! *** Set the goal first *** !!
-!!$  disturbance_band_Drhs_diag(:,:) = 0.0_pr
-!!$!! Density
-!!$  disturbance_band_Drhs_diag(1:nwlt,n_den) = 0.0_pr
-!!$ 
-!!$!! U mom
-!!$  disturbance_band_Drhs_diag(1:nwlt,n_mom(1)) = -2.0_pr*u_prev(:,n_mom(1))/u_prev(:,n_den)
-!!$  
-!!$!! V mom
-!!$  disturbance_band_Drhs_diag(1:nwlt,n_mom(2)) = - u_prev(:,n_mom(1))/u_prev(:,n_den)
-!!$
-!!$!! Energy
-!!$  disturbance_band_Drhs_diag(1:nwlt,n_eng) = - u_prev(:,n_mom(1))/u_prev(:,n_den)
-!!$
-!!$
-!!$  END SUBROUTINE disturbance_band_calc_Drhs_diag
-
-
-! Length integration (physical space) across an additional_line
 
   FUNCTION user_chi (nlocal, t_local)
     USE parallel

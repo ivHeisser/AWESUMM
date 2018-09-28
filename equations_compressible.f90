@@ -1767,7 +1767,7 @@ CONTAINS
        DO ie=1,ne_local
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
              !scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) - mean(ie) ) )
-             scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie) - mean(ie) ) )
+             scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie) ) )
              CALL parallel_global_sum( REALMAXVAL=scl(ie) )
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
              !scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2 )
@@ -1792,25 +1792,25 @@ CONTAINS
           !END IF
        END DO
 
-!!$       ! Fluctuating scales for momenta 
-!!$       IF ( fluct_scales_vel ) THEN
-!!$          DO i=1,dim
-!!$             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-!!$                scl(n_mom(i))= MAXVAL ( ABS( u_loc(1:nlocal,n_mom(i)) - u_loc(1:nlocal,n_mom_avg(i)) ) )
-!!$                CALL parallel_global_sum( REALMAXVAL=scl(n_mom(i)) )
-!!$             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-!!$                scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2 )
-!!$                tmpint=nlocal
-!!$                CALL parallel_global_sum( REAL=scl(n_mom(i)) )
-!!$                CALL parallel_global_sum(INTEGER=tmpint)
-!!$                scl(n_mom(i))=SQRT(scl(n_mom(i))/REAL(tmpint,pr))
-!!$             ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-!!$                scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2*dA )
-!!$                CALL parallel_global_sum(REAL=scl(n_mom(i)))
-!!$                scl(n_mom(i))=SQRT(scl(n_mom(i))/sumdA_global)
-!!$             END IF
-!!$          END DO
-!!$       END IF
+       ! Fluctuating scales for momenta 
+!!      IF ( fluct_scales_vel ) THEN
+!!         DO i=1,dim
+!!             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+!!                scl(n_mom(i))= MAXVAL ( ABS( u_loc(1:nlocal,n_mom(i)) - u_loc(1:nlocal,n_mom_avg(i)) ) )
+!!                CALL parallel_global_sum( REALMAXVAL=scl(n_mom(i)) )
+!!             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+ !!               scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2 )
+  !!              tmpint=nlocal
+   !!             CALL parallel_global_sum( REAL=scl(n_mom(i)) )
+    !!            CALL parallel_global_sum(INTEGER=tmpint)
+    !!            scl(n_mom(i))=SQRT(scl(n_mom(i))/REAL(tmpint,pr))
+        !!     ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+   !!             scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2*dA )
+    !!            CALL parallel_global_sum(REAL=scl(n_mom(i)))
+     !!           scl(n_mom(i))=SQRT(scl(n_mom(i))/sumdA_global)
+      !!       END IF
+      !!    END DO
+      !! END IF
 
        !
        ! take appropriate vector norm over scl(1:dim)
@@ -1825,6 +1825,7 @@ CONTAINS
              scl(n_vel(1):n_vel(dim)) = SQRT(SUM(scl(n_vel(1):n_vel(dim))**2))
           END IF
        END IF
+
        IF( vel_vect_scale == 1 ) THEN ! Use Linf scale
           scl(n_mom(1):n_mom(dim)) = MAXVAL(scl(n_mom(1):n_mom(dim)))
        ELSE IF ( vel_vect_scale == 2 ) THEN ! Use L2 scale

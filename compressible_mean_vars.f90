@@ -446,7 +446,7 @@ CONTAINS
 
       END IF !restart_ReyAvg
 
-      !!!! ********** THIS FLAG and IF statement is for when you want to have CONSTANT mean only !!!!!
+      !!!! ********** THIS FLAG and IF statement is for when you want to have CONSTANT (freezed) mean only !!!!!
       IF (constReyAvg) THEN 
          relax_avg_temp = relax_avg
          relax_avg = 0.0_pr
@@ -469,12 +469,6 @@ CONTAINS
         u(:,n_spc_avg(i)) = ( 1.0_pr -  relax_avg ) * u(:,n_spc_avg(i)) + ( relax_avg ) * u(:,n_spc(i))
       END DO
 
-      !!!! ********** Take back to what it was !!!!!
-      IF (constReyAvg) THEN 
-         relax_avg = relax_avg_temp
-      END IF
-      !!!! ********************************************************************************************
-
       IF (saveReyAvgFlt ) THEN
 
         ! Density FLT root mean square
@@ -489,9 +483,9 @@ CONTAINS
         END DO
 
         ! Energy FLT root mean square
-        u(:,n_eng_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_eng_flt_rms)**2 + ( relax_avg ) * (u(:,n_eng) - u(:,n_eng_avg))**2 )
+        !u(:,n_eng_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_eng_flt_rms)**2 + ( relax_avg ) * (u(:,n_eng) - u(:,n_eng_avg))**2 )
 	 ! Energy FLT
-        !u(:,n_eng_flt_rms) = u(:,n_eng) - u(:,n_eng_avg)
+        u(:,n_eng_flt_rms) = u(:,n_eng) - u(:,n_eng_avg)
 
         ! Species FLT root mean square
         DO i=1,Nspecm
@@ -551,6 +545,12 @@ CONTAINS
       
     END IF ! saveReyAvgTmp
     END IF ! savetmp
+
+      !!!! ********** Take back to what it was !!!!!
+      IF (constReyAvg) THEN 
+         relax_avg = relax_avg_temp
+      END IF
+      !!!! ********************************************************************************************
 
     ! <rho*u_i*u_j> - Reynolds stresses
     IF (saveReyStrRsv ) THEN
@@ -615,7 +615,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:ne_local), INTENT (INOUT) :: scl
     REAL (pr) ,  INTENT(IN) ::scl_fltwt !weight for temporal filter on scl
     REAL (pr) :: floor, tmp
-    INTEGER :: i, ie
+    INTEGER :: i, ie,tmpint
     REAL (pr), SAVE, ALLOCATABLE, DIMENSION (:) :: scl_old
     LOGICAL, SAVE :: startup_init = .TRUE.
 
@@ -637,6 +637,30 @@ CONTAINS
        floor = 1.0e-12_pr
   
       IF (saveReyAvgInt) THEN
+
+
+       IF(mom_flt_vary .AND. adaptmom_flt .EQ. 2) THEN
+         scaleCoeff(n_mom_flt(1:dim)) =  1.0_pr
+       ! Fluctuating scales for momenta 
+         DO i=1,dim
+            IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+                scl(n_mom_flt(i))= MAXVAL ( ABS( u_loc(1:nlocal,n_mom(i)) - u_loc(1:nlocal,n_mom_avg(i)) ) )
+                CALL parallel_global_sum( REALMAXVAL=scl(n_mom(i)) )
+            ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+                scl(n_mom_flt(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2 )
+                tmpint=nlocal
+                CALL parallel_global_sum( REAL=scl(n_mom(i)) )
+                CALL parallel_global_sum(INTEGER=tmpint)
+                scl(n_mom_flt(i))=SQRT(scl(n_mom(i))/REAL(tmpint,pr))
+            ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+                scl(n_mom_flt(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2*dA )
+                CALL parallel_global_sum(REAL=scl(n_mom(i)))
+                scl(n_mom_flt(i))=SQRT(scl(n_mom(i))/sumdA_global)
+            END IF
+         END DO
+       END IF
+
+
         !
         ! take appropriate vector norm over scl(1:dim)
         ! the vector norm method defaults to global Scale_Meth, but can be

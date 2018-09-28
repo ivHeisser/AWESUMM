@@ -1943,117 +1943,7 @@ CONTAINS
   !
   !************ Calculating Adjacent wavelets ***************************
   !
- SUBROUTINE zone_wlt_DB (j_out,j_zone)
-    USE precision
-    USE wlt_vars
-    USE db_tree_vars        ! pointer
-    USE debug_vars
-    USE parallel            ! par_size
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: j_out,j_zone
-    DECLARE_NODE_POINTER :: c_pointer, c_pointer1
-    INTEGER :: wlt_type, face_type, proc
-    INTEGER  :: i, ii, j, idim, step, id, ixyz(1:dim), ixyz_DB(1:dim), &
-         num1,    &          ! total number of points tested
-         num2,    &          ! all points j <= j_zone
-         num1p               ! ajacent points set
-    LOGICAL :: check
-
-    IF ( BTEST(debug_level,3) ) &
-         PRINT *, 'starting zone_wlt_DB'
-
-    !---------- exclude points outside of the zone ------------------
-!!$    PRINT *, 'in zone_wlt_DB: j_out=',j_out, 'j_zone=',j_zone
-!!$    PRINT *, 'xx=',xx, 'length(xx)=',SIZE(xx(:,1))
-!!$    PRINT *, 'xyzzone=',xyzzone
-
-    num1 = 0
-    num2 = 0
-    num1p = 0
-    DO proc = 0, par_size-1
-       DO j = 1,j_out
-          DO wlt_type = MIN(1,j-1),2**dim-1
-             DO face_type = 0, 3**dim - 1
-                CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_pointer, list_sig)
-                IF(ii > 0) THEN
-                   
-                   DO WHILE (is_ok(c_pointer))
-                      
-                      CALL DB_get_id_by_pointer ( c_pointer, id )
-                      check = BTEST(id,pos_sig).OR.BTEST(id,pos_adj)
-                      IF (check) THEN
-                         num1 = num1 + 1
-                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
-                         DO idim = 1, dim
-                            check = check .AND. xyzzone(1,idim)<=xx_DB(ixyz_DB(idim),idim) .AND. xx_DB(ixyz_DB(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
-                         END DO
-
-                         IF(check .OR. j .LE. j_zone) check = .TRUE.
-                         IF (check) THEN
-                            num1p = num1p + 1
-                            !PRINT *, 'i_mask==true',ixyz
-                         ELSE
-                            IF (BTEST(id,pos_old)) THEN
-                               id = IBSET(0,pos_old)
-                            ELSE
-                               id = 0
-                            END IF
-                            !CALL DB_set_id_by_pointer ( c_pointer, id )
-!!$                            PRINT *, 'set ID to',id,' at',ixyz
-                         END IF
-                      END IF
-                      
-#ifdef TREE_NODE_POINTER_STYLE_C
-                      CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_pointer, c_pointer1, list_sig)
-                      c_pointer = c_pointer1
-#elif defined TREE_NODE_POINTER_STYLE_F
-                      CALL DB_get_next_type_level_node (c_pointer)
-#endif
-                   END DO
-                   
-                END IF
-             END DO
-          END DO
-       END DO
-    END DO
-
-    !---------- include all points  j <= j_zone ------------------
-
-    step = MAX(1,2**(j_out - j_zone))
-    i_p(1:dim) = INT((nxyz(:)-prd_DB(:))/step) + 1
-
-    DO i =1, dim
-       i_p(i) = i_p(i-1)*i_p(i)
-    END DO
-    DO i_INTEGER8 = 1,i_p(dim)
-       ixyz = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
-       CALL DB_get_proc_by_coordinates (ixyz, j_out, proc)
-       IF (proc.EQ.par_rank) THEN
-          check=.TRUE.
-          DO idim = 1, dim
-             check = check .AND. xyzzone(1,idim)<=xx_DB(ixyz_DB(idim),idim) .AND. xx_DB(ixyz_DB(idim),idim) <= xyzzone(2,idim)
-          END DO
-          IF(.NOT.check) THEN
-             !CALL set_id(ixyz,j_out,pos_adj,end_list)
-	     CALL set_id(ixyz_DB,j_mx,pos_adj,beg_list)
-             num2 = num2 + 1
-          END IF
-       END IF
-    END DO
-
-   !PRINT*,'jlev: ', j_lev, 'jzone: ', j_zn
-   CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
-    
-    IF ( BTEST(debug_level,3) ) THEN
-       PRINT *, 'ajacent points set            =', num1p
-       PRINT *, 'all points j <= j_zone        =', num2
-       PRINT *, 'total number of points tested =', num1
-       PRINT *, 'finish zone_wlt_DB'
-    END IF
-    
-  END SUBROUTINE zone_wlt_DB
-
-  SUBROUTINE my_zone_wlt_DB (j_out,j_zone)
+  SUBROUTINE zone_wlt_DB (j_out,j_zone)
     USE precision
     USE wlt_vars
     USE db_tree_vars        ! pointer
@@ -2074,7 +1964,6 @@ CONTAINS
          PRINT *, 'starting zone_wlt_DB'
 
     !---------- exclude points outside of the zone ------------------
-
 !!$    PRINT *, 'in zone_wlt_DB: j_out=',j_out, 'j_zone=',j_zone
 !!$    PRINT *, 'xx=',xx, 'length(xx)=',SIZE(xx(:,1))
 !!$    PRINT *, 'xyzzone=',xyzzone
@@ -2100,9 +1989,7 @@ CONTAINS
                          DO idim = 1, dim
                             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
                          END DO
-			 !!!!!!!!!!! Cap the jmax level to jzone in the zone area "Used for BL simulations only"
-                         IF( .NOT. check .AND. j .LE. j_zone) check = .TRUE.
-
+                         IF(check .OR. j .LE. j_zone) check = .TRUE.
                          IF (check) THEN
                             num1p = num1p + 1
                             !PRINT *, 'i_mask==true',ixyz
@@ -2131,36 +2018,28 @@ CONTAINS
        END DO
     END DO
 
-
-!!!!!!!!!!! Commented this to have adaptive grid (with limited jamx) in the zone"
-
     !---------- include all points  j <= j_zone ------------------
-    !step = MAX(1,2**(j_mx - j_zone))
-    !i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
-    !DO i =1, dim
-    !   i_p(i) = i_p(i-1)*i_p(i)
-    !END DO
-    !DO i = 1,i_p(dim)
-    !   ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
-    !    CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
-    !   ixyz = ixyz / 2**(j_mx-j_out)
-    !   IF (proc.EQ.par_rank) THEN
-    !      check=.TRUE.
-    !      DO idim = 1, dim
-    !         check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
-    !      END DO
-          !IF(.NOT.check) THEN
-    !       IF(check) THEN
-    !         CALL set_id(ixyz,j_out,pos_adj,end_list)
-    !         num2 = num2 + 1
-    !      END IF
-    !   END IF
-    !END DO
-
-
-
+    step = MAX(1,2**(j_out - j_zone))
+    i_p(1:dim) = INT((nxyz(1:dim)-prd_DB(1:dim))/step) + 1
+    DO i =1, dim
+       i_p(i) = i_p(i-1)*i_p(i)
+    END DO
+    DO i_INTEGER8 = 1,i_p(dim)
+       ixyz = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
+       CALL DB_get_proc_by_coordinates (ixyz, j_out, proc)
+       IF (proc.EQ.par_rank) THEN
+          check=.TRUE.
+          DO idim = 1, dim
+             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
+          END DO
+          IF(.NOT.check) THEN
+             CALL set_id(ixyz,j_out,pos_adj,end_list)
+             num2 = num2 + 1
+          END IF
+       END IF
+    END DO
     
-    CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
+   CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
     
     IF ( BTEST(debug_level,3) ) THEN
        PRINT *, 'ajacent points set            =', num1p
@@ -2169,7 +2048,7 @@ CONTAINS
        PRINT *, 'finish zone_wlt_DB'
     END IF
     
-  END SUBROUTINE my_zone_wlt_DB
+  END SUBROUTINE zone_wlt_DB
   
 
   SUBROUTINE add_plane_DB (xyz_plane,dir_plane,j_plane)
@@ -3767,12 +3646,6 @@ CONTAINS
                                DO ixpm = i_l(idim),i_h(idim)
                                   ixyz1_DB(idim) = ixpm * step2 + ixyz_DB(idim) + step
                                   ! next line is the slowest
-
-
-
-
-
-
                                   ixyz1_DB(idim) = (1-prd_DB(idim))*ixyz1_DB(idim) + prd_DB(idim)*MOD(ixyz1_DB(idim)+9*nxyz_DB(idim),nxyz_DB(idim))
                                   
                                   CALL DB_get_function_by_jmax_coordinates(ixyz1_DB,ilow, ihigh, dc_predict) ! 0 if node not present
