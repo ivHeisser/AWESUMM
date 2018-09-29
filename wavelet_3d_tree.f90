@@ -985,6 +985,7 @@ CONTAINS
     
     CALL timer_start(3)
     IF ( BTEST(debug_level,1) ) PRINT *, 'adapt_grid:'
+    CALL CPU_TIME(tmp1)
     
 
 #ifdef MULTIPROC
@@ -1226,7 +1227,7 @@ CONTAINS
     !***********************************************************
     !* End grid adaptation criteria
     !***********************************************************    
-    
+
     !------------- Performing a reconstruction check  ----------
     ! through all the domain, including the current processor boundary zone
     DO trnsf_type =0,n_trnsf_type
@@ -1771,6 +1772,9 @@ CONTAINS
     
     
     CALL timer_stop(3)
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time for adapt_grid at #0 :', tmp2
     
     IF ( BTEST(debug_level,1) ) PRINT *, 'leaving adapt_grid:'
     !CALL count_DB (MAXLIST=list_gho, FILE=6); PAUSE

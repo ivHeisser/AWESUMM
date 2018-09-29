@@ -22,11 +22,13 @@ MODULE compressible_mean_vars_cyl
   INTEGER, PRIVATE :: adaptmom_avg = 0, adaptden_avg = 0, adapteng_avg = 0, adaptspc_avg = 0, adaptprs_avg = 0, adapttmp_avg = 0
   INTEGER, PRIVATE :: adaptmom_flt = 0, adaptden_flt = 0, adapteng_flt = 0, adaptspc_flt = 0, adaptprs_flt = 0, adapttmp_flt = 0
   INTEGER, PRIVATE :: adaptmom_flt_sclcoeff_Spatial = 0, adaptden_flt_sclcoeff_Spatial = 0, adapteng_flt_sclcoeff_Spatial = 0, adaptspc_flt_sclcoeff_Spatial = 0, adaptprs_flt_sclcoeff_Spatial = 0, adapttmp_flt_sclcoeff_Spatial = 0
+  INTEGER, ALLOCATABLE, PRIVATE :: adaptstress_avg(:)
 
   REAL (pr), PRIVATE :: momScale_avg=1.0_pr, denScale_avg=1.0_pr, engScale_avg=1.0_pr, specScale_avg=1.0_pr, prsScale_avg=1.0_pr, tempScale_avg=1.0_pr
   REAL (pr), PRIVATE :: momScale_flt=1.0_pr, denScale_flt=1.0_pr, engScale_flt=1.0_pr, specScale_flt=1.0_pr, prsScale_flt=1.0_pr, tempScale_flt=1.0_pr
   REAL (pr), PRIVATE :: momScale_flt_RANS=1.0_pr, denScale_flt_RANS=1.0_pr, engScale_flt_RANS=1.0_pr, specScale_flt_RANS=1.0_pr, prsScale_flt_RANS=1.0_pr, tempScale_flt_RANS=1.0_pr
   REAL (pr), PRIVATE :: momScale_flt_LES=1.0_pr,  denScale_flt_LES=1.0_pr,  engScale_flt_LES=1.0_pr,  specScale_flt_LES=1.0_pr,  prsScale_flt_LES=1.0_pr,  tempScale_flt_LES=1.0_pr
+  REAL (pr), ALLOCATABLE, PRIVATE :: stressScale_avg(:)
 
   LOGICAL, PROTECTED :: saveReyAvgInt = .FALSE.   ! Save Reynolds averaged integrated variables
   LOGICAL, PROTECTED :: saveReyAvgFlt = .FALSE.   ! Save Reynolds averaged fluctuation variables
@@ -121,6 +123,18 @@ CONTAINS
     call input_real  ('tempScale_flt',tempScale_flt,'default',         '   tempScale_flt: scale/coefficient for temperature flt')
     call input_real  ('tempScale_flt_RANS',tempScale_flt_RANS,'default',         '   tempScale_flt_RANS: scale/coefficient for temperature flt')
     call input_real  ('tempScale_flt_LES',tempScale_flt_LES,'default',         '   tempScale_flt_LES: scale/coefficient for temperature flt')
+
+    IF (ALLOCATED(adaptstress_avg)) DEALLOCATE(adaptstress_avg)
+    ALLOCATE( adaptstress_avg(dim*(dim+1)/2) )
+    adaptstress_avg(:) = 0
+
+    call input_integer_vector ('adaptstress_avg',adaptstress_avg(1:dim*(dim+1)/2),dim*(dim+1)/2,'default',         'adapt on < u_i u_j >: 0 - off, 1 - const scale, 2 - dynamic scale')
+
+    IF (ALLOCATED(stressScale_avg)) DEALLOCATE(stressScale_avg)
+    ALLOCATE( stressScale_avg(dim*(dim+1)/2) )
+    stressScale_avg(:) = 1.0_pr
+
+    call input_real_vector ('stressScale_avg',stressScale_avg(1:dim*(dim+1)/2),dim*(dim+1)/2,'default',         'stressScale_avg: scale/coefficient for < u_i u_j > with index order: 11, 12, 22, 13, 23, 33')
 
     flt_scale_meth = 0
     call input_integer ('flt_scale_meth',flt_scale_meth,'default',         '   flt_scale_meth: Scale method for the fluctuation variables, 0 - defaults to global method, 1 - forces to use Linf')
@@ -269,20 +283,26 @@ CONTAINS
 
     ! <rho*u_i*u_j> - Reynolds stresses
     IF (saveReyStrRsv ) THEN
-      CALL register_var( 'XX_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+      tmp_adapt = (adaptstress_avg(1) .GT. 0)
+      CALL register_var( 'XX_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       IF( dim .GE. 2 ) THEN
-        CALL register_var( 'XY_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+        tmp_adapt = (adaptstress_avg(2) .GT. 0)
+        CALL register_var( 'XY_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'YY_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+        tmp_adapt = (adaptstress_avg(3) .GT. 0)
+        CALL register_var( 'YY_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF
       IF( dim .GE. 3 ) THEN
-        CALL register_var( 'XZ_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+        tmp_adapt = (adaptstress_avg(4) .GT. 0)
+        CALL register_var( 'XZ_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'YZ_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+        tmp_adapt = (adaptstress_avg(5) .GT. 0)
+        CALL register_var( 'YZ_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        CALL register_var( 'ZZ_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+        tmp_adapt = (adaptstress_avg(6) .GT. 0)
+        CALL register_var( 'ZZ_Stress_AVG  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF
     END IF ! saveReyStrRsv
@@ -362,6 +382,19 @@ CONTAINS
         n_stress_avg(4)  = get_index('XZ_Stress_AVG') 
         n_stress_avg(5)  = get_index('YZ_Stress_AVG') 
         n_stress_avg(6)  = get_index('ZZ_Stress_AVG') 
+    END IF
+
+    IF (ANY(adaptstress_avg(:) .GT. 0)) THEN
+      scaleCoeff(n_stress_avg(1)) = stressScale_avg(1)
+      IF (dim .GE. 2) THEN
+      scaleCoeff(n_stress_avg(2)) = stressScale_avg(2)
+      scaleCoeff(n_stress_avg(3)) = stressScale_avg(3)
+      END IF
+      IF (dim .GE. 3) THEN
+      scaleCoeff(n_stress_avg(4)) = stressScale_avg(4)
+      scaleCoeff(n_stress_avg(5)) = stressScale_avg(5)
+      scaleCoeff(n_stress_avg(6)) = stressScale_avg(6)
+      END IF
     END IF
 
     CALL setup_sclcoeff_Spatial()
