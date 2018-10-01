@@ -340,6 +340,9 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
 
        !--Smoothing IC with LS equations
        ! CALL level_set_correction(u(:,1), N_corr_steps_init, 0.0_pr, 0.0_pr, 1.0_pr)
+    DO i=1,N_loop_init
+       CALL level_set_correction(u(:,1), N_corr_steps_init, LS_A, LS_B, LS_C,u_normals)
+    END DO
 
     END IF
 
@@ -997,9 +1000,9 @@ END SUBROUTINE user_stats
     IF(ALLOCATED(u_normals))  DEALLOCATE(u_normals)
     IF(.NOT.ALLOCATED(u_normals)) ALLOCATE(u_normals(nwlt,1:dim))
 
-    do i=1,N_loop
+    DO i=1,N_loop
        CALL level_set_correction(u(:,1), N_corr_steps, LS_A, LS_B, LS_C,u_normals)
-    end do
+    END DO
 
     u(:,n_var_norm(1)) = u_normals(:,1)
     IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)

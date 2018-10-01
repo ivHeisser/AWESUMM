@@ -175,13 +175,13 @@ domain_imbalance_tol = 0.9,0.8,0.90
 
 
 #------------- Level Set
-LS_delta = 1.8          #  interface thickness parameter divided by dx
+LS_delta = 4.0          #  interface thickness parameter divided by dx
 
 LS_alph = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
 
 N_corr_steps = 1        #  Number of time integration step
-N_corr_steps_init = 1 #  Number of correction steps during initial conditions
-N_loop = 1             #  Number of levelset calls in the pre-process
+N_corr_steps_init = 100 #  Number of correction steps during initial conditions
+N_loop = 0             #  Number of levelset calls in the pre-process
 
 LS_CFL = 0.01      #  CFL in level set correction
 
@@ -198,6 +198,6 @@ T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
 
 test_no   = 2      # 1= Circle, 2= Zalesak, 3= Vortex
-myT       = 3.4 	   # Vortex test time period
+myT       = 3.4    # Vortex test time period
 area_plot = F      # area_plot: T to calculate area
                    # area_txt = 'Circ_noLS'  # save plot text file name
