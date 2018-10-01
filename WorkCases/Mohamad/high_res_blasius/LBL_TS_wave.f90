@@ -1052,7 +1052,9 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     
     ! BL TANH boundary layer stretching 
     IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN 
-       user_mapping(:,:) = BL_tanh( xlocal, nlocal, mesh_cluster_param, 2 , 1 ) !! (2,1) means second direction and minimum boundary
+       !user_mapping(:,:) = BL_tanh( xlocal, nlocal, mesh_cluster_param, 2 , 1 ) !! (2,1) means second direction and minimum boundary
+       !user_mapping(:,2) = xyzlimits(1,2) + (xyzlimits(2,2) - xyzlimits(1,2))*SINH(mesh_cluster_param*(xlocal(:,2) - xyzlimits(1,2))/(xyzlimits(2,2) - xyzlimits(1,2)))/SINH(mesh_cluster_param)
+       user_mapping(:,2) = xyzlimits(1,2) + (xlocal(:,2) - xyzlimits(1,2))*COSH(mesh_cluster_param*(xlocal(:,2) - xyzlimits(1,2))/(xyzlimits(2,2) - xyzlimits(1,2)))/COSH(mesh_cluster_param)
     END IF
     
     IF( transform_dir(1) .NE. 0 &

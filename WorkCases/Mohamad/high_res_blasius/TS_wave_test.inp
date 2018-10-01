@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'test_2.'
+file_gen = 'test_4.'
 #file_gen = 'mean_after_fixedbug.'
 ###############################################################################################################################################################
 
@@ -43,7 +43,7 @@ J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 
-M_vector = 40,60,0	#  Mx, etc
+M_vector = 20,60,0	#  Mx, etc
 periodic = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 coordinate_adapt_scale = 1.0 #0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
@@ -138,7 +138,7 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 3.950000e-00 	#  cflmax
+cflmax = 1.950000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 hybridcfl = 0
 ###############################################################################################################################################################
@@ -153,7 +153,7 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 1279     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_2.0010.p0.res'
+IC_filename = 'results/test_4.0990.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.1336.p0.res'
 
 IC_single_loop       = F
@@ -265,7 +265,7 @@ boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_proce
 ########## CASE SETUP ##########
 dervFlux = 0 
 kinevisc = 0 
-viscmodel = 1;
+viscmodel = 2;
 ########## NONDIMENSIONALS ##########
 Re   = 1529.775793518  #172.129 2890.44000e+00 #1.3333333e+03          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
@@ -327,13 +327,13 @@ buff_thick = 0.1
 ############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
 
     adaptden = 1 # adapt on density
-    denScale = 0.001
+    denScale = 0.0001
 
     adaptmom = 1  # adapt on momentum
     momScale = 1.0 #0.0100000e+00
 
     adapt_mom_vary = 1
-    momScaleU = 0.01
+    momScaleU = 0.001
     momScaleV = 0.001
     momScaleW = 1.0
 
@@ -346,7 +346,7 @@ buff_thick = 0.1
     prsScale = 1.0
 
     adapttmp = 1 # adapttmponly: T to adapt on temperature
-    tempScale = 0.001  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
+    tempScale = 0.0001  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
 
     adaptspc = 0  # adapt on species equations
     spcScale = 1.0
@@ -401,11 +401,11 @@ mom_Avg_ScaleV = 0.0001
 mom_Avg_ScaleW = 1.0
 
 momScale_avg  = 1.0
-denScale_avg  = 0.0001
+denScale_avg  = 0.001
 engScale_avg  = 10.0
 specScale_avg = 1.0
 prsScale_avg  = 1.0
-tempScale_avg = 0.0001
+tempScale_avg = 0.001
 
 
 adaptmom_flt = 0
@@ -428,8 +428,8 @@ prsScale_flt =1.0
 tempScale_flt= 0.00002
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-avg_timestart = 10.0       #25.0     #   avg_timescale: moving average time window start 
-restart_ReyAvg = F         #T #      #   restart_ReyAvg: restart Reynolds averaging
+avg_timestart = 990.0       #25.0     #   avg_timescale: moving average time window start 
+restart_ReyAvg = T         #T #      #   restart_ReyAvg: restart Reynolds averaging
 
 
 saveReyAvgFlt = T          #saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars
@@ -486,7 +486,7 @@ zone_thickness =  0.0, 50.0, 0.0, 12.0, 0.0, 0.0
 use_mean_freund = F
 pressure_correction = F
 constReyAvg = F            # flag to freeze the Rey Avg value
-IC_with_Avg = T
+IC_with_Avg = F
 freund_mean = F
 inflow_mean = F
 blasius_mean = T
@@ -508,7 +508,7 @@ pert_center = 0.0
 sigma_sq = 0.159155
 
 transform_dir = 0,1,0
-mesh_cluster_param =2.7      # clustering parameter for hyperbolic tan stretched mesh
+mesh_cluster_param =3.0      # clustering parameter for hyperbolic tan stretched mesh
 pressure_pulse = F
 ################################################
 ###############################################################################################################################################################
