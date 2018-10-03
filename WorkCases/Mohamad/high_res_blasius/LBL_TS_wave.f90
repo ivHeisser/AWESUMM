@@ -74,6 +74,7 @@ MODULE user_case
   REAL (pr), DIMENSION(82) ::temp_image,temp_real
   REAL (pr), DIMENSION(:), ALLOCATABLE :: p_corrected
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: inflow_aux
+  REAL (pr), DIMENSION(:), ALLOCATABLE :: local_scl
   REAL (pr), DIMENSION(82,5) :: Fpert
   REAL (pr), DIMENSION(82,5) :: Ipert
   REAL (pr), DIMENSION(2261,4) :: Finp
@@ -85,6 +86,7 @@ MODULE user_case
   INTEGER, PROTECTED :: n_BL_den = 0, n_BL_y = 0
   INTEGER, ALLOCATABLE, PROTECTED :: n_BL_vel(:)     ! Momentum vector
   INTEGER :: j_filtBL
+  REAL (pr) :: eps_filt
 
  !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
  !! inputs associated with the hypersonic BL !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -625,6 +627,8 @@ CONTAINS
           END IF
           
        IF ( use_disturbance_band ) CALL disturbance_band_setup()
+
+       IF( .NOT. ALLOCATED(local_scl) ) ALLOCATE( local_scl(1:n_var) )
 
        nwlt_total = nwlt
        CALL parallel_global_sum(INTEGER=nwlt_total) 
@@ -1397,7 +1401,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     USE penalization
     USE variable_mapping
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
+    REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (INOUT) :: u
     INTEGER , INTENT (IN) :: j_mn 
     INTEGER , INTENT (IN) :: startup_flag
     REAL (pr), DIMENSION(nwlt,2) :: integrand_tke
@@ -1407,6 +1411,10 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     !
     ! There is no obstacle in flow
     !
+   !PRINT*, 'is allocated: ',ALLOCATED(local_scl)
+   !local_scl(n_eng) = local_scl(n_den)
+   IF(wlt_filtering) CALL wlt_threshold_filt(u(:,1:n_integrated),local_scl(1:n_integrated),n_integrated,eps_filt)
+   !CALL wlt_lowpass_filt(u,n_integrated,j_filtBL)
 
   !PRINT*, 'I am outside!'
 
@@ -1451,6 +1459,9 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     call input_real    ('den_BL_scale',den_BL_scale,'default','den_BL_scale: scale/coefficient for density Blasius')
     call input_real    ('U_BL_scale',U_BL_scale,'default', 'U_BL_scale: scale/coefficient for U Blasius')
     call input_real    ('V_BL_scale',V_BL_scale,'default', 'V_BL_scale: scale/coefficient for v Blasius')
+
+    eps_filt = 1E-10
+    call input_real    ('eps_filt',eps_filt,'default', 'eps_filt: scale/coefficient for v Blasius')
 
     outflow_pressure_mean = .FALSE.
     call input_logical ('outflow_pressure_mean',outflow_pressure_mean,'default', 'outflow_pressure_mean: T to use average pressure at outflow ' )
@@ -1559,7 +1570,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 
      !pi=4.0_pr*ATAN(1.0_pr)
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
-
+     !PRINT*, 'n_var is: ', n_integrated
 
   END SUBROUTINE user_read_input
 
@@ -1663,6 +1674,9 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        END IF
        
     END IF
+
+    !IF( .NOT. ALLOCATED(local_scl) ) ALLOCATE( local_scl(1:ne_local) )
+    local_scl(1:ne_local) = scl(1:ne_local)
 
   END SUBROUTINE user_scales
 
@@ -1831,8 +1845,6 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
   END IF
 
 
-   IF(wlt_filtering) CALL wlt_lowpass_filt(u,n_integrated,j_filtBL)
-
    IF (use_disturbance_band) THEN
       CALL disturbance_band_setup()
       CALL user_disturbance_target(u(1:nwlt,1:n_var))
@@ -1892,6 +1904,7 @@ IF(enforce_BL_inflow) THEN
     END DO
 END IF
 
+   
 
 
 

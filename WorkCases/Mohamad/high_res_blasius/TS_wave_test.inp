@@ -153,7 +153,7 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 1279     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_4.1550.p0.res'
+IC_filename = 'results/test_5_filtered.1570.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.1336.p0.res'
 
 IC_single_loop       = F
@@ -339,8 +339,8 @@ buff_thick = 0.1
 
     vel_vect_scale = 0  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
 
-    adapteng = 0  # adapt on energy
-    engScale = 10.0
+    adapteng = 1  # adapt on energy
+    engScale = 0.005
 
     adaptprs = 0 # adapt on pressure
     prsScale = 1.0
@@ -428,8 +428,8 @@ prsScale_flt =1.0
 tempScale_flt= 0.0001
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-avg_timestart = 1580.0      #25.0     #   avg_timescale: moving average time window start 
-restart_ReyAvg = F         #T #      #   restart_ReyAvg: restart Reynolds averaging
+avg_timestart = 1570.0      #25.0     #   avg_timescale: moving average time window start 
+restart_ReyAvg = T         #T #      #   restart_ReyAvg: restart Reynolds averaging
 
 
 saveReyAvgFlt = T          #saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars
@@ -490,8 +490,9 @@ IC_with_Avg = F
 freund_mean = F
 inflow_mean = F
 blasius_mean = T
-wlt_filtering = F
+wlt_filtering = T
 j_filtBL = 5
+eps_filt = 2.0e-04
 enforce_BL_inflow = F
 IC_with_TS = F
 modified_inflow_TS = F
