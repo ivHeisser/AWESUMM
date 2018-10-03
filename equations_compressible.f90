@@ -22,6 +22,7 @@ MODULE equations_compressible
   USE equations_compressible_thrm_func
   USE equations_compressible_st
   USE equations_compressible_utils
+  USE surface_tension
 
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
@@ -765,27 +766,28 @@ CONTAINS
     END IF
     IF (SURF_TENSION .AND. IMEXswitch .LE. 0) THEN
       Force_surf = calc_omega ( du (dim+2:dim+Nspec,:,:), u_integrated, meth) !  (nwlt,dim,dim)
-      Ftmp = 0.0_pr
+
+                Ftmp = 0.0_pr
+                DO j=1,dim
+                  jshift=(dim+1)*(j-1)
+                  DO i = 1, dim
+                    Ftmp(:,i+jshift)     = Ftmp(:,i+jshift)     - Force_surf(:,j,i)        * d2u(i,:,j) ! - sigma*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+                    Ftmp(:,dim+1+jshift) = Ftmp(:,dim+1+jshift) - Force_surf(:,j,i)*v(:,i) * d2u(2,:,j) ! - sigma*u_i*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+                  END DO
+                END DO
+                tempintd=(dim+1)*dim
+                CALL c_diff_fast(Ftmp(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
+
+                print*, 'momentum tension',MINVAL(du(1:dim,:,:)), MAXVAL(du(1:dim,:,:))
+                print*, 'energy tension',  MINVAL(du(1+dim,:,:)), MAXVAL(du(1+dim,:,:))
+
       DO j=1,dim
-        jshift=(dim+1)*(j-1)
+        jshift=ne*(j-1)
         DO i = 1, dim
-          Ftmp(:,i+jshift)     = Ftmp(:,i+jshift)     - Force_surf(:,j,i)        * d2u(i,:,j) ! - sigma*(|grad Y|*I - grad Y*grad Y/|grad Y|)
-          Ftmp(:,dim+1+jshift) = Ftmp(:,dim+1+jshift) - Force_surf(:,j,i)*v(:,i) * d2u(2,:,j) ! - sigma*u_i*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+          F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - Force_surf(:,j,i)        * d2u(i,:,j)  ! - sigma*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+          F(:,n_eng+jshift)   =  F(:,n_eng+jshift)    - Force_surf(:,j,i)*v(:,i) * d2u(2,:,j) ! - sigma*u_i*(|grad Y|*I - grad Y*grad Y/|grad Y|)
         END DO
       END DO
-      tempintd=(dim+1)*dim
-      CALL c_diff_fast(Ftmp(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-
-      print*, 'momnetum tension',MINVAL(du(1:dim,:,:)), MAXVAL(du(1:dim,:,:))
-      print*, 'energy tension',  MINVAL(du(1+dim,:,:)), MAXVAL(du(1+dim,:,:))
-
-      ! DO j=1,dim
-      !   jshift=ne*(j-1)
-      !   DO i = 1, dim
-      !     F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - Force_surf(:,j,i)        * d2u(i,:,j)  ! - sigma*(|grad Y|*I - grad Y*grad Y/|grad Y|)
-      !     F(:,n_eng+jshift)   =  F(:,n_eng+jshift)    - Force_surf(:,j,i)*v(:,i) * d2u(2,:,j) ! - sigma*u_i*(|grad Y|*I - grad Y*grad Y/|grad Y|)
-      !   END DO
-      ! END DO
     END IF
 
     IF (GRAV .AND. IMEXswitch .LE. 0) THEN
@@ -850,6 +852,7 @@ CONTAINS
     !       END DO
     !    END IF
     ! END IF
+    CALL PRINT_MINMAX_ARRAY_1D_ANY(int_rhs,'int_rhs',ng*ne)
     IF(debug_eq_compr.EQ..TRUE.) THEN
       IF (par_rank.EQ.0) PRINT*,'<><><> debug internal_rhs'
       CALL PRINT_MINMAX_ARRAY_2D(u_integrated, 'u_integrated')

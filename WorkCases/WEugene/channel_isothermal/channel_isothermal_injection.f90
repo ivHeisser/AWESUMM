@@ -135,17 +135,18 @@ CONTAINS
 
     END IF
 
-    IF (par_rank.EQ.0) THEN
-       PRINT *, 'n_integrated = ',n_integrated
-       PRINT *, 'n_var = ',n_var
-       PRINT *, 'n_var_exact = ',n_var_exact
-       PRINT *, '*******************Variable Names*******************'
-       PRINT*, 'name               adapt1   adapt2   interpolate1    interpolate2   saved'
-       DO i = 1,n_var
-          WRITE (*, "(A17,2x,L4,5x,L4,8x,L4,14x,L4,6x,L4)") u_variable_names(i), n_var_adapt(i,0), n_var_adapt(i,1), n_var_interpolate(i,0), n_var_interpolate(i,1), n_var_save(i)
-       END DO
-       PRINT *, '****************************************************'
-    END IF
+    CALL print_variable_registery( FULL=.TRUE.)
+    ! IF (par_rank.EQ.0) THEN
+    !    PRINT *, 'n_integrated = ',n_integrated
+    !    PRINT *, 'n_var = ',n_var
+    !    PRINT *, 'n_var_exact = ',n_var_exact
+    !    PRINT *, '*******************Variable Names*******************'
+    !    PRINT*, 'name               adapt1   adapt2   interpolate1    interpolate2   saved'
+    !    DO i = 1,n_var
+    !       WRITE (*, "(A17,2x,L4,5x,L4,8x,L4,14x,L4,6x,L4)") u_variable_names(i), n_var_adapt(i,0), n_var_adapt(i,1), n_var_interpolate(i,0), n_var_interpolate(i,1), n_var_save(i)
+    !    END DO
+    !    PRINT *, '****************************************************'
+    ! END IF
 
 
 !================ Assymetry is put here to ensure that the same assymery is used all the time whetehr curvilinbear module is used or not
@@ -216,7 +217,8 @@ CONTAINS
     REAL (pr) :: volume_total
     REAL (pr) :: width, length_of_canal
     REAL (pr) :: floor = 1.0E-10_pr
-    REAL (pr), DIMENSION (nlocal):: cv_m, rho_mix
+    REAL (pr), DIMENSION (nlocal)      :: cv_m, rho_mix
+    REAL (pr), DIMENSION(nlocal,dim)   :: normal
     REAL (pr), DIMENSION(nlocal,Nspec) :: fi, rho, YAll_pr
 
     LOGICAL::use_default
@@ -253,9 +255,11 @@ CONTAINS
     fi = (YAll_pr/rho)*SPREAD(rho_mix, DIM=2, NCOPIES=Nspec)
   ELSE IF (IC_restart_mode.EQ.0) THEN
 !===============================================================================
-    u(:,n_prs) = 1.0_pr
     u(:,n_temp)= 1.0_pr
-    rho(:,:)   = Density(u(:,n_prs), u(:,n_temp), is_gas=.TRUE., is_liq=.TRUE.)
+    u(:,n_prs) = 1.0_pr
+
+
+
 
     fi = 1.0_pr
 
@@ -291,12 +295,19 @@ CONTAINS
         fi (:,dominant_ind) = 1.0_pr
       END IF
       CALL renormalize_Array( fi, nlocal )
-      ! print*,'2shape=',SHAPE(YAll_pr),'shaperho=',SHAPE(rho), 'nwlt=', nwlt,'nlocal=', nlocal, 'par_rank=',par_rank
+
+    END IF ! If Nspec>1
+
+    normal = level_set_normal (fi(:,1))  !???? I am sending here volume fraction, not mass fraction
+    u(:,n_prs) = u(:,n_prs) + sigma(1,2)*2.0_pr*fi(:,1)/obj_radius
+    u(:,n_util) = level_set_curvature(normal)
+    rho(:,:)   = Density(u(:,n_prs), u(:,n_temp), is_gas=.TRUE., is_liq=.TRUE.)
+
+    IF (Nspec>1) THEN
       DO i=1, Nspecm
         u(:,n_spc(i)) = rho(:,i)*fi(:,i)
       END DO
-    END IF ! If Nspec>1
-
+    END IF
     u(:,n_den) = SUM(rho(:,:)*fi(:,:),DIM=2)
     DO i=1,Nspec
       YAll_pr(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
@@ -539,8 +550,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: duall, d2uall
-    REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev, du, d2u
+    REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev, d2u
 
     denshift=nlocal*(n_den-1)
     CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
@@ -706,16 +716,16 @@ END SUBROUTINE user_initial_conditions
     USE variable_mapping
     IMPLICIT NONE
 
-    INTEGER, INTENT (IN) :: meth, nlocal
-    REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
-    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
-    REAL (pr), DIMENSION (1, nlocal, dim) :: du,d2u
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    INTEGER :: i, j
-    INTEGER :: face_type,jlev,nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER,                                    INTENT (IN)    :: meth, nlocal
+    REAL (pr), DIMENSION (nlocal),              INTENT (INOUT) :: p
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: ulocal
+    ! REAL (pr), DIMENSION (1, nlocal, dim) :: du,d2u
+    ! REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
+    ! INTEGER :: i, j
+    ! INTEGER :: face_type,jlev,nloc
+    ! INTEGER, DIMENSION(0:dim) :: i_p_face
+    ! INTEGER, DIMENSION(dim) :: face
+    ! INTEGER, DIMENSION(nwlt) :: iloc
 
 
 
@@ -913,10 +923,12 @@ END SUBROUTINE user_initial_conditions
 
     LOGICAL, SAVE :: header_flag = .TRUE.
 
-    IF (saveUtil) u(:,n_util) = 0.0_pr  ! dummy field
+    CALL compressible_additional_vars( t_local, flag )
+    IF (saveUtil) u(:,n_util) = level_set_curvature(level_set_normal (YAll_prev(:,1)))
+
     IF (imask_obstacle) u(:,nmsk) = penal
 
-    CALL compressible_additional_vars( t_local, flag )
+
 
     IF(flag .EQ. 1) THEN
     !Wall averaging:
@@ -1490,5 +1502,5 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION tanh_jump
 
-
+  
 END MODULE user_case

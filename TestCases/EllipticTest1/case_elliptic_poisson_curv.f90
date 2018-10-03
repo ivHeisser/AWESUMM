@@ -1378,32 +1378,5 @@ CONTAINS
       user_sound_speed = 1.0_pr
     END FUNCTION user_sound_speed
 
-    FUNCTION user_pressure (use_default,props, VelT, AllY, ulocal, nlocal, ne_local, nspec )
-     IMPLICIT NONE
-     INTEGER, INTENT(IN) :: nlocal, ne_local, nspec
-     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal
-     REAL (pr), DIMENSION (nlocal,dim+1) :: VelT
-     REAL (pr), DIMENSION (nlocal,Nspec) :: AllY
-     REAL (pr), DIMENSION (nlocal) :: user_pressure,sound
-     REAL (pr), DIMENSION (nlocal) :: props !cp,cv
-     LOGICAL, INTENT(INOUT) :: use_default
-     use_default=.TRUE.
-
-     user_pressure = 1.0_pr
-    END FUNCTION user_pressure
-
-    FUNCTION user_pressure_drhs (use_default,props, props_prev, VelT, VelT_prev, YAll, YAll_prev, ulocal, ulocal_prev, nlocal, ne_local, nspec)
-     IMPLICIT NONE
-     INTEGER, INTENT(IN) :: nlocal, ne_local, nspec
-     REAL (pr), DIMENSION (nlocal,ne_local), INTENT(IN) :: ulocal,ulocal_prev
-     REAL (pr), DIMENSION (nlocal) :: user_pressure_drhs
-     REAL (pr), DIMENSION (nlocal) :: props,props_prev
-     REAL (pr), DIMENSION (nlocal,dim+1) :: VelT, VelT_prev
-     REAL (pr), DIMENSION (nlocal,Nspec) :: YAll, YAll_prev
-     LOGICAL, INTENT(INOUT)  :: use_default
-     use_default=.TRUE.
-
-     user_pressure_drhs = 0.0_pr
-    END FUNCTION user_pressure_drhs
 
 END MODULE user_case

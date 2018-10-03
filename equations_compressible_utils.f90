@@ -185,7 +185,7 @@ CONTAINS
   END SUBROUTINE set_diffusivity
 
   ! Accessor to set the sigma: surface tension
-  SUBROUTINE set_sigma(sigma_loc, species)
+  SUBROUTINE set_sigma (sigma_loc, species)
     USE error_handling
     IMPLICIT NONE
     INTEGER,   INTENT(IN) :: species
@@ -198,7 +198,7 @@ CONTAINS
     END IF
   END SUBROUTINE set_sigma
 
-  SUBROUTINE calc_YAll(u_prev, YAll, is_p, u_p)
+  SUBROUTINE calc_YAll (u_prev, YAll, is_p, u_p)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,ne),    INTENT (IN)    :: u_prev
     REAL (pr), DIMENSION (nwlt,Nspec), INTENT (INOUT) :: YAll
