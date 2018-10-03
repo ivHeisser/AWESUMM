@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'test_5.'
+file_gen = 'test_5_filtered.'
 #file_gen = 'mean_after_fixedbug.'
 ###############################################################################################################################################################
 
@@ -153,7 +153,7 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 1279     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_4.1580.p0.res'
+IC_filename = 'results/test_4.1550.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.1336.p0.res'
 
 IC_single_loop       = F
@@ -326,13 +326,13 @@ buff_thick = 0.1
 ########## EXTRA VARIABLES ##########
 ############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
 
-    adaptden = 0 # adapt on density
+    adaptden = 1 # adapt on density
     denScale = 0.00002
 
-    adaptmom = 0  # adapt on momentum
+    adaptmom = 1  # adapt on momentum
     momScale = 1.0 #0.0100000e+00
 
-    adapt_mom_vary = 0
+    adapt_mom_vary = 1
     momScaleU = 0.0005
     momScaleV = 0.0002
     momScaleW = 1.0
@@ -345,7 +345,7 @@ buff_thick = 0.1
     adaptprs = 0 # adapt on pressure
     prsScale = 1.0
 
-    adapttmp = 0 # adapttmponly: T to adapt on temperature
+    adapttmp = 1 # adapttmponly: T to adapt on temperature
     tempScale = 0.00001  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
 
     adaptspc = 0  # adapt on species equations
@@ -388,9 +388,9 @@ buff_thick = 0.1
 
 ############## Additional Ave and Flt adaptation #################
 
-adaptmom_avg = 1
-adaptden_avg = 1
-adapttmp_avg = 1
+adaptmom_avg = 0
+adaptden_avg = 0
+adapttmp_avg = 0
 adapteng_avg = 0
 adaptspc_avg = 0
 adaptprs_avg = 0
@@ -408,15 +408,15 @@ prsScale_avg  = 1.0
 tempScale_avg = 0.00001
 
 
-adaptmom_flt = 1
-adaptden_flt = 1
-adapttmp_flt = 1
+adaptmom_flt = 0
+adaptden_flt = 0
+adapttmp_flt = 0
 adapteng_flt = 0
 adaptspc_flt = 0
 adaptprs_flt = 0
 
 mom_flt_vary = 0
-mom_flt_ScaleU = 0.005
+mom_flt_ScaleU = 0.001
 mom_flt_ScaleV = 0.001
 mom_flt_ScaleW = 1.0
 
@@ -485,12 +485,13 @@ zone_thickness =  0.0, 50.0, 0.0, 12.0, 0.0, 0.0
 
 use_mean_freund = F
 pressure_correction = F
-constReyAvg = T           # flag to freeze the Rey Avg value
+constReyAvg = F           # flag to freeze the Rey Avg value
 IC_with_Avg = F
 freund_mean = F
 inflow_mean = F
 blasius_mean = T
 wlt_filtering = F
+j_filtBL = 5
 enforce_BL_inflow = F
 IC_with_TS = F
 modified_inflow_TS = F
@@ -501,7 +502,7 @@ den_BL_scale = 1.000e-04
 U_BL_scale = 1.000e-03
 V_BL_scale = 1.000e-04
 #########################################
-tvInflow = T
+tvInflow = F
 t0_perturb = 1582.00
 use_disturbance_band = F
 pert_center = 0.0

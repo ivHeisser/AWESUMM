@@ -84,7 +84,7 @@ MODULE user_case
 
   INTEGER, PROTECTED :: n_BL_den = 0, n_BL_y = 0
   INTEGER, ALLOCATABLE, PROTECTED :: n_BL_vel(:)     ! Momentum vector
-  
+  INTEGER :: j_filtBL
 
  !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
  !! inputs associated with the hypersonic BL !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -1477,6 +1477,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     call input_logical ('tvInflow',tvInflow,'default', 'tvInflow: T to use time varying inflow profiles' )
     IF (tvInflow) call input_real ('t0_perturb',t0_perturb,'default',' Initial time to start the perurbation')
 
+   j_filtBL = j_mx + 1
+   call input_integer ('j_filtBL',j_filtBL,'default','  j_filtBL: maximum resolution when filtering is applied')
 
     pressure_correction = .FALSE.
     call input_logical ('pressure_correction',pressure_correction,'default', 'pressure_correction: T to modify pressure term' )
@@ -1829,7 +1831,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
   END IF
 
 
-   IF(wlt_filtering) CALL wlt_lowpass_filt(u,n_integrated,j_mx-1)
+   IF(wlt_filtering) CALL wlt_lowpass_filt(u,n_integrated,j_filtBL)
 
    IF (use_disturbance_band) THEN
       CALL disturbance_band_setup()
