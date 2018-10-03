@@ -43,7 +43,7 @@ MODULE user_case
   INTEGER :: test_no                                      ! Test number
   LOGICAL :: area_plot                                    ! area calculator switch
   REAL (pr) :: myT                                        ! Vortex test time period
-  INTEGER :: N_loop                                       ! 
+  INTEGER :: N_loop,N_loop_init                                       ! 
   !--Freund Boundary Condition
   LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
@@ -239,7 +239,7 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
 
           DO i =1, nlocal
 !!$             u(i,n_var_phi)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-x0)**2+(x(i,2)-(y0+0.25_pr))**2))/(2.0_pr*LS_eps))+1.0_pr)
-             u(i,n_var_phi)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-(xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr+0.25_pr*sin(2.0_pr*pi*(t-t_begin)))**2+(x(i,2)-((xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr+0.25_pr*cos(2.0_pr*pi*(t-t_begin))))**2))/(2.0_pr*LS_eps))+1.0_pr)
+             u(i,n_var_phi)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-(xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr+0.25_pr*sin(2.0_pr*pi*(t-t_begin)))**2+(x(i,2)-((xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr+0.25_pr*cos(2.0_pr*pi*(t-t_begin))))**2))/(2.0_pr*LS_delta))+1.0_pr)
           END DO
 
           u(:,n_var_phiA) = u(:,n_var_phi)
@@ -325,7 +325,7 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
           CALL get_all_local_h (h_arr)
 
           DO i =1, nlocal
-             u(i,n_var_phi)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_eps))+1.0_pr)
+             u(i,n_var_phi)= 0.5_pr*(tanh(del(i)/(2.0_pr*LS_delta))+1.0_pr)
           END DO
 
           u(:,n_var_phiA) = u(:,n_var_phi)
@@ -340,9 +340,10 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
 
        !--Smoothing IC with LS equations
        ! CALL level_set_correction(u(:,1), N_corr_steps_init, 0.0_pr, 0.0_pr, 1.0_pr)
-    DO i=1,N_loop_init
-       CALL level_set_correction(u(:,1), N_corr_steps_init, LS_A, LS_B, LS_C,u_normals)
-    END DO
+       DO i=1,N_loop_init
+          PRINT*, 'n_loop_init is: ', i
+          CALL level_set_correction(u(:,1), N_corr_steps_init, LS_A, LS_B, LS_C,u_normals)
+       END DO
 
     END IF
 
@@ -781,6 +782,8 @@ END SUBROUTINE user_stats
     call input_real ('myT',myT,'stop', ' myT: Vortex test time period')
 
     call input_integer ('N_loop',N_loop,'stop',' N_loop: Number of correction loops')
+    
+    call input_integer ('N_loop_init',N_loop_init,'stop',' N_loop_init: Number of initial correction loops')
 
     call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
 
@@ -1043,7 +1046,7 @@ END SUBROUTINE user_stats
     INTEGER :: i
 
     DO i =1, nwlt
-       u(i,n_var_phiA)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-(xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr+0.25_pr*sin(2.0_pr*pi*(t-t_begin)))**2+(x(i,2)-((xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr+0.25_pr*cos(2.0_pr*pi*(t-t_begin))))**2))/(2.0_pr*LS_eps))+1.0_pr)
+       u(i,n_var_phiA)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-(xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr+0.25_pr*sin(2.0_pr*pi*(t-t_begin)))**2+(x(i,2)-((xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr+0.25_pr*cos(2.0_pr*pi*(t-t_begin))))**2))/(2.0_pr*LS_delta))+1.0_pr)
     END DO
 
     u(:,n_var_phiC) = max(u(:,n_var_phi), u(:,n_var_phiA))

@@ -1,6 +1,5 @@
 ! This module provides Stabilized Conservative Level Set (SCLS) methodology.
-!-- By Navid 1.7.2016.
-!-- Completed for public use on Jan.10.2017. Enjoy! :)
+
 MODULE Level_Set
   USE precision
   USE parallel
@@ -13,13 +12,12 @@ MODULE Level_Set
   PRIVATE
 
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
-  REAL (pr), PUBLIC :: LS_eps   !Geometry information
+  REAL (pr), PUBLIC :: LS_delta   !Geometry information
   REAL (pr), PUBLIC :: LS_A, LS_B, LS_C, dtauprint
-  REAL (pr) :: LS_delta, LS_CFL, LS_alph
+  REAL (pr) :: LS_gamma, LS_CFL, LS_alpha, LS_beta
   INTEGER, PUBLIC :: N_corr_steps, N_corr_steps_init  !Number of correction steps
 
   PUBLIC :: level_set_correction, level_set_input
-
 
 
 CONTAINS
@@ -28,18 +26,19 @@ CONTAINS
     USE input_file_reader
     IMPLICIT NONE
 
-    call input_real ('LS_delta',LS_delta,'stop',' delta: used in the additional variable')
+    call input_real ('LS_gamma',LS_gamma,'stop',' gamma = interface thickness / deltax')
 
+    LS_alpha = 1.0E-3_pr
+    call input_real ('LS_alpha',LS_alpha,'default',' LS_alpha parameter controlling the flatness of the m vector')
+    
+    LS_beta = 10.0_pr
+    call input_real ('LS_beta',LS_beta,'default',' LS_beta parameter in the m-vecotr calculations')
+    
     call input_real ('LS_A',LS_A,'stop',' LS_A: used in the')
-
     call input_real ('LS_B',LS_B,'stop',' LS_B: used in the')
-
     call input_real ('LS_C',LS_C,'stop',' LS_C: used in the')
-
+    
     call input_real ('LS_CFL',LS_CFL,'stop',' LS_CFL')
-
-    LS_alph = 1.0E-3_pr
-    call input_real ('LS_alph',LS_alph,'default',' LS_alph')
 
     call input_integer ('N_corr_steps',N_corr_steps,'stop',' N_corr_steps: Number of correction steps')
 
@@ -47,93 +46,81 @@ CONTAINS
     call input_integer ('N_corr_steps_init',N_corr_steps_init,'default',' N_corr_steps_init: Number of correction steps in initial condition')
 
   END SUBROUTINE level_set_input
+  
   SUBROUTINE level_set_correction(u_level_set, LS_steps, LS_A_local, LS_B_local, LS_C_local,u_normals)
     USE parallel
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt), INTENT(inout) :: u_level_set
+    REAL (pr), DIMENSION (nwlt), INTENT(INOUT) :: u_level_set
     REAL (pr), DIMENSION (nwlt,dim), INTENT(OUT) :: u_normals
+    REAL (pr), INTENT(IN) :: LS_A_local, LS_B_local, LS_C_local
+    INTEGER  , INTENT(IN) :: LS_steps
+    
     REAL (pr), DIMENSION (nwlt) :: u_tar
     REAL (pr), DIMENSION (nwlt) :: scl_fact, scl_fact2, f_local, f_local_star, u_level_set_star
     REAL (pr), DIMENSION (dim, nwlt) :: h_arr
     REAL (pr), DIMENSION (nwlt, dim) :: du, d2u
-
-    REAL (pr), INTENT(in) :: LS_A_local, LS_B_local, LS_C_local
-    INTEGER, INTENT(in) :: LS_steps
-
+    
     REAL (pr) :: dtau, hmin, eta_frac
-    INTEGER :: i, meth_central, j, Nwlt_intrnl, sudo_int
-
-    !order is set in calling function
+    INTEGER :: i,j, sudo_int,idim
+    INTEGER :: meth_central,meth_backward,meth_forward
+    
+    !Derivatives
     meth_central  = HIGH_ORDER + BIASING_NONE
-    Nwlt_intrnl = Nwlt_lev(j_lev,0)
+    meth_backward = HIGH_ORDER + BIASING_BACKWARD
+    meth_forward  = HIGH_ORDER + BIASING_FORWARD   
 
-!!  LS_eps =LS_delta*MINVAL(h(1,1:dim))/2.0_pr**(j_mx-1) !! Why do we choose this for epsilon? LS_delta*H/2^2(Jmax-1)
-
+    !! calculates the LS_delta
     CALL get_all_local_h (h_arr)
-    LS_eps =LS_delta*MINVAL(h_arr(1:dim,1:nwlt)) !!
+    CALL parallel_global_sum( REALMINVAL=LS_delta )
+    LS_delta = LS_delta*LS_gamma
+    
+    !PRINT*, 'delta = ', LS_delta    
 
-    PRINT*, 'delta = ', LS_eps    
-
-    IF(ALLOCATED(normal_vec) .AND. size(normal_vec,DIM=1) /= nwlt)  DEALLOCATE(normal_vec)
-    IF(.NOT.ALLOCATED(normal_vec)) ALLOCATE(normal_vec(nwlt,1:dim))
+    IF(ALLOCATED(normal_vec)) DEALLOCATE(normal_vec)
+    ALLOCATE(normal_vec(nwlt,1:dim))
     
     CALL c_diff_fast(u_level_set, du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
 
-    scl_fact = SQRT(LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alph**2*exp(-10.0_pr*LS_eps**2*SUM(du(:,1:dim)**2,DIM=2)))
+    scl_fact(:) = SQRT(LS_delta**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alpha**2*EXP(-LS_beta*LS_delta**2*SUM(du(:,1:dim)**2,DIM=2)))
 
-    DO i=1,dim
-       normal_vec(:,i)= LS_eps*du(:,i) / scl_fact(:)  
+    DO idim=1,dim
+       normal_vec(:,idim)= LS_delta*du(:,idim) / scl_fact(:)
+       !! save normal vector in an array
+       u_normals(:,idim) = normal_vec(:,idim)
     END DO
-    u_normals(:,1) = normal_vec(:,1)
-    IF(dim .GE. 2) u_normals(:,2) = normal_vec(:,2)
-    IF(dim .GE. 3) u_normals(:,3) = normal_vec(:,3)
 
-    scl_fact = 1.0_pr-SUM(normal_vec(:,1:dim)**2,DIM=2)
+    !! USE of a variable
+    scl_fact(:) = 1.0_pr - SUM(normal_vec(:,1:dim)**2,DIM=2)
 
-    u_tar(:) = 0.5_pr*(1.0_pr+sign(1.0_pr, u_level_set(:)-0.5_pr))
+    !u_tar(:) = 0.5_pr*(1.0_pr + SIGN(1.0_pr, u_level_set(:) - 0.5_pr))
 
-    !LS_CFL=min(LS_CFL,1.0_pr/(1.0_pr+6.0_pr*LS_delta))
-    dtau = LS_CFL*LS_eps
-    dtauprint=dtau
-    eta_frac=  0.0_pr !LS_CFL
+    !! The following can probably be more rigurous?
+    dtau = LS_CFL*LS_delta
 
-    IF(par_rank == 0) then
-!!$       print*,'!--Level Set Parameters'    
-!!$       print*,'dx         =', MINVAL(h(:,:))    
-!!$       print*,'j_lev      =', j_lev
-!!$       print*,'LS_eps     =', LS_eps
-!!$       print*,'eta_LS     =', dtau/eta_frac 
-!!$       print*,'dtau       =', dtau 
-!!$       print*,'pseudo CFL =', LS_CFL
-!!$       print*,'!---'  
-    END IF
-
-    u_level_set(Nwlt_intrnl+1:Nwlt) = 0.0_pr
     DO j=1,LS_steps
 
-       ! hmin = MINVAL(h_arr(1:dim,:))
-       ! CALL parallel_global_sum( REALMINVAL=hmin )
-
+       PRINT*, 'n_step_levelset is: ', j
        !--Pseudo time integration method
-       sudo_int=1
-       IF (sudo_int==1) THEN
-
-          !Explicit Euler
+       sudo_int = 1
+       IF (sudo_int == 1) THEN
+          
+          !Explicit Euler Scheme
 	  !! Calls the levelset function
           f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
-          
-	  !! MOhamad: what is the second term on the next line of this? Scl_fact2 is never defined
-	  !u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) &
-          !     -eta_frac*scl_fact2(1:Nwlt_intrnl)*(u_level_set(1:Nwlt_intrnl)-u_tar(1:Nwlt_intrnl)) )/(1.0_pr+eta_frac*scl_fact2(1:Nwlt_intrnl))
 
+          !! Temp: calcualte the residual: 
+
+          !!
           u_level_set(:) =  u_level_set(:) + dtau*f_local(:) 
 
-       ELSE IF (sudo_int==2) THEN
-          ! TVD Runge-Kutta scheme
+       ELSE IF (sudo_int == 2) THEN
+
+          ! 2nd order Explicit Runge-Kutta scheme
           f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
-          u_level_set_star(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau*f_local(1:Nwlt_intrnl) )
+          u_level_set_star(:) =  u_level_set(:) + (dtau*f_local(:) )
           f_local_star = f_level_set(u_level_set_star, scl_fact, LS_A_local, LS_B_local, LS_C_local)
-          u_level_set(1:Nwlt_intrnl) =  u_level_set(1:Nwlt_intrnl) + (dtau/2.0_pr*(f_local(1:Nwlt_intrnl)+ f_local_star(1:Nwlt_intrnl)))
+          u_level_set(:) =  u_level_set(:) + 0.5_pr*dtau*(f_local(:)+ f_local_star(:))
+          
        END IF
 
     END DO
@@ -142,48 +129,49 @@ CONTAINS
 
   FUNCTION f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt), INTENT(in) :: u_level_set
-    REAL (pr), DIMENSION (nwlt), INTENT(in) :: scl_fact
+    REAL (pr), DIMENSION (nwlt), INTENT(IN) :: u_level_set
+    REAL (pr), DIMENSION (nwlt), INTENT(IN) :: scl_fact
     REAL (pr), DIMENSION (nwlt) :: f_level_set
     REAL (pr), DIMENSION (dim,nwlt,dim) :: dv, d2v
     REAL (pr), DIMENSION (nwlt,dim) :: du, d2u, v_back, v_for, vTemp, duFD, duBD, d2u_dummy
-    REAL (pr), INTENT(in) :: LS_A_local, LS_B_local, LS_C_local
+    REAL (pr), INTENT(IN) :: LS_A_local, LS_B_local, LS_C_local
 
-    INTEGER :: i, meth_central, nloc,face_type,ie, meth_backward, meth_forward  , shift
+    INTEGER :: i, nloc,face_type,ie, shift
+    INTEGER :: meth_central, meth_backward,meth_forward
     INTEGER, DIMENSION (0:dim) :: i_p_face
     INTEGER, DIMENSION (nwlt) :: iloc
     INTEGER, DIMENSION (dim) :: face
 
-    meth_backward = low_ORDER + BIASING_BACKWARD
-    meth_forward  = low_ORDER + BIASING_FORWARD
-
-    !order is set in calling function
+    !Derivatives
     meth_central  = HIGH_ORDER + BIASING_NONE
+    meth_backward = HIGH_ORDER + BIASING_BACKWARD
+    meth_forward  = HIGH_ORDER + BIASING_FORWARD  
 
     !! 1- Calculate the CENTRAL derivative of Phi
     CALL c_diff_fast(u_level_set(:), du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
 
-    !! 2- Add the convective part (first term) + Interface zone diffusion (second term)  {in SCLS paper LS_eps is delta = gamma*h}
-    f_level_set(:)= -u_level_set(:)*(1.0_pr-u_level_set(:)) + LS_A_local* LS_eps*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
-
+    !f_level_set(:)= -u_level_set(:)*(1.0_pr-u_level_set(:)) + LS_A_local* LS_delta*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
+    
+    !! 2- Add the convective part (first term) + Interface zone diffusion (second term)
+    f_level_set(:)= -u_level_set(:)*(1.0_pr - u_level_set(:)) + LS_delta*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
+    
     !! 3- Multiply the normal vector by the first and second term + Homogenous diffusion (LS_C* ... ) + third term in level set equation (high order method) 
     DO i=1,dim
-       !--Conservative
-       d2u(:,i)= f_level_set(:) * normal_vec(:,i) +  LS_C_local* LS_eps * du(:,i)  + (LS_B_local * scl_fact(:) + LS_C_local)* LS_eps * du(:,i)
+       !--All terms are high order
+       d2u(:,i)= f_level_set(:)*normal_vec(:,i) + LS_B_LOCAL*LS_delta*du(:,i)*scl_fact(:)
     END DO
-
+    
     !! 4- Take the derivative of the flux, central again.
     CALL c_diff_fast(d2u(:,1:dim), dv, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
 
-    f_level_set = dv(1,:,1)
+    f_level_set(:) = dv(1,:,1)
     DO i = 2, dim
        f_level_set(:) = f_level_set(:) + dv(i,:,i)
     END DO
 
-    !! 5- This is low order difffusion term for the third term only.
-
+    !! 5- This is low order difffusion term for the homogenous diffusion term only
     !--Low order Diffusion
-    IF(LS_B_LOCAL .EQ. 0) THEN
+    IF(LS_B_LOCAL .EQ. 0.0_pr) THEN
 
        i_p_face(0) = 1
        DO i=1,dim
@@ -196,35 +184,32 @@ CONTAINS
 
        CALL shift_by(vTemp, v_for, nwlt, 1)
        v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
+       !v_for(1:nwlt,1:dim) = (vTemp(1:nwlt,1:dim) + v_for(1:nwlt,1:dim))/2.0_pr
        CALL shift_by(vTemp, v_back, nwlt, -1)
        v_back(1:nwlt,1:dim) = MAX(vTemp, v_back)
+       !v_for(1:nwlt,1:dim) = (vTemp(1:nwlt,1:dim) + v_for(1:nwlt,1:dim))/2.0_pr
 
        CALL c_diff_fast(u_level_set(:), duBD, d2u_dummy, j_lev, nwlt, meth_backward, 10, 1, 1, 1)
-       CALL c_diff_fast(u_level_set(:), duFD, d2u_dummy, j_lev, nwlt, meth_forward, 10, 1, 1, 1)
+       CALL c_diff_fast(u_level_set(:), duFD, d2u_dummy, j_lev, nwlt, meth_forward , 10, 1, 1, 1)
 
        d2u = 0.0_pr
-       DO ie = 1, 1 
-          shift = nwlt*(ie-1)
-          !--Go through all Boundary points that are specified
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                DO i = 1, dim
-                   d2u(iloc(1:nloc),i) = d2u(iloc(1:nloc),i) +  LS_eps * (1.0_pr-ABS( REAL(face(i),pr)))*& 
-                        (v_for(iloc(1:nloc),i)*duFD(iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duBD(iloc(1:nloc),i))
-                END DO
-             END IF
-          END DO
+       
+       !--Go through all Boundary points that are specified
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             DO i = 1, dim
+                d2u(iloc(1:nloc),i) = d2u(iloc(1:nloc),i) +  LS_delta * (1.0_pr-ABS( REAL(face(i),pr)))*& 
+                                      (v_for(iloc(1:nloc),i)*duFD(iloc(1:nloc),i) - v_back(iloc(1:nloc),i)*duBD(iloc(1:nloc),i))
+             END DO
+          END IF
        END DO
        f_level_set(:) = f_level_set(:) + SUM(d2u(:,1:dim),DIM=2)
 
-    END IF
+    END IF !! for low order method in Homo. diffusion term
 
-
-
-
-!! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Unwindding routine %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% !!
+!! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Upwindding routine %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% !!
 !!   CALL c_diff_fast(brink_var(:,1:2*dim), du_diff(1:2*dim, :, :), d2u_brink(1:2*dim, :, :), j_lev, ng, meth_central, 01, 2*dim, 1, 2*dim)
 !!       IF(.NOT. meth_vect_diff ) THEN
 !!          CALL c_diff_fast(u_diff(:,1:n_deriv), du_diffBD(1:n_deriv, :, :), d2u_diff(1:n_deriv, :, :), j_lev, ng, meth_backward, 10, n_deriv, 1, n_deriv)

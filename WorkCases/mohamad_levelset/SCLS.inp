@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Zal_test6_low_res.'
+file_gen = 'Zal_test1_initialcondition.'
 results_dir = 'results'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
@@ -65,9 +65,9 @@ scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*sc
 j_mn_init = 5            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 5             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 5             	#  J_MN
-J_MX = 8          	#  J_MX
-j_mn_init = 5           #  J_mn_init force J_mn == J_INIT while adapting to IC
+J_MN = 4             	#  J_MN
+J_MX = 10          	#  J_MX
+j_mn_init = 4           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
 M_vector = 5,5   	#  Mx, etc
@@ -78,8 +78,8 @@ i_h = 123456      	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-
 i_l = 1111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 N_predict = 2             	#  N_predict
 N_predict_low_order = 1 # N_predict_low_order
-N_update = 0             	#  N_update
-N_update_low_order = 0  # N_update_low_order
+N_update = 2             	#  N_update
+N_update_low_order = 1  # N_update_low_order
 N_diff = 2             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
@@ -97,11 +97,11 @@ IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732)
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
 t_begin = 0.0000e-00  	#  tbeg  0.2500000e+00
-t_end   = 1.00000e-00	#  tend  1.50000e+00
+t_end   = 0.00000e-00	#  tend  1.50000e+00
 dt      = 5.00000e-03   #  dt   # it was  5.0000000e-03  
 dtmax   = 1.00000e-00 	#  dtmax
 dtmin   = 1.00000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 5.00000e-03   # dtwrite 1.0000000e-02 
+dtwrite = 1.00000e-02   # dtwrite 1.0000000e-02 
 t_adapt = 1.e+10        # when t > t_adapt use an adaptive time step if possible
 	  		# NO time adaptation for RK and IMEX methods
 
@@ -175,18 +175,20 @@ domain_imbalance_tol = 0.9,0.8,0.90
 
 
 #------------- Level Set
-LS_delta = 4.0          #  interface thickness parameter divided by dx
-
+LS_gamma = 4.0          #  interface thickness parameter divided by dx
 LS_alph = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
+LS_beta = 10.0          # Parameter used in m vector
 
 N_corr_steps = 1        #  Number of time integration step
 N_corr_steps_init = 100 #  Number of correction steps during initial conditions
+
 N_loop = 0             #  Number of levelset calls in the pre-process
+N_loop_init = 1
 
 LS_CFL = 0.01      #  CFL in level set correction
 
 LS_A = 1.0         # reinitialization eq's interface zone diffusion, 0:off, 1:on
-LS_B = 0.0         # 0:low order diffusion, 1:high order diffusion
+LS_B = 1.0         # 0:low order diffusion, 1:high order diffusion
 LS_C = 0.0         # reinitialization eq's homogenous diffusion, 0:off, 1:on
 
 # eta_frac = LS_CFL
