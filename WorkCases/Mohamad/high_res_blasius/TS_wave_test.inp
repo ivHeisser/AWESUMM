@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'test_5_filtered.'
+file_gen = 'test_6_blasius.'
 #file_gen = 'mean_after_fixedbug.'
 ###############################################################################################################################################################
 
@@ -36,14 +36,14 @@ j_zn = 7
 j_mn_init = 2          #  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 2        	#  starts adapting IC by having all the points on this level of resolution
 
-J_MN = 2       	#  J_MN
-J_MX = 10           	#  J_MX
+J_MN = 2       		#  J_MN
+J_MX = 9           	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
 BNDzone = F	  	#  BNDzone
 
-M_vector = 20,60,0	#  Mx, etc
+M_vector = 25,60,0	#  Mx, etc
 periodic = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 coordinate_adapt_scale = 1.0 #0.1  # coordinate_adapt_scale: Scale for adapting on the coordinate map
@@ -138,7 +138,7 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 1.950000e-00 	#  cflmax
+cflmax = 2.950000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 hybridcfl = 0
 ###############################################################################################################################################################
@@ -147,7 +147,7 @@ hybridcfl = 0
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 0  # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
@@ -219,8 +219,8 @@ W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-tol1 = 5.00e-10 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 5.00e-10 	#  tol2 used to set tolerence for solenoidal half-step
+tol1 = 1.00e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.00e-08 	#  tol2 used to set tolerence for solenoidal half-step
 tol3 = 1.00e-03         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
@@ -327,26 +327,26 @@ buff_thick = 0.1
 ############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
 
     adaptden = 1 # adapt on density
-    denScale = 0.00002
+    denScale = 0.0004
 
     adaptmom = 1  # adapt on momentum
     momScale = 1.0 #0.0100000e+00
 
     adapt_mom_vary = 1
-    momScaleU = 0.0005
-    momScaleV = 0.0002
+    momScaleU = 0.01
+    momScaleV = 0.002
     momScaleW = 1.0
 
     vel_vect_scale = 0  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
 
-    adapteng = 1  # adapt on energy
+    adapteng = 0 # adapt on energy
     engScale = 0.005
 
     adaptprs = 0 # adapt on pressure
     prsScale = 1.0
 
     adapttmp = 1 # adapttmponly: T to adapt on temperature
-    tempScale = 0.00001  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
+    tempScale = 0.0002  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
 
     adaptspc = 0  # adapt on species equations
     spcScale = 1.0
@@ -428,7 +428,7 @@ prsScale_flt =1.0
 tempScale_flt= 0.0001
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-avg_timestart = 1570.0      #25.0     #   avg_timescale: moving average time window start 
+avg_timestart = 0.0      #25.0     #   avg_timescale: moving average time window start 
 restart_ReyAvg = T         #T #      #   restart_ReyAvg: restart Reynolds averaging
 
 
@@ -490,7 +490,7 @@ IC_with_Avg = F
 freund_mean = F
 inflow_mean = F
 blasius_mean = T
-wlt_filtering = T
+wlt_filtering = F
 j_filtBL = 5
 eps_filt = 2.0e-04
 enforce_BL_inflow = F
@@ -499,9 +499,9 @@ modified_inflow_TS = F
 outflow_pressure_mean = T
 adapt_BL_solution = T
 
-den_BL_scale = 1.000e-04
-U_BL_scale = 1.000e-03
-V_BL_scale = 1.000e-04
+den_BL_scale = 3.000e-06
+U_BL_scale = 3.5000e-04
+V_BL_scale = 1.000e-06
 #########################################
 tvInflow = F
 t0_perturb = 1582.00
