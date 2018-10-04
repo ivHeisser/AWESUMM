@@ -764,7 +764,7 @@ CONTAINS
          END DO
       END IF
     END IF
-    IF (SURF_TENSION .AND. IMEXswitch .LE. 0) THEN
+    IF (SURF_TENSION .AND. IMEXswitch .LE. 0 .AND. Nliq .EQ. 1) THEN
       Force_surf = calc_omega ( du (dim+2:dim+Nspec,:,:), u_integrated, meth) !  (nwlt,dim,dim)
 
                 Ftmp = 0.0_pr
@@ -1011,9 +1011,9 @@ CONTAINS
        END DO
     END IF
 
-    IF (SURF_TENSION .AND. IMEXswitch .LE. 0) THEN
+    IF (SURF_TENSION .AND. IMEXswitch .LE. 0 .AND. Nliq .EQ. 1) THEN
       Force_surf   = calc_omega ( du (dim+2:dim+Nspec,:,:), u_prev, meth) !  (nwlt,dim,dim)
-      Force_surf_p = calc_omega ( du (dim+2:dim+Nspec,:,:), u_prev, meth, is_p=.TRUE., gradY_p=du (vshift+dim+2:vshift+dim+Nspec,:,:), u_p=u_p) !  (nwlt,dim,dim)
+      Force_surf_p = calc_omega ( du (dim+2:dim+Nspec,:,:), u_prev, meth, is_p=.TRUE., dY_p=du (vshift+dim+2:vshift+dim+Nspec,:,:), u_p=u_p) !  (nwlt,dim,dim)
       DO j=1,dim
         jshift=ne*(j-1)
         DO i = 1, dim
