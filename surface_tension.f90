@@ -7,6 +7,10 @@ MODULE surface_tension
   USE equations_compressible_vars
   USE equations_compressible_utils
   USE print_array
+
+  REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: dYliq
+  INTEGER,   ALLOCATABLE, DIMENSION (:)   :: indi, indj
+  INTEGER :: dim_tmp
   PUBLIC :: &
     initial_condition_surface_tension, &
     calc_omega, &
@@ -15,252 +19,258 @@ MODULE surface_tension
     level_set_curvature, &
     calc_sigma
 
-
+    ABSTRACT INTERFACE
+      SUBROUTINE fi_fun(fi, nlocal, Nspec)
+        IMPLICIT NONE
+        INTEGER,                             INTENT(IN)  :: nlocal, Nspec
+        REAL (pr), DIMENSION (nlocal,Nspec), INTENT(OUT) :: fi
+        REAL (pr), DIMENSION (nlocal,dim)                :: x_phy
+      END SUBROUTINE
+    END INTERFACE
 CONTAINS
-    ! SUBROUTINE initial_condition_surface_tension(ulocal, fi, ne_local, nlocal)
-    !   IMPLICIT NONE
-    !   INTEGER, INTENT (IN) :: nlocal, ne_local
-    !   REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: ulocal
-    !   REAL (pr), DIMENSION (nlocal,Nspecm),   INTENT (INOUT) :: fi
-    !   REAL (pr), DIMENSION (nlocal) :: f
-    !   REAL (pr), DIMENSION (ne_local) :: scl_u
-    !   REAL (pr), DIMENSION (dim*(dim+1)/2,nlocal,dim) :: du, d2u
-    !   REAL (pr), DIMENSION (Nspecm,nlocal,dim) :: dY, d2Y
-    !   REAL (pr), DIMENSION (dim**2*(dim+1)/2 ,nlocal,dim) :: d2u_divgrad, d3u_dummy ! passed when only calculating 1st derivative.
-    !   REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) ::
-    !   REAL (pr), DIMENSION (nwlt,dim,dim)             :: omega
-    !   REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2)         :: tmp_omega
-
-    !
-    !   INTEGER :: i, j, l, dim_tmp, meth1, meth2
-    !   INTEGER :: clip
-    !
-    !   INTEGER :: face_type, nloc
-    !   INTEGER, DIMENSION(0:dim) :: i_p_face
-    !   INTEGER, DIMENSION(dim) :: face
-    !   INTEGER, DIMENSION(nwlt) :: iloc
-    !   meth1 = meth + BIASING_BACKWARD
-    !   meth2 = meth + BIASING_FORWARD
-    !   dim_tmp = dim*(dim + 1)/2
-    !   clip = 0.0_pr  !REAL(1-MIN(1,BCtype),pr) !BCtype !no clipping for Dirichlet BC
-    !   scl_u = 1.0_pr
-    !   f = 0
-    !   !
-    !   !
-    !   ! x_loc = user_mapping(x, nlocal, t_local)
-    !   CALL calc_YAll (ulocal, YAll_prev)
-    !   CALL c_diff_fast (YAll_prev(:,1:Nspecm), dY, d2Y, jlev, nlocal, meth1, 10, Nspecm, 1, Nspecm)
-    !   omega = calc_omega (dY, ulocal, meth)
-      ! l = 0
-      ! DO i=1,dim
-      !   DO j=1,dim
-      !     IF (j>=i) THEN
-      !       l = l + 1
-      !       tmp_omega (:,l) = omega(:,i,j)
-      !     END IF
-      !   END DO
-      ! END DO
-    !   CALL c_diff_fast (tmp_omega, du, d2u, jlev, nlocal, meth1, 10, dim_tmp, 1, dim_tmp)
-    !   d2u_divgrad = 0.0_pr
-    !   CALL c_diff_fast (du, d2u_divgrad, d3u_dummy, jlev, nlocal, meth2, 10, dim_tmp*dim, 1, dim_tmp*dim)
+    SUBROUTINE initial_condition_surface_tension(ulocal, fi, ne_local, nlocal, fun)
+      IMPLICIT NONE
+      INTEGER, INTENT (IN) :: nlocal, ne_local
+      REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: ulocal
+      REAL (pr), DIMENSION (nlocal,Nspecm),   INTENT (INOUT) :: fi
+      REAL (pr), DIMENSION (nlocal,ne_local) :: f
+      REAL (pr), DIMENSION (ne_local) :: scl_u
+      REAL (pr), DIMENSION (dim*(dim+1)/2,nlocal,dim) :: du, d2u
+      REAL (pr), DIMENSION (Nspecm,nlocal,dim) :: dY, d2Y
+      REAL (pr), DIMENSION (dim**2*(dim+1)/2 ,nlocal,dim) :: d2u_divgrad, d3u_dummy ! passed when only calculating 1st derivative.
+      REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) ::
+      REAL (pr), DIMENSION (nwlt,dim,dim)             :: omega
+      REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2)         :: tmp_omega
 
 
-    !
-    !
-    !   !---------- internal forcing -------------------
-    !   IF( dim == 1 ) THEN
-          DO i=1,dim*dim_tmp
-            f(:) = d2u_divgrad(i,:,i)
-          END DO
-    !   ELSE IF (dim == 2 ) THEN
-    !
-    !   ELSE IF (dim == 3 ) THEN
-    !
-    !   END IF
-    !
-    !
-    !   !--Boundary points
-    !   i_p_face(0) = 1
-    !   DO i=1,dim
-    !      i_p_face(i) = i_p_face(i-1)*3
-    !   END DO
-    !   DO face_type = 0, 3**dim - 1
-    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-    !         CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-    !         IF(nloc > 0 ) THEN ! 2-D & 3-D cases
-    !            !BCtype = 0 - Dirichlet BC, BCtype = 1 - Neuman BC
-    !            IF( face(1) == 1 .OR. ABS(face(2)) == 1 ) THEN
-    !               f(iloc(1:nloc),n_var_scalar) = f_ex(iloc(1:nloc),n_var_scalar)
-    !            ELSE IF( face(1) == -1 ) THEN
-    !               IF(BCtype == 0) THEN
-    !                  f(iloc(1:nloc),n_var_scalar) = f_ex(iloc(1:nloc),n_var_scalar)
-    !               ELSE IF(BCtype ==1) THEN
-    !                  f(iloc(1:nloc),n_var_scalar) = 0.0_pr
-    !               ELSE IF(BCtype ==2) THEN
-    !                  f(iloc(1:nloc),n_var_scalar) = 0.0_pr
-    !               END IF
-    !            ELSE IF( ABS(face(3)) == 1) THEN
-    !                  f(iloc(1:nloc),n_var_scalar) = f_ex(iloc(1:nloc),n_var_scalar)
-    !            END IF
-    !         END IF
-    !      END IF
-    !   END DO
-    !
-    !   CALL Linsolve (ulocal(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)
-    ! END SUBROUTINE
-    !
-    ! FUNCTION Laplace (jlev, ulocal, nlocal, ne_local, meth)
-    !   IMPLICIT NONE
-    !   INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
-    !   REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: ulocal
-    !   REAL (pr), DIMENSION (nlocal*ne_local) :: Laplace
-    !
-    !   INTEGER :: i, ii, ie, shift, meth1, meth2, idim, jdim
-    !   REAL (pr), DIMENSION (dim*dim,nlocal,dim) :: du, d2u
-    !   REAL (pr), DIMENSION (Nspecm,nlocal,dim) :: dY, d2Y
-    !   REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) :: d2u_dummy ! passed when only calculating 1st derivative.
-    !   REAL (pr), DIMENSION (nwlt,dim,dim)             :: omega
-    !
-    !   INTEGER :: face_type, nloc
-    !   INTEGER, DIMENSION(0:dim) :: i_p_face
-    !   INTEGER, DIMENSION(dim) :: face
-    !   INTEGER, DIMENSION(nwlt) :: iloc
-    !
-    !   divgrad = .TRUE.
-    !   meth1 = meth + BIASING_BACKWARD
-    !   meth2 = meth + BIASING_FORWARD
-    !
-    !
-    !
-    !
-    !   CALL calc_YAll (ulocal, YAll_prev)
-    !   CALL c_diff_fast (YAll_prev(:,1:Nspecm), dY, d2Y, jlev, nlocal, meth1, 10, Nspecm, 1, Nspecm)
-    !   omega = calc_omega (dY, ulocal, meth)
-    !
-    !   CALL c_diff_fast (omega, du, d2u, jlev, nlocal, meth, 01, dim*dim, 1, dim*dim)
-    !
-    !   DO ie = 1, dim**2
-    !     shift=(ie-1)*nlocal
-    !     idim = 1
-    !     Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( ie ,1:Nwlt_lev(jlev,0),idim)
-    !     DO idim = 2,dim
-    !        Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace(shift+1:shift+Nwlt_lev(jlev,0)) + & !on internal point and below
-    !             d2u(ie ,1:Nwlt_lev(jlev,0),idim)
-    !     END DO
-    !
-    !     !--Boundary points
-    !     i_p_face(0) = 1
-    !     DO i=1,dim
-    !       i_p_face(i) = i_p_face(i-1)*3
-    !     END DO
-    !     DO face_type = 0, 3**dim - 1
-    !       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-    !         CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-    !         IF(nloc > 0 ) THEN ! 2-D & 3-D cases              !BCtype = 0 - Dirichlet BC, BCtype = 1 - Neuman BC
-    !           IF( face(1) == 1 .OR. ABS(face(2)) == 1 ) THEN
-    !              Laplace(shift+iloc(1:nloc)) = ulocal(shift+iloc(1:nloc))
-    !           ELSE IF( face(1) == -1 .OR. ABS(face(2)) == 1) THEN
-    !             IF(BCtype == 0) THEN
-    !               Laplace(shift+iloc(1:nloc)) = ulocal(shift+iloc(1:nloc))
-    !             ELSE IF(BCtype ==1) THEN
-    !                     Laplace(shift+iloc(1:nloc)) = face(1)*du_comp(ie,iloc(1:nloc),1)
-    !             ELSE IF(BCtype ==2) THEN
-    !                     Laplace(shift+iloc(1:nloc)) = SUM(d2u_comp(ie,iloc(1:nloc),2:dim),DIM=2)
-    !             END IF
-    !           ELSE IF( ABS(face(3)) == 1) THEN
-    !                Laplace(shift+iloc(1:nloc)) = ulocal(shift+iloc(1:nloc))
-    !           END IF
-    !         END IF
-    !       END IF
-    !     END DO
-    !   END DO
-    ! !!$    PRINT *,'Laplace_BC: ', MINVAL(ABS(Laplace)), MAXVAL(ABS(Laplace))
-    !
-    ! !!$    Laplace = 0.0_pr
-    !
-    ! END FUNCTION Laplace
-    !
-    ! FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
-    !   USE precision
-    !   IMPLICIT NONE
-    !   INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
-    !   REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag
-    !
-    !   INTEGER :: i, ii, ie, shift, meth1, meth2, idim, jdim
-    !   REAL (pr), DIMENSION (nlocal,dim) :: du_meth1, d2u, du_meth2, du_comp, d2u_comp
-    !   REAL (pr), DIMENSION (nlocal,dim) :: norm
-    !
-    !   INTEGER :: face_type, nloc
-    !   INTEGER, DIMENSION(0:dim) :: i_p_face
-    !   INTEGER, DIMENSION(dim) :: face
-    !   INTEGER, DIMENSION(nwlt) :: iloc
-    !
-    !   meth1 = meth + BIASING_BACKWARD
-    !   meth2 = meth + BIASING_FORWARD
-    !
-    !   norm = 0.0_pr
-    !   norm(:,1) = COS(PI*x(1:nlocal,2))
-    !   norm(:,2) = SIN(PI*x(1:nlocal,2))
-    !
-    !   DO ie = 1, ne_local
-    !      shift=(ie-1)*nlocal
-    !      IF(divgrad) THEN  !-------------- div(grad) option
-    !         CALL c_diff_diag ( du_meth2, d2u, jlev, nlocal, meth2, meth1, 10)
-    !         CALL c_diff_diag ( du_meth1, d2u, jlev, nlocal, meth1, meth2, -11)
-    !      ELSE
-    !         !ERROR while entering the subroutine'
-    !         CALL c_diff_diag ( du_meth1, d2u, jlev, nlocal, meth, meth, 11)
-    !      END IF
-    !
-    !      Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1)
-    !      DO i=2,dim
-    !         Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
-    !              Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
-    !      END DO
-    !
-    !
-    !      !--Boundary points
-    !      i_p_face(0) = 1
-    !      DO i=1,dim
-    !         i_p_face(i) = i_p_face(i-1)*3
-    !      END DO
-    !
-    !      IF(BCtype > 0) CALL c_diff_diag ( du_comp, d2u_comp, jlev, nlocal, meth, meth, 11, FORCE_RECTILINEAR=.TRUE.)
-    !
-    !      DO face_type = 0, 3**dim - 1
-    !         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !         IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-    !
-    !            CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-    !
-    !            IF(nloc > 0 ) THEN ! 2-D & 3-D cases
-    !               IF( face(1) == 1 .OR. ABS(face(2)) == 1 ) THEN                                    ! Xmin face, entire face
-    !                  Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
-    !               ELSE IF( face(1) == -1 ) THEN                                 ! Xmax face, entire face
-    !                  IF(BCtype == 0) THEN
-    !                     Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
-    !                  ELSE IF(BCtype ==1) THEN
-    ! !!$                      Laplace_diag(shift+iloc(1:nloc)) = face(1)*(COS(PI*x(iloc(1:nloc),2))*du_meth1(iloc(1:nloc),1)+SIN(PI*x(iloc(1:nloc),2))*du_meth1(iloc(1:nloc),2))
-    !                     Laplace_diag(shift+iloc(1:nloc)) = face(1)*du_comp(iloc(1:nloc),1)
-    !                  ELSE IF(BCtype ==2) THEN
-    !                     Laplace_diag(shift+iloc(1:nloc)) = SUM(d2u_comp(iloc(1:nloc),2:dim),DIM=2)
-    !                  END IF
-    !               ELSE IF( ABS(face(3)) == 1) THEN
-    !                  Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
-    !               END IF
-    !            END IF
-    !         END IF
-    !      END DO
-    !
-    !   END DO
-    !
-    !
-    ! !!$    PRINT *, 'Laplace_diag internal:', MINVAL(ABS(Laplace_diag(1:Nwlt_lev(jlev,0)))), MAXVAL(ABS(Laplace_diag(1:Nwlt_lev(jlev,0))))
-    ! !!$    PRINT *, 'Laplace_diag all:     ', MINVAL(ABS(Laplace_diag)), MAXVAL(ABS(Laplace_diag))
-    !
-    ! END FUNCTION Laplace_diag
+      INTEGER :: i, j, l, meth1, meth2
+      INTEGER :: clip
+
+      INTEGER :: face_type, nloc
+      INTEGER, DIMENSION(0:dim) :: i_p_face
+      INTEGER, DIMENSION(dim) :: face
+      INTEGER, DIMENSION(nwlt) :: iloc
+
+      PROCEDURE (fi_fun), POINTER :: fun
+      meth1 = meth + BIASING_BACKWARD
+      meth2 = meth + BIASING_FORWARD
+
+      dim_tmp = dim*(dim + 1)/2
+      ! indexs of omega array, where d2Omega_ij/dx_i dx_j
+      CALL reallocate_scalar (indi, dim_tmp)
+      CALL reallocate_scalar (indj, dim_tmp)
+      IF (dim == 2) THEN
+        indi = (/1, 2, 6/)
+        indj = (/1, 2, 2/)
+      ELSEIF (dim == 3) THEN
+        indi = (/1, 2, 3, 10, 11, 18/)
+        indj = (/1, 2, 3,  2,  3,  3/)
+      ELSE
+        CALL error('dim error (dim>). Surface tension')
+      END IF
+
+      clip  = 0.0_pr  !REAL(1-MIN(1,BCtype),pr) !BCtype !no clipping for Dirichlet BC
+      scl_u = 1.0_pr
+      f     = 0.0_pr
+
+      YAll_prev(:,:) = fi(:,:) ! initial guess of mass fraction
+
+      CALL c_diff_fast (YAll_prev(:,1:Nspecm), dY, d2Y, jlev, nlocal, meth1, 10, Nspecm, 1, Nspecm)
+      omega = calc_omega (dY, ulocal, meth)
+      l = 0
+      DO i=1,dim
+        DO j=1,dim
+          IF (j>=i) THEN
+            l = l + 1
+            tmp_omega (:,l) = omega(:,i,j) ! putting vars in next order: O_xx, O_xy, O_xz, O_yy, O_yz, O_zz
+          END IF
+        END DO
+      END DO
+      CALL c_diff_fast (tmp_omega, du, d2u, jlev, nlocal, meth1, 10, dim_tmp, 1, dim_tmp)
+      d2u_divgrad = 0.0_pr
+      CALL c_diff_fast (du, d2u_divgrad, d3u_dummy, jlev, nlocal, meth2, 10, dim_tmp*dim, 1, dim_tmp*dim)
+
+      !---------- internal forcing -------------------
+      DO i=1,dim_tmp
+        f(:, n_prs) = d2u_divgrad(indi(i),:,indj(i))
+      END DO
+
+
+      !--Boundary points
+      i_p_face(0) = 1
+      DO i=1,dim
+         i_p_face(i) = i_p_face(i-1)*3
+      END DO
+      DO face_type = 0, 3**dim - 1
+         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+         IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+            CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+            IF(nloc > 0 ) THEN ! 2-D & 3-D cases
+              f(iloc(1:nloc), n_prs) = ulocal(:,n_prs) ! each BC is Dirichlet
+            END IF
+         END IF
+      END DO
+
+      CALL Linsolve (ulocal(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, ne_local, clip, Laplace, Laplace_diag, SCL=scl_u)
+    END SUBROUTINE
+
+    FUNCTION Laplace (jlev, ulocal, nlocal, ne_local, meth)
+      IMPLICIT NONE
+      INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+      REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: ulocal
+      ! REAL (pr), DIMENSION (nlocal,Nspecm),   INTENT (INOUT) :: fi
+      REAL (pr), DIMENSION (nlocal) :: f
+      REAL (pr), DIMENSION (ne_local) :: scl_u
+      REAL (pr), DIMENSION (dim*(dim+1)/2,nlocal,dim) :: du, d2u
+      REAL (pr), DIMENSION (Nspecm,nlocal,dim) :: dY, d2Y
+      REAL (pr), DIMENSION (dim**2*(dim+1)/2 ,nlocal,dim) :: d2u_divgrad, d3u_dummy ! passed when only calculating 1st derivative.
+      REAL (pr), DIMENSION (ne_local*dim ,nlocal,dim) ::
+      REAL (pr), DIMENSION (nwlt,dim,dim)             :: omega
+      REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2)         :: tmp_omega
+
+
+      INTEGER :: i, j, l, dim_tmp, meth1, meth2
+      INTEGER :: clip
+
+      INTEGER :: face_type, nloc
+      INTEGER, DIMENSION(0:dim) :: i_p_face
+      INTEGER, DIMENSION(dim) :: face
+      INTEGER, DIMENSION(nwlt) :: iloc
+
+      divgrad = .TRUE.
+      meth1 = meth + BIASING_BACKWARD
+      meth2 = meth + BIASING_FORWARD
+
+
+
+
+      CALL calc_YAll (ulocal, YAll_prev)
+      CALL c_diff_fast (YAll_prev(:,1:Nspecm), dY, d2Y, jlev, nlocal, meth1, 10, Nspecm, 1, Nspecm)
+      omega = calc_omega (dY, ulocal, meth)
+
+      CALL c_diff_fast (omega, du, d2u, jlev, nlocal, meth, 01, dim*dim, 1, dim*dim)
+
+      DO ie = 1, dim**2
+        shift=(ie-1)*nlocal
+        idim = 1
+        Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = d2u( ie ,1:Nwlt_lev(jlev,0),idim)
+        DO idim = 2,dim
+           Laplace(shift+1:shift+Nwlt_lev(jlev,0)) = Laplace(shift+1:shift+Nwlt_lev(jlev,0)) + & !on internal point and below
+                d2u(ie ,1:Nwlt_lev(jlev,0),idim)
+        END DO
+
+        !--Boundary points
+        i_p_face(0) = 1
+        DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+        END DO
+        DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+            CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+            IF(nloc > 0 ) THEN ! 2-D & 3-D cases              !BCtype = 0 - Dirichlet BC, BCtype = 1 - Neuman BC
+              IF( face(1) == 1 .OR. ABS(face(2)) == 1 ) THEN
+                 Laplace(shift+iloc(1:nloc)) = ulocal(shift+iloc(1:nloc))
+              ELSE IF( face(1) == -1 .OR. ABS(face(2)) == 1) THEN
+                IF(BCtype == 0) THEN
+                  Laplace(shift+iloc(1:nloc)) = ulocal(shift+iloc(1:nloc))
+                ELSE IF(BCtype ==1) THEN
+                        Laplace(shift+iloc(1:nloc)) = face(1)*du_comp(ie,iloc(1:nloc),1)
+                ELSE IF(BCtype ==2) THEN
+                        Laplace(shift+iloc(1:nloc)) = SUM(d2u_comp(ie,iloc(1:nloc),2:dim),DIM=2)
+                END IF
+              ELSE IF( ABS(face(3)) == 1) THEN
+                   Laplace(shift+iloc(1:nloc)) = ulocal(shift+iloc(1:nloc))
+              END IF
+            END IF
+          END IF
+        END DO
+      END DO
+    !!$    PRINT *,'Laplace_BC: ', MINVAL(ABS(Laplace)), MAXVAL(ABS(Laplace))
+
+    !!$    Laplace = 0.0_pr
+
+    END FUNCTION Laplace
+
+    FUNCTION Laplace_diag (jlev,  nlocal, ne_local, meth)
+      USE precision
+      IMPLICIT NONE
+      INTEGER, INTENT (IN) :: jlev, nlocal, ne_local, meth
+      REAL (pr), DIMENSION (1:nlocal*ne_local) :: Laplace_diag
+
+      INTEGER :: i, ii, ie, shift, meth1, meth2, idim, jdim
+      REAL (pr), DIMENSION (nlocal,dim) :: du_meth1, d2u, du_meth2, du_comp, d2u_comp
+      REAL (pr), DIMENSION (nlocal,dim) :: norm
+
+      INTEGER :: face_type, nloc
+      INTEGER, DIMENSION(0:dim) :: i_p_face
+      INTEGER, DIMENSION(dim) :: face
+      INTEGER, DIMENSION(nwlt) :: iloc
+
+      meth1 = meth + BIASING_BACKWARD
+      meth2 = meth + BIASING_FORWARD
+
+      norm = 0.0_pr
+      norm(:,1) = COS(PI*x(1:nlocal,2))
+      norm(:,2) = SIN(PI*x(1:nlocal,2))
+
+      DO ie = 1, ne_local
+         shift=(ie-1)*nlocal
+         IF(divgrad) THEN  !-------------- div(grad) option
+            CALL c_diff_diag ( du_meth2, d2u, jlev, nlocal, meth2, meth1, 10)
+            CALL c_diff_diag ( du_meth1, d2u, jlev, nlocal, meth1, meth2, -11)
+         ELSE
+            !ERROR while entering the subroutine'
+            CALL c_diff_diag ( du_meth1, d2u, jlev, nlocal, meth, meth, 11)
+         END IF
+
+         Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = d2u(1:Nwlt_lev(jlev,0),1)
+         DO i=2,dim
+            Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) = &
+                 Laplace_diag(shift+1:shift+Nwlt_lev(jlev,0)) + d2u(1:Nwlt_lev(jlev,0),i)
+         END DO
+
+
+         !--Boundary points
+         i_p_face(0) = 1
+         DO i=1,dim
+            i_p_face(i) = i_p_face(i-1)*3
+         END DO
+
+         IF(BCtype > 0) CALL c_diff_diag ( du_comp, d2u_comp, jlev, nlocal, meth, meth, 11, FORCE_RECTILINEAR=.TRUE.)
+
+         DO face_type = 0, 3**dim - 1
+            face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+            IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+
+               CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+
+               IF(nloc > 0 ) THEN ! 2-D & 3-D cases
+                  IF( face(1) == 1 .OR. ABS(face(2)) == 1 ) THEN                                    ! Xmin face, entire face
+                     Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
+                  ELSE IF( face(1) == -1 ) THEN                                 ! Xmax face, entire face
+                     IF(BCtype == 0) THEN
+                        Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
+                     ELSE IF(BCtype ==1) THEN
+    !!$                      Laplace_diag(shift+iloc(1:nloc)) = face(1)*(COS(PI*x(iloc(1:nloc),2))*du_meth1(iloc(1:nloc),1)+SIN(PI*x(iloc(1:nloc),2))*du_meth1(iloc(1:nloc),2))
+                        Laplace_diag(shift+iloc(1:nloc)) = face(1)*du_comp(iloc(1:nloc),1)
+                     ELSE IF(BCtype ==2) THEN
+                        Laplace_diag(shift+iloc(1:nloc)) = SUM(d2u_comp(iloc(1:nloc),2:dim),DIM=2)
+                     END IF
+                  ELSE IF( ABS(face(3)) == 1) THEN
+                     Laplace_diag(shift+iloc(1:nloc)) = 1.0_pr
+                  END IF
+               END IF
+            END IF
+         END DO
+
+      END DO
+
+
+    !!$    PRINT *, 'Laplace_diag internal:', MINVAL(ABS(Laplace_diag(1:Nwlt_lev(jlev,0)))), MAXVAL(ABS(Laplace_diag(1:Nwlt_lev(jlev,0))))
+    !!$    PRINT *, 'Laplace_diag all:     ', MINVAL(ABS(Laplace_diag)), MAXVAL(ABS(Laplace_diag))
+
+    END FUNCTION Laplace_diag
   !--*****************************************************************************
   ! calc_omega calculates surface tension force
   ! omega = sigma*(|grad Y|*I - grad Y*grad Y/|grad Y|)      (only if is_p = FALSE or nothing)

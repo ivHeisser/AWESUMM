@@ -34,6 +34,8 @@ MODULE user_case
   USE equations_compressible
   USE check_Drhs_and_Drhs_diag
   USE print_array
+
+  IMPLICIT NONE
   !
   ! case specific variables
   !
@@ -71,6 +73,9 @@ MODULE user_case
 ! Area of bubbles and min lendth between each of them
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: coor_min, coor_max
   REAL (pr) :: min_length
+
+
+
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB )
@@ -222,7 +227,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,Nspec) :: fi, rho, YAll_pr
 
     LOGICAL::use_default
-
+    PROCEDURE (fi_fun), POINTER:: p1
 
 
 
@@ -258,45 +263,9 @@ CONTAINS
     u(:,n_temp)= 1.0_pr
     u(:,n_prs) = 1.0_pr
 
-
-
-
-    fi = 1.0_pr
-
-    IF (Nspec>1) THEN
-      IF (number_of_centers<1) THEN
-        min_length  = 1.0_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
-        coor_min(1) = -5.5_pr
-        coor_min(2) = -0.5
-        coor_max(1) = -1.0_pr
-        coor_max(2) = 0.5_pr
-      END IF
-      IF (.NOT.ALLOCATED(coord)) ALLOCATE(coord(dim, number_of_centers, Nspec))
-      coord(:,:,:) = 0.0_pr!SPREAD((x_phys_limits(1,:) + x_phys_limits(2,:))/2.0_pr,DIM=2,NCOPIES=number_of_centers)
-      IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
-      fi(:,1:Nspec) = 0.0_pr
-      DO l=1, Nspec
-        IF (number_of_centers>1) coord(:,:,l) = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
-          IF (l.NE.dominant_ind) THEN
-            DO i=1, number_of_centers
-             ! fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i,l))**2+(x_phys(:,2)-coord(2,i,l))**2)/0.01_pr )
-              fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i,l), nlocal)
-             ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i,l), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
-            END DO
-          END IF
-      END DO
-      fi(:,dominant_ind) = 1.0_pr
-      DO l=1,Nspec
-        IF(l.NE.dominant_ind) fi(:,dominant_ind) =fi(:,dominant_ind)-fi(:,l)
-      END DO
-
-      IF (inject_source_term.EQ..TRUE.) THEN
-        fi = 0.0_pr
-        fi (:,dominant_ind) = 1.0_pr
-      END IF
-      CALL renormalize_Array( fi, nlocal )
-
-    END IF ! If Nspec>1
+    CALL volume_fraction(fi, nwlt, Nspec)
+    p1 => volume_fraction
+    CALL initial_condition_surface_tension(ulocal, fi, ne_local, nlocal, p1)
 
     normal = level_set_normal (fi(:,1))  !???? I am sending here volume fraction, not mass fraction
     u(:,n_prs) = u(:,n_prs) + sigma(1,2)*2.0_pr*fi(:,1)/obj_radius
@@ -1502,5 +1471,49 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION tanh_jump
 
-  
+  SUBROUTINE volume_fraction(fi, nlocal,Nspec)
+    IMPLICIT NONE
+    INTEGER,                            INTENT(IN)  :: nlocal, Nspec
+    REAL (pr), DIMENSION(nlocal,Nspec), INTENT(OUT) :: fi
+    REAL (pr), DIMENSION (nlocal,dim)   :: x_phy
+
+
+    fi = 1.0_pr
+
+    IF (Nspec>1) THEN
+      x_phy(:,:) = user_mapping(x, nlocal, t )
+      IF (number_of_centers<1) THEN
+        min_length  = 1.0_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
+        coor_min(1) = -5.5_pr
+        coor_min(2) = -0.5
+        coor_max(1) = -1.0_pr
+        coor_max(2) = 0.5_pr
+      END IF
+      IF (.NOT.ALLOCATED(coord)) ALLOCATE(coord(dim, number_of_centers, Nspec))
+      coord(:,:,:) = 0.0_pr!SPREAD((x_phys_limits(1,:) + x_phys_limits(2,:))/2.0_pr,DIM=2,NCOPIES=number_of_centers)
+      IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
+      fi(:,1:Nspec) = 0.0_pr
+      DO l=1, Nspec
+        IF (number_of_centers>1) coord(:,:,l) = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
+          IF (l.NE.dominant_ind) THEN
+            DO i=1, number_of_centers
+             ! fi(:,1) = fi(:,1) + EXP( -((x_phy(:,1)-coord(1,i,l))**2+(x_phy(:,2)-coord(2,i,l))**2)/0.01_pr )
+              fi(:,l) = fi(:,l) + tanh_jump (x_phy(:,:), coord(:,i,l), nlocal)
+             ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phy(:,:)-SPREAD(coord(:,i,l), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
+            END DO
+          END IF
+      END DO
+      fi(:,dominant_ind) = 1.0_pr
+      DO l=1,Nspec
+        IF(l.NE.dominant_ind) fi(:,dominant_ind) =fi(:,dominant_ind)-fi(:,l)
+      END DO
+
+      IF (inject_source_term.EQ..TRUE.) THEN
+        fi = 0.0_pr
+        fi (:,dominant_ind) = 1.0_pr
+      END IF
+      CALL renormalize_Array( fi, nlocal )
+
+    END IF ! If Nspec>1
+  END SUBROUTINE volume_fraction
 END MODULE user_case
