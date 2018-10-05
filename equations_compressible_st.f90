@@ -48,7 +48,7 @@ CONTAINS
     rho_spc (:,1:Nspecm) = ulocal(:,n_spc(1:Nspecm))
     v                    = ulocal(:,n_mom(1:dim))/SPREAD(ulocal(:,n_den), DIM=2,NCOPIES=dim)
 
-    rho_v                    = Density(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
+    rho_v                    = Density(pressure_prev, Temp_prev, nwlt, is_gas=.TRUE., is_liq=.TRUE.)
     rho_spc_tar (:,1:Nspecm) = rho_v(:,1:Nspecm)*fi_inj(:,1:Nspecm)
     rho_m_tar                = SUM(rho_v*fi_inj, DIM=2)
     YAll_tar                 = rho_v*fi_inj/SPREAD(rho_m_tar(:), DIM=2, NCOPIES=Nspec)

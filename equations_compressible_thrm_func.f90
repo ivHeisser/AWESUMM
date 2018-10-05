@@ -183,11 +183,11 @@ CONTAINS
 
     F = 0.0_pr
     one_array = 1.0_pr
-    rho_previous(:,:) = Density(P, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
+    rho_previous(:,:) = Density(P, Temp_prev, nlocal, is_gas=.TRUE., is_liq=.TRUE.)
     IF (NOTPRESENT(is_D)) THEN
         F = SUM(YAll_prev(:,:)/rho_previous(:,:), DIM=2) - 1.0_pr/rho_mix
     ELSE
-      drho_dP(:,:) = Density(P, Temp_prev, is_D=1, is_gas=.TRUE., is_liq=.TRUE.) !returns drho/dP
+      drho_dP(:,:) = Density(P, Temp_prev, nlocal, is_D=1, is_gas=.TRUE., is_liq=.TRUE.) !returns drho/dP
       F = - SUM(YAll_prev(:,:)*drho_dP/rho_previous(:,:)**2, DIM=2)
     END IF
   END FUNCTION Function_EOS
@@ -268,9 +268,9 @@ CONTAINS
     IF (simple_model) THEN ! only ideal gas
       CALL fraction_avg1 (R_gas_prev, R_in, YAll_prev, N_GAS_ONLY_FLAG =.TRUE.)
     ELSE
-      rho_prev = Density(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE.)
-      drho_dP  = Density(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE., is_D=1)
-      drho_dT  = Density(pressure_prev, Temp_prev, is_gas=.TRUE., is_liq=.TRUE., is_D=2)
+      rho_prev = Density(pressure_prev, Temp_prev, nwlt, is_gas=.TRUE., is_liq=.TRUE.)
+      drho_dP  = Density(pressure_prev, Temp_prev, nwlt, is_gas=.TRUE., is_liq=.TRUE., is_D=1)
+      drho_dT  = Density(pressure_prev, Temp_prev, nwlt, is_gas=.TRUE., is_liq=.TRUE., is_D=2)
     END IF
     IF (NOTPRESENT(CALC_DIAG)) THEN
       IF (ISPRESENT(CALC_YALL_P)) CALL calc_YAll(ulocal_prev, YAll_p, is_p=.TRUE., u_p=ulocal_p)
@@ -374,13 +374,14 @@ CONTAINS
 ! Requirement:
 !       * if you use these functions with the flag is_D
 !--******************************************************************
-  PURE FUNCTION Density (Press, Temp, is_gas, is_liq, is_D) RESULT(rho)
+  PURE FUNCTION Density (Press, Temp, nlocal, is_gas, is_liq, is_D) RESULT(rho)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt, Nspec)      :: rho
-    REAL (pr), DIMENSION (nwlt), INTENT(IN) :: Press,   Temp
-    INTEGER,                     INTENT(IN), OPTIONAL :: is_D
-    LOGICAL,                     INTENT(IN), OPTIONAL :: is_liq, is_gas
-    INTEGER                                           :: l
+    INTEGER,                       INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION (nlocal, Nspec)      :: rho
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: Press,   Temp
+    INTEGER,                       INTENT(IN), OPTIONAL :: is_D
+    LOGICAL,                       INTENT(IN), OPTIONAL :: is_gas, is_liq
+    INTEGER                                             :: l
     ! IF (.NOT.PRESENT(is_D) .AND. .NOT.PRESENT(is_p)) THEN
     !   IF (Ngas>0) FORALL (l = 1:Ngas)       rho(:,l) = Density_gas_for_particular_spc (Press, Temp, l)
     !   IF (Nliq>0) FORALL (l = Ngas+1:Nspec) rho(:,l) = Density_liq_for_particular_spc (Press, Temp, l)
@@ -489,8 +490,8 @@ CONTAINS
     ELSE
       CALL fraction_avg1(Cv_mix_prev, cv_in, YAll_prev, U_LOCAL=ulocal)
       sound_spc = calc_sound_speed(pressure_prev, Temp, is_gas=.TRUE., is_liq=.TRUE.)
-      rho_prev = Density(pressure_prev, Temp, is_gas=.TRUE., is_liq=.TRUE.)
-      drho_dT = Density(pressure_prev, Temp, is_gas=.TRUE., is_liq=.TRUE., is_D=2)
+      rho_prev = Density(pressure_prev, Temp, nlocal, is_gas=.TRUE., is_liq=.TRUE.)
+      drho_dT = Density(pressure_prev, Temp, nlocal, is_gas=.TRUE., is_liq=.TRUE., is_D=2)
       tmp = YAll_prev*SPREAD(rho_mix, DIM=2, NCOPIES=Nspec)/rho_prev**2
       sound(:) = SQRT((1.0_pr - (Eu*pressure_prev/(rho_mix*Cv_mix_prev))*SUM(tmp*drho_dT, DIM=2))/(rho_mix*SUM(tmp/sound_spc**2,DIM=2)))
     END IF

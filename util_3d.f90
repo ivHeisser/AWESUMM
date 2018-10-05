@@ -409,6 +409,21 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
 
   END SUBROUTINE reallocate_scalar
 
+  SUBROUTINE reallocate_scalar_integer (arr, length)
+    IMPLICIT NONE
+    INTEGER,                             INTENT(IN)   :: length
+    INTEGER, DIMENSION(:), ALLOCATABLE, INTENT(INOUT) :: arr
+
+    IF (.NOT.ALLOCATED (arr)) THEN
+      ALLOCATE (arr(length))
+    END IF
+    IF (SIZE(arr).NE.length) THEN
+      DEALLOCATE(arr)
+      ALLOCATE(arr(length))
+    END IF
+
+  END SUBROUTINE reallocate_scalar_integer
+
   SUBROUTINE reallocate_vector (arr, length, width)
     IMPLICIT NONE
     INTEGER,                               INTENT(IN)    :: length, width

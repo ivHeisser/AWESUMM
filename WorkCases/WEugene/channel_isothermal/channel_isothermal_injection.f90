@@ -256,7 +256,7 @@ CONTAINS
     CALL fraction_avg1( cv_m, cv_in, YAll_pr )
 
     rho_mix =u(:,n_den)
-    rho(:,:) = Density(u(:,n_prs), u(:,n_temp), is_gas=.TRUE., is_liq=.TRUE.)
+    rho(:,:) = Density(u(:,n_prs), u(:,n_temp), nlocal, is_gas=.TRUE., is_liq=.TRUE.)
     fi = (YAll_pr/rho)*SPREAD(rho_mix, DIM=2, NCOPIES=Nspec)
   ELSE IF (IC_restart_mode.EQ.0) THEN
 !===============================================================================
@@ -265,12 +265,12 @@ CONTAINS
 
     CALL volume_fraction(fi, nwlt, Nspec)
     p1 => volume_fraction
-    CALL initial_condition_surface_tension(ulocal, fi, ne_local, nlocal, p1)
+    CALL initial_condition_surface_tension(u, fi, nlocal, ne_local, t_local, scl, scl_fltwt, iter, p1)
 
-    normal = level_set_normal (fi(:,1))  !???? I am sending here volume fraction, not mass fraction
-    u(:,n_prs) = u(:,n_prs) + sigma(1,2)*2.0_pr*fi(:,1)/obj_radius
-    u(:,n_util) = level_set_curvature(normal)
-    rho(:,:)   = Density(u(:,n_prs), u(:,n_temp), is_gas=.TRUE., is_liq=.TRUE.)
+    ! normal = level_set_normal (fi(:,1))  !???? I am sending here volume fraction, not mass fraction
+    ! u(:,n_prs) = u(:,n_prs) + sigma(1,2)*2.0_pr*fi(:,1)/obj_radius
+    ! u(:,n_util) = level_set_curvature(normal)
+    rho(:,:)   = Density(u(:,n_prs), u(:,n_temp), nlocal, is_gas=.TRUE., is_liq=.TRUE.)
 
     IF (Nspec>1) THEN
       DO i=1, Nspecm
@@ -1471,12 +1471,12 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION tanh_jump
 
-  SUBROUTINE volume_fraction(fi, nlocal,Nspec)
+  SUBROUTINE volume_fraction(fi, nlocal, Nspec)
     IMPLICIT NONE
     INTEGER,                            INTENT(IN)  :: nlocal, Nspec
     REAL (pr), DIMENSION(nlocal,Nspec), INTENT(OUT) :: fi
     REAL (pr), DIMENSION (nlocal,dim)   :: x_phy
-
+    INTEGER                             :: l, i
 
     fi = 1.0_pr
 
