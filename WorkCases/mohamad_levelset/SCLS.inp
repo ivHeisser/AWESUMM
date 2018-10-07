@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Zal_test1_initialcondition.'
+file_gen = 'Vortex_test3_2nd_O.'
 results_dir = 'results'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
@@ -28,8 +28,8 @@ do_Sequential_run       = F
 
 dimension = 2	                   #  dim (2,3), # of dimensions
 
-coord_min = -1.6, -1.6       #  XMIN, YMIN, ZMIN, etc
-coord_max = 1.6, 1.6   	   #  XMAX, YMAX, ZMAX, etc
+coord_min = -1.25, -1.25       #  XMIN, YMIN, ZMIN, etc
+coord_max = 1.25, 1.25   	   #  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+02, -5e+02	   # XMINzone, etc
 coord_zone_max = 5e+02, 5e+02	   # XMAXzone, etc
@@ -60,14 +60,14 @@ eps_init = 1.00000000e-3  	#  EPS used to adapt initial grid
 eps_run  = 1.00000000e-3  	#  EPS used in run  
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
-Scale_Meth = 2             	# Scale_Meth !1- Linf, 2-L2
+Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
 scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
-j_mn_init = 5            	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_mn_init = 3            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 5             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
-J_MN = 4             	#  J_MN
-J_MX = 10          	#  J_MX
-j_mn_init = 4           #  J_mn_init force J_mn == J_INIT while adapting to IC
+J_MN =3             	#  J_MN
+J_MX = 10         	#  J_MX
+j_mn_init = 3           #  J_mn_init force J_mn == J_INIT while adapting to IC
 J_FILT = 20            	#  J_FILT
 
 M_vector = 5,5   	#  Mx, etc
@@ -78,7 +78,7 @@ i_h = 123456      	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-
 i_l = 1111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 N_predict = 2             	#  N_predict
 N_predict_low_order = 1 # N_predict_low_order
-N_update = 2             	#  N_update
+N_update = 0             	#  N_update
 N_update_low_order = 1  # N_update_low_order
 N_diff = 2             		#  N_diff
 
@@ -89,15 +89,15 @@ BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
 
 
-time_integration_method = 3 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
-RKtype = 3                  # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
+time_integration_method =3 # 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
+RKtype = 2                 # 1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4
 IMEXtype = 9                # 1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD
                             # (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
                             # A = A-stable method (R_inf follows in parentheses); L = L-stable method (R_inf = 0); TVD = explicit scheme is TVD
                             # if IMEX is used, user_rhs must be split and be defined for IMEXswitch >=0 and <=0 without using ELSE, or the results of integration will be wrong
 
 t_begin = 0.0000e-00  	#  tbeg  0.2500000e+00
-t_end   = 0.00000e-00	#  tend  1.50000e+00
+t_end   = 3.40000e-00	#  tend  1.50000e+00
 dt      = 5.00000e-03   #  dt   # it was  5.0000000e-03  
 dtmax   = 1.00000e-00 	#  dtmax
 dtmin   = 1.00000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -149,9 +149,9 @@ diameter = 1.0		#  d diameter of cylinder as an obstacle
 k_star = 8.7400000e+00 	#  k_star
 m_star = 5.0000000e+00 	#  m_star
 b_star = 0.0000000e-03 	#  b_star
-tol1 = 1.0000000e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.0000000e-08 	#  tol2 used to set tolerence for solenoidal half-step
-tol3 = 1.0000000e-08          #  tol3 used to set tolerence for time step
+tol1 = 1.0000000e-06 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.0000000e-06 	#  tol2 used to set tolerence for solenoidal half-step
+tol3 = 1.0000000e-06          #  tol3 used to set tolerence for time step
 tol_gmres = 1.0e-4            #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 wlog = T                      #  wlog
@@ -175,21 +175,22 @@ domain_imbalance_tol = 0.9,0.8,0.90
 
 
 #------------- Level Set
-LS_gamma = 4.0          #  interface thickness parameter divided by dx
-LS_alph = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
+LS_gamma = 2.0          #  interface thickness parameter divided by dx
+LS_alpha = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
 LS_beta = 10.0          # Parameter used in m vector
 
 N_corr_steps = 1        #  Number of time integration step
 N_corr_steps_init = 100 #  Number of correction steps during initial conditions
 
-N_loop = 0             #  Number of levelset calls in the pre-process
-N_loop_init = 1
+N_loop = 100           #  Number of levelset calls in the pre-process
+N_loop_init = 10
 
 LS_CFL = 0.01      #  CFL in level set correction
 
-LS_A = 1.0         # reinitialization eq's interface zone diffusion, 0:off, 1:on
-LS_B = 1.0         # 0:low order diffusion, 1:high order diffusion
-LS_C = 0.0         # reinitialization eq's homogenous diffusion, 0:off, 1:on
+LS_dir = 1         # directional diffusion or Homogenous diffusion
+LS_high = 1        # High order diffusion
+LS_low = 0         # Low order diffusion
+
 
 # eta_frac = LS_CFL
 
@@ -199,7 +200,7 @@ T_0 = 0.0          #  initial temperature
 T_1 = 1.0          #  temperature at Xmin
 q_1 = 0.0          #  flux at top wall
 
-test_no   = 2      # 1= Circle, 2= Zalesak, 3= Vortex
+test_no   = 3     # 1= Circle, 2= Zalesak, 3= Vortex
 myT       = 3.4    # Vortex test time period
 area_plot = F      # area_plot: T to calculate area
                    # area_txt = 'Circ_noLS'  # save plot text file name

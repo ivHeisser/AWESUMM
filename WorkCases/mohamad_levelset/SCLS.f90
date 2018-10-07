@@ -26,10 +26,10 @@ MODULE user_case
   !
   ! case specific variables
   !
-  INTEGER n_var_pressure  ! start of pressure in u array
-  INTEGER n_var_phiA
-  INTEGER n_var_phiC
-  INTEGER n_var_phi
+  INTEGER :: n_var_pressure  ! start of pressure in u array
+  INTEGER :: n_var_phiA
+  INTEGER :: n_var_phiC
+  INTEGER, PUBLIC :: n_var_phi
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
   REAL (pr) :: T_0    ! Temperature of the top wall + initial temperature
@@ -210,7 +210,7 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
     INTEGER :: i, j, ie
     DOUBLE PRECISION :: DERF
     REAL (pr), DIMENSION (dim,nwlt) :: h_arr
-
+    REAL (pr):: LS_error
     REAL (pr), SAVE             :: area
 
 !!$    !OLEG for testing area calcualtion
@@ -339,12 +339,22 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
        !--
 
        !--Smoothing IC with LS equations
-       ! CALL level_set_correction(u(:,1), N_corr_steps_init, 0.0_pr, 0.0_pr, 1.0_pr)
-       DO i=1,N_loop_init
-          PRINT*, 'n_loop_init is: ', i
-          CALL level_set_correction(u(:,1), N_corr_steps_init, LS_A, LS_B, LS_C,u_normals)
+       IF(ALLOCATED(u_normals))  DEALLOCATE(u_normals)
+       ALLOCATE(u_normals(nwlt,1:dim))
+       u_normals(nwlt,1:dim) = 0.0_pr
+       LS_error = 0.0_pr
+       
+       DO i=1,N_loop_init   
+          !CALL level_set_correction(u(:,1), N_corr_steps, LS_dir, LS_corr_high, LS_corr_low,LS_hom_high,u_normals)
+          CALL level_set_correction(u(:,n_var_phi), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
+          IF(LS_error .LT. 1.0E-2_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
        END DO
-
+       PRINT*, 'n_loop_init is: ', i,' and the error is: ', LS_error
+       
+       u(:,n_var_norm(1)) = u_normals(:,1)
+       IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
+       IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
+       
     END IF
 
     ! PRINT *, 'minmaxval(u):', MINVAL(u(:,1)),MAXVAL(u(:,1))
@@ -639,7 +649,7 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
        !
        ! does not rely on u so we can call it once here
        !
-       CALL c_diff_diag(du, d2u, j_lev, ng, meth_central, meth_central, -11)
+       CALL c_diff_diag(du, d2u, j_lev, ng, meth_central, meth_central, 10)
 
        DO ie = 1, 1
 
@@ -995,7 +1005,7 @@ END SUBROUTINE user_stats
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
     INTEGER :: i
-    
+    REAL(pr) :: LS_error
     u(:,n_var_norm(1)) = 0.0_pr
     IF(dim .GE. 2) u(:,n_var_norm(2)) = 0.0_pr
     IF(dim .EQ. 3) u(:,n_var_norm(3)) = 0.0_pr
@@ -1003,9 +1013,13 @@ END SUBROUTINE user_stats
     IF(ALLOCATED(u_normals))  DEALLOCATE(u_normals)
     IF(.NOT.ALLOCATED(u_normals)) ALLOCATE(u_normals(nwlt,1:dim))
 
-    DO i=1,N_loop
-       CALL level_set_correction(u(:,1), N_corr_steps, LS_A, LS_B, LS_C,u_normals)
-    END DO
+    IF(t .GT. 0.0_pr) THEN
+       DO i=1,N_loop
+          CALL level_set_correction(u(:,n_var_phi), N_corr_steps, LS_dir, LS_high, LS_low,u_normals,LS_error)
+          IF(LS_error .LT. 1.0E-1_pr*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5) EXIT
+       END DO
+       PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', LS_error
+    END IF
 
     u(:,n_var_norm(1)) = u_normals(:,1)
     IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
@@ -1019,16 +1033,16 @@ END SUBROUTINE user_stats
        vel_field(:,2)=   2.0_pr*pi*(x(:,1)-x0) ! 0.0_pr 
     elseif (test_no==3) then
        
-       ! vel_field(:,1)=  -(sin(pi*x(:,1)))**2*sin(2.0_pr*pi*(x(:,2)))*cos(pi*t/myT) 
-       ! vel_field(:,2)=   (sin(pi*x(:,2)))**2*sin(2.0_pr*pi*(x(:,1)))*cos(pi*t/myT)
+       !vel_field(:,1)=  (cos(pi*x(:,1)))**2*sin(2.0_pr*pi*(x(:,2)))*cos(pi*t/myT) 
+       !vel_field(:,2)= -(sin(pi*x(:,2)))**2*cos(2.0_pr*pi*(x(:,1)))*cos(pi*t/myT)
 
 
-       ! vel_field(:,1)=   2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT) 
-       ! vel_field(:,2)=  -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT)
+        !vel_field(:,1)=   2.0_pr*(sin(pi*(x(:,1)-xyzlimits(1,1))))**2*sin(pi*(x(:,2)))*cos(pi*(x(:,2)))*cos(pi*t/myT) 
+        !vel_field(:,2)=  -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))*cos(pi*t/myT)
 
 
-       vel_field(:,1)=   (cos(pi*x(:,1)))**2*sin(2.0_pr*pi*(x(:,2))) 
-       vel_field(:,2)=  -  (cos(pi*x(:,2)))**2*sin(2.0_pr*pi*(x(:,1)))
+       vel_field(:,1)=   (cos(pi*x(:,1)))**2*sin(2.0_pr*pi*(x(:,2)))*cos(pi*t/myT) 
+       vel_field(:,2)=  -(cos(pi*x(:,2)))**2*sin(2.0_pr*pi*(x(:,1)))*cos(pi*t/myT) 
 
 
 

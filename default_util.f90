@@ -112,7 +112,7 @@ CONTAINS
              IF (verb_level.GT.0.AND.par_rank.EQ.0) THEN
                 WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )' ) &
                      ie, scl(ie), scaleCoeff(ie)
-                WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+                WRITE (6,'("(before time averaging = ",es11.4,")" )') tmp
              END IF
           END IF
        END DO

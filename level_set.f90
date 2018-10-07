@@ -13,7 +13,7 @@ MODULE Level_Set
 
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
   REAL (pr), PUBLIC :: LS_delta   !Geometry information
-  REAL (pr), PUBLIC :: LS_A, LS_B, LS_C, dtauprint
+  INTEGER, PUBLIC :: LS_dir, LS_high, LS_low, dtauprint
   REAL (pr) :: LS_gamma, LS_CFL, LS_alpha, LS_beta
   INTEGER, PUBLIC :: N_corr_steps, N_corr_steps_init  !Number of correction steps
 
@@ -34,10 +34,13 @@ CONTAINS
     LS_beta = 10.0_pr
     call input_real ('LS_beta',LS_beta,'default',' LS_beta parameter in the m-vecotr calculations')
     
-    call input_real ('LS_A',LS_A,'stop',' LS_A: used in the')
-    call input_real ('LS_B',LS_B,'stop',' LS_B: used in the')
-    call input_real ('LS_C',LS_C,'stop',' LS_C: used in the')
+    call input_integer ('LS_dir'       ,LS_dir      ,'stop',' LS_dir      : normal to the interface diffusion (high  order)')
+    call input_integer ('LS_high' ,LS_high,'stop',' LS_corr_high: correction diffusion away from the interface and high order')
     
+    call input_integer ('LS_low'  ,LS_low ,'stop',' LS_corr_low : correction diffusion away from the interface and low order')
+    
+    !call input_integer ('LS_high'  ,LS_hom_high ,'stop',' LS_hom_high : correction diffusion everywhere and high order')
+
     call input_real ('LS_CFL',LS_CFL,'stop',' LS_CFL')
 
     call input_integer ('N_corr_steps',N_corr_steps,'stop',' N_corr_steps: Number of correction steps')
@@ -47,13 +50,14 @@ CONTAINS
 
   END SUBROUTINE level_set_input
   
-  SUBROUTINE level_set_correction(u_level_set, LS_steps, LS_A_local, LS_B_local, LS_C_local,u_normals)
+  SUBROUTINE level_set_correction(u_level_set, LS_steps,LS_A_local, LS_B_local, LS_C_local,u_normals,LS_error)
     USE parallel
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT(INOUT) :: u_level_set
     REAL (pr), DIMENSION (nwlt,dim), INTENT(OUT) :: u_normals
-    REAL (pr), INTENT(IN) :: LS_A_local, LS_B_local, LS_C_local
-    INTEGER  , INTENT(IN) :: LS_steps
+    REAL (pr), INTENT(OUT) :: LS_error
+    INTEGER, INTENT(IN) :: LS_A_local, LS_B_local, LS_C_local
+    INTEGER , INTENT(IN) :: LS_steps
     
     REAL (pr), DIMENSION (nwlt) :: u_tar
     REAL (pr), DIMENSION (nwlt) :: scl_fact, scl_fact2, f_local, f_local_star, u_level_set_star
@@ -70,9 +74,12 @@ CONTAINS
     meth_forward  = HIGH_ORDER + BIASING_FORWARD   
 
     !! calculates the LS_delta
-    CALL get_all_local_h (h_arr)
-    CALL parallel_global_sum( REALMINVAL=LS_delta )
-    LS_delta = LS_delta*LS_gamma
+    !CALL get_all_local_h (h_arr)
+    !LS_delta = MINVAL(h_arr)
+    !CALL parallel_global_sum( REALMINVAL=LS_delta )
+    LS_delta = LS_gamma*MINVAL(h(1,1:dim))
+    LS_delta = LS_delta/2**(j_mx - 1)
+    !LS_delta = LS_delta*LS_gamma
     
     !PRINT*, 'delta = ', LS_delta    
 
@@ -96,29 +103,30 @@ CONTAINS
 
     !! The following can probably be more rigurous?
     dtau = LS_CFL*LS_delta
-
+    
     DO j=1,LS_steps
 
-       PRINT*, 'n_step_levelset is: ', j
+       !PRINT*, 'n_step_levelset is: ', j
        !--Pseudo time integration method
        sudo_int = 1
        IF (sudo_int == 1) THEN
           
           !Explicit Euler Scheme
 	  !! Calls the levelset function
-          f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
-
-          !! Temp: calcualte the residual: 
-
-          !!
+          f_local = f_level_set(u_level_set, scl_fact,LS_A_local, LS_B_local, LS_C_local)
           u_level_set(:) =  u_level_set(:) + dtau*f_local(:) 
-
+          !! Temp: calcualte the sum of residuals: 
+          LS_error = dtau*MAXVAL(ABS(f_local(:)))
+          PRINT*, 'L_inf error is: ', LS_error
+          !IF(LS_error .LT. 1.0E-2_pr*eps*scl(n_var_phi)) EXIT
+          !!
+          
        ELSE IF (sudo_int == 2) THEN
 
           ! 2nd order Explicit Runge-Kutta scheme
-          f_local = f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
+          f_local = f_level_set(u_level_set, scl_fact,LS_A_local, LS_B_local, LS_C_local)
           u_level_set_star(:) =  u_level_set(:) + (dtau*f_local(:) )
-          f_local_star = f_level_set(u_level_set_star, scl_fact, LS_A_local, LS_B_local, LS_C_local)
+          f_local_star = f_level_set(u_level_set_star, scl_fact,LS_A_local, LS_B_local, LS_C_local)
           u_level_set(:) =  u_level_set(:) + 0.5_pr*dtau*(f_local(:)+ f_local_star(:))
           
        END IF
@@ -127,14 +135,14 @@ CONTAINS
 
   END SUBROUTINE Level_set_correction
 
-  FUNCTION f_level_set(u_level_set, scl_fact, LS_A_local, LS_B_local, LS_C_local)
+  FUNCTION f_level_set(u_level_set, scl_fact,LS_A_local, LS_B_local, LS_C_local)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT(IN) :: u_level_set
     REAL (pr), DIMENSION (nwlt), INTENT(IN) :: scl_fact
     REAL (pr), DIMENSION (nwlt) :: f_level_set
     REAL (pr), DIMENSION (dim,nwlt,dim) :: dv, d2v
     REAL (pr), DIMENSION (nwlt,dim) :: du, d2u, v_back, v_for, vTemp, duFD, duBD, d2u_dummy
-    REAL (pr), INTENT(IN) :: LS_A_local, LS_B_local, LS_C_local
+    INTEGER  , INTENT(IN) :: LS_A_local, LS_B_local, LS_C_local
 
     INTEGER :: i, nloc,face_type,ie, shift
     INTEGER :: meth_central, meth_backward,meth_forward
@@ -153,12 +161,13 @@ CONTAINS
     !f_level_set(:)= -u_level_set(:)*(1.0_pr-u_level_set(:)) + LS_A_local* LS_delta*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
     
     !! 2- Add the convective part (first term) + Interface zone diffusion (second term)
-    f_level_set(:)= -u_level_set(:)*(1.0_pr - u_level_set(:)) + LS_delta*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
+    f_level_set(:)= -u_level_set(:)*(1.0_pr - u_level_set(:)) + REAL(LS_A_local,pr)*LS_delta*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
     
     !! 3- Multiply the normal vector by the first and second term + Homogenous diffusion (LS_C* ... ) + third term in level set equation (high order method) 
     DO i=1,dim
        !--All terms are high order
-       d2u(:,i)= f_level_set(:)*normal_vec(:,i) + LS_B_LOCAL*LS_delta*du(:,i)*scl_fact(:)
+      !d2u(:,i)= f_level_set(:)*normal_vec(:,i) + LS_B_LOCAL*LS_delta*du(:,i)*scl_fact(:)
+      d2u(:,i)= f_level_set(:)*normal_vec(:,i) + REAL(LS_B_local,pr)*(1.0_pr + LS_A_local*(scl_fact(:) - 1.0_pr))*LS_delta*du(:,i) 
     END DO
     
     !! 4- Take the derivative of the flux, central again.
@@ -171,7 +180,7 @@ CONTAINS
 
     !! 5- This is low order difffusion term for the homogenous diffusion term only
     !--Low order Diffusion
-    IF(LS_B_LOCAL .EQ. 0.0_pr) THEN
+    IF(LS_C_LOCAL .EQ. 1) THEN
 
        i_p_face(0) = 1
        DO i=1,dim
@@ -179,7 +188,7 @@ CONTAINS
        END DO
 
        DO i=1,dim
-          vTemp(1:nwlt,i) = scl_fact
+          vTemp(1:nwlt,i) = 1.0_pr + LS_A_local*(scl_fact(:) - 1.0_pr)
        END DO
 
        CALL shift_by(vTemp, v_for, nwlt, 1)
