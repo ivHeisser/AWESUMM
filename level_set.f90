@@ -118,7 +118,7 @@ CONTAINS
           !! Temp: calcualte the sum of residuals: 
           LS_error = dtau*MAXVAL(ABS(f_local(:)))
           PRINT*, 'L_inf error is: ', LS_error
-          !IF(LS_error .LT. 1.0E-2_pr*eps*scl(n_var_phi)) EXIT
+          IF(LS_error .LT. 1.0E-2_pr*eps) EXIT
           !!
           
        ELSE IF (sudo_int == 2) THEN
