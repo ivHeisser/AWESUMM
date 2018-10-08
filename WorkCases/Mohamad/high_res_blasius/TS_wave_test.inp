@@ -151,9 +151,9 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
-IC_restart_station  = 473     # it_start, restart file number to use (NOT iteration!)
+IC_restart_station  = 583     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_6_blasius.0473.p0.res'
+IC_filename = 'results/test_6_blasius.0583.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.1336.p0.res'
 
 IC_single_loop       = F
@@ -327,14 +327,14 @@ buff_thick = 0.1
 ############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
 
     adaptden = 1 # adapt on density
-    denScale = 0.0004
+    denScale = 0.0002
 
     adaptmom = 1  # adapt on momentum
     momScale = 1.0 #0.0100000e+00
 
     adapt_mom_vary = 1
     momScaleU = 0.001
-    momScaleV = 0.001
+    momScaleV = 0.0004
     momScaleW = 1.0
 
     vel_vect_scale = 0  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
@@ -346,7 +346,7 @@ buff_thick = 0.1
     prsScale = 1.0
 
     adapttmp = 1 # adapttmponly: T to adapt on temperature
-    tempScale = 0.0002  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
+    tempScale = 0.0001  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
 
     adaptspc = 0  # adapt on species equations
     spcScale = 1.0
@@ -428,7 +428,7 @@ prsScale_flt =1.0
 tempScale_flt= 0.0001
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-avg_timestart = 473.0      #25.0     #   avg_timescale: moving average time window start 
+avg_timestart = 583.0      #25.0     #   avg_timescale: moving average time window start 
 restart_ReyAvg = T         #T #      #   restart_ReyAvg: restart Reynolds averaging
 
 
