@@ -153,7 +153,7 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 583     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_6_blasius.0583.p0.res'
+IC_filename = 'results/test_6_blasius.0685.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.1336.p0.res'
 
 IC_single_loop       = F
@@ -219,8 +219,8 @@ W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary p
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-tol1 = 1.00e-08 	#  tol1 used to set tolerence for non-solenoidal half-step
-tol2 = 1.00e-08 	#  tol2 used to set tolerence for solenoidal half-step
+tol1 = 1.00e-09 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol2 = 1.00e-09 	#  tol2 used to set tolerence for solenoidal half-step
 tol3 = 1.00e-03         #  used to set tolerence for time step
 tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
@@ -327,14 +327,14 @@ buff_thick = 0.1
 ############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
 
     adaptden = 1 # adapt on density
-    denScale = 0.0002
+    denScale = 0.0001
 
     adaptmom = 1  # adapt on momentum
     momScale = 1.0 #0.0100000e+00
 
     adapt_mom_vary = 1
     momScaleU = 0.001
-    momScaleV = 0.0004
+    momScaleV = 0.0002
     momScaleW = 1.0
 
     vel_vect_scale = 0  # vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)
@@ -346,7 +346,7 @@ buff_thick = 0.1
     prsScale = 1.0
 
     adapttmp = 1 # adapttmponly: T to adapt on temperature
-    tempScale = 0.0001  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
+    tempScale = 0.00005  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
 
     adaptspc = 0  # adapt on species equations
     spcScale = 1.0
@@ -428,7 +428,7 @@ prsScale_flt =1.0
 tempScale_flt= 0.0001
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-avg_timestart = 583.0      #25.0     #   avg_timescale: moving average time window start 
+avg_timestart = 685.0      #25.0     #   avg_timescale: moving average time window start 
 restart_ReyAvg = T         #T #      #   restart_ReyAvg: restart Reynolds averaging
 
 
