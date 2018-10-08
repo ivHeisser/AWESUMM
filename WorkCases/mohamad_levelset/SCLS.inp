@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Vortex_test3_4th_const_M.'
+file_gen = 'Vortex_test3_4th_10steps.'
 results_dir = 'results'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
@@ -179,10 +179,10 @@ LS_gamma = 2.0          #  interface thickness parameter divided by dx
 LS_alpha = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
 LS_beta = 10.0          # Parameter used in m vector
 
-N_corr_steps = 100        #  Number of time integration step
+N_corr_steps = 1        #  Number of time integration step
 N_corr_steps_init = 1 #  Number of correction steps during initial conditions
 
-N_loop = 1           #  Number of levelset calls in the pre-process
+N_loop = 10           #  Number of levelset calls in the pre-process
 N_loop_init = 100
 
 LS_CFL = 0.01      #  CFL in level set correction
