@@ -16,6 +16,7 @@ MODULE URANS_compressible_SA
   USE SGS_util 
   USE equations_compressible 
   USE compressible_mean_vars
+  USE disturbance_func
   USE curvilinear
   USE curvilinear_mesh !physical coordinates
   USE field !u
@@ -26,8 +27,11 @@ MODULE URANS_compressible_SA
        SA_compressible_finalize_setup, &
        SA_compressible_read_input, &
        SA_compressible_rhs, &
+       SA_disturbance_band_calc_rhs, &
        SA_compressible_Drhs, &
+       SA_disturbance_band_calc_Drhs, &
        SA_compressible_Drhs_diag, &
+       SA_disturbance_band_calc_Drhs_diag, &
        DDES_length_scale, &
        cal_fd, &
        cal_psi, &
@@ -134,7 +138,7 @@ CONTAINS
     END IF
 
     IF (saveReyAvgRANS ) THEN
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
 
         IF (saveCfyPlus) THEN 
         u(:,n_var_cf_avg) = u(:,n_var_cf)
@@ -155,7 +159,7 @@ CONTAINS
     END IF !saveReyAvgRANS
 
     IF ( saveReyStrMdl ) THEN
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         DO idim = 1, nS
            u(:,n_stress_avg_mdl(idim)) = u(:,n_stress_mdl(idim)) 
         END DO
@@ -566,15 +570,15 @@ CONTAINS
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
        IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
 
-          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-          DO idim = 1, dim
-            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-              dux(1:dim,:,idim) = 0.0_pr
-              dux(idim,:,1:dim) = 0.0_pr
-              dux(idim,:,idim)  = 1.0_pr
-            END IF
-          END DO
+          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          !DO idim = 1, dim
+          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          !    dux(1:dim,:,idim) = 0.0_pr
+          !    dux(idim,:,1:dim) = 0.0_pr
+          !    dux(idim,:,idim)  = 1.0_pr
+          !  END IF
+          !END DO
 
           DO j = 1, j_lev
              i_p_face(0) = 1
@@ -591,8 +595,8 @@ CONTAINS
 
                               normal_dir = 0.0_pr
                               tang_dir = 0.0_pr
-                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
-                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
                               normal_dir(1) = - tang_dir(2)
                               normal_dir(2) =   tang_dir(1)
                               du(dimp1,i_bnd,2) = -du(dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
@@ -684,6 +688,14 @@ CONTAINS
 
 
   END SUBROUTINE SA_compressible_rhs
+
+  SUBROUTINE SA_disturbance_band_calc_rhs ( u_integrated)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
+
+    disturbance_band_rhs(:, n_var_MT) = disturbance_band_rhs(:,n_den)*u_target(:,n_var_MT) - u_integrated(:,n_var_MT)*u_integrated(:,n_mom(1))/u_integrated(:,n_den)
+
+  END SUBROUTINE SA_disturbance_band_calc_rhs
 
   SUBROUTINE SA_compressible_Drhs (int_Drhs, u_p, u_prev, meth )
     !
@@ -917,15 +929,15 @@ CONTAINS
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
        IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
 
-          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-          DO idim = 1, dim
-            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-              dux(1:dim,:,idim) = 0.0_pr
-              dux(idim,:,1:dim) = 0.0_pr
-              dux(idim,:,idim)  = 1.0_pr
-            END IF
-          END DO
+          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          !DO idim = 1, dim
+          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          !    dux(1:dim,:,idim) = 0.0_pr
+          !    dux(idim,:,1:dim) = 0.0_pr
+          !    dux(idim,:,idim)  = 1.0_pr
+          !  END IF
+          !END DO
 
           DO j = 1, j_lev
              i_p_face(0) = 1
@@ -942,8 +954,8 @@ CONTAINS
 
                               normal_dir = 0.0_pr
                               tang_dir = 0.0_pr
-                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
-                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
                               normal_dir(1) = - tang_dir(2)
                               normal_dir(2) =   tang_dir(1)
                               du(dimp1,i_bnd,2) = -du(dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
@@ -1063,6 +1075,14 @@ CONTAINS
 
 
   END SUBROUTINE SA_compressible_Drhs
+
+  SUBROUTINE SA_disturbance_band_calc_Drhs ( u_p, u_prev)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev         ! u_prev           - previous, u_p                         - perturbation                            
+
+    disturbance_band_Drhs(:, n_var_MT) = - u_p(:,n_var_MT)*u_prev(:,n_mom(1))/u_prev(:,n_den) - u_prev(:,n_var_MT)*( 1.0_pr/u_prev(:,n_den)*(u_p(:,n_mom(1)) - u_prev(:,n_mom(1))*u_p(:,n_den)/u_prev(:,n_den)) ) ! - (mu)'*u_x - mu*(u_x)'
+
+  END SUBROUTINE SA_disturbance_band_calc_Drhs
 
   SUBROUTINE SA_compressible_Drhs_diag (int_Drhs_diag,u_prev,meth)
     !-- Form DRHS_diag of SA model equations
@@ -1293,7 +1313,7 @@ CONTAINS
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
                 - SUM(du_diag(:,1:dim)*v_prev(:,1:dim),DIM=2) &
                 + 1.0_pr/C2_RANS*( SUM(du_diag(:,1:dim)*du(dimp3,:,1:dim),DIM=2) &
-                + (props_prev(:) + u_prev(:,n_var_MT))*SUM(d2u_diag(:,:),DIM=2) ) &
+                + (props_prev(:) + u_prev(:,n_var_MT))/u_prev(:,n_den)*SUM(d2u_diag(:,:),DIM=2) ) &
                 + C0_RANS*((-ft2(:,2)*S_hat(:,1) + (1.0_pr-ft2(:,1))*S_hat(:,2))*u_prev(:,n_var_MT) + (1-ft2(:,1))*S_hat(:,1)) &
                 - ( (C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/u(:,n_var_distw))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
                 * 2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT) - u_prev(:,n_var_MT)**2*2.0_pr*distw_p(:)/u(:,n_var_distw)**3 )/u_prev(:,n_den) &
@@ -1303,6 +1323,14 @@ CONTAINS
     !IF(verb_level .GT. 0) PRINT *,'tmp1: int_Drhs_diag', tmp1
    
   END SUBROUTINE SA_compressible_Drhs_diag
+
+  SUBROUTINE SA_disturbance_band_calc_Drhs_diag ( u_prev)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+
+    disturbance_band_Drhs_diag(:, n_var_MT) = - u_prev(:,n_mom(1))/u_prev(:,n_den) 
+
+  END SUBROUTINE SA_disturbance_band_calc_Drhs_diag
 
   SUBROUTINE cal_fd(nlocal, distance_t, mut, u_local, ne_local, fd, props)
     IMPLICIT NONE

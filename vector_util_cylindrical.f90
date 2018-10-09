@@ -25,10 +25,17 @@ FUNCTION div_cylindrical ( f, nlocal, jlev, meth)
   INTEGER                            :: idim
   REAL (pr), DIMENSION (dim,nlocal,dim) :: df, d2f
 
+  IF(dim==1 .OR. dim==2) THEN
+      PRINT *, 'ERROR: cylindrical divergence is not defined in one/two dimension yet'
+      STOP
+  ELSE IF(dim==3) THEN
+
   CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal, meth, 10, dim, 1, dim)
   
   div_cylindrical = 0.0_pr
   div_cylindrical = df(1,:,1) + df(2,:,2) + f(:,2)/u(:,n_map(2)) + df(3,:,3)/u(:,n_map(2))
+
+  END IF
 
 END FUNCTION div_cylindrical
 
@@ -45,9 +52,15 @@ FUNCTION grad_cylindrical (f, nlocal, jlev, meth)
   REAL (pr), DIMENSION (nlocal, dim) :: d2f
 !df unused variable !!
 
+  IF(dim==1 .OR. dim==2) THEN
+      PRINT *, 'ERROR: cylindrical gradients are not defined in one/two dimension yet'
+      STOP
+  ELSE IF(dim==3) THEN
 
   CALL c_diff_fast (f, grad_cylindrical, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !--Forward difference
   grad_cylindrical(:,3) = grad_cylindrical(:,3)/u(:,n_map(2))
+
+  END IF
 END FUNCTION grad_cylindrical
 
 
@@ -60,8 +73,15 @@ FUNCTION grad_velgrad_cylindrical (grad, nlocal)
   REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: grad
   REAL (pr), DIMENSION (nlocal,dim)          :: grad_velgrad_cylindrical
 
+  IF(dim==1 .OR. dim==2) THEN
+      PRINT *, 'ERROR: cylindrical gradients are not defined in one/two dimension yet'
+      STOP
+  ELSE IF(dim==3) THEN
+
   grad_velgrad_cylindrical(:,1:2) = grad(:,1:2)
   grad_velgrad_cylindrical(:,3) = grad(:,3)/u(:,n_map(2))
+
+  END IF
 END FUNCTION grad_velgrad_cylindrical
 
 SUBROUTINE cal_vort_cylindrical (ulocal, w, nlocal)
@@ -87,7 +107,7 @@ SUBROUTINE cal_vort_velgrad_cylindrical (grad_u, ulocal, w, nlocal)
   INTEGER, PARAMETER :: meth=1
 
   IF(dim==1 .OR. dim==2) THEN
-      PRINT *, 'ERROR: cylindrical vorticity is not defined in one/two dimension'
+      PRINT *, 'ERROR: cylindrical vorticity is not defined in one/two dimension yet'
       STOP
   ELSE IF(dim==3) THEN
      w(:,1) =  grad_u(3,:,2) + ulocal(:,3)/u(:,n_map(2)) - grad_u(2,:,3)/u(:,n_map(2))
@@ -108,7 +128,7 @@ SUBROUTINE cal_magvort_velgrad_cylindrical (ulocal, grad_u, wmod, nlocal)
   INTEGER, PARAMETER :: meth=1
 
   IF(dim==1 .OR. dim==2) THEN
-      PRINT *, 'ERROR: cylindrical vorticity is not defined in one/two dimension'
+      PRINT *, 'ERROR: cylindrical vorticity is not defined in one/two dimension yet'
       STOP
   ELSE IF(dim==3) THEN
      wmod(:) = SQRT( ( grad_u(3,:,2) + ulocal(:,3)/u(:,n_map(2)) - grad_u(2,:,3)/u(:,n_map(2)) )**2 &
@@ -132,7 +152,7 @@ FUNCTION curl_cylindrical ( f, nlocal, jlev, meth)
   REAL (pr), DIMENSION (dim,nlocal,dim) :: df, d2f
 
   IF(dim==1 .OR. 2) THEN
-      PRINT *, 'ERROR: curl is not defined in one/two dimension'
+      PRINT *, 'ERROR: curl is not defined in one/two dimension yet'
       STOP
   ELSE IF(dim==3) THEN
 
@@ -225,7 +245,7 @@ SUBROUTINE Sij_velgrad_cylindrical( ulocal, grad_u, nlocal, s, smod, traceless)
   END IF
   
   IF(dim==1 .OR. dim==2) THEN
-      PRINT *, 'ERROR: cylindrical strain rate is not defined in one/two dimension'
+      PRINT *, 'ERROR: cylindrical strain rate is not defined in one/two dimension yet'
       STOP
   ELSE IF(dim==3) THEN
 

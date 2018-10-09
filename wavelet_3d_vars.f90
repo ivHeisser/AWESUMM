@@ -69,6 +69,7 @@ MODULE wlt_vars
   LOGICAL   :: dt_changed=.TRUE.
   REAL (pr), DIMENSION (:), ALLOCATABLE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone     ! Oleg: dimensionality should not be hardwired
+  LOGICAL :: coordzone_inside ! Xuan: if T, using coord zone inside of xyzzone 
 
   LOGICAL :: additional_planes_active
   INTEGER :: j_additional_planes, n_additional_planes

@@ -34,8 +34,13 @@ MODULE curvilinear_mesh
         spherical    
 
   REAL (pr), PRIVATE :: coordinate_adapt_scale
+  REAL (pr), DIMENSION ( max_dim ), PRIVATE :: coordinate_adapt_scalevec
+  LOGICAL, PRIVATE :: vec_coord_adapt
   LOGICAL, PRIVATE :: curv_low_asymmetry  
 
+  INTEGER, PRIVATE :: adaptcoords_sclcoeff_Spatial = 0
+  REAL (pr), PRIVATE :: coordScale_RANS=1.0_pr
+  REAL (pr), PRIVATE :: coordScale_LES=1.0_pr
 
 CONTAINS
  
@@ -54,9 +59,21 @@ CONTAINS
     call input_real ('coordinate_adapt_scale',coordinate_adapt_scale,'default', &
          '  coordinate_adapt_scale: Scale for adapting on the coordinate map')
 
+    coordinate_adapt_scalevec = 1.0_pr
+    call input_real_vector ('coordinate_adapt_scalevec',coordinate_adapt_scalevec(1:dim),dim,'default', &
+         '  coordinate_adapt_scalevec: Scale vector for adapting on the coordinate map')
+
+    vec_coord_adapt = .FALSE. 
+    call input_logical ('vec_coord_adapt ',vec_coord_adapt ,'default', &
+         '  vec_coord_adapt: use vector scales for curvilinear coordinate adaptation')
+
     curv_low_asymmetry = .FALSE. 
     call input_logical ('curv_low_asymmetry ',curv_low_asymmetry ,'default', &
          '  curv_low_asymmetry : Use low boundary asymmetry for stencils in conjunction with curvilinear transforms')
+
+    call input_integer ('adaptcoords_sclcoeff_Spatial',adaptcoords_sclcoeff_Spatial,'default',         'adapt on physical coords with sclcoeff_Spatial: 0 - off, 1 - on')
+    call input_real    ('coordScale_RANS',coordScale_RANS,'default',         '   coordScale_RANS: scale/coefficient for physical coords')
+    call input_real    ('coordScale_LES', coordScale_LES, 'default',         '   coordScale_LES: scale/coefficient for physical coords')
 
   END SUBROUTINE curv_mesh_read_input 
 
@@ -65,7 +82,7 @@ CONTAINS
     USE parallel
     USE variable_mapping 
     IMPLICIT NONE
-    LOGICAL :: adapt_loc
+    LOGICAL :: adapt_loc, adapt_loc2
     INTEGER :: i, j, k
     CHARACTER (LEN=3), DIMENSION(dim, dim) :: Jij_str
 
@@ -78,16 +95,17 @@ CONTAINS
     ! Note: transform_dir(k) = 0 if and only if no mapped coordinate exept  x_phys_k do not depend on x_comp_k and x_phys_k = x_comp_k
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
       adapt_loc = transform_dir(1) .EQ. 1
+      adapt_loc2= (adaptcoords_sclcoeff_Spatial .GT. 0)
       CALL register_var( 'XCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
-        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., adapt_sclcoeff_Spatial=(/adapt_loc2,adapt_loc2/) )
 
       adapt_loc = transform_dir(2) .EQ. 1
       IF( dim .GE. 2 ) CALL register_var( 'YCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
-        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., adapt_sclcoeff_Spatial=(/adapt_loc2,adapt_loc2/) )
 
       adapt_loc = transform_dir(3) .EQ. 1
       IF( dim .GE. 3 ) CALL register_var( 'ZCoord  ', integrated=.FALSE., adapt=(/adapt_loc,adapt_loc/), interpolate=(/.TRUE.,.TRUE./), &
-        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+        exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., adapt_sclcoeff_Spatial=(/adapt_loc2,adapt_loc2/) )
      
     END IF
 
@@ -122,7 +140,16 @@ CONTAINS
       IF( dim .GE. 2 ) n_map(2) = get_index('YCoord')
       IF( dim .GE. 3 ) n_map(3) = get_index('ZCoord')
 
-      scaleCoeff(n_map(1:dim)) = coordinate_adapt_scale
+      IF (vec_coord_adapt) THEN
+        scaleCoeff(n_map(1:dim)) = coordinate_adapt_scalevec(1:dim)
+      ELSE 
+        scaleCoeff(n_map(1:dim)) = coordinate_adapt_scale
+      END IF
+
+      !IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1):n_map(dim),0)    = coordScale_RANS
+      !IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1):n_map(dim),1)    = coordScale_LES
+      IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1:dim),0)    = coordScale_RANS
+      IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1:dim),1)    = coordScale_LES
 
    END IF
 

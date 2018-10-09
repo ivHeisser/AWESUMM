@@ -1979,7 +1979,7 @@ CONTAINS
   END SUBROUTINE bnd_zone_DB
 
   !
-  !************ Calculating Adjacent wavelets ***************************
+  !************ Special Grid adaptation criteria within zone ***************************
   !
   SUBROUTINE zone_wlt_DB (j_out,j_zone)
     USE precision
@@ -1992,16 +1992,18 @@ CONTAINS
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER :: wlt_type, face_type, proc
-    INTEGER  :: i, ii, j, idim, step, id, ixyz(1:dim), &
+    INTEGER  :: i, ii, j, k, idim, step, id, ixyz(1:dim), &
          num1,    &          ! total number of points tested
          num2,    &          ! all points j <= j_zone
          num1p               ! ajacent points set
     LOGICAL :: check
 
+    INTEGER  :: ixyzzone(2,dim)  !indeices of xyzzone coords (i.e. coord zone vertice coords)
+
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'starting zone_wlt_DB'
 
-    !---------- exclude points outside of the zone ------------------
+    !---------- exclude points outside or inside of the zone ------------------
 
 !!$    PRINT *, 'in zone_wlt_DB: j_out=',j_out, 'j_zone=',j_zone
 !!$    PRINT *, 'xx=',xx, 'length(xx)=',SIZE(xx(:,1))
@@ -2028,10 +2030,12 @@ CONTAINS
                          DO idim = 1, dim
                             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
                          END DO
+                         IF (coordzone_inside) check = .NOT. check !Xuan: if do coordzone_inside, negate check, then set points inside of zone to 0
                          IF (check) THEN
-                            num1p = num1p + 1
+                            !num1p = num1p + 1
                             !PRINT *, 'i_mask==true',ixyz
                          ELSE
+                            num1p = num1p + 1
                             IF (BTEST(id,pos_old)) THEN
                                id = IBSET(0,pos_old)
                             ELSE
@@ -2057,28 +2061,92 @@ CONTAINS
     END DO
 
     !---------- include all points  j <= j_zone ------------------
+
     step = MAX(1,2**(j_mx - j_zone))
     i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
+
+    IF (.NOT. coordzone_inside) THEN
+
+    !Xuan: this way is very expensive if j_zone is large
+    !But for coordzone outside of a box, j_zone should not be large
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
     DO i = 1,i_p(dim)
        ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
-        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+       CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
        ixyz = ixyz / 2**(j_mx-j_out)
        IF (proc.EQ.par_rank) THEN
           check=.TRUE.
           DO idim = 1, dim
              check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)
           END DO
+          !IF (coordzone_inside) check = .NOT. check
           IF(.NOT.check) THEN
              CALL set_id(ixyz,j_out,pos_adj,end_list)
              num2 = num2 + 1
           END IF
        END IF
     END DO
+
+    ELSE  ! coordzone_inside
+
+    DO idim = 1, dim
+      ixyzzone(1,idim) = int( i_p(idim)* MAX(0.0_pr, (xyzzone(1,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
+      ixyzzone(2,idim) = int( i_p(idim)* MIN(1.0_pr, (xyzzone(2,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) ) - 1
+    END DO
+    IF (par_rank .EQ. 0) PRINT *, 'coordzone_inside limit indices on level j_zn: low/high bounds'
+    IF (par_rank .EQ. 0) PRINT *, ixyzzone(1,1:dim), ixyzzone(2,1:dim)
+    IF (dim .EQ. 3) THEN
+      DO k = ixyzzone(1,3), ixyzzone(2,3)
+        DO j = ixyzzone(1,2), ixyzzone(2,2)
+          DO i = ixyzzone(1,1), ixyzzone(2,1)
+            ixyz(1) = step*i
+            ixyz(2) = step*j
+            ixyz(3) = step*k
+            CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+            ixyz = ixyz / 2**(j_mx-j_out)
+            IF (proc.EQ.par_rank) THEN
+               CALL set_id(ixyz,j_out,pos_adj,end_list)
+               num2 = num2 + 1
+            END IF
+          END DO
+        END DO
+      END DO
+    ELSE IF (dim .EQ. 2) THEN
+      DO j = ixyzzone(1,2), ixyzzone(2,2)
+        DO i = ixyzzone(1,1), ixyzzone(2,1)
+          ixyz(1) = step*i - 1
+          ixyz(2) = step*j - 1
+          CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+          ixyz = ixyz / 2**(j_mx-j_out)
+          IF (proc.EQ.par_rank) THEN
+             CALL set_id(ixyz,j_out,pos_adj,end_list)
+             num2 = num2 + 1
+          END IF
+        END DO
+      END DO
+    ELSE IF (dim .EQ. 1) THEN
+      DO i = ixyzzone(1,1), ixyzzone(2,1)
+        ixyz(1) = step*i - 1
+        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+        ixyz = ixyz / 2**(j_mx-j_out)
+        IF (proc.EQ.par_rank) THEN
+           CALL set_id(ixyz,j_out,pos_adj,end_list)
+           num2 = num2 + 1
+        END IF
+      END DO
+    END IF
+
+    END IF ! coordzone_inside
+
+    !CALL parallel_global_sum(INTEGER=num1p)
+    !IF (par_rank .EQ. 0) PRINT *, 'firstly excluded points coord_zone ', num1p
+
+    !CALL parallel_global_sum(INTEGER=num2)
+    !IF (par_rank .EQ. 0) PRINT *, 'all points j <= j_zone ', num2
     
-    !CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
+    CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
     
     IF ( BTEST(debug_level,3) ) THEN
        PRINT *, 'ajacent points set            =', num1p

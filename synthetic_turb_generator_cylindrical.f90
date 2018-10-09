@@ -3,14 +3,16 @@
 MODULE synthetic_turb_generator_cyl
 
   USE precision
-  USE equations_compressible_cyl
+  USE equations_comp_cyl
   USE URANS_compressible_cyl
   USE field
   USE error_handling
 
   LOGICAL, PROTECTED :: STG_flag
-  REAL (pr), PRIVATE :: alpha_stg, beta_stg, r0
+  REAL (pr), PRIVATE :: alpha_stg, beta_stg
   INTEGER, PRIVATE :: n_modes
+
+  LOGICAL, PROTECTED :: STG_debug
 
   PUBLIC :: STG_read_input, STG_aux_vec_fluc_cylindrical
 
@@ -38,8 +40,8 @@ CONTAINS
     n_modes=401
     call input_integer    ('n_modes',n_modes,'default',       '   n_modes: total number of Fourier modes in STG module') 
 
-    r0=0.375_pr
-    call input_real    ('r0',r0,'default',       '   r0: radial coordinate at the wall for rans profiles inputs') 
+    STG_debug = .FALSE.
+    call input_logical ('STG_debug',STG_debug,'default', 'STG_debug: T to print out some debug results' )
     END IF
     
   END SUBROUTINE STG_read_input
@@ -61,17 +63,34 @@ CONTAINS
 
     LOGICAL, SAVE  :: header_flag = .TRUE.
     REAL (pr), SAVE :: ke_min = 1.0e+05_pr
+    REAL (pr), SAVE :: kcut_max = 0.0_pr
     REAL (pr), ALLOCATABLE, DIMENSION(:), SAVE :: kn
 
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: d_vector, sigma_vector
     REAL (pr), ALLOCATABLE, DIMENSION(:), SAVE :: phi_scalar
 
+    REAL (pr) :: floor
+
+    floor = 1.0e-12
+
     CALL length_cut_cylindrical(nlocal, l_cut)
     CALL length_rans(nlocal, l_e, l_eta, jlev)
 
-    !CALL print_extrema(l_cut(1:nlocal),nlocal, 'l_cut ')
-    !CALL print_extrema(l_e(1:nlocal),nlocal, 'l_e ')
-    !CALL print_extrema(l_eta(1:nlocal),nlocal, 'l_eta ')
+    IF (STG_debug) THEN
+    CALL print_extrema(l_cut(1:nlocal),nlocal, 'l_cut ')
+    CALL print_extrema(l_e(1:nlocal),nlocal, 'l_e ')
+    CALL print_extrema(l_eta(1:nlocal),nlocal, 'l_eta ')
+
+    tmp1 = SUM( l_cut(1:nlocal))
+    CALL parallel_global_sum( REAL = tmp1 )
+    IF(par_rank .EQ. 0) PRINT *, 'l_cut sum: ', tmp1
+    tmp1 = SUM( l_e(1:nlocal))
+    CALL parallel_global_sum( REAL = tmp1 )
+    IF(par_rank .EQ. 0) PRINT *, 'l_e sum: ', tmp1
+    tmp1 = SUM( l_eta(1:nlocal))
+    CALL parallel_global_sum( REAL = tmp1 )
+    IF(par_rank .EQ. 0) PRINT *, 'l_eta sum: ', tmp1
+    END IF
 
     IF (header_flag) THEN
 
@@ -88,6 +107,8 @@ CONTAINS
                IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet except corner points
                  tmp = 2.0_pr*pi/MAXVAL(l_e(iloc(1:nloc)))
                  IF (ke_min .GT. tmp) ke_min = tmp
+                 tmp = 2.0_pr*pi/MINVAL(l_cut(iloc(1:nloc)))
+                 IF (kcut_max .LT. tmp) kcut_max = tmp
                END IF
             END IF
          END IF
@@ -96,6 +117,10 @@ CONTAINS
       CALL parallel_global_sum (REALMINVAL=ke_min)
       IF (par_rank .EQ. 0) PRINT *, 'ke_min', ke_min 
       CALL set_wave_numbers(kn, ke_min) !ke_min and kn are common for all ranks and not changed with time
+
+      !print estimated kcut_max
+      CALL parallel_global_sum (REALMAXVAL=kcut_max)
+      IF (par_rank .EQ. 0) PRINT *, 'kcut_max', kcut_max
 
       CALL random_mode_scalar( phi_scalar, 84567 )
       CALL random_mode_vector( d_vector, 618 )
@@ -110,6 +135,7 @@ CONTAINS
       header_flag = .FALSE.
     END IF !header_flag
 
+    !IF (STG_debug) THEN
     !CALL print_extrema(kn(1:n_modes), n_modes, 'kn(n_modes) ')
     !DO i=1,dim
     !  IF(par_rank .EQ. 0) PRINT *, 'dim = ', i
@@ -117,6 +143,7 @@ CONTAINS
     !  CALL print_extrema(sigma_vector(1:n_modes,i), n_modes, 'sigma_vector(n_modes) ')
     !END DO
     !CALL print_extrema(phi_scalar(1:n_modes), n_modes, 'phi_scalar(n_modes) ')
+    !END IF
 
     amp_modes_sum = 0.0_pr
     aux_vec_fluc = 0.0_pr
@@ -155,6 +182,20 @@ CONTAINS
                    aux_vec_fluc(iloc(1:nloc),i) = aux_vec_fluc(iloc(1:nloc),i) + SQRT(amp_modes(iloc(1:nloc))) &
                                                   *(sigma_vector(i_mod,i)*COS(kn(i_mod)*tmp_array(iloc(1:nloc))+phi_scalar(i_mod)))
                  END DO
+
+                 !IF (STG_debug) THEN
+                 !tmp1 = SUM(tmp_array(iloc(1:nloc)))
+                 !PRINT *, par_rank, 'd^n_i.x_i face_type sum: ', tmp1
+                 !tmp1 = SUM(SQRT(amp_modes(iloc(1:nloc))))
+                 !PRINT *, par_rank, 'sqrt(amp_modes) face_type sum: ', tmp1
+                 !tmp1 = SUM(amp_modes(iloc(1:nloc)))
+                 !PRINT *, par_rank, 'amp_modes face_type sum: ', tmp1
+                 !tmp1 = 0.0_pr
+                 !DO i=1,dim
+                 !  tmp1 = tmp1 + SUM( aux_vec_fluc(1:nlocal,i))
+                 !END DO
+                 !PRINT *, par_rank, 'aux_vec_fluc sum: ', tmp1
+                 !END IF
                  
                END IF
             END IF
@@ -177,21 +218,28 @@ CONTAINS
           IF(nloc > 0 ) THEN 
              IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet except corner points
                DO i=1,dim
-                 aux_vec_fluc(iloc(1:nloc),i) = 2.0_pr*SQRT(1.5_pr)/SQRT(amp_modes_sum(iloc(1:nloc)))*aux_vec_fluc(iloc(1:nloc),i)
+                 aux_vec_fluc(iloc(1:nloc),i) = 2.0_pr*SQRT(1.5_pr)/SQRT(amp_modes_sum(iloc(1:nloc))+floor)*aux_vec_fluc(iloc(1:nloc),i)
 
+                 IF (STG_debug) THEN
                  tmp1 = tmp1 + SUM( aux_vec_fluc(iloc(1:nloc),i))
+                 END IF
                END DO
 
-               !PRINT *, 'par_rank ', par_rank, 'SUM of amp_modes_sum: ', SUM(amp_modes_sum(iloc(1:nloc)))
+               IF (STG_debug) THEN
+               !PRINT *, par_rank, 'MINVAL of amp_modes_sum: ', MINVAL(amp_modes_sum(iloc(1:nloc)))
+               !PRINT *, par_rank, 'SUM of sqrt(amp_modes_sum): ', SUM(SQRT(amp_modes_sum(iloc(1:nloc))))
                tmp2 = tmp2 + SUM( amp_modes_sum(iloc(1:nloc)))
+               END IF
 
              END IF
           END IF
        END IF
     END DO
 
+    IF (STG_debug) THEN
     CALL parallel_global_sum( REAL = tmp1 )
     IF(par_rank .EQ. 0) PRINT *, 'aux_vec_fluc inlet sum: ', tmp1
+
     !DO i=1,dim
     !  IF(par_rank .EQ. 0) PRINT *, 'dim = ', i 
     !  CALL print_extrema(aux_vec_fluc(1:nlocal,i),nlocal, 'aux_vec_fluc ')
@@ -199,7 +247,9 @@ CONTAINS
 
     CALL parallel_global_sum( REAL = tmp2 )
     IF(par_rank .EQ. 0) PRINT *, 'amp_modes_sum inlet sum: ', tmp2
+
     !CALL print_extrema(amp_modes_sum(1:nlocal),nlocal, 'amp_modes_sum ')
+    END IF
 
   END SUBROUTINE STG_aux_vec_fluc_cylindrical
 
@@ -261,11 +311,13 @@ CONTAINS
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                               imin = MINLOC(ABS(u(i_bnd,n_map(2))-r0 - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
-                               tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, u(i_bnd,n_map(2))-r0) !nu_tb: eddy viscosity
-                               tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, u(i_bnd,n_map(2))-r0) !u'v' = - nu_tb*dydU: turbulent shear stress
-                               turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
-                               turb_diss(i_bnd) = tmp2**2/tmp1 ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
+                               imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
+                               tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, distw_t(i_bnd)) !nu_tb: eddy viscosity
+                               tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
+                               !turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
+                               !turb_diss(i_bnd) = tmp2**2/tmp1 ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
+                               turb_k(i_bnd) = ABS(tmp2)/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
+                               turb_diss(i_bnd) = tmp2**2/MAX(floor, tmp1) ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
 
                                l_e(i_bnd) = MIN(2.0_pr*distw_t(i_bnd),3.0_pr*turb_k(i_bnd)**1.5_pr/(turb_diss(i_bnd)+floor))
                                IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
@@ -281,6 +333,14 @@ CONTAINS
        END DO
     END IF
 
+    IF (STG_debug) THEN
+    tmp1 = SUM( turb_k(1:nlocal))
+    CALL parallel_global_sum( REAL = tmp1 )
+    IF(par_rank .EQ. 0) PRINT *, 'turb_k sum: ', tmp1
+    tmp1 = SUM( turb_diss(1:nlocal))
+    CALL parallel_global_sum( REAL = tmp1 )
+    IF(par_rank .EQ. 0) PRINT *, 'turb_diss sum: ', tmp1
+    END IF
 
   END SUBROUTINE length_rans
 

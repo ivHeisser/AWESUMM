@@ -306,6 +306,16 @@ PROGRAM wavelet_transform
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
+     !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+        ELSE
+           CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+        END IF
+     END IF
+
 
      IF (BTEST(verb_level,3)) THEN
         PRINT *, 'main: after init_DB and set_weights'
@@ -432,15 +442,6 @@ PROGRAM wavelet_transform
         CALL test_alloc( io_status, 'c_sound in main', nwlt )
         c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
         CALL hyper_additional_vars(u,nwlt,c_sound,0)
-     END IF
-     !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
-     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
-           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
-           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
-        ELSE
-           CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
-        END IF
      END IF
      
      CALL user_scalar_vars( flag ) !update any user defined scalar variables
@@ -630,6 +631,16 @@ PROGRAM wavelet_transform
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
+     !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+        ELSE
+           CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+        END IF
+     END IF
+
      num1_tmp = 0     ! DEBUG number of adapt_grid calls
 
 
@@ -771,15 +782,6 @@ PROGRAM wavelet_transform
            c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
            CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
-        !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
-        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-           IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
-              CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
-              CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
-           ELSE
-              CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
-           END IF
-        END IF
 
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
         
@@ -903,6 +905,16 @@ PROGRAM wavelet_transform
 
         !-- Update weights for area/volume associated with each wlt collocation point
         CALL set_weights()
+
+        !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+           IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+              CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+              CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+           ELSE
+              CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+           END IF
+        END IF
 
         IF (imask_obstacle) THEN  
            !--Set up distance function
@@ -1123,6 +1135,16 @@ PROGRAM wavelet_transform
 
   !--Set weights for area/volume associated with each wlt collocation point
   CALL set_weights()
+
+  !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+  IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+     IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+        CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+        CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+     ELSE
+        CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+     END IF
+  END IF
   
 
   DO WHILE (t < t_end)
@@ -1265,7 +1287,7 @@ PROGRAM wavelet_transform
         penal = user_chi(nwlt,t+dt)
      END IF
      
-     CALL user_pre_process
+     CALL user_pre_process(1)
 
      !--Calculate cfl
      CALL timer_reset(8); CALL timer_start(8)
@@ -1296,6 +1318,7 @@ PROGRAM wavelet_transform
      !  time advancement 
      !
      CALL timer_reset(4); CALL timer_start(4)
+     CALL CPU_TIME( tmp1 )
      IF( time_integration_method == TIME_INT_Krylov ) THEN
 
         CALL kry_time_step (u(1:nwlt,1:n_integrated), u(1:nwlt,n_var_pressure), nwlt, dt, t)
@@ -1332,6 +1355,9 @@ PROGRAM wavelet_transform
         CALL parallel_finalize; STOP
      END IF
      CALL timer_stop(4)
+     CALL CPU_TIME( tmp2 )
+     tmp2 = tmp2 - tmp1
+     IF (par_rank.EQ.0) PRINT *, 'CPU time (time adv) at #0 :', tmp2
      
      CALL user_post_process
 
@@ -1378,15 +1404,6 @@ PROGRAM wavelet_transform
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
      IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
-     !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
-     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
-           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
-           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
-        ELSE
-           CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
-        END IF
-     END IF
 
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
@@ -1427,6 +1444,7 @@ PROGRAM wavelet_transform
      ! The inverse wlt transform at the end of the loop is only done on the interpolated variables
      ! 
      CALL timer_reset(7); CALL timer_start(7)
+     CALL CPU_TIME( tmp1 )
      CALL c_wlt_trns_mask(u, u, n_var, n_var_interpolate(:,1), (n_var_adapt(:,1) .OR. (t > twrite .AND. n_var_save )), .TRUE. ,&
           .FALSE., nwlt, &
           nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
@@ -1527,6 +1545,9 @@ PROGRAM wavelet_transform
 
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
           adj_type, scl , new_grid)
+     CALL CPU_TIME( tmp2 )
+     tmp2 = tmp2 - tmp1
+     IF (par_rank.EQ.0) PRINT *, 'CPU time (wlt_trns through adapt_gird) at #0 :', tmp2
      
      
      IF ( BTEST(verb_level,2) ) THEN
@@ -1585,6 +1606,16 @@ PROGRAM wavelet_transform
 
      !--Update weights for area/volume associated with each wlt collocation point
      CALL set_weights()
+
+     !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+        ELSE
+           CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+        END IF
+     END IF
 
      IF (imask_obstacle) THEN  
         !--Set up distance function

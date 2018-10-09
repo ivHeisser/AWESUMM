@@ -885,15 +885,15 @@ CONTAINS
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
        IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
 
-          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-          DO idim = 1, dim
-            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-              dux(1:dim,:,idim) = 0.0_pr
-              dux(idim,:,1:dim) = 0.0_pr
-              dux(idim,:,idim)  = 1.0_pr
-            END IF
-          END DO
+          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          !DO idim = 1, dim
+          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          !    dux(1:dim,:,idim) = 0.0_pr
+          !    dux(idim,:,1:dim) = 0.0_pr
+          !    dux(idim,:,idim)  = 1.0_pr
+          !  END IF
+          !END DO
 
           DO j = 1, j_lev
              i_p_face(0) = 1
@@ -902,7 +902,7 @@ CONTAINS
              END DO
              DO face_type = 0, 3**dim - 1
                 face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN                !adiabatic bottom wall except the inflow points
                    DO wlt_type = MIN(j-1,1),2**dim-1
                       DO j_df = j, j_lev
                          DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -910,8 +910,8 @@ CONTAINS
 
                               normal_dir = 0.0_pr
                               tang_dir = 0.0_pr
-                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
-                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
                               normal_dir(1) = - tang_dir(2)
                               normal_dir(2) =   tang_dir(1)
                               du(dim+1,i_bnd,2) = -du(dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
@@ -1195,15 +1195,15 @@ CONTAINS
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
        IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
 
-          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-          DO idim = 1, dim
-            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-              dux(1:dim,:,idim) = 0.0_pr
-              dux(idim,:,1:dim) = 0.0_pr
-              dux(idim,:,idim)  = 1.0_pr
-            END IF
-          END DO
+          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          !DO idim = 1, dim
+          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          !    dux(1:dim,:,idim) = 0.0_pr
+          !    dux(idim,:,1:dim) = 0.0_pr
+          !    dux(idim,:,idim)  = 1.0_pr
+          !  END IF
+          !END DO
 
           DO j = 1, j_lev
              i_p_face(0) = 1
@@ -1212,7 +1212,7 @@ CONTAINS
              END DO
              DO face_type = 0, 3**dim - 1
                 face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN                !adiabatic bottom wall except the inflow points
                    DO wlt_type = MIN(j-1,1),2**dim-1
                       DO j_df = j, j_lev
                          DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -1220,8 +1220,8 @@ CONTAINS
 
                               normal_dir = 0.0_pr
                               tang_dir = 0.0_pr
-                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
-                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
                               normal_dir(1) = - tang_dir(2)
                               normal_dir(2) =   tang_dir(1)
                               du(dim+1,i_bnd,2) = -du(dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
@@ -1424,7 +1424,7 @@ CONTAINS
 
     INTEGER :: i, j, l, ll, ie, shift
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag, d2u_diag_aux
-    REAL (pr), DIMENSION (Nspec,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (Nspec+dim,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng, Nspec) :: v_prev
     REAL (pr), DIMENSION (ng,6) :: props_prev
@@ -1858,7 +1858,7 @@ CONTAINS
           CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
           u(:,n_qcrit) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
           CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), Smod, .TRUE. )
-          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) + Smod * Smod )
+          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) - Smod * Smod )
        END IF
        ! Calculate the Divergence of U 
        IF( adaptDivU .GT. 0  .OR. saveDivU) THEN

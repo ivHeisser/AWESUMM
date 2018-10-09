@@ -123,6 +123,8 @@ MODULE user_case
 
   REAL (pr) :: a = kappa*b
 
+  LOGICAL :: init_user
+
 CONTAINS
 
   SUBROUTINE newton_iteration(x, y, f, df)
@@ -310,13 +312,14 @@ CONTAINS
     USE variable_mapping
     USE penalization
     USE parallel 
+    USE db_tree
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr)  :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
     INTEGER, INTENT (INOUT) :: iter
-    INTEGER :: i, j, idim, l, ie, ii, k
+    INTEGER :: i, j, idim, l, ie, ii, k, io, proc
     INTEGER :: iseedsize, jx, jy, jz, sprt
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -345,7 +348,19 @@ CONTAINS
     !REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
     REAL (pr), DIMENSION(nlocal) :: temp, local_sutherland
 
+    LOGICAL, SAVE :: init_flag = .TRUE.
+
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: xx_phys ! 2D external coords w/ number of grid points equals to nxyz(1:2) at j_mx. 
+    INTEGER, SAVE :: nxyz_j_mx(1:2)
+    INTEGER :: nxyz0(1:2), ixyz(dim), step, inwlt(1), n_int_soln
+
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
+#endif
     REAL (pr) :: volume_total 
+
        volume_total = SUM(dA)
        CALL parallel_global_sum(REAL    = volume_total               )   
        IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
@@ -414,6 +429,81 @@ CONTAINS
      END IF
 
   ELSE IF (IC_restart_mode .EQ. 0) THEN
+
+     IF (init_user) THEN
+
+     IF (dim .EQ. 3) THEN
+       n_int_soln = n_integrated - 1
+     ELSE IF (dim .EQ. 2) THEN
+       n_int_soln = n_integrated
+     END IF
+
+     IF (init_flag) THEN
+        nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
+        ALLOCATE(xx_phys((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)),n_int_soln))
+        xx_phys=0.0_pr
+
+        IF (par_rank .EQ. 0) THEN 
+           OPEN(537, FILE='solutions_2d.dat', STATUS='OLD', FORM='UNFORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
+           IF (io /= 0) THEN
+              print *, 'io = ', io
+              CALL error( 'Error occurs when opening coords_2d.dat' ) 
+           END IF
+           READ(537) nxyz0(1:2)
+           print *, 'Reading 2D solutions ...'
+           print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1-prd(1:2) at j_mx: ', nxyz_j_mx(1:2)+1-prd(1:2)
+           IF (nxyz0(1)/=(nxyz_j_mx(1)+1-prd(1)) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1-prd(2))) &
+                 CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
+
+           DO ie = 1,n_int_soln
+             READ(537)((xx_phys(i+(nxyz_j_mx(1)+1-prd(1))*(j-1),ie),i=1,(nxyz_j_mx(1)+1-prd(1))),j=1,(nxyz_j_mx(2)+1-prd(2)))
+           END DO
+           CLOSE(537, STATUS='KEEP')
+
+        END IF
+        DO ie = 1,n_int_soln
+          CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2))),ie), LENGTH = (nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)) )
+        END DO
+        init_flag = .FALSE.
+     END IF !init_flag
+
+     DO proc = par_rank, par_rank !0, par_size-1
+        DO j = 1, j_mx
+           DO face_type = 0, 3**dim - 1
+              DO wlt_type = MIN(j-1,1),2**dim-1
+                 CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                 IF(ii > 0) THEN
+
+                    DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                       CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
+                       IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
+                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+                       IF ( sgsmodel == compressible_SA ) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                       c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                       i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
+                       IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
+                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+                       IF ( sgsmodel == compressible_SA ) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                    END DO
+
+                 END IF
+              END DO
+           END DO
+        END DO
+     END DO
+
+     ELSE ! init_user
 
      ! Quiescent field
 
@@ -553,6 +643,23 @@ CONTAINS
      !Set species
      IF (Nspec>1) u(:,n_spc(:)) = 0.0_pr
 
+     ! Initialize URANS variables ( Ksgs_wall = 0, Kdiss_wall = 80*mu/delta_n**2 ) 
+!     IF ( sgsmodel > sgsmodel_max ) THEN
+      IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
+       !u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
+       !u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
+       !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
+        u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+       !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)/u(:,n_den)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
+        IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
+      ELSEIF ( sgsmodel == compressible_SA ) THEN
+        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
+        IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
+     END IF
+
+
+     END IF ! init_user
 
      idim = dim + 2
      !IF ( sgsmodel > sgsmodel_max ) idim = idim + 2
@@ -572,21 +679,6 @@ CONTAINS
      nwlt_max = nwlt
      CALL parallel_global_sum(INTEGERMAXVAL=nwlt_max)
      IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max
-
-     ! Initialize URANS variables ( Ksgs_wall = 0, Kdiss_wall = 80*mu/delta_n**2 ) 
-!     IF ( sgsmodel > sgsmodel_max ) THEN
-      IF ( sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET ) THEN
-       !u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
-        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
-       !u(:,n_var_W) = Kdiss_init + (80.0_pr*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
-       !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_min**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_min)
-        u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
-       !u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)/u(:,n_den)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
-        IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
-      ELSEIF ( sgsmodel == compressible_SA ) THEN
-        u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
-        IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
-     END IF
 
      ! Initialize Cf and Yplus fields
      IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN
@@ -647,7 +739,7 @@ CONTAINS
         END DO
      END DO
 
-  END IF
+  END IF ! IC_restart_mode
 
   ! Initialize Freund zone
   IF ( use_freund_damping .OR. use_freund_convect ) CALL setup_freund()
@@ -1045,13 +1137,15 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     REAL (pr), DIMENSION(1:dim) :: force 
     
-    INTEGER :: i,idim, j, i_plane, ny_plane, step
+    INTEGER :: i,idim, j, i_plane, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane, ii, jj, ie
+    INTEGER :: j_line_loc, proc, inwlt(1)
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm 
     REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: profiles, profs_spanavg
     CHARACTER (LEN=4) :: it_string
 
     LOGICAL :: test_forcewrite
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
 
     IF( dim .EQ. 3 .AND. additional_planes_active ) THEN
  
@@ -1094,7 +1188,56 @@ END SUBROUTINE user_initial_conditions
         END IF
 
       END IF
-    END IF
+    END IF !dim .EQ. 3
+
+    ! 2D case with no need of span-wise average
+    IF( dim .EQ. 2 .AND. additional_lines_active ) THEN
+
+      j_line_loc = MIN(j_additional_lines,j_lev)
+      step = MAX(1,2**(j_lev-j_line_loc))
+
+      nx_plane = nxyz(1)/step+1-prd(1)
+      ny_plane = nxyz(2)/step+1-prd(2)
+      IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
+      ALLOCATE(result_tmp(nx_plane, ny_plane,n_integrated))
+
+      result_tmp = 0.0_pr
+
+      jj = 0
+      DO j=0,nxyz(2)-prd(2),STEP
+        jj = jj + 1
+        ii = 0
+        DO i=0,nxyz(1)-prd(1),STEP
+          ii = ii + 1
+          ixyz(1) = i
+          ixyz(2) = j
+
+          CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+          IF (proc.EQ.par_rank) THEN
+            CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+            DO ie = 1, n_integrated
+              result_tmp(ii,jj,ie) = u(inwlt(1),ie)
+            END DO
+
+          END IF
+          CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_integrated), LENGTH=n_integrated)
+        END DO
+      END DO
+
+      IF (par_rank .EQ. 0) THEN 
+         OPEN(537, FILE='solutions_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+         WRITE(537) nx_plane, ny_plane
+
+         DO ie = 1,n_integrated
+           WRITE(537)((result_tmp(i,j,ie),i=1,nx_plane),j=1,ny_plane)
+         END DO
+
+         CLOSE(537, STATUS='KEEP')
+
+      END IF
+
+    END IF !dim .EQ. 2 
 
   END SUBROUTINE user_stats
 
@@ -1168,6 +1311,9 @@ END SUBROUTINE user_initial_conditions
 
     h_phys_opt = 0
     call input_integer ('h_phys_opt',h_phys_opt,'default','h_phys_opt: 0 - get h_phys using curvilinear jacobian; 1 - get h_phys using non-adaptive indices')
+
+    init_user = .FALSE.
+    call input_logical ('init_user',init_user,'default', 'init_user: T to initialize user defined variables fields' )
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     

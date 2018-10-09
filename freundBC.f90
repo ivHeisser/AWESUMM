@@ -216,7 +216,8 @@ CONTAINS
     INTEGER, INTENT(IN) :: j_loc
 
     REAL (pr), DIMENSION (nwlt)  :: zone
-    REAL (pr), DIMENSION (n_integrated,nwlt,dim) :: duF, duB, d2u 
+    REAL (pr), DIMENSION (nwlt) :: u_int_pert
+    REAL (pr), DIMENSION (n_integrated,nwlt,dim) :: duF, duB, d2u, duF_p, duB_p
     INTEGER :: mymeth_backward, mymeth_forward 
     INTEGER :: idim, ie, shift
     REAL (pr) :: tol
@@ -246,7 +247,12 @@ CONTAINS
                 IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
                 IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
               ELSE
-                IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
+                IF( zone_thickness(1, idim) .LT. -tol ) THEN 
+                  ! For a spatially varying inflow (e.g. boundary layer), d(u - u_mean)/d(x_i) should be used instead of du/d(x_i).
+                  u_int_pert(1:nwlt) = u_int_loc(1:nwlt, ie) - freund_damping_target_varying(1:nwlt,1,idim,ie)       ! u - u_mean
+                  CALL c_diff_fast( u_int_pert, duB_p(1,:,:), d2u(1,:,:), j_loc, nwlt, mymeth_backward, 10, 1, 1, 1) ! d(u - u_mean)/d(x_i)
+                  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB_p(1,:,idim) ! Right pointing characteristic, inflow
+                END IF
                 IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
               END IF
             END IF
@@ -264,7 +270,12 @@ CONTAINS
                 IF( zone_thickness(2, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
               ELSE 
                 IF( zone_thickness(2, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .LT. -tol ) THEN 
+                  ! For a spatially varying inflow (e.g. boundary layer), d(u - u_mean)/d(x_i) should be used instead of du/d(x_i).
+                  u_int_pert(1:nwlt) = u_int_loc(1:nwlt, ie) - freund_damping_target_varying(1:nwlt,2,idim,ie)      ! u - u_mean
+                  CALL c_diff_fast( u_int_pert, duF_p(1,:,:), d2u(1,:,:), j_loc, nwlt, mymeth_forward, 10, 1, 1, 1) ! d(u - u_mean)/d(x_i)
+                  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF_p(1,:,idim) ! Left pointing characteristic, inflow
+                END IF
               END IF
             END IF
          END DO

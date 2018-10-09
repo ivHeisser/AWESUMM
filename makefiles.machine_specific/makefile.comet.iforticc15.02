@@ -20,10 +20,10 @@ CGNSLIBDIR		=	/home/xgewlt/wlt_xge/cgnslib_2.5/cgns_build/lib
 CGNSINC			=	/home/xgewlt/wlt_xge/cgnslib_2.5/cgns_build/include
 
 # MPI library (standard compilation)
-MPIINC		=	-I/opt/mvapich2/intel/ib/include
-#MPILIB		=	-reentrancy threaded -L/opt/hpc/gnu/openmpi/lib64 -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_mpifh # For Open MPI 1.8 and above #-pthread -lmpi_f90 -lmpi_f77 
-MPILIB		=	-reentrancy threaded -L/opt/mvapich2/intel/ib/lib -lmpich -lmpichf90 -lmpi -lmpifort #intel mvapich2
-# MPILIB      =  -pthread -L/usr/local/openmpi-1.4.5/intel11/lib -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
+#MPIINC		=	-I/opt/mvapich2/intel/ib/include
+##MPILIB		=	-reentrancy threaded -L/opt/hpc/gnu/openmpi/lib64 -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_mpifh # For Open MPI 1.8 and above #-pthread -lmpi_f90 -lmpi_f77 
+#MPILIB		=	-reentrancy threaded -L/opt/mvapich2/intel/ib/lib -lmpich -lmpichf90 -lmpi -lmpifort #intel mvapich2
+## MPILIB      =  -pthread -L/usr/local/openmpi-1.4.5/intel11/lib -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
 MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
@@ -33,9 +33,9 @@ ZOLTANINC		=	-I/home/xgewlt/wlt_xge/Zoltan_v3.83/BUILD_DIR/include
 
 
 ############################
-FC	=	ifort
+FC	=	mpif90 #mpiifort #ifort
 FC77	=	$(FC)
-CC      =	icc
+CC      =	mpicc #icc
 LINK    =	$(FC)
 # LINKLIB	=	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 LINKLIB	=	-lstdc++ -shared-intel # -limf -lm
@@ -45,9 +45,9 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized
-	FFLAGS		=	-fpp -O3 -DPTR_INTEGER8 -warn nousage #-w95  -cm -Vaxlib
-	F77FLAGS	=	-fpp -O3  -warn nousage #-w95 -w90  -cm
-	CCFLAG		=	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+	FFLAGS		=	-fpp -O3 -DPTR_INTEGER8 -warn nousage -xHOST #-w95  -cm -Vaxlib
+	F77FLAGS	=	-fpp -O3  -warn nousage -xHOST #-w95 -w90  -cm
+	CCFLAG		=	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -xHOST
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),10)### INTEL in debug mode ###

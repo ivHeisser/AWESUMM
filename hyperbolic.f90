@@ -175,6 +175,15 @@ CONTAINS
     INTEGER, INTENT (IN) :: nwlt,flag
     REAL (pr), DIMENSION (nwlt) :: c
     REAL (pr), DIMENSION (nwlt,n_var), INTENT(INOUT) :: u 
+    LOGICAL, SAVE :: init_flag = .TRUE.
+
+    !visc is not calculated for the first call for IC_restart_mode==3 because 
+    !scl_global required to calculate visc is not known on the first call
+    IF (IC_restart_mode .EQ. 3 .AND. init_flag) THEN
+
+    ! do nothing
+
+    ELSE
 
     IF(flag.EQ.0) THEN
        CALL hyper_pre_process (u, nwlt, n_var,c)
@@ -182,6 +191,9 @@ CONTAINS
 
     u(1:nwlt,n_visc) = visc(1:nwlt)
 
+    END IF
+
+    init_flag = .FALSE.
   END SUBROUTINE hyper_additional_vars
 
 !
@@ -200,7 +212,7 @@ CONTAINS
     REAL (pr) :: tmp1
     REAL (pr), DIMENSION(n) :: c, one
     REAL (pr), DIMENSION (dim,n) :: h_arr
-    REAL (pr), DIMENSION (dim) :: hh
+    !REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (n,dim) :: phiTemp
     LOGICAL :: tmpl
     REAL (pr), DIMENSION (n,dim) :: r_back, r_for, phi, phi_tmp
@@ -208,11 +220,11 @@ CONTAINS
     REAL (pr) :: tmp2
 
 
-    CALL get_all_local_h (h_arr)
-    DO i=1,dim
-       hh(i) = MINVAL(h_arr(i,:))
-       CALL parallel_global_sum( REALMINVAL=hh(i) )
-    END DO
+    !CALL get_all_local_h (h_arr)
+    !DO i=1,dim
+    !   hh(i) = MINVAL(h_arr(i,:))
+    !   CALL parallel_global_sum( REALMINVAL=hh(i) )
+    !END DO
     ! ----------------------------------------------------------------
 
     IF(ALLOCATED(visc)) THEN
@@ -392,16 +404,16 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,dim) :: v
     REAL (pr), DIMENSION(nlocal) :: c_comp
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
-    REAL (pr), DIMENSION (dim) :: hh
+    !REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (nlocal,dim) :: phiTemp
     LOGICAL :: tmpl
     ! Get coefficients for maxima locations
 
-    CALL get_all_local_h (h_arr)
-    DO i=1,dim
-       hh(i) = MINVAL(h_arr(i,:))
-       CALL parallel_global_sum( REALMINVAL=hh(i) )
-    END DO
+    !CALL get_all_local_h (h_arr)
+    !DO i=1,dim
+    !   hh(i) = MINVAL(h_arr(i,:))
+    !   CALL parallel_global_sum( REALMINVAL=hh(i) )
+    !END DO
     ! ----------------------------------------------------------------
 
     IF(ALLOCATED(visc)) THEN
@@ -448,8 +460,8 @@ CONTAINS
        END IF
        !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
        !       the form below assumes that u(:,1)=density and u(:,n_var_mom_hyper) is momentum
-       tmp1 = MAXVAL(c_comp)
-       CALL parallel_global_sum( REALMAXVAL=tmp1 )
+       !tmp1 = MAXVAL(c_comp)
+       !CALL parallel_global_sum( REALMAXVAL=tmp1 )
        IF(.NOT.ALLOCATED(n_var_mom_hyper)     .OR. (ALLOCATED(n_var_mom_hyper)     .AND. MAXVAL(ABS(n_var_mom_hyper    )) == 0) .OR. n_var_den_hyper .EQ. 0) THEN  ! Compressible variables not defined
           !visc = MAX(c_comp, tmp1*vMask_loc)*vMask_loc
           visc = c_comp*vMask_loc
@@ -484,7 +496,8 @@ CONTAINS
        !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
        !      we need to play with this parameter to make it as large as possible, yet have quality results.
        visc_tail_thickness = 2.0_pr
-       q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(hh)),0.5_pr)
+       !q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(hh)),0.5_pr)
+       q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(h(j_lev,1:dim))),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
        tmpl = (MAXVAL(u(1:nlocal,n_visc)) > 0.0_pr)
@@ -664,10 +677,10 @@ CONTAINS
     INTEGER, INTENT(IN) :: j_in, nlocal, filter_type
     REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (1:nlocal) :: u_tmp
-    INTEGER :: i,j,k
-    INTEGER*8 :: ii
+    INTEGER :: i,ii,j,k
 
-    INTEGER*8, DIMENSION (0:dim) :: i_p, i_p_nxyz
+    INTEGER, DIMENSION (0:dim) :: i_p
+    INTEGER*8, DIMENSION (0:dim) :: i_p_nxyz
     INTEGER, DIMENSION (1:dim) :: ixyz,lxyz, ixyz_l, ixyz_h
     INTEGER :: j_df, wlt_type, face_type, step, jj
 !!$    INTEGER, DIMENSION(:), ALLOCATABLE :: i_nbhd
@@ -746,8 +759,7 @@ CONTAINS
                 DO j_df = j, j_in
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
-                      ixyz(1:dim) = INT(MOD(ii-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
+                      ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
                       ! check if point on the boundary
                       ixyz_l=0; ixyz_h=0
                       ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-step)
@@ -796,7 +808,7 @@ CONTAINS
     REAL (pr), DIMENSION (n_integrated,ng,dim) :: du_back, du_for, d2u
     INTEGER :: shift, i
     REAL (pr), DIMENSION(dim,ng) :: h_arr
-    REAL (pr), DIMENSION(dim) :: hhx
+    !REAL (pr), DIMENSION(dim) :: hhx
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -808,11 +820,11 @@ CONTAINS
        i_p_face(i) = i_p_face(i-1)*3
     END DO
 
-    CALL get_all_local_h (h_arr)
-    DO i=1,dim
-       hhx(i)=MINVAL(h_arr(i,:))
-       CALL parallel_global_sum( REALMINVAL=hhx(i) )
-    END DO
+    !CALL get_all_local_h (h_arr)
+    !DO i=1,dim
+    !   hhx(i)=MINVAL(h_arr(i,:))
+    !   CALL parallel_global_sum( REALMINVAL=hhx(i) )
+    !END DO
 
     IF (hyper_mode == 1) THEN
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
@@ -835,7 +847,7 @@ CONTAINS
              END DO
           END IF
        END DO
-    ELSE ! Non-conservative formulation
+    ELSE ! Non-conservative formulation: visc -> visc * h(i) 
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
        CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), &
             d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
@@ -848,7 +860,7 @@ CONTAINS
                    shift=(ieq-1)*ng
                    DO idim=1,dim
                       rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
-                                                0.5_pr*visc(iloc(1:nloc))*d2u(ieq,iloc(1:nloc),idim)
+                                                0.5_pr*h(j_lev,idim)*visc(iloc(1:nloc))*d2u(ieq,iloc(1:nloc),idim)
                    END DO
                 END IF
              END DO
@@ -865,8 +877,8 @@ CONTAINS
     INTEGER :: shift
 
     IF (hyper_mode == 1) THEN
-       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10) 
-       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10) 
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10, FORCE_RECTILINEAR=.TRUE.) 
+       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10, FORCE_RECTILINEAR=.TRUE.) 
 
        DO ieq=1,n_integrated
           IF(n_var_hyper_active(ieq)) THEN
@@ -879,14 +891,14 @@ CONTAINS
           END IF
        END DO
     ELSE ! Non-conservative formulation
-       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01) 
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01, FORCE_RECTILINEAR=.TRUE.) 
 
        DO ieq=1,n_integrated
           IF(n_var_hyper_active(ieq)) THEN
              DO idim=1,dim
                 shift=(ieq-1)*ng
                 rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-                     + 0.5_pr*visc(1:ng)*d2u(1:ng,idim)
+                     + 0.5_pr*h(j_lev,idim)*visc(1:ng)*d2u(1:ng,idim)
              END DO
           END IF
        END DO
