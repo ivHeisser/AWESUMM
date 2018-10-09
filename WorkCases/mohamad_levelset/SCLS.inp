@@ -12,7 +12,9 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Vortex_test3_4th_10steps.'
+#file_gen = 'Vortex_test4_precond_gamma2_gradphi_jmx10_strainrate_adapt.'
+file_gen = 'no_correction.'
+
 results_dir = 'results'
 #***************************************************************************************
 IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
@@ -31,8 +33,9 @@ dimension = 2	                   #  dim (2,3), # of dimensions
 coord_min = -1.25, -1.25       #  XMIN, YMIN, ZMIN, etc
 coord_max = 1.25, 1.25   	   #  XMAX, YMAX, ZMAX, etc
 
-coord_zone_min = -5e+02, -5e+02	   # XMINzone, etc
-coord_zone_max = 5e+02, 5e+02	   # XMAXzone, etc
+coord_zone_min = -1.10, -1.10	   # XMINzone, etc
+coord_zone_max = 1.10, 1.10	   # XMAXzone, etc
+j_zn = 4
 
 #------------- Boundary Conditions 
    doassym  = T     # doassym: T to modify assym parameters in user_code
@@ -61,7 +64,7 @@ eps_run  = 1.00000000e-3  	#  EPS used in run
 eps_adapt_steps =  0            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 Scale_Meth = 1             	# Scale_Meth !1- Linf, 2-L2
-scl_fltwt = 0.0           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
+scl_fltwt = 0.99           	#  scl temporal filter weight, scl_new = scl_fltwt*scl_old + ( 1-scl_fltwt)*scl_new
 j_mn_init = 3            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 5             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
@@ -76,11 +79,11 @@ uniform = 0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
 i_h = 123456      	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-zmax)
 i_l = 1111        	#  algebraic/evolution (1/0) BC order: (lrbt)
-N_predict = 2             	#  N_predict
+N_predict =3             	#  N_predict
 N_predict_low_order = 1 # N_predict_low_order
 N_update = 0             	#  N_update
-N_update_low_order = 1  # N_update_low_order
-N_diff = 2             		#  N_diff
+N_update_low_order = 0  # N_update_low_order
+N_diff = 3             		#  N_diff
 
 IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
 ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
@@ -105,7 +108,7 @@ dtwrite = 1.00000e-02   # dtwrite 1.0000000e-02
 t_adapt = 1.e+10        # when t > t_adapt use an adaptive time step if possible
 	  		# NO time adaptation for RK and IMEX methods
 
-cflmax = 0.1000000e-00 	#  cflmax
+cflmax = 0.2500000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 nu = 1.0000000e00       #  nu 1.0000000e-03, viscosity
@@ -179,17 +182,17 @@ LS_gamma = 2.0          #  interface thickness parameter divided by dx
 LS_alpha = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
 LS_beta = 10.0          # Parameter used in m vector
 
-N_corr_steps = 1        #  Number of time integration step
+N_corr_steps = 5        #  Number of time integration step
 N_corr_steps_init = 1 #  Number of correction steps during initial conditions
 
-N_loop = 10           #  Number of levelset calls in the pre-process
+N_loop = 0          #  Number of levelset calls in the pre-process
 N_loop_init = 100
 
 LS_CFL = 0.01      #  CFL in level set correction
 
 LS_dir = 1         # directional diffusion or Homogenous diffusion
 LS_high = 1        # High order diffusion
-LS_low = 0         # Low order diffusion
+LS_low = 0        # Low order diffusion
 
 
 # eta_frac = LS_CFL
@@ -204,3 +207,14 @@ test_no   = 3     # 1= Circle, 2= Zalesak, 3= Vortex
 myT       = 3.4    # Vortex test time period
 area_plot = F      # area_plot: T to calculate area
                    # area_txt = 'Circ_noLS'  # save plot text file name
+
+###########Hyperbolic Module############
+    hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
+    eps_high   = 5.000e-03     # eps_high: error upper bound
+    eps_low    = 1.000e-03     # eps_low:  error lower bound
+    hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 
+    min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
+    max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
+    savevisc = T
+#######################################
+

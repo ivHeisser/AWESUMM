@@ -28,7 +28,7 @@ MODULE user_case
   !
   INTEGER :: n_var_pressure  ! start of pressure in u array
   INTEGER :: n_var_phiA
-  INTEGER :: n_var_phiC
+  INTEGER :: n_var_phiC,n_var_gradphi,n_var_gradgradphi,n_var_modSij
   INTEGER, PUBLIC :: n_var_phi
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
@@ -59,6 +59,8 @@ MODULE user_case
 !! added by mohamad
 INTEGER, ALLOCATABLE, PROTECTED :: &
     n_var_norm(:) !! normal vector
+INTEGER, ALLOCATABLE, PROTECTED :: &
+     n_var_vel(:) !! normal vector
 
 REAL (pr), DIMENSION (:,:), ALLOCATABLE :: u_normals    ! Velocity field for evolution
 
@@ -96,21 +98,38 @@ CONTAINS
 
 
     CALL register_var( var_name='phi', integrated=.TRUE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
-    CALL register_var( var_name='phiA', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
-    CALL register_var( var_name='phiC', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+    CALL register_var( var_name='phiA', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.FALSE.   )
+    CALL register_var( var_name='phiC', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.FALSE.   )
+    CALL register_var( var_name='norm_gradphi', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
+    CALL register_var( var_name='norm_gradgradphi', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
+    
+    CALL register_var( var_name='modSij', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
+
+    CALL register_var( var_name='velx', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
+    IF( dim .GE. 2 ) CALL register_var( var_name='vely', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
+    IF( dim .GE. 3 ) CALL register_var( var_name='velz', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
 
 !! mohamad added the normal vector output too
-CALL register_var( var_name='normalX', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+    CALL register_var( var_name='normalX', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
 
-IF( dim .GE. 2 ) CALL register_var( var_name='normalY', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+    IF( dim .GE. 2 ) CALL register_var( var_name='normalY', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
 
-IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+    IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
 
     CALL setup_mapping()
 
     n_var_phi = get_index('phi')
     n_var_phiA = get_index('phiA')
     n_var_phiC = get_index('phiC')
+    n_var_gradphi = get_index('norm_gradphi')
+    n_var_gradgradphi = get_index('norm_gradgradphi')
+    n_var_modSij = get_index('modSij')
+    
+    IF (ALLOCATED(n_var_vel)) DEALLOCATE(n_var_vel)
+    ALLOCATE( n_var_vel(dim) )
+    n_var_vel(1) = get_index('velx')
+    IF( dim .GE. 2 )n_var_vel(2) = get_index('vely')
+    IF( dim .GE. 3 )n_var_vel(3) = get_index('velz')
     
     IF (ALLOCATED(n_var_norm)) DEALLOCATE(n_var_norm)
     ALLOCATE( n_var_norm(dim) )
@@ -124,6 +143,24 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
 
     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
 
+    IF(hypermodel .NE. 0 ) THEN
+      n_var_mom_hyper(1:dim) = n_var_vel(1:dim)
+      n_var_den_hyper = n_var_phiC
+   END IF
+   
+    IF(hypermodel .NE. 0) THEN
+       IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
+       ALLOCATE(n_var_hyper(1:n_var))
+       n_var_hyper = .FALSE.
+       n_var_hyper(n_var_gradphi) = .TRUE.
+
+       IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
+       ALLOCATE(n_var_hyper_active(1:n_integrated))
+       n_var_hyper_active = .FALSE.
+       n_var_hyper_active = .TRUE.
+
+    END IF
+    
     IF (verb_level.GT.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
        PRINT *, 'n_var = ',n_var 
@@ -243,7 +280,7 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
           END DO
 
           u(:,n_var_phiA) = u(:,n_var_phi)
-          u(:,n_var_phiC) = max(u(:,n_var_phi), u(:,n_var_phiA))
+          u(:,n_var_phiC) = 1.0_pr
 
        ELSEIF (test_no ==2) THEN
           !-- Zalesak's Disk
@@ -347,7 +384,7 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
        DO i=1,N_loop_init   
           !CALL level_set_correction(u(:,1), N_corr_steps, LS_dir, LS_corr_high, LS_corr_low,LS_hom_high,u_normals)
           CALL level_set_correction(u(:,n_var_phi), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
-          IF(LS_error .LT. 1.0E-2_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
+          IF(LS_error .LT. 1.0E-1_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
        END DO
        PRINT*, 'n_loop_init is: ', i,' and the error is: ', LS_error
        
@@ -566,10 +603,15 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
        !-- Algebraic BC are set up in user_algebraic_BC and they autmatically overwrite evolution BC
 
        !-- Freund BC, add artificial convection to bufferzone/obstacle
-       IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, HIGH_ORDER) 
+       IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, HIGH_ORDER)
 
+       IF(hypermodel .NE. 0 ) THEN
+          CALL hyperbolic(u_integrated,ng,user_rhs)
+          IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
+       END IF
+       
     END IF
-
+    
     ! user_rhs = 0.0_pr
 
   END FUNCTION user_rhs
@@ -612,8 +654,13 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
        END DO
 
        !--Freund BC, add artificial convection to bufferzone/obstacle
-       IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u, u_prev_timestep_loc, ne, ng, j_lev, HIGH_ORDER) 
+       IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u, u_prev_timestep_loc, ne, ng, j_lev, HIGH_ORDER)
 
+       IF (hypermodel .NE. 0) THEN
+          !hyper_mask = set_hyper_mask(ng) 
+          CALL hyperbolic(u,ng,user_Drhs)
+       END IF
+       
     END IF
 
     ! user_Drhs = 0.0_pr
@@ -662,6 +709,10 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
        !--Freund BC
        IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, HIGH_ORDER)
 
+       IF(hypermodel .NE. 0) THEN
+          !hyper_mask = set_hyper_mask(ng) 
+          CALL hyperbolic_diag(user_Drhs_diag, ng)
+       END IF
     END IF
     ! user_Drhs_diag = 1.0_pr
 
@@ -706,7 +757,7 @@ IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt
        
        CALL area_calc_cut_cell (u(:,n_var_phi),  0.5_pr, area)
        CALL area_calc_cut_cell (u(:,n_var_phiA), 0.5_pr, Sa)
-       CALL area_calc_cut_cell (u(:,n_var_phiC), 0.5_pr, Sc)
+!       CALL area_calc_cut_cell (u(:,n_var_phiC), 0.5_pr, Sc)
 
        sym_err = 2.0_pr* Sc-Sa-area
 
@@ -842,8 +893,9 @@ END SUBROUTINE user_stats
   !
   SUBROUTINE user_additional_vars( t_local, flag )
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,dim) :: du
-    REAL (pr), DIMENSION (n_var,nwlt,dim) :: d2u
+    REAL (pr), DIMENSION (dim,nwlt,dim) :: du
+    REAL (pr), DIMENSION (1,nwlt,dim) :: dv
+    REAL (pr), DIMENSION (dim,nwlt,dim) :: d2u
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr) :: t_zero
@@ -856,7 +908,16 @@ END SUBROUTINE user_stats
 
     ! CALL get_all_local_h (h_arr)
 
-    ! CALL c_diff_fast(u(1:nwlt,1), du, d2u, j_lev, nwlt, meth_central, 10, n_integrated, 1, n_integrated)
+    CALL c_diff_fast(u(1:nwlt,n_var_phi), dv(1,:,:), d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
+    u(:,n_var_gradphi) = SQRT(SUM(dv(1,:,1:dim)**2,DIM=2))
+    
+    CALL c_diff_fast(dv(1,1:nwlt,1:dim), du(1:dim,1:nwlt,1:dim), d2u, j_lev, nwlt, meth_central, 10, dim, 1, dim)
+    u(:,n_var_gradgradphi) = SQRT(SUM(SUM(du(1:dim,1:nwlt,1:dim)**2,DIM=1),DIM=2))
+
+    CALL c_diff_fast(u(1:nwlt,n_var_vel(1:dim)), du(1:dim,1:nwlt,1:dim), d2u, j_lev, nwlt, meth_central, 10, dim, 1, dim)
+    
+    CALL modSij_velgrad( du, nwlt, u(:,n_var_modSij), .FALSE.)
+    
 
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
@@ -1050,6 +1111,9 @@ END SUBROUTINE user_stats
        ! vel_field(:,2)=  -2.0_pr*(sin(pi*(x(:,2)-xyzlimits(1,2))))**2*sin(pi*(x(:,1)))*cos(pi*(x(:,1)))
     end if
 
+
+    u(:,n_var_vel(1:dim)) = vel_field(:,1:dim)
+
           ! u(:,n_var_phiC) = max(u(:,1), u(:,n_var_pressurephiA………phiA)) 
 
 
@@ -1063,7 +1127,7 @@ END SUBROUTINE user_stats
        u(i,n_var_phiA)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-(xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr+0.25_pr*sin(2.0_pr*pi*(t-t_begin)))**2+(x(i,2)-((xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr+0.25_pr*cos(2.0_pr*pi*(t-t_begin))))**2))/(2.0_pr*LS_delta))+1.0_pr)
     END DO
 
-    u(:,n_var_phiC) = max(u(:,n_var_phi), u(:,n_var_phiA))
+    u(:,n_var_phiC) = 1.0_pr
 
   END SUBROUTINE user_post_process
 

@@ -52,6 +52,7 @@ CONTAINS
   
   SUBROUTINE level_set_correction(u_level_set, LS_steps,LS_A_local, LS_B_local, LS_C_local,u_normals,LS_error)
     USE parallel
+    USE wlt_trns_vars
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT(INOUT) :: u_level_set
     REAL (pr), DIMENSION (nwlt,dim), INTENT(OUT) :: u_normals
@@ -59,7 +60,7 @@ CONTAINS
     INTEGER, INTENT(IN) :: LS_A_local, LS_B_local, LS_C_local
     INTEGER , INTENT(IN) :: LS_steps
     
-    REAL (pr), DIMENSION (nwlt) :: u_tar
+    REAL (pr), DIMENSION (nwlt) :: u_tar,ls_precond
     REAL (pr), DIMENSION (nwlt) :: scl_fact, scl_fact2, f_local, f_local_star, u_level_set_star
     REAL (pr), DIMENSION (dim, nwlt) :: h_arr
     REAL (pr), DIMENSION (nwlt, dim) :: du, d2u
@@ -67,7 +68,7 @@ CONTAINS
     REAL (pr) :: dtau, hmin, eta_frac
     INTEGER :: i,j, sudo_int,idim
     INTEGER :: meth_central,meth_backward,meth_forward
-    
+    INTEGER :: k,j_df, wlt_type, face_type
     !Derivatives
     meth_central  = HIGH_ORDER + BIASING_NONE
     meth_backward = HIGH_ORDER + BIASING_BACKWARD
@@ -79,10 +80,25 @@ CONTAINS
     !CALL parallel_global_sum( REALMINVAL=LS_delta )
     LS_delta = LS_gamma*MINVAL(h(1,1:dim))
     LS_delta = LS_delta/2**(j_mx - 1)
+
+    !delta(i) = PRODUCT(h(j_df,1:dim))**(2.0_pr/REAL(dim,pr))
     !LS_delta = LS_delta*LS_gamma
     
     !PRINT*, 'delta = ', LS_delta    
 
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             DO j_df = j, j_lev
+                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                   ls_precond(i) = SUM(1.0_pr/h(j_df,1:dim)**2,DIM=1)
+                END DO
+             END DO
+          END DO
+       END DO
+    END DO
+           
     IF(ALLOCATED(normal_vec)) DEALLOCATE(normal_vec)
     ALLOCATE(normal_vec(nwlt,1:dim))
     
@@ -114,11 +130,11 @@ CONTAINS
           !Explicit Euler Scheme
 	  !! Calls the levelset function
           f_local = f_level_set(u_level_set, scl_fact,LS_A_local, LS_B_local, LS_C_local)
-          u_level_set(:) =  u_level_set(:) + dtau*f_local(:) 
+          u_level_set(:) =  u_level_set(:) + dtau*f_local(:)/(1.0_pr + scl_fact(:)*ls_precond(:))
           !! Temp: calcualte the sum of residuals: 
           LS_error = dtau*MAXVAL(ABS(f_local(:)))
           PRINT*, 'L_inf error is: ', LS_error
-          IF(LS_error .LT. 1.0E-2_pr*eps) EXIT
+          !IF(LS_error .LT. 1.0E-2_pr*eps) EXIT
           !!
           
        ELSE IF (sudo_int == 2) THEN
@@ -128,6 +144,9 @@ CONTAINS
           u_level_set_star(:) =  u_level_set(:) + (dtau*f_local(:) )
           f_local_star = f_level_set(u_level_set_star, scl_fact,LS_A_local, LS_B_local, LS_C_local)
           u_level_set(:) =  u_level_set(:) + 0.5_pr*dtau*(f_local(:)+ f_local_star(:))
+
+          LS_error = dtau*MAXVAL(ABS(f_local(:)))
+          PRINT*, 'L_inf error is: ', LS_error
           
        END IF
 
@@ -152,8 +171,8 @@ CONTAINS
 
     !Derivatives
     meth_central  = HIGH_ORDER + BIASING_NONE
-    meth_backward = HIGH_ORDER + BIASING_BACKWARD
-    meth_forward  = HIGH_ORDER + BIASING_FORWARD  
+    meth_backward = LOW_ORDER + BIASING_BACKWARD
+    meth_forward  = LOW_ORDER + BIASING_FORWARD  
 
     !! 1- Calculate the CENTRAL derivative of Phi
     CALL c_diff_fast(u_level_set(:), du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
@@ -188,7 +207,7 @@ CONTAINS
        END DO
 
        DO i=1,dim
-          vTemp(1:nwlt,i) = 1.0_pr + LS_A_local*(scl_fact(:) - 1.0_pr)
+          vTemp(1:nwlt,i) = 1.0_pr + REAL(LS_A_local,pr)*(scl_fact(:) - 1.0_pr)
        END DO
 
        CALL shift_by(vTemp, v_for, nwlt, 1)

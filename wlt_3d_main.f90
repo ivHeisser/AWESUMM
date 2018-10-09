@@ -1147,6 +1147,9 @@ PROGRAM wavelet_transform
 
      END IF
      
+!!!!!!!! for level set only !!!!!!!!!!!!!
+	CALL user_pre_process
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
      !
      ! Calculate hyperbolic module variables
      ! 
@@ -1202,7 +1205,7 @@ PROGRAM wavelet_transform
         penal = user_chi(nwlt,t+dt)
      END IF
      
-     CALL user_pre_process
+!     CALL user_pre_process
 
      !--Calculate cfl
      CALL timer_reset(8); CALL timer_start(8)
