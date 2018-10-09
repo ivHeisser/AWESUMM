@@ -20,8 +20,8 @@ CGNSLIBDIR		=	/panfs/storage.local/home-5/xge/wlt_xge/cgnslib_2.5/cgns_build/lib
 CGNSINC			=	/panfs/storage.local/home-5/xge/wlt_xge/cgnslib_2.5/cgns_build/include
 
 # MPI library (standard compilation)
-MPIINC		=	-I/opt/hpc/gnu/openmpi/include
-MPILIB		=	-reentrancy threaded -L/opt/hpc/gnu/openmpi/lib64 -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_mpifh # For Open MPI 1.8 and above #-pthread -lmpi_f90 -lmpi_f77 
+MPIINC		=	-I/opt/hpc/intel/openmpi/include
+MPILIB		=	-reentrancy threaded -L/opt/hpc/intel/openmpi/lib64 -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_mpifh # For Open MPI 1.8 and above #-pthread -lmpi_f90 -lmpi_f77 
 # MPILIB      =  -pthread -L/usr/local/openmpi-1.4.5/intel11/lib -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
 MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
@@ -46,7 +46,7 @@ ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized
 	FFLAGS		=	-fpp -O1 -DPTR_INTEGER8 -warn nousage #-w95  -cm -Vaxlib
 	F77FLAGS	=	-fpp -O1  -warn nousage #-w95 -w90  -cm
-	CCFLAG		=	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -I/panfs/storage.local/opt/intel-2016-2/include
+	CCFLAG		=	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE 
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
 	#optimized + Timers + -DCOP_1
