@@ -12,8 +12,8 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-#file_gen = 'Vortex_test4_precond_gamma2_gradphi_jmx10_strainrate_adapt.'
-file_gen = 'no_correction.'
+file_gen = 'Vortex_test5_precond_gamma2_gradphi_jmx9_strainrate_adapt_50steps_hyper.'
+#file_gen = 'no_correction.'
 
 results_dir = 'results'
 #***************************************************************************************
@@ -182,10 +182,10 @@ LS_gamma = 2.0          #  interface thickness parameter divided by dx
 LS_alpha = 0.0001        #  parameter for controlling the flatness of m-vector (non-unit normal vector)
 LS_beta = 10.0          # Parameter used in m vector
 
-N_corr_steps = 5        #  Number of time integration step
+N_corr_steps = 1        #  Number of time integration step
 N_corr_steps_init = 1 #  Number of correction steps during initial conditions
 
-N_loop = 0          #  Number of levelset calls in the pre-process
+N_loop = 50          #  Number of levelset calls in the pre-process
 N_loop_init = 100
 
 LS_CFL = 0.01      #  CFL in level set correction
@@ -209,12 +209,13 @@ area_plot = F      # area_plot: T to calculate area
                    # area_txt = 'Circ_noLS'  # save plot text file name
 
 ###########Hyperbolic Module############
-    hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
+    hypermodel = 1	       # hypermodel: flag to turn on hyperbolic module     
     eps_high   = 5.000e-03     # eps_high: error upper bound
-    eps_low    = 1.000e-03     # eps_low:  error lower bound
+    eps_low    = 5.000e-04     # eps_low:  error lower bound
     hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 
     min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
     max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
     savevisc = T
+    visc_scale = 2.0e+00
 #######################################
 

@@ -466,7 +466,9 @@ CONTAINS
              !visc = MAX(SQRT(SUM(u(:,n_var_mom_hyper    (1:dim))**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
                 !visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)))
+
                 visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+	        
              END DO
           END IF
           !visc = MAX(visc+c_comp, tmp1*vMask_loc)*vMask_loc
@@ -474,14 +476,14 @@ CONTAINS
           visc = visc*vMask_loc
        END IF
        
-       visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
+       !visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
        
        ! Scale the viscosity function
        visc = visc_scale * visc
        ! Smooth the viscosity function
        visc = MAX(0.0_pr*visc,visc)
-       DO i=1,2
-          CALL local_lowpass_filt (visc(1:nlocal), j_lev, nlocal, 1, 1, 1, 1, 1, .FALSE. )
+       DO i=1,5
+          CALL local_lowpass_filt (visc(1:nlocal), j_lev, nlocal, 1, 1, 1, 2, 0, .FALSE. )
        END DO
        
        ! Time average viscosity

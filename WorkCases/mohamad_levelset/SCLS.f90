@@ -101,7 +101,7 @@ CONTAINS
     CALL register_var( var_name='phiA', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.FALSE.   )
     CALL register_var( var_name='phiC', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.FALSE.   )
     CALL register_var( var_name='norm_gradphi', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
-    CALL register_var( var_name='norm_gradgradphi', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
+    CALL register_var( var_name='norm_gradgradphi', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
     
     CALL register_var( var_name='modSij', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
 
@@ -143,16 +143,18 @@ CONTAINS
 
     Umn = 0.0_pr !set up here if mean quantities are not zero and used in scales or equation
 
-    IF(hypermodel .NE. 0 ) THEN
-      n_var_mom_hyper(1:dim) = n_var_vel(1:dim)
-      n_var_den_hyper = n_var_phiC
-   END IF
+!!$    IF(hypermodel .NE. 0 ) THEN
+!!$      n_var_mom_hyper(1:dim) = 0!n_var_vel(1:dim)
+!!$      n_var_den_hyper = 0!n_var_phiC
+!!$   END IF
    
     IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
-       n_var_hyper(n_var_gradphi) = .TRUE.
+       n_var_hyper(n_var_phi) = .TRUE.
+       !n_var_hyper(n_var_gradphi) = .TRUE.
+
 
        IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
        ALLOCATE(n_var_hyper_active(1:n_integrated))
@@ -384,7 +386,7 @@ CONTAINS
        DO i=1,N_loop_init   
           !CALL level_set_correction(u(:,1), N_corr_steps, LS_dir, LS_corr_high, LS_corr_low,LS_hom_high,u_normals)
           CALL level_set_correction(u(:,n_var_phi), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
-          IF(LS_error .LT. 1.0E-1_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
+          IF(LS_error .LT. 1.0E-2_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
        END DO
        PRINT*, 'n_loop_init is: ', i,' and the error is: ', LS_error
        
@@ -1056,7 +1058,7 @@ END SUBROUTINE user_stats
 
     INTEGER :: i, meth_central, meth_backward, meth_forward
 
-    user_sound_speed(:) = 0.0_pr
+    user_sound_speed(:) = 1.0_pr
 
     !user_sound_speed(:) = SQRT( gamma*(gamma-1.0_pr)* &
     !       ( u(:,4)-0.5_pr*SUM(u(:,n_var_mom(1:dim))**2,DIM=2)/u(:,1)) ) ! pressure
@@ -1077,7 +1079,7 @@ END SUBROUTINE user_stats
     IF(t .GT. 0.0_pr) THEN
        DO i=1,N_loop
           CALL level_set_correction(u(:,n_var_phi), N_corr_steps, LS_dir, LS_high, LS_low,u_normals,LS_error)
-          IF(LS_error .LT. 1.0E-1_pr*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5) EXIT
+          IF(LS_error .LT. 1.0E-2_pr*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5) EXIT
        END DO
        PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', LS_error
     END IF
