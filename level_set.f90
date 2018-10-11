@@ -64,7 +64,8 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: scl_fact, scl_fact2, f_local, f_local_star, u_level_set_star
     REAL (pr), DIMENSION (dim, nwlt) :: h_arr
     REAL (pr), DIMENSION (nwlt, dim) :: du, d2u
-    
+    REAL (pr), SAVE:: LS_error_old
+
     REAL (pr) :: dtau, hmin, eta_frac
     INTEGER :: i,j, sudo_int,idim
     INTEGER :: meth_central,meth_backward,meth_forward
@@ -119,6 +120,8 @@ CONTAINS
 
     !! The following can probably be more rigurous?
     dtau = LS_CFL*LS_delta
+
+    LS_error_old = 0.0_pr
     
     DO j=1,LS_steps
 

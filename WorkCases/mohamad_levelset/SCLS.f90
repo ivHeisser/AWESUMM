@@ -1067,8 +1067,9 @@ END SUBROUTINE user_stats
 
   SUBROUTINE  user_pre_process
     IMPLICIT NONE
-    INTEGER :: i
-    REAL(pr) :: LS_error
+    INTEGER :: i, error_count
+    REAL(pr) :: LS_error,LS_error_old
+    
     u(:,n_var_norm(1)) = 0.0_pr
     IF(dim .GE. 2) u(:,n_var_norm(2)) = 0.0_pr
     IF(dim .EQ. 3) u(:,n_var_norm(3)) = 0.0_pr
@@ -1076,10 +1077,14 @@ END SUBROUTINE user_stats
     IF(ALLOCATED(u_normals))  DEALLOCATE(u_normals)
     IF(.NOT.ALLOCATED(u_normals)) ALLOCATE(u_normals(nwlt,1:dim))
 
+    error_count = 0
+    LS_error_old = 0.0_pr
     IF(t .GT. 0.0_pr) THEN
        DO i=1,N_loop
           CALL level_set_correction(u(:,n_var_phi), N_corr_steps, LS_dir, LS_high, LS_low,u_normals,LS_error)
-          IF(LS_error .LT. 1.0E-2_pr*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5) EXIT
+          IF (LS_error .GE. LS_error_ol) error_count = error_count + 1
+          IF(LS_error .LT. 1.0E-2_pr*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5 .OR. error_count .GE. 2) EXIT
+          LS_error_old = LS_error          
        END DO
        PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', LS_error
     END IF
