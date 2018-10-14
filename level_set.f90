@@ -1,6 +1,7 @@
 ! This module provides Stabilized Conservative Level Set (SCLS) methodology.
 
 MODULE Level_Set
+  
   USE precision
   USE parallel
   USE wlt_vars
@@ -8,6 +9,7 @@ MODULE Level_Set
   USE wlt_trns_util_mod
   USE vector_util_mod
   USE variable_mapping
+  USE hyperbolic_solver
 
   PRIVATE
 
@@ -16,7 +18,7 @@ MODULE Level_Set
   INTEGER, PUBLIC :: LS_dir, LS_high, LS_low, dtauprint
   REAL (pr) :: LS_gamma, LS_CFL, LS_alpha, LS_beta
   INTEGER, PUBLIC :: N_corr_steps, N_corr_steps_init  !Number of correction steps
-
+  LOGICAL, PUBLIC :: LS_hyper
   PUBLIC :: level_set_correction, level_set_input
 
 
@@ -44,7 +46,9 @@ CONTAINS
     call input_real ('LS_CFL',LS_CFL,'stop',' LS_CFL')
 
     call input_integer ('N_corr_steps',N_corr_steps,'stop',' N_corr_steps: Number of correction steps')
-
+    LS_hyper = .FALSE.
+    call input_logical ('LS_hyper',LS_hyper,'stop',' LS_hyper:Add localized dissipation to the LS equations')
+    
     N_corr_steps_init = N_corr_steps
     call input_integer ('N_corr_steps_init',N_corr_steps_init,'default',' N_corr_steps_init: Number of correction steps in initial condition')
 
@@ -86,7 +90,7 @@ CONTAINS
     !LS_delta = LS_delta*LS_gamma
     
     !PRINT*, 'delta = ', LS_delta    
-
+    
     DO j = 1, j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
@@ -133,11 +137,21 @@ CONTAINS
           !Explicit Euler Scheme
 	  !! Calls the levelset function
           f_local = f_level_set(u_level_set, scl_fact,LS_A_local, LS_B_local, LS_C_local)
-          u_level_set(:) =  u_level_set(:) + dtau*f_local(:)/(1.0_pr + scl_fact(:)*ls_precond(:))
+
+          
+          IF(LS_hyper .AND. it .GE. 1) THEN
+             u_tar(:) = u_level_set(:)
+             CALL hyperbolic(u_tar(:),nwlt,f_local(:))
+             PRINT*, 'Using hyperbolic module in the LS module'
+          END IF
+          
+          u_level_set(:) =  u_level_set(:) + dtau*f_local(:) !/(1.0_pr + scl_fact(:)*ls_precond(:))
+
+          
           !! Temp: calcualte the sum of residuals: 
-          LS_error = dtau*MAXVAL(ABS(f_local(:)))
+          LS_error = MAXVAL(ABS(f_local(:)*(1.0_pr - scl_fact(:))))
           PRINT*, 'L_inf error is: ', LS_error
-          !IF(LS_error .LT. 1.0E-2_pr*eps) EXIT
+          
           !!
           
        ELSE IF (sudo_int == 2) THEN
@@ -213,10 +227,10 @@ CONTAINS
           vTemp(1:nwlt,i) = 1.0_pr + REAL(LS_A_local,pr)*(scl_fact(:) - 1.0_pr)
        END DO
 
-       CALL shift_by(vTemp, v_for, nwlt, 1)
+       CALL shift_by_LS(vTemp, v_for, nwlt, 1)
        v_for(1:nwlt,1:dim) = MAX(vTemp, v_for)
        !v_for(1:nwlt,1:dim) = (vTemp(1:nwlt,1:dim) + v_for(1:nwlt,1:dim))/2.0_pr
-       CALL shift_by(vTemp, v_back, nwlt, -1)
+       CALL shift_by_LS(vTemp, v_back, nwlt, -1)
        v_back(1:nwlt,1:dim) = MAX(vTemp, v_back)
        !v_for(1:nwlt,1:dim) = (vTemp(1:nwlt,1:dim) + v_for(1:nwlt,1:dim))/2.0_pr
 
@@ -274,7 +288,7 @@ CONTAINS
 
   END FUNCTION f_level_set
 
-  SUBROUTINE shift_by (phiFlux, newPhi, n, dir) !--Maintain Monotonicity
+  SUBROUTINE shift_by_LS (phiFlux, newPhi, n, dir) !--Maintain Monotonicity
     IMPLICIT NONE
     INTEGER, INTENT (IN)  :: n, dir
     REAL (pr), DIMENSION (n, dim), INTENT (IN) :: phiFlux
@@ -300,6 +314,6 @@ CONTAINS
        newPhi = phiFlux
     END IF
 
-  END SUBROUTINE shift_by
+  END SUBROUTINE shift_by_LS
   
 END MODULE Level_Set

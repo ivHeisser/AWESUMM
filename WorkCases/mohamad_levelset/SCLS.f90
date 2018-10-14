@@ -110,11 +110,11 @@ CONTAINS
     IF( dim .GE. 3 ) CALL register_var( var_name='velz', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
 
 !! mohamad added the normal vector output too
-    CALL register_var( var_name='normalX', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+    CALL register_var( var_name='normalX', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
-    IF( dim .GE. 2 ) CALL register_var( var_name='normalY', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+    IF( dim .GE. 2 ) CALL register_var( var_name='normalY', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
-    IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.TRUE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE.   )
+    IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
     CALL setup_mapping()
 
@@ -261,6 +261,11 @@ CONTAINS
     EXTERNAL :: DERF
 
 !!$ 
+    !--Smoothing IC with LS equations
+    IF(ALLOCATED(u_normals))  DEALLOCATE(u_normals)
+    ALLOCATE(u_normals(nwlt,1:dim))
+    u_normals(nwlt,1:dim) = 0.0_pr
+    LS_error = 0.0_pr
     
     !-- Initial value for First variable
 
@@ -371,22 +376,12 @@ CONTAINS
 
        END IF
 
-       !-- Freund Boundary Condition
-       IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
-       ALLOCATE(bndvals(ne_local,dim*2))  !integrated variables,number of boundaries
-       bndvals(n_integrated,:)                  =  1.0_pr 
-       !--
 
-       !--Smoothing IC with LS equations
-       IF(ALLOCATED(u_normals))  DEALLOCATE(u_normals)
-       ALLOCATE(u_normals(nwlt,1:dim))
-       u_normals(nwlt,1:dim) = 0.0_pr
-       LS_error = 0.0_pr
        
        DO i=1,N_loop_init   
           !CALL level_set_correction(u(:,1), N_corr_steps, LS_dir, LS_corr_high, LS_corr_low,LS_hom_high,u_normals)
           CALL level_set_correction(u(:,n_var_phi), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
-          IF(LS_error .LT. 1.0E-2_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
+          IF(LS_error .LT. 1.0E-4_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
        END DO
        PRINT*, 'n_loop_init is: ', i,' and the error is: ', LS_error
        
@@ -395,6 +390,12 @@ CONTAINS
        IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
        
     END IF
+    
+    !-- Freund Boundary Condition
+    IF(ALLOCATED(bndvals)) DEALLOCATE(bndvals)
+    ALLOCATE(bndvals(ne_local,dim*2))  !integrated variables,number of boundaries
+    bndvals(n_integrated,:)                  =  1.0_pr 
+    !--
 
     ! PRINT *, 'minmaxval(u):', MINVAL(u(:,1)),MAXVAL(u(:,1))
     ! PAUSE
@@ -607,7 +608,7 @@ CONTAINS
        !-- Freund BC, add artificial convection to bufferzone/obstacle
        IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, HIGH_ORDER)
 
-       IF(hypermodel .NE. 0 ) THEN
+       IF(hypermodel .NE. 0 .AND. .NOT. LS_hyper) THEN
           CALL hyperbolic(u_integrated,ng,user_rhs)
           IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
        END IF
@@ -658,7 +659,7 @@ CONTAINS
        !--Freund BC, add artificial convection to bufferzone/obstacle
        IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs (user_Drhs, u, u_prev_timestep_loc, ne, ng, j_lev, HIGH_ORDER)
 
-       IF (hypermodel .NE. 0) THEN
+       IF (hypermodel .NE. 0 .AND. .NOT. LS_hyper) THEN
           !hyper_mask = set_hyper_mask(ng) 
           CALL hyperbolic(u,ng,user_Drhs)
        END IF
@@ -711,7 +712,7 @@ CONTAINS
        !--Freund BC
        IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_Drhs_diag (user_Drhs_diag, u_prev, ne, ng, j_lev, HIGH_ORDER)
 
-       IF(hypermodel .NE. 0) THEN
+       IF(hypermodel .NE. 0.AND. .NOT. LS_hyper) THEN
           !hyper_mask = set_hyper_mask(ng) 
           CALL hyperbolic_diag(user_Drhs_diag, ng)
        END IF
@@ -1065,7 +1066,7 @@ END SUBROUTINE user_stats
 
   END FUNCTION user_sound_speed
 
-  SUBROUTINE  user_pre_process
+  SUBROUTINE  user_post_process
     IMPLICIT NONE
     INTEGER :: i, error_count
     REAL(pr) :: LS_error,LS_error_old
@@ -1078,20 +1079,33 @@ END SUBROUTINE user_stats
     IF(.NOT.ALLOCATED(u_normals)) ALLOCATE(u_normals(nwlt,1:dim))
 
     error_count = 0
-    LS_error_old = 0.0_pr
-    IF(t .GT. 0.0_pr) THEN
+    LS_error_old = 1.0_pr
+    IF(it .GE. 1) THEN
        DO i=1,N_loop
           CALL level_set_correction(u(:,n_var_phi), N_corr_steps, LS_dir, LS_high, LS_low,u_normals,LS_error)
-          IF (LS_error .GE. LS_error_ol) error_count = error_count + 1
-          IF(LS_error .LT. 1.0E-2_pr*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5 .OR. error_count .GE. 2) EXIT
-          LS_error_old = LS_error          
+          IF (LS_error .GE. LS_error_old) THEN
+             error_count = error_count + 1
+          ELSE
+             error_count = 0
+          END IF
+          IF((LS_error .LT. 1.0_pr*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5) .OR. error_count .GE. 2) EXIT
+          LS_error_old = LS_error
        END DO
-       PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', LS_error
+       PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', LS_error, 'and error count is: ', error_count
     END IF
 
     u(:,n_var_norm(1)) = u_normals(:,1)
     IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
     IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
+
+    
+
+
+  END SUBROUTINE user_post_process
+
+  SUBROUTINE user_pre_process
+    IMPLICIT NONE
+    INTEGER :: i
 
     !--Conservative Rotation
     IF(ALLOCATED(vel_field) .AND. size(vel_field,DIM=1) /= nwlt)  DEALLOCATE(vel_field)
@@ -1121,22 +1135,15 @@ END SUBROUTINE user_stats
 
     u(:,n_var_vel(1:dim)) = vel_field(:,1:dim)
 
-          ! u(:,n_var_phiC) = max(u(:,1), u(:,n_var_pressurephiA………phiA)) 
-
-
-  END SUBROUTINE user_pre_process
-
-  SUBROUTINE user_post_process
-    IMPLICIT NONE
-    INTEGER :: i
-
+    ! u(:,n_var_phiC) = max(u(:,1), u(:,n_var_pressurephiA………phiA))
+    
     DO i =1, nwlt
        u(i,n_var_phiA)= 0.5_pr*(tanh((0.15_pr-sqrt((x(i,1)-(xyzlimits(2,1) + xyzlimits(1,1))/2.0_pr+0.25_pr*sin(2.0_pr*pi*(t-t_begin)))**2+(x(i,2)-((xyzlimits(2,2) + xyzlimits(1,2))/2.0_pr+0.25_pr*cos(2.0_pr*pi*(t-t_begin))))**2))/(2.0_pr*LS_delta))+1.0_pr)
     END DO
 
     u(:,n_var_phiC) = 1.0_pr
 
-  END SUBROUTINE user_post_process
+  END SUBROUTINE user_pre_process
 
   SUBROUTINE user_convectzone_BC_rhs (myrhs_loc, ulc, myne_loc, mynloc, myjl, mymeth)
     IMPLICIT NONE
