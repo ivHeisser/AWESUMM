@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Vortex_test5_precond_gamma2_gradphi_jmx9_strainrate_adapt_20steps_hyper.'
+file_gen = 'Vortex_test5_precond_gamma2_gradphi_jmx9_strainrate_adapt_20steps_hyper_2.'
 #file_gen = 'no_correction.'
 
 results_dir = 'results'
@@ -216,7 +216,7 @@ area_plot = F      # area_plot: T to calculate area
     min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
     max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
     savevisc = T
-    visc_scale = 1.0e+00
-    LS_hyper = T
+    visc_scale = 2.0e+00
+    LS_hyper = F
 #######################################
 
