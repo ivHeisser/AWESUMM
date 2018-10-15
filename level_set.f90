@@ -60,7 +60,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT(INOUT) :: u_level_set
     REAL (pr), DIMENSION (nwlt,dim), INTENT(OUT) :: u_normals
-    REAL (pr), INTENT(OUT) :: LS_error
+    REAL (pr), DIMENSION (nwlt), INTENT(OUT) :: LS_error
     INTEGER, INTENT(IN) :: LS_A_local, LS_B_local, LS_C_local
     INTEGER , INTENT(IN) :: LS_steps
     
@@ -68,7 +68,6 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: scl_fact, scl_fact2, f_local, f_local_star, u_level_set_star
     REAL (pr), DIMENSION (dim, nwlt) :: h_arr
     REAL (pr), DIMENSION (nwlt, dim) :: du, d2u
-    REAL (pr), SAVE:: LS_error_old
 
     REAL (pr) :: dtau, hmin, eta_frac
     INTEGER :: i,j, sudo_int,idim
@@ -125,7 +124,6 @@ CONTAINS
     !! The following can probably be more rigurous?
     dtau = LS_CFL*LS_delta
 
-    LS_error_old = 0.0_pr
     
     DO j=1,LS_steps
 
@@ -145,12 +143,12 @@ CONTAINS
              PRINT*, 'Using hyperbolic module in the LS module'
           END IF
           
-          u_level_set(:) =  u_level_set(:) + dtau*f_local(:) !/(1.0_pr + scl_fact(:)*ls_precond(:))
+          u_level_set(:) =  u_level_set(:) + dtau*f_local(:)/(1.0_pr + scl_fact(:)*ls_precond(:))
 
           
           !! Temp: calcualte the sum of residuals: 
-          LS_error = MAXVAL(ABS(f_local(:)*(1.0_pr - scl_fact(:))))
-          PRINT*, 'L_inf error is: ', LS_error
+          LS_error(:) = f_local(:)
+          PRINT*, 'L_inf error is: ', MAXVAL(ABS(f_local(:)*(1.0_pr - scl_fact(:))))
           
           !!
           
@@ -162,8 +160,8 @@ CONTAINS
           f_local_star = f_level_set(u_level_set_star, scl_fact,LS_A_local, LS_B_local, LS_C_local)
           u_level_set(:) =  u_level_set(:) + 0.5_pr*dtau*(f_local(:)+ f_local_star(:))
 
-          LS_error = dtau*MAXVAL(ABS(f_local(:)))
-          PRINT*, 'L_inf error is: ', LS_error
+          LS_error = f_local(:) 
+          PRINT*, 'L_inf error is: ', dtau*MAXVAL(ABS(f_local(:)))
           
        END IF
 
@@ -176,6 +174,11 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt), INTENT(IN) :: u_level_set
     REAL (pr), DIMENSION (nwlt), INTENT(IN) :: scl_fact
     REAL (pr), DIMENSION (nwlt) :: f_level_set
+
+    REAL (pr), DIMENSION (nwlt,dim) :: f_convective
+    REAL (pr), DIMENSION (nwlt,dim) :: f_dir_diff
+    REAL (pr), DIMENSION (nwlt,dim) :: f_hom_diff
+
     REAL (pr), DIMENSION (dim,nwlt,dim) :: dv, d2v
     REAL (pr), DIMENSION (nwlt,dim) :: du, d2u, v_back, v_for, vTemp, duFD, duBD, d2u_dummy
     INTEGER  , INTENT(IN) :: LS_A_local, LS_B_local, LS_C_local
@@ -193,18 +196,28 @@ CONTAINS
 
     !! 1- Calculate the CENTRAL derivative of Phi
     CALL c_diff_fast(u_level_set(:), du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
-
-    !f_level_set(:)= -u_level_set(:)*(1.0_pr-u_level_set(:)) + LS_A_local* LS_delta*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
     
     !! 2- Add the convective part (first term) + Interface zone diffusion (second term)
     f_level_set(:)= -u_level_set(:)*(1.0_pr - u_level_set(:)) + REAL(LS_A_local,pr)*LS_delta*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)
-    
+	
+    !! ************************************* Just for checking
+    !DO i=1,dim
+    !   f_convective(:,i) = -u_level_set(:)*(1.0_pr - u_level_set(:))*normal_vec(:,i)
+    !   f_dir_diff(:,i) = REAL(LS_A_local,pr)*LS_delta*SUM(du(:,1:dim)*normal_vec(:,1:dim),DIM=2)*normal_vec(:,i)   
+    !END DO
+    !!************************************
+
     !! 3- Multiply the normal vector by the first and second term + Homogenous diffusion (LS_C* ... ) + third term in level set equation (high order method) 
     DO i=1,dim
        !--All terms are high order
-      !d2u(:,i)= f_level_set(:)*normal_vec(:,i) + LS_B_LOCAL*LS_delta*du(:,i)*scl_fact(:)
-      d2u(:,i)= f_level_set(:)*normal_vec(:,i) + REAL(LS_B_local,pr)*(1.0_pr + LS_A_local*(scl_fact(:) - 1.0_pr))*LS_delta*du(:,i) 
+      d2u(:,i)= f_level_set(:)*normal_vec(:,i) + REAL(LS_B_local,pr)*(1.0_pr + REAL(LS_A_local,pr)*(scl_fact(:) - 1.0_pr))*LS_delta*du(:,i) 
+
+      !! ************************************* Just for checking
+      !f_hom_difffusion(:,i) = REAL(LS_B_local,pr)*(1.0_pr + REAL(LS_A_local,pr)*(scl_fact(:) - 1.0_pr))*LS_delta*du(:,i) 
+      !!************************************
+
     END DO
+
     
     !! 4- Take the derivative of the flux, central again.
     CALL c_diff_fast(d2u(:,1:dim), dv, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)

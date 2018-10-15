@@ -249,7 +249,7 @@ CONTAINS
     INTEGER :: i, j, ie
     DOUBLE PRECISION :: DERF
     REAL (pr), DIMENSION (dim,nwlt) :: h_arr
-    REAL (pr):: LS_error
+    REAL (pr), DIMENSION (nwlt):: LS_error
     REAL (pr), SAVE             :: area
 
 !!$    !OLEG for testing area calcualtion
@@ -381,9 +381,9 @@ CONTAINS
        DO i=1,N_loop_init   
           !CALL level_set_correction(u(:,1), N_corr_steps, LS_dir, LS_corr_high, LS_corr_low,LS_hom_high,u_normals)
           CALL level_set_correction(u(:,n_var_phi), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
-          IF(LS_error .LT. 1.0E-4_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
+          IF(MAXVAL(ABS(LS_error)) .LT. 1.0E-4_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
        END DO
-       PRINT*, 'n_loop_init is: ', i,' and the error is: ', LS_error
+       PRINT*, 'n_loop_init is: ', i,' and the error is: ', MAXVAL(ABS(LS_error))
        
        u(:,n_var_norm(1)) = u_normals(:,1)
        IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
@@ -1057,6 +1057,7 @@ END SUBROUTINE user_stats
     REAL (pr), DIMENSION (nwlt,neq), INTENT(IN) :: u
     REAL (pr), DIMENSION (nwlt) :: user_sound_speed
 
+
     INTEGER :: i, meth_central, meth_backward, meth_forward
 
     user_sound_speed(:) = 1.0_pr
@@ -1069,8 +1070,12 @@ END SUBROUTINE user_stats
   SUBROUTINE  user_post_process
     IMPLICIT NONE
     INTEGER :: i, error_count
-    REAL(pr) :: LS_error,LS_error_old
-    
+    REAL(pr), DIMENSION(nwlt) :: LS_error,LS_error_old
+    REAL(pr), DIMENSION(nwlt) :: u_temp    
+    REAL (pr):: error_1,error_2,error_3
+
+    u_temp(:) = u(:,n_var_phi)
+
     u(:,n_var_norm(1)) = 0.0_pr
     IF(dim .GE. 2) u(:,n_var_norm(2)) = 0.0_pr
     IF(dim .EQ. 3) u(:,n_var_norm(3)) = 0.0_pr
@@ -1080,25 +1085,40 @@ END SUBROUTINE user_stats
 
     error_count = 0
     LS_error_old = 1.0_pr
+
     IF(it .GE. 1) THEN
        DO i=1,N_loop
-          CALL level_set_correction(u(:,n_var_phi), N_corr_steps, LS_dir, LS_high, LS_low,u_normals,LS_error)
-          IF (LS_error .GE. LS_error_old) THEN
+          CALL level_set_correction(u_temp(:), N_corr_steps, LS_dir, LS_high, LS_low,u_normals,LS_error)
+
+	  !! optimizing the step
+          !error_2 = error_1
+          error_1 = SUM(LS_error(:)**2)/REAL(nwlt,pr)
+	  error_2 = SUM(LS_error_old(:)**2)/REAL(nwlt,pr)
+	  error_3 = SUM(LS_error(:)*LS_error_old(:))/REAL(nwlt,pr)
+
+	  u(:,n_var_phi) = (error_1 + error_3)*u(:,n_var_phi) 
+          u(:,n_var_phi) = u(:,n_var_phi) + (error_2 + error_3)*u_temp(:)
+          u(:,n_var_phi) = u(:,n_var_phi)/(error_1 + error_2 + 2.0_pr*error_3)
+
+
+          IF (MAXVAL(ABS(LS_error)) .GE. MAXVAL(ABS(LS_error_old))) THEN
              error_count = error_count + 1
           ELSE
              error_count = 0
           END IF
-          IF((LS_error .LT. 1.0_pr*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5) .OR. error_count .GE. 2) EXIT
+          IF((MAXVAL(ABS(LS_error)) .LT. 1.0_pr*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5) .OR. error_count .GE. 2) EXIT
+
           LS_error_old = LS_error
+          u_temp(:) = u(:,n_var_phi)
+
        END DO
-       PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', LS_error, 'and error count is: ', error_count
+       PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', MAXVAL(ABS(LS_error)), 'and error count is: ', error_count
+
     END IF
 
     u(:,n_var_norm(1)) = u_normals(:,1)
     IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
     IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
-
-    
 
 
   END SUBROUTINE user_post_process
