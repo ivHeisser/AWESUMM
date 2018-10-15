@@ -416,16 +416,16 @@ adaptspc_flt = 0
 adaptprs_flt = 0
 
 mom_flt_vary = 0
-mom_flt_ScaleU = 0.002
-mom_flt_ScaleV = 0.0002
+mom_flt_ScaleU = 0.005
+mom_flt_ScaleV = 0.0005
 mom_flt_ScaleW = 1.0
 
 momScale_flt = 1.0
-denScale_flt = 0.00004
+denScale_flt = 0.0001
 engScale_flt = 1.0 
 specScale_flt=1.0
 prsScale_flt =1.0 
-tempScale_flt= 0.00008
+tempScale_flt= 0.0002
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
 avg_timestart = 1401.01892013718      #25.0     #   avg_timescale: moving average time window start 
