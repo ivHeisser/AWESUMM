@@ -106,6 +106,7 @@ MODULE user_case
   !REAL (pr) :: Pin    = 1.0000000_pr
   !REAL (pr) :: Tin    = 1.0000000_pr !Pin/Rhoin/R_in(Nspec) 
   REAL (pr) :: Pout   !from read input != 0.994647_pr !0.99962/1.005 !data referred to NASA website
+  REAL (pr) :: Twall
 
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param_0, mesh_cluster_param_1, mesh_cluster_param_2 
@@ -142,7 +143,9 @@ MODULE user_case
   INTEGER :: freund_inflow_type
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
   INTEGER, ALLOCATABLE :: n_mom_init(:)
-  REAL (pr) :: init_thickness
+  !REAL (pr) :: init_thickness
+
+  INTEGER :: presBC
 
   REAL (pr) :: GP1 = 7.0_pr, & ! Geometry parameter: distance from inflow to ramp corner
                GP2 = 6.0_pr, & ! Geometry parameter: length of the ramp
@@ -810,7 +813,7 @@ END SUBROUTINE user_initial_conditions
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
 
-    !All other boundary conditions. 
+    !Lower and upper boundary conditions. 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -829,7 +832,7 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       ! For multi species implementation, will need to average for cv
                       IF (.NOT. adiabaticBtm .AND. .NOT. adiabatic) & 
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * Twall     !Dirichlet conditions - Isothermal, no slip
                    ! URANS equations
                    !ELSE IF(sgsmodel > sgsmodel_max .AND. ie == n_var_K) THEN
                    ELSE IF( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. ie == n_var_K) THEN
@@ -862,7 +865,7 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !Adiabatic boundary conditions - using Neumann BC approximation
+    !Supersonic outflow boundary conditions - using Neumann BC approximation
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -875,14 +878,8 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
-                   IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
-                   ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
-                   END IF
+                IF( face(1) == 1 .AND. ABS(face(2) /= 1) ) THEN  ! outlet points excluding lower/upper wall points 
+                  Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),1) ! du/d_xi = 0 for all unknowns
                 END IF
              END IF
           END IF
@@ -1031,7 +1028,7 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !Adiabatic boundary conditions - using Neumann BC approximation
+    !Supersonic outflow boundary conditions - using Neumann BC approximation
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -1044,14 +1041,8 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
-                   IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
-                   ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
-                   END IF
+                IF( face(1) == 1 .AND. ABS(face(2) /= 1) ) THEN  ! outlet points excluding lower/upper wall points 
+                  Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),1) ! du/d_xi = 0 for all unknowns
                 END IF
              END IF
           END IF
@@ -1190,9 +1181,10 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                           !rhs(denshift+i_bnd) = bnd_profileP(1,2)/R_in(Nspec)/bnd_profileT(1,2)         !Dirichlet conditions
-                           !rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress * bnd_profileP(1,2)/R_in(Nspec) !Dirichlet conditions
-
+                         IF(presBC .EQ. 1) THEN
+                           rhs(denshift+i_bnd) = bnd_profileP(1,2)/R_in(Nspec)/bnd_profileT(1,2)         !Dirichlet conditions
+                           rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress * bnd_profileP(1,2)/R_in(Nspec) !Dirichlet conditions
+                         ELSE IF(presBC .EQ. 2) THEN
                            !Correct pressure algebraically by imposing dp/dx=0. It assumes that diagonal term is correct and there is no coupling
                            pres(i_bnd) = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
                            !Do the rest corrections using new pressure and hard inflow temperature profile, then temperature profile is imposed implicitly
@@ -1200,6 +1192,7 @@ END SUBROUTINE user_initial_conditions
                            rhs(denshift+i_bnd) = pres(i_bnd) / R_in(Nspec) / bnd_profileT(1,2)           !Dirichlet conditions
                            !Correct energy                                                             
                            rhs(eshift+i_bnd) = pres(i_bnd) * cv_in(Nspec) * F_compress / R_in(Nspec)     !Dirichlet conditions
+                         END IF
                       END DO
                    END DO
                 END DO
@@ -1211,12 +1204,15 @@ END SUBROUTINE user_initial_conditions
 
                            V1 = bnd_profileU(n_profileUV,2)
                            V2 = bnd_profileV(n_profileUV,2)
-                           !rhs(denshift+i_bnd) = bnd_profileP(n_profileUV,2)/R_in(Nspec)/bnd_profileT(n_profileUV,2)  !Dirichlet conditions
+                         IF(presBC .EQ. 1) THEN
+                           rhs(denshift+i_bnd) = bnd_profileP(n_profileUV,2)/R_in(Nspec)/bnd_profileT(n_profileUV,2)  !Dirichlet conditions
+                         ELSE IF (presBC .EQ. 2) THEN
                            !Correct pressure algebraically by imposing dp/dx=0. It assumes that diagonal term is correct and there is no coupling
                            pres(i_bnd) = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
                            !Do the rest corrections using new pressure and hard inflow temperature profile, then temperature profile is imposed implicitly
                            !Correct density 
                            rhs(denshift+i_bnd) = pres(i_bnd) / R_in(Nspec) / bnd_profileT(n_profileUV,2)              !Dirichlet conditions
+                         END IF
                            rhs(velshift(1)+i_bnd) = rhs(denshift+i_bnd) * V1                                          !Dirichlet conditions
                            IF (inviscidTop) THEN 
                              rhs(velshift(2)+i_bnd) = 0.0_pr                                                          !Dirichlet conditions
@@ -1224,8 +1220,13 @@ END SUBROUTINE user_initial_conditions
                              rhs(velshift(2)+i_bnd) = rhs(denshift+i_bnd) * V2                                        !Dirichlet conditions
                            END IF
                            IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                                          !Dirichlet conditions
+                         IF(presBC .EQ. 1) THEN
                            rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress *  bnd_profileP(n_profileUV,2) / R_in(Nspec) &
                                            + 0.5_pr*(rhs(velshift(1)+i_bnd)**2+rhs(velshift(2)+i_bnd)**2)/rhs(denshift+i_bnd) !Dirichlet conditions
+                         ELSE IF (presBC .EQ. 2) THEN
+                           rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress *  pres(i_bnd) / R_in(Nspec) &
+                                            + 0.5_pr*(rhs(velshift(1)+i_bnd)**2+rhs(velshift(2)+i_bnd)**2)/rhs(denshift+i_bnd) !Dirichlet conditions
+                         END IF
                       END DO
                    END DO
                 END DO
@@ -1239,9 +1240,13 @@ END SUBROUTINE user_initial_conditions
                            V1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distw_t(i_bnd))
                            V2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distw_t(i_bnd))
                            tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileT, distw_t(i_bnd))
+                         IF(presBC .EQ. 1) THEN
                            !tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distw_t(i_bnd))
+                           pres(i_bnd) = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distw_t(i_bnd))
+                         ELSE IF(presBC .EQ. 2) THEN
                            !Correct pressure algebraically by imposing dp/dx=0. It assumes that diagonal term is correct and there is no coupling
                            pres(i_bnd) = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
+                         END IF
                            IF( sgsmodel == compressible_SA ) THEN
                              IF(STG_flag .AND. dim .EQ. 3) THEN
                                NUTB = (0.16_pr*delta(i_bnd))**2*Smod(i_bnd) !Eddy viscosity estimated by the Smagorinsky model
@@ -1422,7 +1427,7 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !Adiabatic boundary conditions - using Neumann BC approximation
+    !Supersonic outflow boundary conditions - using Neumann BC approximation
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -1435,14 +1440,8 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
-                   IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   END IF
+                IF( face(1) == 1 .AND. ABS(face(2) /= 1) ) THEN  ! outlet points excluding lower/upper wall points 
+                  rhs(shift+iloc(1:nloc)) = 0.0_pr ! du/d_xi = 0 for all unknowns 
                 END IF
              END IF
           END IF
@@ -1496,8 +1495,8 @@ END SUBROUTINE user_initial_conditions
     e2  = 0.0_pr  ! clustering at lower wall
     yh  = 1.0_pr/GP3 ! half of grid points in r dir lie in 0<y<yh
 
-    a = 1.0_pr - c1*(sinh(c2_/c3)+sinh((1.0_pr-c2_)/c3));
-    b = c1*(sinh(c2_/c3));
+    a = 1.0_pr - c1*(sinh(c2/c3)+sinh((1.0_pr-c2)/c3));
+    b = c1*(sinh(c2/c3));
     c = 1.0_pr - e1*(sinh((1.0_pr-e2)/e3) + sinh(e2/e3));
     d = e1*sinh(e2/e3);
 
@@ -1508,21 +1507,24 @@ END SUBROUTINE user_initial_conditions
       STOP
     END IF
 
-    IF (ANY(transform_dir(1:dim) .GT. 0) THEN
+    IF (ANY(transform_dir(1:dim) .GT. 0)) THEN
       !Analytical mapping used in Martin et. al AIAA 2003-3464  
       user_mapping(:,1) = (user_mapping(:,1)-R1)/(R2-R1)
       user_mapping(:,2) = (user_mapping(:,2)-R3)/(R4-R3)
 
+      !mapping from xi to s
       g(:) = (user_mapping(:,1) - c2)/c3
       s(:) = a*user_mapping(:,1) + b + c1*sinh(g(:))
 
+      !mapping from eta to r
       aa = (c*0.5_pr + d + e1*sinh((0.5_pr-e2)/e3))*(1.0_pr - yh/y1)
       bb = yh/y1 - (c*0.5_pr + d + e1*sinh((0.5_pr-e2)/e3))
       cc = yh/y1*(1.0_pr - (c*0.5_pr + d + e1*sinh((0.5_pr-e2)/e3)))
       h2(:) = (user_mapping(:,2) - e2)/e3
-      h1(:) = c*user_mapping(:2) + d + e1*sinh(h2(:))
+      h1(:) = c*user_mapping(:,2) + d + e1*sinh(h2(:))
       r(:)  = cc*h1(:)/(aa + bb*h1(:))
 
+      !upper and lower boundary coords in terms of s
       DO i = 1, nlocal
         xl_s(i) = xl(s(i))
         yl_s(i) = yl(s(i))
@@ -1530,11 +1532,12 @@ END SUBROUTINE user_initial_conditions
         yu_s(i) = yu(s(i))
       END DO
 
+      !interior coords by linear interpolation with respect to r between upper and lower boundaries
       user_mapping(:,1) = (1.0_pr - r(:))*xl_s(:) + r(:)*xu_s(:)
       user_mapping(:,2) = (1.0_pr - r(:))*yl_s(:) + r(:)*yu_s(:)
     
     ELSE
-      IF (par_rank .EQ. 0) PRINT *, 'Parameter transform_dir should be turned on. Stop ...'
+      IF (par_rank .EQ. 0) PRINT *, 'Parameter transform_dir should be turned on for this case. Stop ...'
       STOP
     END IF
 
@@ -1548,13 +1551,13 @@ END SUBROUTINE user_initial_conditions
     
   FUNCTION yl(s)
     IMPLICIT NONE
-    REAL (pr) :: yl, s, d1l, d2l, d3l, Rcl
-    INTERFACE
-        FUNCTION xl(s)
-          IMPLICIT NONE
-          REAL (pr) :: xl, s
-        END FUNCTION xl
-    END INTERFACE
+    REAL (pr) :: yl, s, d1l, d2l, d3l
+    !INTERFACE
+    !    FUNCTION xl(s)
+    !      IMPLICIT NONE
+    !      REAL (pr) :: xl, s
+    !    END FUNCTION xl
+    !END INTERFACE
     d2l = 0.222614342654268_pr !obtained by solving yl(1) = yel, depending on xcl and choice of Rcl
     d1l = (1.0_pr+d2l**2)**1.5/Rcl
     d3l = -1.0_pr/d1l*log(cosh(d1l*xcl))
@@ -1570,13 +1573,13 @@ END SUBROUTINE user_initial_conditions
     
   FUNCTION yu(s)
     IMPLICIT NONE
-    REAL (pr) :: yu, s, d1u, d2u, d3u, Rcu
-    INTERFACE
-        FUNCTION xu(s)
-          IMPLICIT NONE
-          REAL (pr) :: xu, s
-        END FUNCTION xu
-    END INTERFACE
+    REAL (pr) :: yu, s, d1u, d2u, d3u
+    !INTERFACE
+    !    FUNCTION xu(s)
+    !      IMPLICIT NONE
+    !      REAL (pr) :: xu, s
+    !    END FUNCTION xu
+    !END INTERFACE
     d2u = 0.2162940334904676_pr !obtained by solving yu(1) = y1 + yeu, depending on xcu and choice of Rcu
     d1u = (1.0_pr+d2u**2)**1.5/Rcu;
     d3u = -1.0_pr/d1u*log(cosh(d1u*xcu));
@@ -2048,6 +2051,7 @@ END SUBROUTINE user_initial_conditions
    
     call input_real ('height',height,'stop',' height: the height of the top wall')
     call input_real ('Pout',Pout,'stop',' Pout: back pressure at outflow')
+    call input_real ('Twall',Twall,'stop',' Twall: isothermal wall temperature')
      
     ! mesh stretching
 
@@ -2094,10 +2098,13 @@ END SUBROUTINE user_initial_conditions
     freund_inflow_type = 0
     call input_integer ('freund_inflow_type',freund_inflow_type,'default','freund_inflow_type: 0 - use x-dir invarious profiles, 1 - use runtime mean variables, 2 - use initial conditions (usually steady RANS sltns')
 
-    IF (freund_inflow_type == 2) THEN
-    init_thickness = 10.0_pr
-    call input_real ('init_thickness',init_thickness,'default', 'init_thickness: init_thickness * zone_thickness is the inflow support thickness parameter of initial fields for spatially variable inflow Freund targets ' )
-    END IF
+    !IF (freund_inflow_type == 2) THEN
+    !init_thickness = 10.0_pr
+    !call input_real ('init_thickness',init_thickness,'default', 'init_thickness: init_thickness * zone_thickness is the inflow support thickness parameter of initial fields for spatially variable inflow Freund targets ' )
+    !END IF
+
+    presBC = 1
+    call input_integer ('presBC',presBC,'default','presBC: 1 - constant pressure BC, 2 - zero pressure grad BC')
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -3420,36 +3427,36 @@ END SUBROUTINE user_initial_conditions
     
   END SUBROUTINE determine_deltamin
 
-  ! Calculates a positive support function [0,1] for the buffer zone on a domain boundary
-  FUNCTION calc_boundary_support( minmax, direction, nlocal )
-    USE sizes 
-    USE util_vars 
-    USE wlt_vars 
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: direction, minmax, nlocal  ! The coordinate boundary specified by the coordinate direction (1-dim) and the min/max (1 or 2)
-    REAL (pr), DIMENSION(nlocal) :: calc_boundary_support
-    REAL (pr), DIMENSION(nlocal) :: distance 
+  !! Calculates a positive support function [0,1] for the buffer zone on a domain boundary
+  !FUNCTION calc_boundary_support( minmax, direction, nlocal )
+  !  USE sizes 
+  !  USE util_vars 
+  !  USE wlt_vars 
+  !  IMPLICIT NONE
+  !  INTEGER, INTENT (IN) :: direction, minmax, nlocal  ! The coordinate boundary specified by the coordinate direction (1-dim) and the min/max (1 or 2)
+  !  REAL (pr), DIMENSION(nlocal) :: calc_boundary_support
+  !  REAL (pr), DIMENSION(nlocal) :: distance 
 
-      ! distance from the freund inner boundary, the support varys between a zone of 5 times as wide as zone_thickness
-      IF(minmax == 1) THEN
-        distance(:) = (x(:,direction) - (xyzlimits(minmax,direction) + ABS(zone_thickness(minmax,direction))) ) / (ABS(zone_thickness(minmax,direction)) * init_thickness)  
-      ELSE IF (minmax == 2) THEN
-        distance(:) = ((xyzlimits(minmax,direction) - ABS(zone_thickness(minmax,direction))) - x(:,direction) ) / (ABS(zone_thickness(minmax,direction)) * init_thickness)  
-      END IF
+  !    ! distance from the freund inner boundary, the support varys between a zone of 5 times as wide as zone_thickness
+  !    IF(minmax == 1) THEN
+  !      distance(:) = (x(:,direction) - (xyzlimits(minmax,direction) + ABS(zone_thickness(minmax,direction))) ) / (ABS(zone_thickness(minmax,direction)) * init_thickness)  
+  !    ELSE IF (minmax == 2) THEN
+  !      distance(:) = ((xyzlimits(minmax,direction) - ABS(zone_thickness(minmax,direction))) - x(:,direction) ) / (ABS(zone_thickness(minmax,direction)) * init_thickness)  
+  !    END IF
 
-      WHERE( distance(:) .LE. 0.0_pr )
-        calc_boundary_support(:) = 1.0_pr
-      END WHERE
+  !    WHERE( distance(:) .LE. 0.0_pr )
+  !      calc_boundary_support(:) = 1.0_pr
+  !    END WHERE
 
-      WHERE( distance(:) .GT. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
-        calc_boundary_support(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
-      END WHERE
+  !    WHERE( distance(:) .GT. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+  !      calc_boundary_support(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+  !    END WHERE
 
-      WHERE( distance(:) .GT. 1.0_pr )
-        calc_boundary_support(:) = 0.0_pr
-      END WHERE
+  !    WHERE( distance(:) .GT. 1.0_pr )
+  !      calc_boundary_support(:) = 0.0_pr
+  !    END WHERE
 
-  END FUNCTION calc_boundary_support
+  !END FUNCTION calc_boundary_support
 
   SUBROUTINE inflow_aux_fields(u_aux, distance, nlocal, ne_local, jlev)
     IMPLICIT NONE
@@ -3466,7 +3473,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER              :: j_df, wlt_type, j, k, imin, i_field, i
-    REAL(pr) :: V1, V2, NUT, tmp1, tmp2, props_loc
+    REAL(pr) :: V1, V2, NUT, tmp1, tmp2, props_loc, tang_dir(1:dim)
 
       IF (header_flag) THEN
         IF (prd(1) .EQ. 0) THEN
@@ -3519,8 +3526,13 @@ END SUBROUTINE user_initial_conditions
                                !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
                                !END IF
                              END IF
-                             u_aux(i_field,n_mom(1)) = u_aux(i_field,n_den) * V1
-                             u_aux(i_field,n_mom(2)) = u_aux(i_field,n_den) * V2 
+                             !For curved mesh (dy/dx /= 0), rotate vector compoments with original x component alinged with the grid
+                             !tangential direction. This is only for initialization. When this subroutine is used for inflow freund
+                             !zone target field, the inflow stream should be aligned with the Cartesian x direction.
+                             tang_dir(1) = curvilinear_coordgrad(1,i_field,1)/sqrt(curvilinear_coordgrad(1,i_field,1)**2+curvilinear_coordgrad(2,i_field,1)**2) !normalized dx/dxi
+                             tang_dir(2) = curvilinear_coordgrad(2,i_field,1)/sqrt(curvilinear_coordgrad(1,i_field,1)**2+curvilinear_coordgrad(2,i_field,1)**2) !normalized dy/dxi
+                             u_aux(i_field,n_mom(1)) = u_aux(i_field,n_den) * (V1*tang_dir(1) - V2*tang_dir(2))
+                             u_aux(i_field,n_mom(2)) = u_aux(i_field,n_den) * (V1*tang_dir(2) + V2*tang_dir(1))
                              u_aux(i_field,n_eng)    = 0.5_pr*SUM(u_aux(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u_aux(i_field,n_den) &
                              !u_aux(i_field,n_eng)    = 0.5_pr*SUM(u(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u(i_field,n_den) &
                                                   + cv_in(Nspec) * F_compress * tmp2 / R_in(Nspec)
