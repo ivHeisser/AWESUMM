@@ -326,10 +326,10 @@ buff_thick = 0.1
 ########## EXTRA VARIABLES ##########
 ############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
 
-    adaptden = 1 # adapt on density
+    adaptden = 0 # adapt on density
     denScale = 0.00002
 
-    adaptmom = 1  # adapt on momentum
+    adaptmom = 0  # adapt on momentum
     momScale = 1.0 #0.0100000e+00
 
     adapt_mom_vary = 1
@@ -345,7 +345,7 @@ buff_thick = 0.1
     adaptprs = 0 # adapt on pressure
     prsScale = 1.0
 
-    adapttmp = 1 # adapttmponly: T to adapt on temperature
+    adapttmp = 0 # adapttmponly: T to adapt on temperature
     tempScale = 0.00004  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
 
     adaptspc = 0  # adapt on species equations
