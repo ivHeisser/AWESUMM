@@ -1855,6 +1855,11 @@ CONTAINS
     
     ! single processor shortcut
     IF (par_size.EQ.1) THEN
+       number_of_trees = 1
+       IF (.NOT.do_usesavedpartitioning.AND.do_firstcall) THEN
+          ALLOCATE( par_proc_tree(1:number_of_trees) )
+          ALLOCATE( Nwlt_per_Tree(1:number_of_trees) )
+       END IF
        par_proc_tree = 0
        Nwlt_per_Tree = 0
        RETURN
@@ -2823,9 +2828,10 @@ CONTAINS
     INTEGER :: i, j, trees_in_dim, trees_per_proc, trees_per_bin, &
          number_of_bins, proc_num, proc_per_bin, trees_left, &
          first_proc_new, last_proc_new, bin_limits_new(dim*2), &
-         tmp1, tmp2, i_p(0:dim), i_pg(0:dim), ixyz(dim), ii, proc_left, &
+         tmp1, tmp2, i_p(0:dim), i_pg(0:dim), ixyz(dim), proc_left, &
          mult__proc_per_bin__trees_per_proc,                            &
          local_prod, local_side
+    INTEGER*8 :: i_INTEGER8
     
     do_verb = .FALSE.
     IF (PRESENT(VERB)) do_verb = VERB
@@ -2851,16 +2857,16 @@ CONTAINS
           END DO
           !PRINT *, '  ixyz=',INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1)), '-->', ixyz
           
-          ii = 1+SUM(ixyz(1:dim)*i_pg(0:dim-1))
-          IF (ii.GT.proc_to_tree_len) THEN
-             PRINT *, 'ii index is greater than number of trees'
+          i_INTEGER8 = 1+SUM(ixyz(1:dim)*i_pg(0:dim-1))
+          IF (i_INTEGER8.GT.proc_to_tree_len) THEN
+             PRINT *, 'i_INTEGER8 index is greater than number of trees'
              CALL parallel_finalize; STOP
           END IF
-          IF (proc_to_tree(ii).NE.-1) THEN
-             PRINT *, 'already assigned to', proc_to_tree (ii), first_proc
+          IF (proc_to_tree(i_INTEGER8).NE.-1) THEN
+             PRINT *, 'already assigned to', proc_to_tree (i_INTEGER8), first_proc
              CALL parallel_finalize; STOP
           END IF
-          proc_to_tree (ii) = first_proc
+          proc_to_tree (i_INTEGER8) = first_proc
        END DO
     ELSE
        ! propagate slab limits from the previous dimension
