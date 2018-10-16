@@ -147,7 +147,7 @@ MODULE user_case
   REAL (pr) :: GP1 = 7.0_pr, & ! Geometry parameter: distance from inflow to ramp corner
                GP2 = 6.0_pr, & ! Geometry parameter: length of the ramp
                GP3 = 4.5_pr, & ! Geometry parameter: height
-               Rcl = 0.01_pr,& ! curvature radius at ramp corner (xcl) of the bottom boundary
+               Rcl = 0.012_pr,& ! curvature radius at ramp corner (xcl) of the bottom boundary ! too small Rcl cause floating exception for cosh
                Rcu = 5.0_pr, & ! curvature radius at corner (xcu) of the top boundary
                angle = 24.0_pr/180.0_pr*pi ! Geometry parameter: ramp angle
 
@@ -1531,27 +1531,18 @@ END SUBROUTINE user_initial_conditions
       r(:)  = cc*h1(:)/(aa + bb*h1(:))
 
       !upper and lower boundary coords in terms of s
-      !DO i = 1, nlocal
-        !xl_s(i) = xl(s(i))
-        !yl_s(i) = yl(s(i))
-        !xu_s(i) = xu(s(i))
-        !yu_s(i) = yu(s(i))
-      !END DO
-
-       xl_s(:) = Ll*s(:)
-       yl_s(:) = d2l*xl_s(:) + d2l/d1l*log(cosh(d1l*(xl_s(:)-xcl))) + d2l*d3l
-       xu_s(:) = Lu*s(:)
-       yu_s(:) = y1 + d2u*xu_s(:) + d2u/d1u*log(cosh(d1u*(xu_s(:)-xcu))) + d2u*d3u
+      xl_s(:) = Ll*s(:)
+      yl_s(:) = d2l*xl_s(:) + d2l/d1l*log(cosh(d1l*(xl_s(:)-xcl))) + d2l*d3l
+      xu_s(:) = Lu*s(:)
+      yu_s(:) = y1 + d2u*xu_s(:) + d2u/d1u*log(cosh(d1u*(xu_s(:)-xcu))) + d2u*d3u
 
       !interior coords by linear interpolation with respect to r between upper and lower boundaries
       user_mapping(:,1) = (1.0_pr - r(:))*xl_s(:) + r(:)*xu_s(:)
       user_mapping(:,2) = (1.0_pr - r(:))*yl_s(:) + r(:)*yu_s(:)
 
-      CALL print_extrema(r(:), nlocal, 'r')
-      CALL print_extrema(xl_s(:), nlocal, 'xl_s')
-      CALL print_extrema(xu_s(:), nlocal, 'xu_s')
-      CALL print_extrema(yl_s(:), nlocal, 'yl_s')
-      CALL print_extrema(yu_s(:), nlocal, 'yu_s')
+      !CALL print_extrema(r(:), nlocal, 'r')
+      !CALL print_extrema((d1l*(xl_s(:)-xcl)), nlocal, '(d1l*(xl_s(:)-xcl))')
+      !CALL print_extrema(yl_s(:), nlocal, 'yl_s')
     
     ELSE
       IF (par_rank .EQ. 0) PRINT *, 'Parameter transform_dir should be turned on for this case. Stop ...'
@@ -1559,50 +1550,6 @@ END SUBROUTINE user_initial_conditions
     END IF
 
   END FUNCTION user_mapping
-
-  FUNCTION xl(s)
-    IMPLICIT NONE
-    REAL (pr) :: xl, s
-    xl = Ll*s
-  END FUNCTION xl
-    
-  FUNCTION yl(s)
-    IMPLICIT NONE
-    REAL (pr) :: yl, s, d1l, d2l, d3l
-    !INTERFACE
-    !    FUNCTION xl(s)
-    !      IMPLICIT NONE
-    !      REAL (pr) :: xl, s
-    !    END FUNCTION xl
-    !END INTERFACE
-    d2l = 0.222614342654268_pr !obtained by solving yl(1) = yel, depending on xcl and choice of Rcl
-    d1l = (1.0_pr+d2l**2)**1.5_pr/Rcl
-    d3l = -1.0_pr/d1l*log(cosh(d1l*xcl))
-
-    yl  = d2l*xl(s) + d2l/d1l*log(cosh(d1l*(xl(s)-xcl))) + d2l*d3l
-  END FUNCTION yl
-
-  FUNCTION xu(s)
-    IMPLICIT NONE
-    REAL (pr) :: xu, s
-    xu = Lu*s
-  END FUNCTION xu
-    
-  FUNCTION yu(s)
-    IMPLICIT NONE
-    REAL (pr) :: yu, s, d1u, d2u, d3u
-    !INTERFACE
-    !    FUNCTION xu(s)
-    !      IMPLICIT NONE
-    !      REAL (pr) :: xu, s
-    !    END FUNCTION xu
-    !END INTERFACE
-    d2u = 0.2162940334904676_pr !obtained by solving yu(1) = y1 + yeu, depending on xcu and choice of Rcu
-    d1u = (1.0_pr+d2u**2)**1.5_pr/Rcu;
-    d3u = -1.0_pr/d1u*log(cosh(d1u*xcu));
-
-    yu  = y1 + d2u*xu(s) + d2u/d1u*log(cosh(d1u*(xu(s)-xcu))) + d2u*d3u;
-  END FUNCTION yu
 
   FUNCTION user_rhs (u_integrated,scalar)
     IMPLICIT NONE
