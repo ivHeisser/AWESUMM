@@ -49,6 +49,9 @@ SUBROUTINE time_adv_rk2 (u, p,  nwlt_in, ddt, t_local)
   u_for_BCs = curu
   CALL project_BC (curu, meth)
 
+  !!! Only for level set
+  CALL user_project (curu, p, nwlt_in, meth)
+
   currhs = RK_rhs (curu, p) !f*
   u      = u_prev_timestep + ddt*currhs !u_n+1  
   u_for_BCs = u
@@ -56,6 +59,7 @@ SUBROUTINE time_adv_rk2 (u, p,  nwlt_in, ddt, t_local)
   
   t_local = t_local + ddt
   CALL user_project (u, p, nwlt_in, meth)
+
 END SUBROUTINE time_adv_rk2
 
 SUBROUTINE time_adv_rk4 (u, p,  nwlt_in, ddt, t_local)

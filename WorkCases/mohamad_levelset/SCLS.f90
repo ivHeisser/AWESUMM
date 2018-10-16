@@ -28,7 +28,7 @@ MODULE user_case
   !
   INTEGER :: n_var_pressure  ! start of pressure in u array
   INTEGER :: n_var_phiA
-  INTEGER :: n_var_phiC,n_var_gradphi,n_var_gradgradphi,n_var_modSij
+  INTEGER :: n_var_phiC,n_var_gradphi,n_var_gradgradphi,n_var_modSij,n_var_LSrhs
   INTEGER, PUBLIC :: n_var_phi
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
@@ -43,15 +43,15 @@ MODULE user_case
   INTEGER :: test_no                                      ! Test number
   LOGICAL :: area_plot                                    ! area calculator switch
   REAL (pr) :: myT                                        ! Vortex test time period
-  INTEGER :: N_loop,N_loop_init                                       ! 
+  INTEGER :: N_loop,N_loop_init,N_loop_project                                       ! 
   !--Freund Boundary Condition
-  LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC
+  LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC, LS_user_rhs
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: buff_thick      ! Thickness of buffer region
   REAL (pr), DIMENSION (5) :: buffcvd
   LOGICAL ::  polyconv
   REAL (pr) :: buffU0
-  REAL (pr) :: buff_visc
+  REAL (pr) :: buff_visc, LS_rhs_S
 
   LOGICAL :: doassym
 
@@ -116,6 +116,9 @@ CONTAINS
 
     IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
+CALL register_var( var_name='LSrhs', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
+
+
     CALL setup_mapping()
 
     n_var_phi = get_index('phi')
@@ -124,7 +127,8 @@ CONTAINS
     n_var_gradphi = get_index('norm_gradphi')
     n_var_gradgradphi = get_index('norm_gradgradphi')
     n_var_modSij = get_index('modSij')
-    
+    n_var_LSrhs = get_index('LSrhs')
+
     IF (ALLOCATED(n_var_vel)) DEALLOCATE(n_var_vel)
     ALLOCATE( n_var_vel(dim) )
     n_var_vel(1) = get_index('velx')
@@ -559,13 +563,28 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
-
+    REAL(pr), DIMENSION(nwlt) :: LS_error
     REAL (pr), DIMENSION (nlocal) :: dp
     REAL (pr), DIMENSION (nlocal) :: f
 
     INTEGER :: i
     INTEGER, PARAMETER :: ne = 1
     INTEGER, DIMENSION(ne) :: clip 
+
+    IF(ALLOCATED(u_normals))  DEALLOCATE(u_normals)
+    IF(.NOT. ALLOCATED(u_normals)) ALLOCATE(u_normals(nwlt,1:dim))
+
+    IF(it .GE. 1 .AND. N_loop_project .GE. 1) THEN
+       DO i=1,N_loop_project
+          CALL level_set_correction(u(:,n_var_phi), N_corr_steps, LS_dir, LS_high, LS_low,u_normals,LS_error)
+       END DO
+       PRINT*, 'n_loop_projection is: ',i,' and the error is: ', MAXVAL(ABS(LS_error))
+    END IF
+
+    !u(:,n_var_norm(1)) = u_normals(:,1)
+    !IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
+    !IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
+
 
   END SUBROUTINE user_project
 
@@ -576,7 +595,7 @@ CONTAINS
     REAL (pr), DIMENSION (n) :: user_rhs
     REAL (pr), DIMENSION (ne , ng, dim) :: du, d2u
     REAL (pr), DIMENSION (dim, ng, dim) :: dv, d2v
-
+    REAL (pr), DIMENSION (ng) :: temp
     INTEGER :: meth_central, i, ie, shift
 
     meth_central  = HIGH_ORDER + BIASING_NONE   
@@ -611,6 +630,13 @@ CONTAINS
        IF(hypermodel .NE. 0 .AND. .NOT. LS_hyper) THEN
           CALL hyperbolic(u_integrated,ng,user_rhs)
           IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
+       END IF
+
+       IF(LS_user_rhs) THEN
+          temp = level_set_correction_rhs(u_integrated(:,n_var_phi),1, 1, 0)
+	  PRINT*, 'Max. Level set correction in RHS: ', MAXVAL(ABS(temp))
+          user_rhs(1:ng) = user_rhs(1:ng) + LS_rhs_S*temp
+          
        END IF
        
     END IF
@@ -837,7 +863,12 @@ END SUBROUTINE user_stats
   SUBROUTINE user_read_input()
     IMPLICIT NONE
 
+    call input_logical ('LS_user_rhs',LS_user_rhs,'stop', 'LS_user_rhs: T to use levelset rhs in the user rhs')
+
     call input_real ('nu',nu,'stop', ' nu: heat conduction coefficient')
+
+    LS_rhs_S = 0.0_pr
+    call input_real ('LS_rhs_S',LS_rhs_S,'default', ' LS_rhs_S: heat conduction coefficient')
 
     call input_real ('T_0',T_0,'stop', ' T_0: initial temperature')
 
@@ -848,6 +879,8 @@ END SUBROUTINE user_stats
     call input_integer ('N_loop',N_loop,'stop',' N_loop: Number of correction loops')
     
     call input_integer ('N_loop_init',N_loop_init,'stop',' N_loop_init: Number of initial correction loops')
+
+    call input_integer ('N_loop_project',N_loop_project,'stop',' N_loop_project: Number of projection correction loops')
 
     call input_logical ('buffBC',buffBC,'stop', 'buffBC: T to use buff zone damping BCs (Brinkman), F to use algebraic BCs')
 
@@ -921,6 +954,7 @@ END SUBROUTINE user_stats
     
     CALL modSij_velgrad( du, nwlt, u(:,n_var_modSij), .FALSE.)
     
+    u(:,n_var_LSrhs) = level_set_correction_rhs(u(:,n_var_phi),1, 1, 0)
 
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
@@ -1086,7 +1120,7 @@ END SUBROUTINE user_stats
     error_count = 0
     LS_error_old = 1.0_pr
 
-    IF(it .GE. 1) THEN
+    IF(it .GE. 1 .AND. N_loop_project .EQ. 0) THEN
        DO i=1,N_loop
           CALL level_set_correction(u_temp(:), N_corr_steps, LS_dir, LS_high, LS_low,u_normals,LS_error)
 
@@ -1114,11 +1148,11 @@ END SUBROUTINE user_stats
        END DO
        PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', MAXVAL(ABS(LS_error)), 'and error count is: ', error_count
 
-    END IF
+       u(:,n_var_norm(1)) = u_normals(:,1)
+       IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
+       IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
 
-    u(:,n_var_norm(1)) = u_normals(:,1)
-    IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
-    IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
+    END IF
 
 
   END SUBROUTINE user_post_process
