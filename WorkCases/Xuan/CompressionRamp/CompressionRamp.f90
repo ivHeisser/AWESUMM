@@ -93,15 +93,12 @@ MODULE user_case
   !LOGICAL :: adaptvelonly, adaptspconly, adapttmp
   !LOGICAL :: convcfl, strainratecfl, vorticityCFL
 
-  LOGICAL :: use_OS_IC 
-
   !REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
   REAL (pr), DIMENSION(200) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist, Re_inav_hist    !vectors with spatially averaged values for the previous 1000 steps
   REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, Re_inav                                                !spatio-temporal averaged values
 
-  REAL (pr) :: height !from read input!= 0.9090500_pr
   !REAL (pr) :: Rhoin  = 1.0000000_pr
   !REAL (pr) :: Pin    = 1.0000000_pr
   !REAL (pr) :: Tin    = 1.0000000_pr !Pin/Rhoin/R_in(Nspec) 
@@ -109,10 +106,10 @@ MODULE user_case
   REAL (pr) :: Twall
 
   !LOGICAL :: mesh_clustering
-  REAL (pr) :: mesh_cluster_param_0, mesh_cluster_param_1, mesh_cluster_param_2 
-  REAL (pr) :: SP_point !, LE_point
-  INTEGER, DIMENSION(2):: I_clusterInX
-  LOGICAL :: clusterInX
+  !REAL (pr) :: mesh_cluster_param_0, mesh_cluster_param_1, mesh_cluster_param_2 
+  !REAL (pr) :: SP_point !, LE_point
+  !INTEGER, DIMENSION(2):: I_clusterInX
+  !LOGICAL :: clusterInX
 
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: h_phys ! grid spacing in the physical domain
 
@@ -1478,6 +1475,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal) :: xl_s, yl_s, xu_s, yu_s, s, r, g, h1, h2
 
     REAL (pr) :: frac, R1, R2, R3, R4, c1, c2, c3, e1, e2, e3, yh, a, b, c, d, aa, bb, cc
+    REAL (pr) :: d1l, d2l, d3l, d1u, d2u, d3u
     INTEGER :: i
 
     R1 = xyzlimits(1,1)
@@ -1486,14 +1484,22 @@ END SUBROUTINE user_initial_conditions
     R4 = xyzlimits(2,2)
 
     ! Increasing c1 or decreasing c3 makes physical mesh more clustered at xi = c2
-    c1  = 0.501_pr !0.5_pr  ! clustering param for s(xi)
-    c3  = 0.499_pr !0.5_pr  ! clustering param for s(xi)
-    c2  = 0.5444626614662210_pr ! obtained by solving xl(s(c2)) = xcl
+    c1  = 0.50_pr !0.5_pr  ! clustering param for s(xi)
+    c3  = 0.50_pr !0.5_pr  ! clustering param for s(xi)
+    c2  = 0.5445633627244569_pr ! obtained by solving xl(s(c2)) = xcl
     ! Increasing e1 or decreasing e3 makes physical mesh more clustered at eta = e2
-    e1  = 0.5_pr  ! clustering param for r(eta)
-    e3  = 0.5_pr  ! clustering param for r(eta)
-    e2  = 0.0_pr  ! clustering at lower wall
-    yh  = 1.0_pr/GP3 ! half of grid points in r dir lie in 0<y<yh
+    e1  = 0.54_pr  ! clustering param for r(eta)
+    e3  = 0.49_pr  ! clustering param for r(eta)
+    e2  = 0.00_pr  ! clustering at lower wall
+    yh  = 0.50_pr ! half of grid points in r dir lie in 0<y<yh
+
+    d2l = 0.222614342654268_pr !obtained by solving yl(1) = yel, depending on xcl and choice of Rcl
+    d1l = (1.0_pr+d2l**2)**1.5_pr/Rcl
+    d3l = -1.0_pr/d1l*log(cosh(d1l*xcl))
+
+    d2u = 0.2162940334904676_pr !obtained by solving yu(1) = y1 + yeu, depending on xcu and choice of Rcu
+    d1u = (1.0_pr+d2u**2)**1.5_pr/Rcu;
+    d3u = -1.0_pr/d1u*log(cosh(d1u*xcu));
 
     a = 1.0_pr - c1*(sinh(c2/c3)+sinh((1.0_pr-c2)/c3));
     b = c1*(sinh(c2/c3));
@@ -1525,16 +1531,27 @@ END SUBROUTINE user_initial_conditions
       r(:)  = cc*h1(:)/(aa + bb*h1(:))
 
       !upper and lower boundary coords in terms of s
-      DO i = 1, nlocal
-        xl_s(i) = xl(s(i))
-        yl_s(i) = yl(s(i))
-        xu_s(i) = xu(s(i))
-        yu_s(i) = yu(s(i))
-      END DO
+      !DO i = 1, nlocal
+        !xl_s(i) = xl(s(i))
+        !yl_s(i) = yl(s(i))
+        !xu_s(i) = xu(s(i))
+        !yu_s(i) = yu(s(i))
+      !END DO
+
+       xl_s(:) = Ll*s(:)
+       yl_s(:) = d2l*xl_s(:) + d2l/d1l*log(cosh(d1l*(xl_s(:)-xcl))) + d2l*d3l
+       xu_s(:) = Lu*s(:)
+       yu_s(:) = y1 + d2u*xu_s(:) + d2u/d1u*log(cosh(d1u*(xu_s(:)-xcu))) + d2u*d3u
 
       !interior coords by linear interpolation with respect to r between upper and lower boundaries
       user_mapping(:,1) = (1.0_pr - r(:))*xl_s(:) + r(:)*xu_s(:)
       user_mapping(:,2) = (1.0_pr - r(:))*yl_s(:) + r(:)*yu_s(:)
+
+      CALL print_extrema(r(:), nlocal, 'r')
+      CALL print_extrema(xl_s(:), nlocal, 'xl_s')
+      CALL print_extrema(xu_s(:), nlocal, 'xu_s')
+      CALL print_extrema(yl_s(:), nlocal, 'yl_s')
+      CALL print_extrema(yu_s(:), nlocal, 'yu_s')
     
     ELSE
       IF (par_rank .EQ. 0) PRINT *, 'Parameter transform_dir should be turned on for this case. Stop ...'
@@ -1559,7 +1576,7 @@ END SUBROUTINE user_initial_conditions
     !    END FUNCTION xl
     !END INTERFACE
     d2l = 0.222614342654268_pr !obtained by solving yl(1) = yel, depending on xcl and choice of Rcl
-    d1l = (1.0_pr+d2l**2)**1.5/Rcl
+    d1l = (1.0_pr+d2l**2)**1.5_pr/Rcl
     d3l = -1.0_pr/d1l*log(cosh(d1l*xcl))
 
     yl  = d2l*xl(s) + d2l/d1l*log(cosh(d1l*(xl(s)-xcl))) + d2l*d3l
@@ -1581,7 +1598,7 @@ END SUBROUTINE user_initial_conditions
     !    END FUNCTION xu
     !END INTERFACE
     d2u = 0.2162940334904676_pr !obtained by solving yu(1) = y1 + yeu, depending on xcu and choice of Rcu
-    d1u = (1.0_pr+d2u**2)**1.5/Rcu;
+    d1u = (1.0_pr+d2u**2)**1.5_pr/Rcu;
     d3u = -1.0_pr/d1u*log(cosh(d1u*xcu));
 
     yu  = y1 + d2u*xu(s) + d2u/d1u*log(cosh(d1u*(xu(s)-xcu))) + d2u*d3u;
@@ -2032,8 +2049,6 @@ END SUBROUTINE user_initial_conditions
     call input_real ('Fr',Fr,'stop',' Fr: Froude Number')
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
 
-    call input_logical ('use_os_ic',use_os_ic,'stop', 'use_os_ic: use Orr-Sommerfeld solution from file for initial condition') 
-
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
@@ -2049,25 +2064,8 @@ END SUBROUTINE user_initial_conditions
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
    
-    call input_real ('height',height,'stop',' height: the height of the top wall')
     call input_real ('Pout',Pout,'stop',' Pout: back pressure at outflow')
     call input_real ('Twall',Twall,'stop',' Twall: isothermal wall temperature')
-     
-    ! mesh stretching
-
-    clusterInX = .FALSE.
-    call input_logical ('clusterInX',clusterInX,'default', 'clusterInX: T to use cluster mesh along X direction' )
-
-    !call input_logical ('mesh_clustering',mesh_clustering,'stop', 'mesh_clustering: Turn clustering optimizations on or off (F - use const aspect ration cylindrical formulation)') 
-    call input_real ('mesh_cluster_param_0', mesh_cluster_param_0, 'stop',' mesh_cluster_param_0: Mesh clustering parameter for curvilinear stretching in boundary layers')
-    IF (clusterInX) THEN
-    call input_real ('mesh_cluster_param_1', mesh_cluster_param_1, 'stop',' mesh_cluster_param_1: Mesh clustering parameter for curvilinear stretching in x-direction downstream of trailing edge')
-    call input_real ('mesh_cluster_param_2', mesh_cluster_param_2, 'stop',' mesh_cluster_param_2: Mesh clustering parameter for curvilinear stretching in x-direction between leading and trailing edges')
-    SP_point = 0.7
-    call input_real ('SP_point', SP_point, 'default','SP_point: separation point in x coordinate')
-    I_clusterInX = (/5,8/)
-    call input_integer_vector('I_clusterInX',I_clusterInX(1:2),2,'default','I_clusterInX: grid indecies of LE_point and SP_point are I3/I4*(# non-adaptive points in X) and I1/I2*(# non-adaptive points in X)')
-    END IF
 
     init_user = .FALSE.
     call input_logical ('init_user',init_user,'default', 'init_user: T to initialize user defined variables fields' )
@@ -3255,7 +3253,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nlocal)               :: smod
 
     LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    !REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
     INTEGER, SAVE :: n_coords_btm = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 

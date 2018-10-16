@@ -9,15 +9,15 @@ LIB_LAPACK =
 
 # set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
 SUPPORT_HDF	=	NO
-HDFLIBDIR	=	/panfs/storage.local/home-5/xge/wlt_xge/hdf-1.8.17/BUILD_DIR/lib
-HDFINC		=	/panfs/storage.local/home-5/xge/wlt_xge/hdf-1.8.17/BUILD_DIR/include
+HDFLIBDIR	=	/gpfs/home/xge/wlt_xge/hdf-1.8.17/BUILD_DIR/lib
+HDFINC		=	/gpfs/home/xge/wlt_xge/hdf-1.8.17/BUILD_DIR/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
 SUPPORT_CGNS	=	YES
-#CGNSLIBDIR		=	/panfs/storage.local/home-5/xge/wlt_xge/CGNS/src/cgns_build/lib
-#CGNSINC		=	/panfs/storage.local/home-5/xge/wlt_xge/CGNS/src/cgns_build/include
-CGNSLIBDIR		=	/panfs/storage.local/home-5/xge/wlt_xge/cgnslib_2.5/cgns_build/lib
-CGNSINC			=	/panfs/storage.local/home-5/xge/wlt_xge/cgnslib_2.5/cgns_build/include
+#CGNSLIBDIR		=	/gpfs/home/xge/wlt_xge/CGNS/src/cgns_build/lib
+#CGNSINC		=	/gpfs/home/xge/wlt_xge/CGNS/src/cgns_build/include
+CGNSLIBDIR		=	/gpfs/home/xge/wlt_xge/cgnslib_2.5/cgns_build/lib
+CGNSINC			=	/gpfs/home/xge/wlt_xge/cgnslib_2.5/cgns_build/include
 
 # MPI library (standard compilation)
 MPIINC		=	-I/opt/hpc/intel/openmpi/include
@@ -27,8 +27,8 @@ MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN	=	YES
-ZOLTANLIB		=	-L/panfs/storage.local/home-5/xge/wlt_xge/Zoltan_v3.83/BUILD_DIR/lib -lzoltan
-ZOLTANINC		=	-I/panfs/storage.local/home-5/xge/wlt_xge/Zoltan_v3.83/BUILD_DIR/include
+ZOLTANLIB		=	-L/gpfs/home/xge/wlt_xge/Zoltan_v3.83/BUILD_DIR/lib -lzoltan
+ZOLTANINC		=	-I/gpfs/home/xge/wlt_xge/Zoltan_v3.83/BUILD_DIR/include
 
 
 ############################
