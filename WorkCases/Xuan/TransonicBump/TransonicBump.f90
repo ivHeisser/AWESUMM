@@ -1788,8 +1788,8 @@ END SUBROUTINE user_initial_conditions
                             tang_dir = 0.0_pr
                             !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
                             !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0) 
-                            tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
-                            tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                            tang_dir(1) = curvilinear_coordgrad(1,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dx/dxi
+                            tang_dir(2) = curvilinear_coordgrad(2,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dy/dxi
                             normal_dir(1) = - tang_dir(2)
                             normal_dir(2) =   tang_dir(1)
                             !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
@@ -3342,8 +3342,8 @@ END SUBROUTINE user_initial_conditions
                          !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0)
                          !tang_dir(1) = normal_dir(2)
                          !tang_dir(2) = - normal_dir(1)
-                         tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
-                         tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                         tang_dir(1) = curvilinear_coordgrad(1,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dx/dxi
+                         tang_dir(2) = curvilinear_coordgrad(2,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dy/dxi
                          normal_dir(1) = - tang_dir(2)
                          normal_dir(2) =   tang_dir(1)
 

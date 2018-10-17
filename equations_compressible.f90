@@ -918,8 +918,8 @@ CONTAINS
 
                               normal_dir = 0.0_pr
                               tang_dir = 0.0_pr
-                              tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
-                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                              tang_dir(1) = curvilinear_coordgrad(1,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dy/dxi
 
                               normal_dir(1) = - tang_dir(2)
                               normal_dir(2) =   tang_dir(1)
@@ -1223,8 +1223,8 @@ CONTAINS
 
                               normal_dir = 0.0_pr
                               tang_dir = 0.0_pr
-                              tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
-                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                              tang_dir(1) = curvilinear_coordgrad(1,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dy/dxi
 
                               normal_dir(1) = - tang_dir(2)
                               normal_dir(2) =   tang_dir(1)
@@ -2067,7 +2067,7 @@ CONTAINS
 
           !NOTE that curvilinear_coordgrad is well-defined for both w/ and w/o curviliear mapping
           DO i = 1, nwlt
-            v(i, jdim) = SUM( ulocal(i,n_mom(1:dim))*curvilinear_coordgrad(1:dim,i,jdim) )
+            v(i, jdim) = SUM( ulocal(i,n_mom(1:dim))*curvilinear_coordgrad(1:dim,jdim,i) )
           END DO
 
           tmpArray2(:) = 0.0_pr
@@ -2075,16 +2075,16 @@ CONTAINS
             tmpArray(:) = 0.0_pr
             DO kdim = 1, dim
               IF (kdim == idim) THEN
-                tmpArray(:) = tmpArray(:) + (1.0_pr - dun(1,:,idim)*dun(1,:,kdim))*curvilinear_coordgrad(kdim,:,jdim)
+                tmpArray(:) = tmpArray(:) + (1.0_pr - dun(1,:,idim)*dun(1,:,kdim))*curvilinear_coordgrad(kdim,jdim,:)
               ELSE 
-                tmpArray(:) = tmpArray(:) - dun(1,:,idim)*dun(1,:,kdim)*curvilinear_coordgrad(kdim,:,jdim)
+                tmpArray(:) = tmpArray(:) - dun(1,:,idim)*dun(1,:,kdim)*curvilinear_coordgrad(kdim,jdim,:)
               END IF
             END DO
             tmpArray2(:) = tmpArray2(:) + tmpArray(:)**2
           END DO
 
-          cfl_local(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos(:)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + EXP(-(distw_t(:)/L_distw)**3)*sos(:)*SQRT(tmpArray2(:)) ) &
-                         / SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1) * dt / h_arr(jdim,:)
+          cfl_local(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos(:)*SQRT(SUM(curvilinear_coordgrad(1:dim,jdim,:)**2,DIM=1)) + EXP(-(distw_t(:)/L_distw)**3)*sos(:)*SQRT(tmpArray2(:)) ) &
+                         / SUM(curvilinear_coordgrad(1:dim,jdim,:)**2,DIM=1) * dt / h_arr(jdim,:)
 
         END DO
         
