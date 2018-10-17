@@ -79,6 +79,7 @@ MODULE equations_compressible
   LOGICAL, PRIVATE :: boundY, splitFBpress, stepsplit
   REAL (pr), PRIVATE :: visccfl, imexcfl
   LOGICAL, PRIVATE :: convcfl, bonusCFL
+  LOGICAL, PRIVATE :: hybridcfl
   
   INTEGER, PRIVATE :: kinevisc
 
@@ -106,6 +107,10 @@ MODULE equations_compressible
   INTEGER, PROTECTED :: vel_vect_scale = 0        ! Scale for the velocity vector, defaults to the main scale selection
 
   LOGICAL :: inviscidTop = .FALSE., adiabaticBtm = .FALSE.
+
+  REAL (pr), DIMENSION (:) , ALLOCATABLE :: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
+  REAL (pr), PRIVATE :: L_distw !length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.
+
 
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
@@ -225,6 +230,8 @@ CONTAINS
     call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
     call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
+    hybridcfl = .FALSE.
+    call input_logical ('hybridcfl',hybridcfl,'default', 'hybridcfl: T to use hybrid CFL with wall-damping and directional anisotropy')
 
     !call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
@@ -281,6 +288,9 @@ CONTAINS
 
     call input_logical ('inviscidTop',inviscidTop,'default',         'inviscidTop: if T imposes zero viscous fluxes at the top wall. All operations in rhs and Drhs subroutines.')
     call input_logical ('adiabaticBtm',adiabaticBtm,'default',         'adiabaticBtm: if T imposes dT/dn = 0 at the bottom wall. All operations in rhs and Drhs subroutines.')
+
+    L_distw = 1.0_pr
+    call input_real    ('L_distw',L_distw,'default',         '   L_distw: length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.')
 
     ! Sanity checks
     fail = .FALSE.
@@ -899,15 +909,15 @@ CONTAINS
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
        IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
 
-          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-          DO idim = 1, dim
-            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-              dux(1:dim,:,idim) = 0.0_pr
-              dux(idim,:,1:dim) = 0.0_pr
-              dux(idim,:,idim)  = 1.0_pr
-            END IF
-          END DO
+          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          !DO idim = 1, dim
+          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          !    dux(1:dim,:,idim) = 0.0_pr
+          !    dux(idim,:,1:dim) = 0.0_pr
+          !    dux(idim,:,idim)  = 1.0_pr
+          !  END IF
+          !END DO
 
           DO j = 1, j_lev
              i_p_face(0) = 1
@@ -916,7 +926,7 @@ CONTAINS
              END DO
              DO face_type = 0, 3**dim - 1
                 face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN                !adiabatic bottom wall except the inflow points
                    DO wlt_type = MIN(j-1,1),2**dim-1
                       DO j_df = j, j_lev
                          DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -924,8 +934,9 @@ CONTAINS
 
                               normal_dir = 0.0_pr
                               tang_dir = 0.0_pr
-                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
-                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+
                               normal_dir(1) = - tang_dir(2)
                               normal_dir(2) =   tang_dir(1)
                               du(dim+1,i_bnd,2) = -du(dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
@@ -1219,15 +1230,15 @@ CONTAINS
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
        IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
 
-          !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-          CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-          DO idim = 1, dim
-            IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-              dux(1:dim,:,idim) = 0.0_pr
-              dux(idim,:,1:dim) = 0.0_pr
-              dux(idim,:,idim)  = 1.0_pr
-            END IF
-          END DO
+          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          !DO idim = 1, dim
+          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          !    dux(1:dim,:,idim) = 0.0_pr
+          !    dux(idim,:,1:dim) = 0.0_pr
+          !    dux(idim,:,idim)  = 1.0_pr
+          !  END IF
+          !END DO
 
           DO j = 1, j_lev
              i_p_face(0) = 1
@@ -1236,7 +1247,7 @@ CONTAINS
              END DO
              DO face_type = 0, 3**dim - 1
                 face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN                !adiabatic bottom wall except the inflow points
                    DO wlt_type = MIN(j-1,1),2**dim-1
                       DO j_df = j, j_lev
                          DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -1244,8 +1255,9 @@ CONTAINS
 
                               normal_dir = 0.0_pr
                               tang_dir = 0.0_pr
-                              tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
-                              tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+                              tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+
                               normal_dir(1) = - tang_dir(2)
                               normal_dir(2) =   tang_dir(1)
                               du(dim+1,i_bnd,2) = -du(dim+1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
@@ -1813,7 +1825,7 @@ CONTAINS
           CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
           u(:,n_qcrit) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
           CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), Smod, .TRUE. )
-          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) + Smod * Smod )
+          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) - Smod * Smod )
        END IF
        ! Calculate the Divergence of U 
        IF( adaptDivU .GT. 0  .OR. saveDivU) THEN
@@ -2003,7 +2015,7 @@ CONTAINS
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-    INTEGER                    :: i
+    INTEGER                    :: i, idim, jdim, kdim
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
     REAL (pr), DIMENSION(nwlt,dim) :: v 
@@ -2011,14 +2023,14 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3, props4
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
-    REAL (pr), DIMENSION (nwlt) :: tmpArray
+    REAL (pr), DIMENSION (nwlt) :: tmpArray, tmpArray2
+    REAL (pr), DIMENSION(1,1:nwlt,1:dim) :: dun, du_dummy
     REAL (pr) :: maxMa
 
     use_default = .FALSE.
 
     flor = 1e-12_pr
     cfl_out = flor
-    CFLspec = flor
 
     CALL get_all_local_h (h_arr)
 
@@ -2043,7 +2055,7 @@ CONTAINS
     sos(:) = calc_speed_of_sound( ulocal, nwlt, n_integrated )
     maxsos = MAXVAL(sos(:))
     CALL parallel_global_sum(REALMAXVAL=maxsos)
-
+    
     ! Termination check, to kill jobs that have blown up
     IF( ABS(maxsos) .GT. HUGE(maxsos) ) CALL error('Speed of sound out of bounds')
 
@@ -2064,9 +2076,51 @@ CONTAINS
     END IF
 
     DO i=1,dim
-       cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i) ! bound per directions |a+b|<|a|+|b|
+       cfl_conv(:,i) = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
+       cfl_local(:,i)      = cfl_conv(:,i) + cfl_acou(:,i) ! bound per directions |a+b|<|a|+|b|
     END DO
+
+
+    !hybridcfl with wall damping and directional anisotropy
+    IF (hybridcfl) THEN
+
+      IF (.NOT. ALLOCATED(distw_t)) THEN
+
+        CALL error('Current hybridcfl is not valid unless the wall distance function (distw_t) is defined')
+
+      ELSE
+
+        CALL c_diff_fast (distw_t(1:nwlt), dun(1,1:nwlt,1:dim), du_dummy, j_lev, nwlt, HIGH_ORDER, 10, 1, 1, 1)
+
+        DO jdim = 1, dim
+
+          !NOTE that curvilinear_coordgrad is well-defined for both w/ and w/o curviliear mapping
+          DO i = 1, nwlt
+            v(i, jdim) = SUM( ulocal(i,n_mom(1:dim))*curvilinear_coordgrad(1:dim,i,jdim) )
+          END DO
+
+          tmpArray2(:) = 0.0_pr
+          DO idim = 1, dim
+            tmpArray(:) = 0.0_pr
+            DO kdim = 1, dim
+              IF (kdim == idim) THEN
+                tmpArray(:) = tmpArray(:) + (1.0_pr - dun(1,:,idim)*dun(1,:,kdim))*curvilinear_coordgrad(kdim,:,jdim)
+              ELSE 
+                tmpArray(:) = tmpArray(:) - dun(1,:,idim)*dun(1,:,kdim)*curvilinear_coordgrad(kdim,:,jdim)
+              END IF
+            END DO
+            tmpArray2(:) = tmpArray2(:) + tmpArray(:)**2
+          END DO
+
+          cfl_local(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos(:)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + EXP(-(distw_t(:)/L_distw)**3)*sos(:)*SQRT(tmpArray2(:)) ) &
+                         / SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1) * dt / h_arr(jdim,:)
+
+        END DO
+        
+      END IF !.NOT. ALLOCATED(distw_t)
+
+    END IF !hybridcfl
+
     CFLnonl = MAXVAL(cfl_local(:,:))
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))

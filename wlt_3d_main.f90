@@ -1265,7 +1265,7 @@ PROGRAM wavelet_transform
         penal = user_chi(nwlt,t+dt)
      END IF
      
-     CALL user_pre_process
+     CALL user_pre_process(1)
 
      !--Calculate cfl
      CALL timer_reset(8); CALL timer_start(8)

@@ -52,7 +52,7 @@ CONTAINS
     call input_logical ('saveReyAvgInt',saveReyAvgInt,'stop',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
     call input_logical ('saveReyAvgFlt',saveReyAvgFlt,'stop',         'saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars')
     call input_logical ('saveReyAvgPrs',saveReyAvgPrs,'stop',         'saveReyAvgPrs: if T adds and saves Reynolds averaged pressure                  ')
-    call input_logical ('saveReyAvgTmp',saveReyAvgTmp,'stop',         'saveReyAvgTmp: if T adds and saves Reynolds averaged temperature               ')
+    IF (savetmp)  call input_logical ('saveReyAvgTmp',saveReyAvgTmp,'stop',         'saveReyAvgTmp: if T adds and saves Reynolds averaged temperature               ')
     call input_logical ('saveReyStrRsv',saveReyStrRsv,'stop',         'saveReyStrRsv: if T adds and saves resolved Reynolds stresses                  ')
     call input_logical ('saveReyStrMdl',saveReyStrMdl,'stop',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses                   ')
     call input_logical ('saveReyAvgRANS',saveReyAvgRANS,'stop',      'saveReyAvgRANS: if T adds and saves Reynolds averaged URANS variables           ')
@@ -74,10 +74,10 @@ CONTAINS
     call input_integer ('adapteng_flt',adapteng_flt,'default',         'adapt on total engery flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('engScale_avg',engScale_avg,'default',         '   engScale_avg: scale/coefficient for total energy avg')
     call input_real    ('engScale_flt',engScale_flt,'default',         '   engScale_flt: scale/coefficient for total energy flt')
-    call input_integer ('adaptspc_avg',adaptspc_avg,'default',         'adapt on total species avg: 0 - off, 1 - const scale, 2 - dynamic scale')
-    call input_integer ('adaptspc_flt',adaptspc_flt,'default',         'adapt on total species flt: 0 - off, 1 - const scale, 2 - dynamic scale')
-    call input_real   ('spcScale_avg',specScale_avg,'default',         '   specScale_avg: scale/coefficient for total species avg')
-    call input_real   ('spcScale_flt',specScale_flt,'default',         '   specScale_flt: scale/coefficient for total species flt')
+    call input_integer ('adaptspc_avg',adaptspc_avg,'default',         'adapt on species avg: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptspc_flt',adaptspc_flt,'default',         'adapt on species flt: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_real   ('spcScale_avg',specScale_avg,'default',         '   specScale_avg: scale/coefficient for species avg')
+    call input_real   ('spcScale_flt',specScale_flt,'default',         '   specScale_flt: scale/coefficient for species flt')
     call input_integer ('adaptprs_avg',adaptprs_avg,'default',         'adapt on pressure avg: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_integer ('adaptprs_flt',adaptprs_flt,'default',         'adapt on pressure flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('prsScale_avg',prsScale_avg,'default',         '   prsScale_avg: scale/coefficient for pressure avg')
@@ -338,7 +338,7 @@ CONTAINS
     ! Reynolds Averaged integrated variables
     IF (saveReyAvgInt ) THEN
 
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
 
         ! Density AVG
         u(:,n_den_avg) = u(:,n_den)
@@ -411,7 +411,7 @@ CONTAINS
     ! <p> - pressrue
     IF (saveReyAvgPrs ) THEN
 
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         ! Pressure Reynolds Average
         u(:,n_prs_avg) = u(:,n_prs)
 
@@ -435,7 +435,7 @@ CONTAINS
     IF (savetmp) THEN 
     IF (saveReyAvgTmp ) THEN
 
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         ! Temperature Reynolds Average
         u(:,n_temp_avg) = u(:,n_temp)
 
@@ -459,7 +459,7 @@ CONTAINS
     ! <rho*u_i*u_j> - Reynolds stresses
     IF (saveReyStrRsv ) THEN
 
-      IF( restart_ReyAvg .AND. first_call ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         ! Reynolds stresses
           u(:,n_stress_avg(1)) = u(:,n_mom(1))*u(:,n_mom(1))/u(:,n_den)
         IF( dim .GE. 2 ) THEN

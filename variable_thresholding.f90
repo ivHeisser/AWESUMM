@@ -585,10 +585,6 @@ END IF  !IF (  (IC_restart  ....
                                                                                           END SELECT
     END IF
 
-
-
-
-
     IF( do_Adp_Eps_Spatial ) THEN      
        Forcing_Norm_Denom__av  = 0.0_pr
        Number__av              = 0
@@ -675,6 +671,27 @@ END IF  !IF (  (IC_restart  ....
          IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  CALL user_initial_conditions__VT again for Eps'
 !#endif
          CALL user_initial_conditions__VT(u, nwlt, n_var)        
+
+         IF (do_Adp_Eps_DDES) THEN
+
+           u(:,n_var_Epsilon) = eps_RANS + u(:,n_var__AdpEpsSp)*(eps_LES - eps_RANS)
+
+           ! Bounding Epsilon 
+           u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )
+
+         ELSE IF (do_Adp_Eps_IDDES) THEN
+
+           u(:,n_var_Epsilon) = u(:,n_var__AdpEpsSp)*eps_RANS + (1.0_pr - u(:,n_var__AdpEpsSp))*eps_LES
+
+           ! Bounding Epsilon 
+           u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )
+
+         ELSE  IF (uni_base) THEN
+         
+           !uniform base field before eps filtering in the inviscid wall zone
+           u(:,n_var_Epsilon) = eps_uni
+
+         END IF
         
        ELSE    ! IF (it == 0)   ! IF (iwrite <= 1)   ! IF (t_local <= 0.01)
 !#ifdef DEBUG_VT
@@ -1219,19 +1236,19 @@ END IF  !IF (  (IC_restart  ....
        IF(ANY(inviscid_wall_zone .GT. 0)) THEN
          DO idim = 1,dim
            DO i = 1,2
-              IF (inviscid_zone_thickness(i,idim) .GT. 1.0e-10_pr) THEN
+              IF (inviscid_zone_thickness(i,idim) .GT. 1.0e-10_pr .AND. inviscid_wall_zone(i,idim) .GT. 0) THEN
                 distance(:) = ABS( (xyzlimits(i,idim) - x(:,idim)) / inviscid_zone_thickness(i,idim) ) ! distance from the boundary edge, normalized and unsigned
                 WHERE( distance(:) .LE. 1.0_pr )
                   !reuse distnace
                   distance(:) = 0.5_pr + 0.5_pr * TANH( 4.0_pr * ( distance(:) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 4.0_pr  ) + 1.0e-10_pr ) !clustering of type tanh and normalizing into range from 0 and 1
-                  distance(:) = distance(:) * (1.0_pr - eps_r_h) + eps_r_h !rescaling clustering                 
                 ELSEWHERE
                   distance(:) = 1.0_pr
                 END WHERE
-                u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*distance(:)
               END IF
            END DO
          END DO
+         distance(:) = distance(:) * (1.0_pr - eps_r_h) + eps_r_h !rescaling clustering                 
+         u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*distance(:)
        END IF ! inviscid_wall_zone
 
     END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) 

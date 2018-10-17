@@ -3997,6 +3997,8 @@ CONTAINS
     j_zn = j_mn
     call input_integer ('j_zn',j_zn,'default', &
          ' j_zn, set level of resoluiton outised the zone to j_zn')
+    j_zn = MIN(j_zn, j_mx_loc)  !sanity check
+
     xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
     call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
