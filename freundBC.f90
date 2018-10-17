@@ -25,7 +25,10 @@ MODULE freundBC
   LOGICAL, PROTECTED :: use_freund_damping, use_freund_convect
 
   REAL (pr), DIMENSION(2,3), PUBLIC :: &
-    zone_thickness, zone_difftype
+    zone_thickness
+
+  INTEGER, DIMENSION(2,3), PUBLIC :: &
+    zone_difftype
 
   REAL (pr), PRIVATE :: &
     coeff_damping, &    ! Damping coefficients (1/timescale) for min/max, direction, variable
@@ -60,7 +63,7 @@ CONTAINS
         zone_thickness(1:2,idim) = zone_input(shift+1:shift+2)
       END DO
 
-      zone_difftype(1:2,1:3) = 1
+      zone_difftype(1:2,1:3) =  (/ 1, 1, 1, 1, 1, 1 /)
       call input_integer_vector ('zone_difftype',zone_input_int(1:2*dim),2*dim,'default',' zone_difftype: Freund zone differiential type (xmin,xmax,ymin etc.). Computational diff - 0 (usually for far field boundaries); Physical diff - 1.')
       DO idim = 1,dim
         shift = (idim - 1)*2
@@ -230,7 +233,7 @@ CONTAINS
     INTEGER :: idim, ie, shift
     REAL (pr) :: tol
 
-    IF ( use_freund_damping ) THEN
+    IF ( use_freund_convect ) THEN
       tol = 1.0e-8  ! for determining inflow, outflow, off
 
       ! Take rectilinear derivative forward and backwards
@@ -325,7 +328,7 @@ CONTAINS
     INTEGER :: idim, ie, shift
     REAL (pr) :: tol
 
-    IF ( use_freund_damping ) THEN
+    IF ( use_freund_convect ) THEN
       tol = 1.0e-8  ! for determining inflow, outflow, off
 
       ! Take rectilinear derivative forward and backwards
@@ -411,7 +414,7 @@ CONTAINS
     INTEGER :: idim, ie, shift
     REAL (pr) :: tol
 
-    IF ( use_freund_damping ) THEN
+    IF ( use_freund_convect ) THEN
       tol = 1.0e-8  ! for determining inflow, outflow, off
 
       ! Take rectilinear derivative forward and backwards
