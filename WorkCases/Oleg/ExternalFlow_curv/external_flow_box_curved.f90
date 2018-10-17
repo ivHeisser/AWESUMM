@@ -1858,7 +1858,7 @@ CONTAINS
     !--Defines mask for array of plates
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
-       x_phys = user_mapping (nlocal, t_local )
+       x_phys = user_mapping (x, nlocal, t_local )
     ELSE
        x_phys = x
     END IF
@@ -1895,7 +1895,7 @@ CONTAINS
 
     ! minimum wall distance MUST correspond to grid stretch_factor used in user_mappping
     IF( ANY(transform_dir(1:dim) .EQ. 1) ) THEN
-       x_phys = user_mapping (nlocal, t_local )
+       x_phys = user_mapping ( x, nlocal, t_local )
        min_wall_dist = 0.25_pr*MINVAL(h(J_MX,:))
     ELSE
        x_phys = x
@@ -1933,12 +1933,13 @@ CONTAINS
   END SUBROUTINE user_wall_dist
 
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
     USE curvilinear
     USE curvilinear_mesh
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     REAL (pr), DIMENSION (dim)  :: box_half_width
@@ -1951,8 +1952,7 @@ CONTAINS
     REAL (pr), DIMENSION (dim)  :: limit, trans_width, tmp
     REAL (pr) :: ilimit, idim 
 
-
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
     IF( ANY(transform_dir(1:dim)>0) ) THEN
 !      box_half_width(1) = 2.5_pr  ! half length of the rectangular prism
@@ -1972,10 +1972,10 @@ CONTAINS
       DO idim = 1,dim
        IF( transform_dir(idim) .EQ. 1 ) THEN
         ! Mesh stretching within rectangular cylinder
-        WHERE( x(:,idim) .LT. box_half_width(idim) .AND. x(:,idim) .GE. 0.0_pr ) 
-          user_mapping(:,idim) = in_A(idim) * x(:,idim)**3 + in_B(idim) * x(:,idim)**2 + central_stretch_factor(idim)*x(:,idim)
-        ELSE WHERE( x(:,idim) .GT. -box_half_width(idim) .AND. x(:,idim) .LT. 0.0_pr ) 
-          user_mapping(:,idim) = in_A(idim) * x(:,idim)**3 - in_B(idim) * x(:,idim)**2 + central_stretch_factor(idim)*x(:,idim)
+        WHERE( xlocal(:,idim) .LT. box_half_width(idim) .AND. xlocal(:,idim) .GE. 0.0_pr ) 
+          user_mapping(:,idim) = in_A(idim) * xlocal(:,idim)**3 + in_B(idim) * xlocal(:,idim)**2 + central_stretch_factor(idim)*xlocal(:,idim)
+        ELSE WHERE( xlocal(:,idim) .GT. -box_half_width(idim) .AND. xlocal(:,idim) .LT. 0.0_pr ) 
+          user_mapping(:,idim) = in_A(idim) * xlocal(:,idim)**3 - in_B(idim) * xlocal(:,idim)**2 + central_stretch_factor(idim)*xlocal(:,idim)
         END WHERE
 
         DO ilimit = 1,2
@@ -1989,12 +1989,12 @@ CONTAINS
           out_D(idim) = -limit(idim)**2*box_half_width(idim)*( stretch_factor(idim) - 1.0_pr ) / tmp(idim)
 
           IF ( ilimit .EQ. 2 ) THEN
-            WHERE( x(:,idim) .GE. box_half_width(idim) .AND. x(:,idim) .LE. limit(idim) ) 
-              user_mapping(:,idim) = out_A(idim) * x(:,idim)**3 + out_B(idim) * x(:,idim)**2 + out_C(idim) * x(:,idim) + out_D(idim)
+            WHERE( xlocal(:,idim) .GE. box_half_width(idim) .AND. xlocal(:,idim) .LE. limit(idim) ) 
+              user_mapping(:,idim) = out_A(idim) * xlocal(:,idim)**3 + out_B(idim) * xlocal(:,idim)**2 + out_C(idim) * xlocal(:,idim) + out_D(idim)
             END WHERE
           ELSE IF ( ilimit .EQ. 1 ) THEN
-            WHERE( x(:,idim) .LE. -box_half_width(idim) .AND. x(:,idim) .GE. - limit(idim) )
-              user_mapping(:,idim) = out_A(idim) * x(:,idim)**3 - out_B(idim) * x(:,idim)**2 + out_C(idim) * x(:,idim) - out_D(idim)
+            WHERE( xlocal(:,idim) .LE. -box_half_width(idim) .AND. xlocal(:,idim) .GE. - limit(idim) )
+              user_mapping(:,idim) = out_A(idim) * xlocal(:,idim)**3 - out_B(idim) * xlocal(:,idim)**2 + out_C(idim) * xlocal(:,idim) - out_D(idim)
             END WHERE
           END IF
         END DO
@@ -2002,7 +2002,7 @@ CONTAINS
        END IF
         ! Uniform mesh stretching along spanwise direction
 !       IF( transform_dir(idim) .EQ. 2 ) THEN
-!          user_mapping(:,idim) =  homogeneous_stretch_factor(idim) * x(:,idim)
+!          user_mapping(:,idim) =  homogeneous_stretch_factor(idim) * xlocal(:,idim)
 !       END IF
       END DO
 
