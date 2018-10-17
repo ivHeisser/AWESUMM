@@ -129,8 +129,8 @@ MODULE user_case
   LOGICAL :: tvInflow !time varying inflow
   REAL(pr) :: tvInflow_ts !time varying inflow time scale
 
-  LOGICAL :: hardInflow = .FALSE.
-  LOGICAL :: hardOutflow = .FALSE.
+  LOGICAL :: hardInflow = .TRUE.
+  !LOGICAL :: hardOutflow = .FALSE.
 
   !INTEGER :: n_jacaux, n_djacaux
 
@@ -143,6 +143,8 @@ MODULE user_case
   !REAL (pr) :: init_thickness
 
   INTEGER :: presBC
+  LOGICAL :: user_debug
+  LOGICAL :: NeumannOut
 
   REAL (pr) :: GP1 = 7.0_pr, & ! Geometry parameter: distance from inflow to ramp corner
                GP2 = 6.0_pr, & ! Geometry parameter: length of the ramp
@@ -690,7 +692,7 @@ CONTAINS
   IF ( use_freund_convect ) THEN 
     !freund_convect_active = .TRUE.  
     IF (zone_thickness(1,1) .LT. -floor) hardInflow = .TRUE.
-    IF (ABS(zone_thickness(2,1)) .LT. floor) hardOutflow = .TRUE.
+    !IF (ABS(zone_thickness(2,1)) .LT. floor) hardOutflow = .TRUE.
   END IF
 
   !variable thresholding
@@ -863,6 +865,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     !Supersonic outflow boundary conditions - using Neumann BC approximation
+    IF (NeumannOut) THEN
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -882,6 +885,7 @@ END SUBROUTINE user_initial_conditions
           END IF
        END DO
     END DO
+    END IF
 
   END SUBROUTINE user_algebraic_BC
 
@@ -1026,6 +1030,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     !Supersonic outflow boundary conditions - using Neumann BC approximation
+    IF (NeumannOut) THEN
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -1045,6 +1050,7 @@ END SUBROUTINE user_initial_conditions
           END IF
        END DO
     END DO
+    END IF
 
   END SUBROUTINE user_algebraic_BC_diag
 
@@ -1425,6 +1431,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     !Supersonic outflow boundary conditions - using Neumann BC approximation
+    IF (NeumannOut) THEN
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
        !--Go through all Boundary points that are specified
@@ -1444,6 +1451,7 @@ END SUBROUTINE user_initial_conditions
           END IF
        END DO
     END DO
+    END IF
 
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -1660,15 +1668,9 @@ END SUBROUTINE user_initial_conditions
         
     floor = 1.0e-12_pr
 
-    IF (adiabaticBtm .OR. inviscidTop) THEN
-       temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
-       !pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
-       !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
+    temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
 
-       !Calculate temperature gradient
-       CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
-       CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
-
+       IF (user_debug) THEN
          tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
          tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -1683,6 +1685,15 @@ END SUBROUTINE user_initial_conditions
            i = MAXLOC( temp(:), DIM=1)
            PRINT *, 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
          END IF
+      END IF
+
+    IF (adiabaticBtm .OR. inviscidTop) THEN
+       !pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
+       !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
+
+       !Calculate temperature gradient
+       CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+       CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
        !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
        !CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
@@ -2050,6 +2061,12 @@ END SUBROUTINE user_initial_conditions
 
     presBC = 1
     call input_integer ('presBC',presBC,'default','presBC: 1 - constant pressure BC, 2 - zero pressure grad BC')
+
+    user_debug = .FALSE.
+    call input_logical ('user_debug',user_debug,'default', 'user_debug: T to print out some debug results' )
+
+    NeumannOut = .FALSE.
+    call input_logical ('NeumannOut',NeumannOut,'default', 'NeumannOut: T to use Neumann BCs at outlet for all unknowns' )
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -2718,7 +2735,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
-    INTEGER :: i
+    INTEGER :: i, flag_tmp
 
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
 
@@ -2803,13 +2820,35 @@ END SUBROUTINE user_initial_conditions
       END IF
 
       !outflow target fields
+      IF (saveReyAvgPrs) THEN
       freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-                                                  + cv_in(Nspec) * F_compress * Pout / R_in(Nspec)
+                                                  + cv_in(Nspec) * F_compress * u(1:nwlt,n_prs_avg) / R_in(Nspec)
+      ELSE !saveReyAvgPrs
+      CALL error('The freund outflow target fields for this supersonic case use runtime average pressure field. So make sure saveReyAvgPrs is T.')
+      END IF !saveReyAvgPrs
       !top wall target fields
       freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                   + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
     END IF
 
+    IF (PRESENT(flag)) THEN
+      flag_tmp = flag
+    ELSE
+      flag_tmp = 0
+    END IF
+
+    !Zero out visc at the wall and the upstream of the leading edge of the ramp
+    !This should be done after hyper_pre_process. However, in initializing
+    !stage,
+    !user_pre_process is called before hyper_pre_process. While in time
+    !iteration
+    !loop, user_pre_process is indeed called after hyper_pre_process.
+
+    IF(flag_tmp .EQ. 1) THEN
+    IF(hypermodel .NE. 0 ) THEN
+      visc(:) = (1.0_pr - EXP(-(distw_t(:)/0.2_pr)**3))*(0.5_pr - 0.5_pr*TANH(10.0_pr*(xcl-1.0_pr-u(:,n_map(1)))/0.01_pr))*visc(:)
+    END IF
+    END IF
 
   END SUBROUTINE user_pre_process
 
