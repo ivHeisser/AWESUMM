@@ -6,19 +6,19 @@ GP2 = 6.0; % length of the ramp
 GP3 = 4.5; % height
 angle = 24.0/180.0*pi; % ramp angle
 
-Rcl = 0.01; % curvature radius at ramp corner (xcl) of the bottom boundary
+Rcl = 0.012; % curvature radius at ramp corner (xcl) of the bottom boundary
 Rcu = 5.0;  % curvature radius at corner (xcu) of the top boundary
 % Increasing c1 or decreasing c3 makes physical mesh more clustered at xi = c2
-c1  = 0.501 %0.5;  % clustering param for s(xi)
-c3  = 0.499 %0.5;  % clustering param for s(xi)
+c1  = 0.5 % 0.51 % % clustering param for s(xi)
+c3  = 0.5 % 0.49 % % clustering param for s(xi)
 % Increasing e1 or decreasing e3 makes physical mesh more clustered at eta = e2
-e1  = 0.5;  % clustering param for r(eta)
-e3  = 0.5;  % clustering param for r(eta)
+e1  = 0.54 %0.5;  % clustering param for r(eta)
+e3  = 0.49 %0.5;  % clustering param for r(eta)
 e2  = 0.0;  % clustering at lower wall
-yh  = 1.0/4.5; % half of grid points in r dir lie in 0<y<yh
+yh  = 0.5   % half of grid points in eta dir lie in 0<y<yh
 
-ng  = 101;  % No. of points in xi dir
-mg  = 101;  % No. of points in eta dir
+ng  = 513 %1025;  % No. of points in xi dir
+mg  = 129 %257;  % No. of points in eta dir
 
 y1  = GP3;
 yel = GP2*sin(angle);
@@ -42,8 +42,14 @@ eqn = subs(yl_, s, 1) == yel;
 d2l = vpasolve(eqn, d2l_);
 d2l
 
+vpa(subs(d1l*(0-xcl), d2l_, d2l))
+vpa(subs(cosh(d1l*(0-xcl)),d2l_,d2l))
+vpa(subs(log(cosh(d1l*(0-xcl))),d2l_,d2l))
+
 yl = subs(yl_, d2l_, d2l);
 %ezplot(yl, [-1,1], 1)
+
+vpa(subs(yl, s, 0))
 
 %upper boundary xu(s), yu(s)
 xu  = Lu*s;
@@ -146,5 +152,27 @@ fclose(fileID);
 %fwrite(fileID, [ng, mg], 'double');
 %fwrite(fileID, [xx_w(1,1:ng*mg), yy_w(1,1:ng*mg)], 'double');
 %fclose(fileID);
+
+fileID = fopen('bnd_coords_btm.dat','w');
+fprintf(fileID,'%d\n', ng);
+for i=1:ng
+fprintf(fileID,'%E %20.10f\n', xx_w(1,i), yy_w(1,i));
+end
+fclose(fileID);
+
+fileID = fopen('y_phys.dat','w');
+fprintf(fileID,'%d\n', mg);
+for i=1:mg
+shift = (i-1)*ng;
+fprintf(fileID,'%E\n', yy_w(1,shift+1));
+end
+fclose(fileID);
+
+fileID = fopen('dy_phys.dat','w');
+for i=1:mg-1
+shift = (i-1)*ng;
+fprintf(fileID,'%E\n', yy_w(1,shift+1+ng) - yy_w(1,shift+1));
+end
+fclose(fileID);
 
 end
