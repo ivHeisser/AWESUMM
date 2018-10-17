@@ -263,7 +263,7 @@ OBJ     =  ${SHARED_OBJ} \
 		compressible_mean_vars.o \
 		sgs_util.o sgs_incompressible.o \
 		sgs_compressible_keqn.o sgs_compressible_SM.o sgs_compressible_AMD.o sgs_compressible.o \
-		URANS_compressible_KOME.o URANS_compressible_SA.o URANS_compressible.o \
+		URANS_compressible_KOME.o URANS_compressible_SA.o URANS_compressible.o synthetic_turb_generator.o\
 		hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		lagrangian.o nonlinear_solver.o\
 		$(DATA_STRUCT_SPECIFIC_VT) \
@@ -455,8 +455,4 @@ tar:
 dos2unix:
 	find .   \( -name '*.f90' -o -name '*.f'  \)  -exec  echo {} \; -exec dos2unix --dos2unix {} \;
 
-#
-# edit machine-specific makefile
-make:
-       @vi makefiles.machine_specific/makefile.$(WLT_COMPILE_HOSTNAME)
 

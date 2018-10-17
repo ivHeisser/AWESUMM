@@ -798,14 +798,8 @@ CONTAINS
     INTEGER, DIMENSION(nwlt) :: iloc
     INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
 
-    LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
-    INTEGER, SAVE :: n_coords_btm = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
-    REAL (pr), DIMENSION (dim, ng, dim) :: dux
-    REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
 
     REAL (pr) :: floor
         
@@ -908,16 +902,6 @@ CONTAINS
 
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
        IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
-
-          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-          !DO idim = 1, dim
-          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-          !    dux(1:dim,:,idim) = 0.0_pr
-          !    dux(idim,:,1:dim) = 0.0_pr
-          !    dux(idim,:,idim)  = 1.0_pr
-          !  END IF
-          !END DO
 
           DO j = 1, j_lev
              i_p_face(0) = 1
@@ -1083,14 +1067,8 @@ CONTAINS
     INTEGER, DIMENSION(nwlt) :: iloc
     INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
 
-    LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
-    INTEGER, SAVE :: n_coords_btm = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
-    REAL (pr), DIMENSION (dim, ng, dim) :: dux
-    REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
 
     REAL (pr) :: floor
         
@@ -1229,16 +1207,6 @@ CONTAINS
 
        !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
        IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
-
-          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
-          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
-          !DO idim = 1, dim
-          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
-          !    dux(1:dim,:,idim) = 0.0_pr
-          !    dux(idim,:,1:dim) = 0.0_pr
-          !    dux(idim,:,idim)  = 1.0_pr
-          !  END IF
-          !END DO
 
           DO j = 1, j_lev
              i_p_face(0) = 1
