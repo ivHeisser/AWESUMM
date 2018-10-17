@@ -9,26 +9,26 @@ LIB_LAPACK =
 
 # set flag to YES if we support the netcdf library on this machine (LEAVE NO SPACES)
 SUPPORT_HDF	=	NO
-HDFLIBDIR	=	/panfs/storage.local/home-5/xge/wlt_xge/hdf-1.8.17/BUILD_DIR/lib
-HDFINC		=	/panfs/storage.local/home-5/xge/wlt_xge/hdf-1.8.17/BUILD_DIR/include
+HDFLIBDIR	=	/gpfs/home/xge/wlt_xge/hdf-1.8.17/BUILD_DIR/lib
+HDFINC		=	/gpfs/home/xge/wlt_xge/hdf-1.8.17/BUILD_DIR/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
 SUPPORT_CGNS	=	YES
-#CGNSLIBDIR		=	/panfs/storage.local/home-5/xge/wlt_xge/CGNS/src/cgns_build/lib
-#CGNSINC		=	/panfs/storage.local/home-5/xge/wlt_xge/CGNS/src/cgns_build/include
-CGNSLIBDIR		=	/panfs/storage.local/home-5/xge/wlt_xge/cgnslib_2.5/cgns_build/lib
-CGNSINC			=	/panfs/storage.local/home-5/xge/wlt_xge/cgnslib_2.5/cgns_build/include
+#CGNSLIBDIR		=	/gpfs/home/xge/wlt_xge/CGNS/src/cgns_build/lib
+#CGNSINC		=	/gpfs/home/xge/wlt_xge/CGNS/src/cgns_build/include
+CGNSLIBDIR		=	/gpfs/home/xge/wlt_xge/cgnslib_2.5/cgns_build/lib
+CGNSINC			=	/gpfs/home/xge/wlt_xge/cgnslib_2.5/cgns_build/include
 
 # MPI library (standard compilation)
-MPIINC		=	-I/opt/hpc/gnu/openmpi/include
-MPILIB		=	-reentrancy threaded -L/opt/hpc/gnu/openmpi/lib64 -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_mpifh # For Open MPI 1.8 and above #-pthread -lmpi_f90 -lmpi_f77 
+MPIINC		=	-I/opt/hpc/intel/openmpi/include
+MPILIB		=	-reentrancy threaded -L/opt/hpc/intel/openmpi/lib64 -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_mpifh # For Open MPI 1.8 and above #-pthread -lmpi_f90 -lmpi_f77 
 # MPILIB      =  -pthread -L/usr/local/openmpi-1.4.5/intel11/lib -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
 MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN	=	YES
-ZOLTANLIB		=	-L/panfs/storage.local/home-5/xge/wlt_xge/Zoltan_v3.83/BUILD_DIR/lib -lzoltan
-ZOLTANINC		=	-I/panfs/storage.local/home-5/xge/wlt_xge/Zoltan_v3.83/BUILD_DIR/include
+ZOLTANLIB		=	-L/gpfs/home/xge/wlt_xge/Zoltan_v3.83/BUILD_DIR/lib -lzoltan
+ZOLTANINC		=	-I/gpfs/home/xge/wlt_xge/Zoltan_v3.83/BUILD_DIR/include
 
 
 ############################
@@ -46,7 +46,7 @@ ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized
 	FFLAGS		=	-fpp -O1 -DPTR_INTEGER8 -warn nousage #-w95  -cm -Vaxlib
 	F77FLAGS	=	-fpp -O1  -warn nousage #-w95 -w90  -cm
-	CCFLAG		=	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -I/panfs/storage.local/opt/intel-2016-2/include
+	CCFLAG		=	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE 
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
 	#optimized + Timers + -DCOP_1
