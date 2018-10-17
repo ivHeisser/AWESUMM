@@ -63,8 +63,7 @@ CONTAINS
         zone_thickness(1:2,idim) = zone_input(shift+1:shift+2)
       END DO
 
-      zone_difftype(1:2,1:3) =  (/ 1, 1, 1, 1, 1, 1 /)
-      call input_integer_vector ('zone_difftype',zone_input_int(1:2*dim),2*dim,'default',' zone_difftype: Freund zone differiential type (xmin,xmax,ymin etc.). Computational diff - 0 (usually for far field boundaries); Physical diff - 1.')
+      call input_integer_vector('zone_difftype',zone_input_int(1:2*dim),2*dim,'stop',' zone_difftype: Freund zone differiential type (xmin,xmax,ymin etc.). Computational diff - 0 (usually for far field boundaries); Physical diff - 1.')
       DO idim = 1,dim
         shift = (idim - 1)*2
         zone_difftype(1:2,idim) = zone_input_int(shift+1:shift+2)
