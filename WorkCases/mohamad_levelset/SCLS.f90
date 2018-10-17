@@ -28,7 +28,7 @@ MODULE user_case
   !
   INTEGER :: n_var_pressure  ! start of pressure in u array
   INTEGER :: n_var_phiA
-  INTEGER :: n_var_phiC,n_var_gradphi,n_var_gradgradphi,n_var_modSij,n_var_LSrhs
+  INTEGER :: n_var_phiC,n_var_gradphi,n_var_gradgradphi,n_var_modSij,n_var_LSrhs,n_var_magnorm
   INTEGER, PUBLIC :: n_var_phi
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
@@ -45,7 +45,7 @@ MODULE user_case
   REAL (pr) :: myT                                        ! Vortex test time period
   INTEGER :: N_loop,N_loop_init,N_loop_project                                       ! 
   !--Freund Boundary Condition
-  LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC, LS_user_rhs
+  LOGICAL ::  buffBC, cnvtBC, upwind_cnvtBC, diffBC, LS_user_rhs, adaptmagnorm
   REAL (pr), ALLOCATABLE, DIMENSION (:,:) :: bndvals
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: buff_thick      ! Thickness of buffer region
   REAL (pr), DIMENSION (5) :: buffcvd
@@ -118,6 +118,7 @@ CONTAINS
 
 CALL register_var( var_name='LSrhs', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
 
+CALL register_var( var_name='magnorm', integrated=.FALSE., adapt=(/adaptmagnorm,adaptmagnorm/),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
     CALL setup_mapping()
 
@@ -128,6 +129,7 @@ CALL register_var( var_name='LSrhs', integrated=.FALSE., adapt=(/.FALSE.,.FALSE.
     n_var_gradgradphi = get_index('norm_gradgradphi')
     n_var_modSij = get_index('modSij')
     n_var_LSrhs = get_index('LSrhs')
+    n_var_magnorm = get_index('magnorm')
 
     IF (ALLOCATED(n_var_vel)) DEALLOCATE(n_var_vel)
     ALLOCATE( n_var_vel(dim) )
@@ -157,6 +159,7 @@ CALL register_var( var_name='LSrhs', integrated=.FALSE., adapt=(/.FALSE.,.FALSE.
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
        n_var_hyper(n_var_phi) = .TRUE.
+       n_var_hyper(n_var_magnorm) = .TRUE.
        !n_var_hyper(n_var_gradphi) = .TRUE.
 
 
@@ -253,8 +256,13 @@ CALL register_var( var_name='LSrhs', integrated=.FALSE., adapt=(/.FALSE.,.FALSE.
     INTEGER :: i, j, ie
     DOUBLE PRECISION :: DERF
     REAL (pr), DIMENSION (dim,nwlt) :: h_arr
-    REAL (pr), DIMENSION (nwlt):: LS_error
+    REAL (pr), DIMENSION (nwlt):: LS_error, LS_error_old
     REAL (pr), SAVE             :: area
+
+    REAL(pr), DIMENSION(nwlt) :: u_temp    
+    REAL (pr):: error_1,error_2,error_3
+
+
 
 !!$    !OLEG for testing area calcualtion
 !!$    REAL (pr) :: x_arr(1:4), y_arr(1:4), f_arr(1:4), dx
@@ -382,12 +390,34 @@ CALL register_var( var_name='LSrhs', integrated=.FALSE., adapt=(/.FALSE.,.FALSE.
 
 
        
+       u_temp(:) = u(:,n_var_phi)
+       LS_error_old = 1.0_pr 
        DO i=1,N_loop_init   
           !CALL level_set_correction(u(:,1), N_corr_steps, LS_dir, LS_corr_high, LS_corr_low,LS_hom_high,u_normals)
-          CALL level_set_correction(u(:,n_var_phi), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
-          IF(MAXVAL(ABS(LS_error)) .LT. 1.0E-4_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
+          !CALL level_set_correction(u(:,n_var_phi), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
+          CALL level_set_correction(u_temp(:), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
+!! optimizing the step
+          !error_2 = error_1
+          error_1 = SUM(LS_error(:)**2)/REAL(nwlt,pr)
+	  error_2 = SUM(LS_error_old(:)**2)/REAL(nwlt,pr)
+	  error_3 = SUM(LS_error(:)*LS_error_old(:))/REAL(nwlt,pr)
+
+	  u(:,n_var_phi) = (error_1 - error_3)*u(:,n_var_phi) 
+          u(:,n_var_phi) = u(:,n_var_phi) + (error_2 - error_3)*u_temp(:)
+          u(:,n_var_phi) = u(:,n_var_phi)/(error_1 + error_2 - 2.0_pr*error_3)
+          
+      	  LS_error = (error_1 - error_3)*LS_error_old
+          LS_error = LS_error + (error_2 - error_3)*LS_error
+          LS_error = LS_error /(error_1 + error_2 - 2.0_pr*error_3)
+
+          error_1 = SUM(LS_error(:)**2)/REAL(nwlt,pr)
+          PRINT*, 'n_loop_init is: ', i,' and the error is: ', SQRT(error_1)
+	
+          IF(SQRT(error_1) .LT. 1.0E-4_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
+          LS_error_old = LS_error
+          u_temp(:) = u(:,n_var_phi)
        END DO
-       PRINT*, 'n_loop_init is: ', i,' and the error is: ', MAXVAL(ABS(LS_error))
+       !PRINT*, 'n_loop_init is: ', i,' and the error is: ', SQRT(error_1)
        
        u(:,n_var_norm(1)) = u_normals(:,1)
        IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
@@ -864,6 +894,8 @@ END SUBROUTINE user_stats
     IMPLICIT NONE
 
     call input_logical ('LS_user_rhs',LS_user_rhs,'stop', 'LS_user_rhs: T to use levelset rhs in the user rhs')
+    adaptmagnorm = .FALSE.
+    call input_logical ('adaptmagnorm',adaptmagnorm,'default', 'adaptmagnorm: adapt to the mag of the normal vector')
 
     call input_real ('nu',nu,'stop', ' nu: heat conduction coefficient')
 
@@ -945,7 +977,7 @@ END SUBROUTINE user_stats
     ! CALL get_all_local_h (h_arr)
 
     CALL c_diff_fast(u(1:nwlt,n_var_phi), dv(1,:,:), d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
-    u(:,n_var_gradphi) = SQRT(SUM(dv(1,:,1:dim)**2,DIM=2))
+    u(:,n_var_gradphi) = SUM(dv(1,:,1:dim)**2,DIM=2)
     
     CALL c_diff_fast(dv(1,1:nwlt,1:dim), du(1:dim,1:nwlt,1:dim), d2u, j_lev, nwlt, meth_central, 10, dim, 1, dim)
     u(:,n_var_gradgradphi) = SQRT(SUM(SUM(du(1:dim,1:nwlt,1:dim)**2,DIM=1),DIM=2))
@@ -956,6 +988,15 @@ END SUBROUTINE user_stats
     
     u(:,n_var_LSrhs) = level_set_correction_rhs(u(:,n_var_phi),1, 1, 0)
 
+    LS_delta = LS_gamma*MINVAL(h(1,1:dim))
+    LS_delta = LS_delta/2.0_pr**(j_mx - 1)
+       
+
+    u(:,n_var_magnorm) = LS_delta*SQRT(u(:,n_var_gradphi))/SQRT(LS_delta**2*u(:,n_var_gradphi)+LS_alpha**2*EXP(-LS_beta*LS_delta**2*u(:,n_var_gradphi)))
+
+    u(:,n_var_gradphi) = SQRT(u(:,n_var_gradphi))
+
+ 
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
     ! DO i =1, nwlt
@@ -1130,23 +1171,31 @@ END SUBROUTINE user_stats
 	  error_2 = SUM(LS_error_old(:)**2)/REAL(nwlt,pr)
 	  error_3 = SUM(LS_error(:)*LS_error_old(:))/REAL(nwlt,pr)
 
-	  u(:,n_var_phi) = (error_1 + error_3)*u(:,n_var_phi) 
-          u(:,n_var_phi) = u(:,n_var_phi) + (error_2 + error_3)*u_temp(:)
-          u(:,n_var_phi) = u(:,n_var_phi)/(error_1 + error_2 + 2.0_pr*error_3)
+	  u(:,n_var_phi) = (error_1 - error_3)*u(:,n_var_phi) 
+          u(:,n_var_phi) = u(:,n_var_phi) + (error_2 - error_3)*u_temp(:)
+          u(:,n_var_phi) = u(:,n_var_phi)/(error_1 + error_2 - 2.0_pr*error_3)
 
+      	  LS_error = (error_1 - error_3)*LS_error_old
+          LS_error = LS_error + (error_2 - error_3)*LS_error
+          LS_error = LS_error /(error_1 + error_2 - 2.0_pr*error_3)
 
-          IF (MAXVAL(ABS(LS_error)) .GE. MAXVAL(ABS(LS_error_old))) THEN
+          error_1 = SUM(LS_error(:)**2)/REAL(nwlt,pr)
+
+          IF (error_1 .GE. error_2) THEN
              error_count = error_count + 1
           ELSE
              error_count = 0
           END IF
-          IF((MAXVAL(ABS(LS_error)) .LT. 1.0_pr*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5) .OR. error_count .GE. 2) EXIT
+
+          PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', SQRT(error_1), 'and error count is: ', error_count
+
+          IF((SQRT(error_1) .LT. 1.0E-01*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5) .OR. error_count .GE. 2) EXIT
 
           LS_error_old = LS_error
           u_temp(:) = u(:,n_var_phi)
 
        END DO
-       PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', MAXVAL(ABS(LS_error)), 'and error count is: ', error_count
+       !PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', SQRT(error_1), 'and error count is: ', error_count
 
        u(:,n_var_norm(1)) = u_normals(:,1)
        IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
