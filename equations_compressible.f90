@@ -2018,7 +2018,7 @@ CONTAINS
     INTEGER                    :: i, idim, jdim, kdim
     REAL (pr)                  :: flor, npert, CFLtemp
     REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
-    REAL (pr), DIMENSION(nwlt,dim) :: v 
+    REAL (pr), DIMENSION(nwlt,dim) :: v, stretch
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3, props4
@@ -2031,11 +2031,13 @@ CONTAINS
 
     flor = 1e-12_pr
     cfl_out = flor
+    CFLspec = flor
 
     CALL get_all_local_h (h_arr)
 
     ! Calculate contravarient of momentum vector to alighn with local computational coordinates
-    v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
+    !v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
+    CALL calc_mesh_stretching( v, stretch, ulocal(:,n_mom(1:dim)), MESH_STRETCHING_PHYS )
  
     ! Calculating speed of sound ! ERIC: wrap this in a helper function 
     !gam(:) = cp_in(Nspec)
@@ -2067,7 +2069,8 @@ CONTAINS
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          !cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          cfl_acou(:,i) = sos(:) * stretch(:,i) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
