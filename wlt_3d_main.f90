@@ -355,6 +355,16 @@ PROGRAM wavelet_transform
      IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
      IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
+     IF(hypermodel /= 0) THEN
+        !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+        !      there is no mutual use of hyperbolic and user_case modules
+        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+        ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
+        CALL test_alloc( io_status, 'c_sound in main', nwlt )
+        c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var, nwlt)
+        CALL hyper_pre_process(u,nwlt,n_var,c_sound)
+     END IF
+
      CALL user_pre_process
      !!PAUSE 'WARNING: user_pre_process/user_post_process have been ignored in main:281,293'
 
@@ -416,15 +426,7 @@ PROGRAM wavelet_transform
      !
      
      IF( n_var_additional > 0 ) CALL user_additional_vars(t, flag ) 
-     IF( hypermodel /= 0 ) THEN
-        !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
-        !      there is no mutual use of hyperbolic and user_case modules
-        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound) 
-        ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
-        CALL test_alloc( io_status, 'c_sound in main', nwlt )
-        c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
-        CALL hyper_additional_vars(u,nwlt,c_sound,0)
-     END IF
+     IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
            CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
@@ -711,6 +713,16 @@ PROGRAM wavelet_transform
         IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max ) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
         IF(sgsmodel > sgsmodel_max ) CALL URANS_compressible_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
+        IF(hypermodel /= 0) THEN
+           !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+           !      there is no mutual use of hyperbolic and user_case modules
+           IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+           ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
+           CALL test_alloc( io_status, 'c_sound in main', nwlt )
+           c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var, nwlt)
+           CALL hyper_pre_process(u,nwlt,n_var,c_sound)
+        END IF
+
         CALL user_pre_process
         CALL user_post_process
         !
@@ -751,15 +763,7 @@ PROGRAM wavelet_transform
         !
 
         IF( n_var_additional > 0 ) CALL user_additional_vars(t, 0 ) 
-        IF( hypermodel /= 0 ) THEN
-  	       !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
-		   !      there is no mutual use of hyperbolic and user_case modules
-           IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
-           ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
-           CALL test_alloc( io_status, 'c_sound in main', nwlt )
-           c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
-           CALL hyper_additional_vars(u,nwlt,c_sound,0)
-        END IF
+        IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
         IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
            IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
               CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
@@ -1265,7 +1269,7 @@ PROGRAM wavelet_transform
         penal = user_chi(nwlt,t+dt)
      END IF
      
-     CALL user_pre_process(1)
+     CALL user_pre_process
 
      !--Calculate cfl
      CALL timer_reset(8); CALL timer_start(8)
