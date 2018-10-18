@@ -26,6 +26,7 @@ CONTAINS
     USE debug_vars            ! verb_level
     USE sizes
     USE read_netcdf_mod
+    USE share_consts
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ieq,file_fmt, j_init
@@ -74,7 +75,7 @@ CONTAINS
     ! 
     IF( iter == 1 ) THEN
        
-       pi2 = 8.0D0 *ATAN(1.0D0 )
+       pi2 = 2.0_pr * pi
        nxyz_init(1) = 0 ; nxyz_init(2) = 0; nxyz_init(3) = 0
        IF (do_verb) PRINT *, '*** Reading intitial condition file: ', &
             filename(1:INDEX(filename,' '))

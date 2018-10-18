@@ -50,6 +50,8 @@ MODULE user_case
   LOGICAL :: mesh_clustering
   REAL (pr) :: BL_cluster_param, azimuth_cluster_param 
 
+  REAL (pr) :: kappa_damp, Re_tau_damp, c_damp 
+
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
 
@@ -57,20 +59,21 @@ CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB ) 
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i, idim, l
-    INTEGER :: n_int_comp, n_add_comp
-
+ 
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
-       PRINT * ,'CASE: External flow around a 2D cylinder' 
+       PRINT * ,'CASE: Turbulent flow around a cylinder' 
        PRINT *, '*****************************************************'
     END IF
 
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_setup_pde
 
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
@@ -86,7 +89,7 @@ CONTAINS
 
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
-    !CALL set_exact( get_index('Pressure'), (/.TRUE.,.TRUE./) )  ! Set pressure as an exact solution
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
     IF(hypermodel .NE. 0 ) THEN
@@ -114,6 +117,7 @@ CONTAINS
       ! n_var_hyper_active(n_den) = .TRUE.
 !       n_var_hyper_active(n_eng) = .TRUE.
        n_var_hyper_active = .TRUE.
+       IF( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) n_var_hyper_active(n_var_k) = .FALSE.  ! Do not smooth the ksgs field 
 
     END IF
 
@@ -185,6 +189,7 @@ CONTAINS
     REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
 
     x_phys(:,:) = user_mapping( x, nlocal, t )
+
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -277,6 +282,7 @@ END SUBROUTINE user_initial_conditions
   ! y0
   !--******************************** 
   SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+    USE sgs_compressible 
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
@@ -311,6 +317,8 @@ END SUBROUTINE user_initial_conditions
                    ELSE IF(ie == n_eng) THEN
                       ! For multi species implementation, will need to average for cv
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                   ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !Dirichlet conditions - Isothermal, no slip
                    END IF
                 END IF
              END IF
@@ -321,6 +329,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
+    USE sgs_compressible 
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
@@ -356,6 +365,8 @@ END SUBROUTINE user_initial_conditions
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    END IF
                 END IF
              END IF
@@ -369,6 +380,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
+    USE sgs_compressible 
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
@@ -403,6 +415,8 @@ END SUBROUTINE user_initial_conditions
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie == n_eng) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                   ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
                    END IF
                 END IF
              END IF
@@ -419,9 +433,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER,          INTENT (IN) :: nlocal
     REAL (pr),        INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal) :: user_chi
-    REAL (pr), DIMENSION (nlocal) :: dist_loc
-    REAL(pr), DIMENSION(nlocal,1) :: forcing
-    REAL(pr) :: smooth_coeff
 
     user_chi = 0.0_pr
 
@@ -527,6 +538,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_mapping
 
   FUNCTION user_rhs (u_integrated,scalar)
+    USE sgs_compressible 
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -535,6 +547,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated, meth) 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
 
@@ -547,12 +560,14 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_rhs
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
 
@@ -564,6 +579,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_Drhs
 
   FUNCTION user_Drhs_diag (meth)
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
@@ -576,6 +592,7 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs_diag(user_Drhs_diag,u_prev,meth )
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
 
@@ -603,7 +620,7 @@ END SUBROUTINE user_initial_conditions
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u ,j_mn_local, startup_flag)
     USE parallel
     USE penalization
     USE variable_mapping
@@ -611,20 +628,21 @@ END SUBROUTINE user_initial_conditions
     USE vector_util_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_local 
     INTEGER , INTENT (IN) :: startup_flag
 
     REAL (pr), DIMENSION (1:nwlt, dim)           :: v
     REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: s_ij
     REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p, rad
-    REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
-    REAL (pr), DIMENSION(1:dim) :: force 
+    REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress, stress_p, stress_visc
+    REAL (pr), DIMENSION(1:dim) :: force, force_p, force_visc 
     
     INTEGER :: i,idim
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm 
 
     ! Calculate the surface normal    
+
     x_phys(:,:) = user_mapping( x, nwlt, t )
 
     ! Outward facing normal
@@ -634,7 +652,7 @@ END SUBROUTINE user_initial_conditions
     IF( dim .GE. 3 ) cyl_norm(:,3:dim) = 0.0_pr
 
     ! Calculate the normal pressure at each point
-    p(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) 
+    p(:) = F_compress * calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) 
 
     ! Calculate the shear stress
     DO idim = 1,dim
@@ -647,14 +665,18 @@ END SUBROUTINE user_initial_conditions
     DO i = 1,dim*(dim+1)/2
       s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
     END DO
-    DO i = 1,dim 
-      s_ij(:,i) = s_ij(:,i) - p(:) 
-    END DO
+    !DO i = 1,dim 
+    !  s_ij(:,i) = s_ij(:,i) - p(:) 
+    !END DO
 
 
     IF (dim .EQ. 2) THEN
-      stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
-      stress(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
+      stress(:,1)      = cyl_norm(:,1) * (s_ij(:,1)-p(:)) + cyl_norm(:,2) *  s_ij(:,3)
+      stress(:,2)      = cyl_norm(:,1) *  s_ij(:,3)       + cyl_norm(:,2) * (s_ij(:,2)-p(:)) 
+      stress_p(:,1)    = -cyl_norm(:,1)*p(:) 
+      stress_p(:,2)    = -cyl_norm(:,2)*p(:)
+      stress_visc(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,3)
+      stress_visc(:,2) = cyl_norm(:,1)*s_ij(:,3) + cyl_norm(:,2)*s_ij(:,2) 
     ELSE IF (dim .EQ. 3) THEN
       stress(:,1) = cyl_norm(:,1)*s_ij(:,1) + cyl_norm(:,2)*s_ij(:,4) + cyl_norm(:,3)*s_ij(:,5) 
       stress(:,2) = cyl_norm(:,1)*s_ij(:,4) + cyl_norm(:,2)*s_ij(:,2) + cyl_norm(:,3)*s_ij(:,6) 
@@ -662,12 +684,21 @@ END SUBROUTINE user_initial_conditions
     ELSE
       CALL error('Lift/Drag calc only valid for 2D/3D')
     END IF 
-
+    
     IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    IF( dim .EQ. 2 ) CALL integrate_additional_line( force_p, stress_p, 1,  nwlt, dim ) 
+    IF( dim .EQ. 2 ) CALL integrate_additional_line( force_visc, stress_visc, 1,  nwlt, dim ) 
     IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
 
+    ! Factor of two for the force coefficients
+    force      = 2.0_pr*force
+    force_p    = 2.0_pr*force_p
+    force_visc = 2.0_pr*force_visc
 
     IF (par_rank .EQ. 0) THEN
+      PRINT *, 'Force', force
+      PRINT *, 'Force_P', force_p
+      PRINT *, 'Force_VISC', force_visc
       OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
       WRITE( UNIT=431, ADVANCE='NO',FMT='((E20.12),A)') t, ','
       DO idim = 1,dim-1
@@ -676,6 +707,13 @@ END SUBROUTINE user_initial_conditions
       WRITE( UNIT=431, ADVANCE='YES', FMT='(E20.12)') force(dim)
 
     END IF
+
+    ! TEST
+    !stress = 1.0_pr
+    !IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    !PRINT *, 'surface', force
+     
+
 
   END SUBROUTINE user_stats
 
@@ -702,12 +740,14 @@ END SUBROUTINE user_initial_conditions
   ! in read_command_line_input()
   ! 
   SUBROUTINE user_read_input()
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
 
     CALL compressible_read_input()
+    CALL sgs_compress_read_input()
     CALL freund_read_input()  
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
@@ -736,6 +776,11 @@ END SUBROUTINE user_initial_conditions
     call input_real ('BL_cluster_param', BL_cluster_param, 'stop',' BL_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers: TANH')
     call input_real ('azimuth_cluster_param', azimuth_cluster_param, 'stop',' azimuth_cluster_param: Mesh clustering parameter for curvilinear stretching in azimuthal direction: SINH')
  
+    ! Fixed Smagorinsky LES damping parameters
+    call input_real ('kappa_damp',kappa_damp,'stop',' kappa_damp: Kappa parameter in Pantons (1997) damping function' ) 
+    call input_real ('Re_tau_damp',Re_tau_damp,'stop',' Re_tau_damp: Parameter for normalizing y+ units in Pantons (1997) damping function' ) 
+    call input_real ('c_damp',c_damp,'stop',' c_damp: C+ parameter in Pantons (1997) damping function' ) 
+
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
     END IF
@@ -793,6 +838,7 @@ END SUBROUTINE user_initial_conditions
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag )
+    USE sgs_compressible 
     USE penalization
     USE variable_mapping 
     IMPLICIT NONE
@@ -833,7 +879,7 @@ END SUBROUTINE user_initial_conditions
     IF (imask_obstacle) u(:,nmsk) = penal
 
     CALL compressible_additional_vars( t_local, flag )
-
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars(t_local,flag)  
 
        IF (modczn) THEN
           IF (t>tczn) THEN
@@ -877,7 +923,6 @@ END SUBROUTINE user_initial_conditions
              END IF
           END IF  
        END IF
-
 
   END SUBROUTINE user_additional_vars
 
@@ -973,9 +1018,13 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_sgs_force (u_loc, nlocal)
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
+
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
+
   END SUBROUTINE  user_sgs_force
 
   FUNCTION user_sound_speed (u, neq, nwlt)
@@ -990,9 +1039,28 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_pre_process
     USE variable_mapping
+    USE sgs_compressible 
     IMPLICIT NONE
+    REAL (pr), DIMENSION(nwlt) :: damping, distance
+    REAL (pr), DIMENSION(nwlt,dim) :: x_phys 
+    REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
 
     CALL compressible_pre_process() 
+
+    ! Use a damping function for constant coefficient smagorinsky
+    IF( sgsmodel_compress .EQ. sgsmodel_compress_fixSM ) THEN
+      
+      x_phys(:,:) = user_mapping( x, nwlt, t )
+      distance(:) = x_phys(:,1) - xyzlimits(1,1) ! ERIC: this is based on an orthogonal grid in cylindrical coords
+
+      damping(:) = 2.0_pr / PI * ATAN( 2.0_pr / PI * kappa_damp * distance(:) / Re_tau_damp  ) * (1.0_pr - EXP(-distance(:) / Re_tau_damp / c_damp )) **2.0_pr
+
+      ! Modify the eddy viscosity
+      mu_turb(:) = mu_turb(:) * damping(:) * damping(:) 
+      kk_turb(:) = kk_turb(:) * damping(:) * damping(:) 
+      IF(Nspec>1)bD_turb(:) = bD_turb(:) * damping(:) * damping(:) 
+
+    END IF 
 
   END SUBROUTINE user_pre_process
 
@@ -1001,6 +1069,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
 
     CALL compressible_post_process() 
+    !IF(compressible_SCALES .AND. it > 0) CALL SGS_compressible_post_process(u(:,1:n_integrated),n_integrated,nwlt)
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
 
@@ -1161,19 +1230,22 @@ END SUBROUTINE user_initial_conditions
 
           ! Calculate discrete area
           da_line = h(j_line_loc,dir_lines(i_line))
+          !PRINT *, 'da_line_comp',da_line
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
             h_phys = 0.0_pr
             DO idim = 1,dim 
               !h_phys = h_phys + curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))* curvilinear_jacobian(dir_lines(i_line),idim,inwlt(1))
               h_phys = h_phys + du(idim,inwlt(1),dir_lines(i_line)) * du(idim,inwlt(1),dir_lines(i_line)) 
             END DO
-            da_line = SQRT(1.0_pr/h_phys) * h(j_line_loc,dir_lines(i_line)) 
+            !da_line = SQRT(1.0_pr/h_phys) * h(j_line_loc,dir_lines(i_line)) 
+            da_line = SQRT(h_phys) * h(j_line_loc,dir_lines(i_line)) 
 !print *, 'ERIC: area',h(j_line_loc,dir_lines(i_line)), da_line 
           END IF
 
           DO ie = 1, ne_local
             result_out(ie) = result_out(ie) + integrand(inwlt(1),ie)* da_line
           END DO
+          !PRINT *, 'da_line',da_line
 
         END IF
       END DO

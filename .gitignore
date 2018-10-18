@@ -4,8 +4,7 @@
 *.dat
 
 # results folder, excludes everything in it, at any level of deepness
-results
-*results
+*results*/
 
 # images and documents
 *.png
@@ -43,3 +42,9 @@ svn
 *.svn
 *~
 *.swp
+
+*.sh
+*_log
+*_stats
+*.stat
+*.cgns

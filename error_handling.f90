@@ -86,7 +86,7 @@ CONTAINS
   ! Diagnostic tool for checking the extrema of an array
   SUBROUTINE print_extrema ( data_array, nlocal, msg )
     USE parallel
-    USE precision
+    USE precision 
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION(1:nlocal), INTENT(IN) :: data_array

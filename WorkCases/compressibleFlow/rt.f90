@@ -4449,10 +4449,10 @@ CONTAINS
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( uin ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( uin, j_mn_local, startup_flag)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: uin
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_local 
     INTEGER , INTENT (IN) :: startup_flag
     INTEGER :: i, minzloc, mynwlt_global
     REAL (pr) :: minzdiff, zdiff, Xval, layerwidth, Xtopg, Xbotg, Xdelta, zdiffsp, zdiffsm
@@ -4873,7 +4873,7 @@ CONTAINS
        IF (curxY.GE.xyzlimits(1,1)) centxYval = curxY
        IF (curxX.GE.xyzlimits(1,1)) centxXval = curxX
     END IF
-    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr)  !delxyz = L/N in every direction on j_mn
+    delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr)  !delxyz = L/N in every direction on j_mn_local
     IF (diffstab .EQ. -5) THEN
        diffvisc = difffac/2.0_pr/cfldt/SUM(1.0_pr/delxyz**2)
     ELSEIF (diffstab .EQ. -6) THEN
@@ -5462,11 +5462,11 @@ CONTAINS
        ELSEIF (diffstab .EQ. -2) THEN
           delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-2),pr)  !delxyz = L/N in every direction on j_mx-1
        ELSEIF (diffstab .EQ. -3) THEN
-          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mn  ),pr)  !delxyz = L/N in every direction on j_mn+1
+          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mn_local  ),pr)  !delxyz = L/N in every direction on j_mn_local+1
        ELSEIF (diffstab .EQ. -4) THEN
-          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mn-1),pr)  !delxyz = L/N in every direction on j_mn
+          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mn_local-1),pr)  !delxyz = L/N in every direction on j_mn_local
        ELSE
-          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx-1),pr)  !delxyz = L/N in every direction on j_mx
+          delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_mx_local-1),pr)  !delxyz = L/N in every direction on j_mx
        END IF
        diffvisc = difffac/2.0_pr/cfldt/SUM(1.0_pr/delxyz**2)
     ELSE

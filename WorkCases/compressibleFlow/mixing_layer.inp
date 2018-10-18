@@ -15,23 +15,22 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'mixingLayer_DNS_R160.'
+file_gen = 'mixingLayer_R160_M0p3.'
 #results_dir = './results/'
-#results_dir = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
 #  D o m a i n      I n f o r m a t i o n
 #
 dimension = 3		#  dim (2,3), # of dimensions
-coord_min = -180.0,-120.0,-45.0	#  XMIN, YMIN, ZMIN, etc
-coord_max =  180.0, 120.0, 45.0	#  XMAX, YMAX, ZMAX, etc
+coord_min = -30.0,-45.0,-30.0	#  XMIN, YMIN, ZMIN, etc
+coord_max =  30.0, 45.0, 30.0	#  XMAX, YMAX, ZMAX, etc
 
-j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to IC
-j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
+j_mn_init = 2              	#  J_mn_init force J_mn == J_INIT while adapting to IC
+j_lev_init = 2          	#  starts adapting IC by having all the points on this level of resolution
 #j_IC = 7                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 2         	#  J_MN
-J_MX = 9            	#  J_MX
+J_MX = 6            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 2         #  J_TREE_ROOT:  root level for trees for parallel
 
@@ -40,10 +39,7 @@ BNDzone = F	  	#  BNDzone
 #coord_zone_min = -5e+05,-5e+05,-5e+05		# XMINzone, etc
 #coord_zone_max =  5e+05, 5e+05, 5e+05		# XMAXzone, etc
 
-M_vector = 24,16,6	#  Mx, etc
-#M_vector = 512,256,0	#  Mx, etc
-#M_vector = 1024,256,0	#  Mx, etc
-#M_vector = 1536,256,0	#  Mx, etc
+M_vector = 4,6,4	#  Mx, etc
 periodic = 1,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 0,0,0
@@ -56,7 +52,7 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 5.0000000e-2  	#  EPS used to adapt initial grid  
+eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
 eps_run  = 1.0000000e-2  	#  EPS used in run  
 eps_adapt_steps = 100             # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
@@ -74,55 +70,86 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
-#---------- Spatial Adaptive Epsilon ---------
+#---------- Compressible SCALES ---------
 #
+sgsmodel_compress = 0   # 0-off, 1-fixSM, 2-RBEVM, 3-LDKM
 
-do_Adp_Eps_Spatial        = F              # Perform  Spatial Adaptation  for  Epsilon  Using "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  DefaultValue=F
-do_Adp_Eps_Spatial_Evol   = F              # Perform  Spatial Adaptation  for  Epsilon  Using Evolution Equation for "Lagrangian Variable Thresholding"      DefaultValue=F
+# Eddy viscosity
+save_eddy_visc = T
+save_SGSD = F
+save_diss_ratio = T   # save_diss_ratio: save ratio of modeled dissipation to physical
 
-#IC__AdpEpsSp__from_file   = F             # IF .TRUE.  >>  eps_in_SpatialSpace(:)  will be initialized  with  u(:,n_var_Epsilon) and/or u(:,n_var_EpsilonEvol)  from IC_filename
-                                           # IF .FALSE. >>  eps_in_SpatialSpace(:)  will be initialized  with  eps_IC__AdpEpsSp
-                                           # This parameter is required only for  IC_restart_mode=3
-                                           # NOTE: It is user's responsibility (there is no sanity check) to make sure that IC_filename has  n_var_Epsilon and/or n_var_EpsilonEvol
+# Residual-based eddy viscosity model (RBEVM)
+Kolmog_const = 1.4        # Kolmog_const: Kolmogorev constant in the modeled coefficient computation
+modeled_grid_ratio = 1.5  # modeled_grid_ratio : Ratio of resolution to resolution where u fluctuations are calculated
 
-eps_inside  = 1.00000e-2		   # eps used inside a penalization obstacle
-eps_outside = 1.00000e-3		   # eps used outside a penalization obstacle
+# K-eqn Eddy viscosity
+#   Coefficient types: 0-off, 1-const, 2-Germano,clipped, 3-germano, 4-Bardina,clipped 5-Bardina
+    Cs_type           = 2
+    Pra_t_type        = 1
+    	q_coeff_type      = 2   # 1 - Pra, 2- 1/Pra, 3 - (C/Pra)
+    Sc_t_type         = 1
+    C_f_type          = 1
+    C_diss_sol_type   = 1
+    C_diss_dilat_type = 1
+    C_pi_type         = 0
+#   Constant coeffs 
+    Cs_in           = 0.09  # Also used for fixed smagorinsky
+    Ciso_in         = 0.00  
+    Pra_t_in        = 1.0   # Also used for fixed smagorinsky
+    Sc_t_in         = 1.0   # Also used for fixed smagorinsky
+    C_f_in          = 0.005
+    C_diss_sol_in   = 0.01
+    C_diss_dilat_in = 0.01
+    C_pi_in         = 0.0
+#   Coeff limits 
+    Cs_limit           = -10.0,10.0
+    Ciso_limit         = 0.0, 1.0
+    Pra_t_limit        = 0.0, 10.0
+    Sc_t_limit         = 0.0, 1.0
+    C_f_limit          = 0.0, 1.0
+    C_diss_sol_limit   = 0.0, 1.0
+    C_diss_dilat_limit = 0.0, 1.0
+    C_pi_limit         = 0.0, 0.0 
+adaptk = F                # adaptk: adapt on the compressible rho*ksgs variable
+ksgs_compress_scale = 1.0 # ksgs_compress_scale: Scale coefficient for ksgs adaptation
 
+filt_C = T            # use lowpass filtering for pseudo-volume averaging of coefficients
+preclip_K = T         # preclip_K ! clip Ksgs to positive values in pre-processing')
+save_dyn_coeffs = F   # save_dyn_coeffs: save any dynamic coefficients
 
-Psgs_diss_goal__AdpEpsSp  = 0.3            # Percent SGS Dissipation we want to model      ( after Performing  Spatial-Adaptive-Epsilon ) 
-eps_IC__AdpEpsSp          = 0.3            # Initialization Epsilon  for IC_Type=0   in case of    IC_restart_mode=3 
-eps_min__AdpEpsSp         = 0.2            # Allowable Minimum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon ) 
-eps_max__AdpEpsSp         = 0.5            # Allowable Maximum Value for Epsilon           ( after Performing  Spatial-Adaptive-Epsilon )  
-max_eps_scale__AdpEpsSp   = 0.1            # Allowable Maximum Chang in (eps/eps_old)**2 - 1.0                                            
-Forcing_Factor__AdpEpsSp  = 400.0          # Factor   of   Epsilon Change   due to   Forcing Term
-C_nu_art_EpsEvol          = 0.0            # Artificial Diffusion Coefficient for  "Lagrangian Path-Line Diffusive Averaging Evolution Equation"  of  Epsilon
-Forcing_Type__AdpEpsSp    = 11             # Forcing_Type__AdpEpsSp                                                                         DefaultValue=-1
-Choice__AdpEpsSp          = 1              # 1- Adapt Grid based on do_Adp_Eps_Spatial    2- Adapt Grid based on do_Adp_Eps_Spatial_Evol    DefaultValue=-1
-                                           # Required Only If both  do_Adp_Eps_Spatial & do_Adp_Eps_Spatial_Evol  are  .TRUE.
+init_ksts_scale = 0.25    # init_ksts_scale: Scaling for ksts = krts+background_ksgs to initialize Ksgs 
+background_ksgs = 1.0e-6  # background_ksgs: Background value for initialization with krts
 
+###############################################################################################################################################################
 
-Interpolation_Order       = 1              # Interpolation_Order (1 OR 3)     Required Only  for  do_Adp_Eps_Spatial=T
+###############################################################################################################################################################
+#  F i l t e r    T y p e s
+#
+                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps,
+                                #                3 - level <= j_lev-1, 4 - level <= j_lev-2
+                                #                5 - 2eps + adjacent zone,
+                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
+                                #                7 - u > eps_explicit filter
+                                #                8 - u > eps_explicit filter + adjecent zone
+                                #                9 - u > 2eps_explicit filter
+                                #               10 - u > 2eps_explicit filter + adjecent zone
+mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
+mdl_filt_type_test = 6          # dyn mdl test filter, 0 - 6
+lowpass_filt_type = 0        # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
+lowpassfilt_support = 1 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
+lowpassfilt_support_GRID = 0 #  support for lowpass filter if  mdl_filt_type_grid = 6 
+lowpassfilt_support_TEST = 1 #  support for lowpass filter if  mdl_filt_type_test = 6 
 
+tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
 
-#do_varying_Goal                    = T                                    # Changing   Psgs_diss_goal__AdpEpsSp 
-#teddy_interval_numbers             = 6                                    # Number of Intervals                        i.t.o. teddy_interval
-#teddy_interval_end                 = 2,    4,    6,   8,    10,  12       # End of Each Interval                       i.t.o. teddy_interval  (unique integer values only)
-#Psgs_diss_goal__AdpEpsSp__varying  = 0.2,  0.25, 0.3, 0.2,  0.3, 0.25     # Percent SGS Dissipation we want to model   for each Interval
-#eps_min__AdpEpsSp__varying         = 0.2,  0.2,  0.2, 0.2,  0.2, 0.2      # Allowable Minimum Value for Epsilon        for each Interval 
-#eps_max__AdpEpsSp__varying         = 0.43, 0.43, 0.5, 0.43, 0.5, 0.43     # Allowable Maximum Value for Epsilon        for each Interval
-
-IC_Type = 5        #  Initial Condition Type  (0: Constant Everywhere,    1: Spot,    2: Sin,    3: Sin + Spot,    4: Triangle + Spot, 5: internal to penalization obstacle) 
-
-#X_Center__Spot = 0.5
-#Y_Center__Spot = 0.5
-#Z_Center__Spot = 0.5
-#Radius__Spot   = 0.2
-
-#Vertex1__Triangle = 0.1, 0.1, 0.0
-#Vertex2__Triangle = 0.2, 0.2, 0.0
-#Vertex3__Triangle = 0.3, 0.1, 0.0
-
-#saveSGSD = T     # Save the Resolved SGS Dissipation
+Mcoeff =  2.0           # Mcoeff in GDM:  Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps 
+              # Mcoeff in LDKM: \hat{\Delta} = Mcoeff * \Delta
+deltaMij = T            # deltaMij, Mij definition including delta^2 (GSM, LDM) or delta (LKM, LDKM)
+ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
+ExplicitFilterNL = F    # For SGS compressible, set to True in order to set up filters
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -153,7 +180,7 @@ IC_restart_mode     = 0         # 0-new run; 1-hard restart; 2-soft restart; 3-r
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 0032      # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_OS/channel_DNS_R3000_Rt200_M1p5_OS.0032.com.res'
+IC_filename = './results/mixing_layer_R160_M0p3.0032.com.res'
 #IC_single_loop       = T
 #IC_repartition      = T
 #IC_restart          = F         # ICrestart  T or F, restart a previous run. (multually exclusive with IC_from_file)
@@ -224,21 +251,6 @@ tol_gmres = 1.0e-08     #  used to set tolerence for gmres iterative solver
 tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error of last iteration was smaller
 ###############################################################################################################################################################
 
-###############################################################################################################################################################
-#  F i l t e r    T y p e s
-#
-                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps,
-                                #                3 - level <= j_lev-1, 4 - level <= j_lev-2
-                                #                5 - 2eps + adjacent zone,
-                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
-                                #                7 - u > eps_explicit filter
-                                #                8 - u > eps_explicit filter + adjecent zone
-                                #                9 - u > 2eps_explicit filter
-                                #               10 - u > 2eps_explicit filter + adjecent zone
-mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
-ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
-###############################################################################################################################################################
-
 
 ###############################################################################################################################################################
 #  M y     A d d i t i o n a l     P a r a m e t e r s
@@ -254,7 +266,7 @@ NSdiag  = T                   # NS: T to include full Navier-Stokes viscous term
 GRAV = F                  # GRAV: T to include body force terms, F to ingore them
 viscmodel = 1             # viscmodel: 0 - const, 1-sutherland
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
-visccfl = 0.8               # convcfl: T to use convective cfl, F to use acoustic cfl
+visccfl = 0.9               # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = -1.0               # convcfl: T to use convective cfl, F to use acoustic cfl
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
 ComboIMEXRK = F
@@ -274,7 +286,7 @@ Pra = 0.7200000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
 Gr  =-1.0000000e+00          #  Fr: Froude Number
-Ma  = 6.3165800e-01          #  Ma: Mach Number
+Ma  = 3.0000000e-01          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
 sutherland_const  = 0.4040000e-00          #  S1: Sutherland constant S_1/T_0 for variable viscosity
 
@@ -293,7 +305,7 @@ mesh_cluster_param = 1.0          # centerline clustering for transition
 use_freund_damping = T    # use_freund_damping: use Freund zone damping
   coeff_damping = 0.25     # coeff_damping: damping coefficient for Freund BC
 use_freund_convect = T    # use_freund_convect: use Freund zone convection
-  coeff_convect = 2.5     # coeff_damping: damping coefficient for Freund BC 
+  coeff_convect = 3.5     # coeff_damping: damping coefficient for Freund BC 
 zone_thickness = 0.0, 0.0, 15.0, 15.0, 0.0, 0.0
 #########################################
 

@@ -102,8 +102,16 @@ MODULE VT !variable_thresholding
   REAL (pr)                 :: tau_eps_min, tau_eps_max
 
 
+  !Sptial Adaptive Epsilon variables based on S-A DDES/IDDES model
+  LOGICAL   :: do_Adp_Eps_DDES
+  LOGICAL   :: do_Adp_Eps_IDDES
+  REAL (pr) :: eps_RANS, eps_LES
 
-
+  !Sptial Adaptive Epsilon variables used for inviscid wall boundary
+  INTEGER, DIMENSION(2,3) :: inviscid_wall_zone
+  REAL (pr), DIMENSION(2,3) :: inviscid_zone_thickness
+  REAL (pr) :: eps_uni, eps_r_h
+  LOGICAL :: uni_base
 
 
 CONTAINS
@@ -115,6 +123,9 @@ CONTAINS
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   SUBROUTINE user_read_input__VT ()
     IMPLICIT NONE
+    INTEGER, DIMENSION(2*dim) :: zone_active  ! Temporary storage for parsing inputting inviscid zone flag
+    REAL (pr), DIMENSION(2*dim) :: zone_input  ! Temporary storage for parsing inputting inviscid zone thickness
+    INTEGER :: idim, shift
 
 
     ! Spatial Adaptive Epsilon
@@ -125,23 +136,58 @@ CONTAINS
     do_Adp_Eps_Spatial_Evol = .FALSE. !default
     call input_logical ('do_Adp_Eps_Spatial_Evol',     do_Adp_Eps_Spatial_Evol,        'default',  ' do_Adp_Eps_Spatial_Evol')
 
+    ! Spatial Adaptive Epsilon based on S-A DDES model
+    do_Adp_Eps_DDES = .FALSE. !default
+    call input_logical ('do_Adp_Eps_DDES',          do_Adp_Eps_DDES,             'default',  ' do_Adp_Eps_DDES')
+
+    ! Spatial Adaptive Epsilon based on S-A IDDES model
+    do_Adp_Eps_IDDES = .FALSE. !default
+    call input_logical ('do_Adp_Eps_IDDES',          do_Adp_Eps_IDDES,             'default',  ' do_Adp_Eps_IDDES')
+
+    !Sptial Adaptive Epsilon variables used for inviscid wall boundary
+    zone_active = 0
+    call input_integer_vector ('inviscid_wall_zone',zone_active(1:2*dim),2*dim,'default',' inviscid_wall_zone')
+    inviscid_wall_zone = 0
+    DO idim = 1,dim
+      shift = (idim - 1)*2
+      inviscid_wall_zone(1:2,idim) = zone_active(shift+1:shift+2)
+    END DO
+    zone_input = 0.0_pr
+    call input_real_vector ('inviscid_zone_thickness',zone_input(1:2*dim),2*dim,'default',' inviscid_zone_thickness: inviscid zone thickness (xmin,xmax,ymin etc.) in computational domain')
+    inviscid_zone_thickness = 0.0_pr
+    DO idim = 1,dim
+      shift = (idim - 1)*2
+      inviscid_zone_thickness(1:2,idim) = zone_input(shift+1:shift+2)
+    END DO
+    uni_base = .FALSE. 
+    call input_logical ('uni_base',  uni_base,  'default',     ' uni_base: T to use uniform eps as the base field')
+    eps_r_h = 1.0e02_pr
+    call input_real    ('eps_r_h',  eps_r_h,  'default',     ' eps_r_h: upper bound of relative eps (eps/epe_base)')
 
     Forcing_Type__AdpEpsSp = -1       !default
     do_varying_Goal        = .FALSE.  !default
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN
+    call input_real    ('eps_IC__AdpEpsSp ',         eps_IC__AdpEpsSp ,         'stop',     ' eps_IC__AdpEpsSp ')
+    IF (do_Adp_Eps_DDES .OR. do_Adp_Eps_IDDES) THEN
+    call input_real    ('eps_RANS',        eps_RANS,         'stop',     ' eps_RANS')
+    call input_real    ('eps_LES ',        eps_LES ,         'stop',     ' eps_LES ')
+    ELSE IF (uni_base) THEN
+    eps_uni = 1.0e-3_pr
+    call input_real    ('eps_uni',  eps_uni,  'default',     ' eps_uni: uniform eps as the base field')
+    ELSE
     call input_logical ('do_varying_Goal',           do_varying_Goal,           'default',  ' do_varying_Goal')
     call input_real    ('Psgs_diss_goal__AdpEpsSp',  Psgs_diss_goal__AdpEpsSp,  'stop',     ' Psgs_diss_goal__AdpEpsSp')
-    call input_real    ('eps_IC__AdpEpsSp ',         eps_IC__AdpEpsSp ,         'stop',     ' eps_IC__AdpEpsSp ')
     call input_real    ('eps_min__AdpEpsSp',         eps_min__AdpEpsSp,         'stop',     ' eps_min__AdpEpsSp')
     call input_real    ('eps_max__AdpEpsSp ',        eps_max__AdpEpsSp ,        'stop',     ' eps_max__AdpEpsSp ')
     call input_real    ('max_eps_scale__AdpEpsSp',   max_eps_scale__AdpEpsSp,   'stop',     ' max_eps_scale__AdpEpsSp')
     call input_real    ('Forcing_Factor__AdpEpsSp',  Forcing_Factor__AdpEpsSp,  'stop',     ' Forcing_Factor__AdpEpsSp')
     call input_integer ('Forcing_Type__AdpEpsSp',    Forcing_Type__AdpEpsSp,    'stop',     ' Forcing_Type__AdpEpsSp')
     ENDIF
-
+    ENDIF
 
     Interpolation_Order    = -1       
-    IF ( do_Adp_Eps_Spatial ) THEN
+    !IF ( do_Adp_Eps_Spatial ) THEN
+    IF ( do_Adp_Eps_Spatial .AND. .NOT. (do_Adp_Eps_DDES .OR. do_Adp_Eps_IDDES .OR. uni_base)) THEN
     call input_integer ('Interpolation_Order',    Interpolation_Order,    'stop',     ' Interpolation_Order')
     ENDIF
 
@@ -247,7 +293,8 @@ CONTAINS
       req_restart=.FALSE. )
 
 
-    IF( do_Adp_Eps_Spatial ) THEN
+    !IF( do_Adp_Eps_Spatial ) THEN
+    IF ( do_Adp_Eps_Spatial .AND. .NOT. (do_Adp_Eps_DDES .OR. do_Adp_Eps_IDDES .OR. uni_base)) THEN
        IF ( (Interpolation_Order .NE. 1) .AND. (Interpolation_Order .NE. 3) ) THEN
           IF (par_rank.EQ.0) THEN
           PRINT *, 'Error ::   Unknown  Interpolation_Order'
@@ -538,10 +585,6 @@ END IF  !IF (  (IC_restart  ....
                                                                                           END SELECT
     END IF
 
-
-
-
-
     IF( do_Adp_Eps_Spatial ) THEN      
        Forcing_Norm_Denom__av  = 0.0_pr
        Number__av              = 0
@@ -568,6 +611,7 @@ END IF  !IF (  (IC_restart  ....
 !?!    USE db_tree 
     USE db_tree 
     USE field            ! In order to have access to global   u(:,1:dim) & u(:,n_var_Epsilon) & u(:,n_var_EpsilonEvol)
+    USE error_handling
 
     IMPLICIT NONE
 
@@ -588,7 +632,8 @@ END IF  !IF (  (IC_restart  ....
    !REAL (pr), DIMENSION (nwlt)                    ::  du_AdpEpsSp         ! sqrt( d__n_var_AdpEpsSp(1,:,1)**2  +  d__n_var_AdpEpsSp(1,:,2)**2 )
 
     REAL (pr)        ::  tmp1, tmp2, tmp3, tmp4, tmp5, tmp6, tmp7, tmp8, teddy_interval, nu_2
-    INTEGER          ::  i, j
+    INTEGER          ::  i, j, idim
+    REAL (pr), DIMENSION (nwlt) ::  distance
   
 !?! LOGICAL          :: var_mask(1:n_var)
     LOGICAL          :: var_mask(1:n_var)
@@ -626,12 +671,53 @@ END IF  !IF (  (IC_restart  ....
          IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  CALL user_initial_conditions__VT again for Eps'
 !#endif
          CALL user_initial_conditions__VT(u, nwlt, n_var)        
+
+         IF (do_Adp_Eps_DDES) THEN
+
+           u(:,n_var_Epsilon) = eps_RANS + u(:,n_var__AdpEpsSp)*(eps_LES - eps_RANS)
+
+           ! Bounding Epsilon 
+           u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )
+
+         ELSE IF (do_Adp_Eps_IDDES) THEN
+
+           u(:,n_var_Epsilon) = u(:,n_var__AdpEpsSp)*eps_RANS + (1.0_pr - u(:,n_var__AdpEpsSp))*eps_LES
+
+           ! Bounding Epsilon 
+           u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )
+
+         ELSE  IF (uni_base) THEN
+         
+           !uniform base field before eps filtering in the inviscid wall zone
+           u(:,n_var_Epsilon) = eps_uni
+
+         END IF
         
        ELSE    ! IF (it == 0)   ! IF (iwrite <= 1)   ! IF (t_local <= 0.01)
 !#ifdef DEBUG_VT
          IF (par_rank.EQ.0)  PRINT *, 'it= ', it, '  Perform  user_post_process__VT  for Eps'
 !#endif
 
+       IF (do_Adp_Eps_DDES) THEN
+
+       u(:,n_var_Epsilon) = eps_RANS + u(:,n_var__AdpEpsSp)*(eps_LES - eps_RANS)
+
+       ! Bounding Epsilon 
+       u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )
+
+       ELSE IF (do_Adp_Eps_IDDES) THEN
+
+       u(:,n_var_Epsilon) = u(:,n_var__AdpEpsSp)*eps_RANS + (1.0_pr - u(:,n_var__AdpEpsSp))*eps_LES
+
+       ! Bounding Epsilon 
+       u(:,n_var_Epsilon) = MAX( eps_RANS,  MIN( eps_LES, u(:,n_var_Epsilon) ) )
+
+       ELSE  IF (uni_base) THEN
+       
+       !uniform base field before eps filtering in the inviscid wall zone
+       u(:,n_var_Epsilon) = eps_uni
+
+       ELSE
 
        eps_in_SpatialSpace(:)     =  u(:,n_var_Epsilon)       
        var_array_interpolation(1) = 1
@@ -1143,8 +1229,28 @@ END IF  !IF (  (IC_restart  ....
            
        !eps_in_SpatialSpace(:)  =   u(:,n_var_Epsilon)
             
+       END IF    ! IF (do_Adp_Eps_DDES)
 
        END IF    ! IF (it == 0)        
+
+       IF(ANY(inviscid_wall_zone .GT. 0)) THEN
+         DO idim = 1,dim
+           DO i = 1,2
+              IF (inviscid_zone_thickness(i,idim) .GT. 1.0e-10_pr .AND. inviscid_wall_zone(i,idim) .GT. 0) THEN
+                distance(:) = ABS( (xyzlimits(i,idim) - x(:,idim)) / inviscid_zone_thickness(i,idim) ) ! distance from the boundary edge, normalized and unsigned
+                WHERE( distance(:) .LE. 1.0_pr )
+                  !reuse distnace
+                  distance(:) = 0.5_pr + 0.5_pr * TANH( 4.0_pr * ( distance(:) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 4.0_pr  ) + 1.0e-10_pr ) !clustering of type tanh and normalizing into range from 0 and 1
+                ELSEWHERE
+                  distance(:) = 1.0_pr
+                END WHERE
+              END IF
+           END DO
+         END DO
+         distance(:) = distance(:) * (1.0_pr - eps_r_h) + eps_r_h !rescaling clustering                 
+         u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*distance(:)
+       END IF ! inviscid_wall_zone
+
     END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) 
 
 

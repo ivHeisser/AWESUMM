@@ -1,4 +1,4 @@
- !-------------------------------------------------------!
+!-------------------------------------------------------!
 ! define whether to use C or Fortran style node pointer !
 #ifdef TREE_NODE_POINTER_STYLE_C
 #undef TREE_NODE_POINTER_STYLE_C
