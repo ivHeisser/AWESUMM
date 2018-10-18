@@ -9,7 +9,6 @@ MODULE Level_Set
   USE wlt_trns_util_mod
   USE vector_util_mod
   USE variable_mapping
-  USE hyperbolic_solver
 
   PRIVATE
 
@@ -54,7 +53,7 @@ CONTAINS
  
     call input_integer ('N_corr_steps',N_corr_steps,'stop',' N_corr_steps: Number of correction steps')
     LS_hyper = .FALSE.
-    call input_logical ('LS_hyper',LS_hyper,'stop',' LS_hyper:Add localized dissipation to the LS equations')
+    call input_logical ('LS_hyper',LS_hyper,'stop',' LS_hyper:Add localized dissipation to around the interface region only: implemeted in the hyperbolic module')
     LS_precond_diag = .FALSE.
     call input_logical ('LS_precond_diag',LS_precond_diag,'default',' LS_precond_diag:Add diagonal preconditioning')
    LS_conv_upwind = .FALSE. 
@@ -136,11 +135,11 @@ CONTAINS
           f_local = f_level_set(u_level_set, scl_fact,LS_A_local, LS_B_local, LS_C_local)
 
           
-          IF(LS_hyper .AND. it .GE. 1) THEN
-             u_tar(:) = u_level_set(:)
-             CALL hyperbolic(u_tar(:),nwlt,f_local(:))
-             PRINT*, 'Using hyperbolic module in the LS module'
-          END IF
+          !IF(LS_hyper .AND. it .GE. 1) THEN
+          !   u_tar(:) = u_level_set(:)
+          !   CALL hyperbolic(u_tar(:),nwlt,f_local(:))
+          !   PRINT*, 'Using hyperbolic module in the LS module'
+          !END IF
           
 
           u_level_set(:) =  u_level_set(:) + dtau*f_local(:)

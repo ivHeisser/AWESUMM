@@ -1158,10 +1158,6 @@ END SUBROUTINE user_stats
 
     u_temp(:) = u(:,n_var_phi)
 
-    u(:,n_var_norm(1)) = 0.0_pr
-    IF(dim .GE. 2) u(:,n_var_norm(2)) = 0.0_pr
-    IF(dim .EQ. 3) u(:,n_var_norm(3)) = 0.0_pr
-
     IF(ALLOCATED(u_normals))  DEALLOCATE(u_normals)
     IF(.NOT.ALLOCATED(u_normals)) ALLOCATE(u_normals(nwlt,1:dim))
 
@@ -1217,10 +1213,10 @@ END SUBROUTINE user_stats
     IMPLICIT NONE
     
     INTEGER :: i,n_visc
-    REAL (pr), DIMENSION (nwlt,dim) :: dv
-    REAL (pr), DIMENSION (nwlt,dim) :: d2u
+    !REAL (pr), DIMENSION (nwlt,dim) :: dv
+    !REAL (pr), DIMENSION (nwlt,dim) :: d2u
 
-    n_visc = get_index('visc            ')
+    !n_visc = get_index('visc            ')
 
     !--Conservative Rotation
     IF(ALLOCATED(vel_field) .AND. size(vel_field,DIM=1) /= nwlt)  DEALLOCATE(vel_field)
@@ -1258,13 +1254,12 @@ END SUBROUTINE user_stats
 
     u(:,n_var_phiC) = 1.0_pr
 
-    CALL c_diff_fast(u(1:nwlt,n_var_phi), dv(:,:), d2u, j_lev, nwlt, 1, 10, 1, 1, 1)
+    !CALL c_diff_fast(u(1:nwlt,n_var_phi), dv(:,:), d2u, j_lev, nwlt, 1, 10, 1, 1, 1)
     !! This term doesn't have the SQRT 
-    u(:,n_var_gradphi) = SUM(dv(:,1:dim)**2,DIM=2)
-    PRINT*, 'n_visc: ', n_visc
-    u(:,n_visc) = u(:,n_visc)*(1.0_pr - LS_delta*SQRT(u(:,n_var_gradphi))/SQRT(LS_delta**2*u(:,n_var_gradphi)+EXP(-100.0_pr*LS_delta**2*u(:,n_var_gradphi))))
+    !u(:,n_var_gradphi) = SUM(dv(:,1:dim)**2,DIM=2)
+    !u(:,n_visc) = u(:,n_visc)*(1.0_pr - LS_delta*SQRT(u(:,n_var_gradphi))/SQRT(LS_delta**2*u(:,n_var_gradphi)+EXP(-100.0_pr*LS_delta**2*u(:,n_var_gradphi))))
 
-    u(:,n_var_gradphi) = SQRT(u(:,n_var_gradphi))
+    !u(:,n_var_gradphi) = SQRT(u(:,n_var_gradphi))
 
   END SUBROUTINE user_pre_process
 

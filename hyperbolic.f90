@@ -19,6 +19,7 @@ MODULE hyperbolic_solver
   USE input_file_reader
   USE wavelet_filters_mod
   USE penalization
+  USE Level_Set
   IMPLICIT NONE
   PRIVATE
 
@@ -70,7 +71,7 @@ CONTAINS
     n_var_mom_hyper = 0
     n_var_den_hyper = 0
 
-    ! TODO: are all saved variables required for restart?
+    !! TODO: are all saved variables required for restart?
     CALL register_var( 'visc            ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=savevisc, req_restart=.FALSE. )
 
   END SUBROUTINE hyper_setup
@@ -389,7 +390,7 @@ CONTAINS
     INTEGER :: adj_type 
     REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
     REAL (pr) :: tmp1
-    REAL (pr), DIMENSION(nlocal,dim) :: v
+    REAL (pr), DIMENSION(nlocal,dim) :: v,d2u
     REAL (pr), DIMENSION(nlocal) :: c_comp
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
     REAL (pr), DIMENSION (dim) :: hh
@@ -502,6 +503,16 @@ CONTAINS
        END IF
 
     END IF
+
+
+!!! FOR LEVEL SET IMPLEMENTATION ONLY
+    IF (LS_hyper) THEN
+       CALL c_diff_fast(u(1:nwlt,1), v(:,:), d2u, j_lev, nwlt, 1, 10, 1, 1, 1)
+       !! This term doesn't have the SQRT 
+       uTemp(:) = SUM(v(:,1:dim)**2,DIM=2)
+       visc = visc*(1.0_pr - LS_delta*SQRT(uTemp(:))/SQRT(LS_delta**2*uTemp(:)+EXP(-100.0_pr*LS_delta**2*uTemp(:))))
+    END IF
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
     DO i=1,dim
        vMask(1:nlocal,i) = visc(1:nlocal)
