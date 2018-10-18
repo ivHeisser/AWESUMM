@@ -620,9 +620,10 @@ CONTAINS
                       ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                       ii_h = ii_h-backward_bias
                    END WHERE
-                   IF(ANY(ii_l >= ii_h)) THEN
-                      PRINT *, 'ii_l >= ii_h'
-                   END IF
+                   WHERE ( ii_l >= ii_h )  ! recover unbiased case 
+                      ii_l = ii_l-forward_bias
+                      ii_h = ii_h+backward_bias
+                   END WHERE                   
                    WHERE ( ii_l == ii_h )  ! recover unbiased case 
                       ii_l = ii_l-backward_bias
                       ii_h = ii_h+forward_bias        
