@@ -15,7 +15,7 @@
 ###############################################################################################################################################################
 #  F i l e      I n f o r m a t i o n
 #
-file_gen = 'test_6_blasius_TS.'
+file_gen = 'test_6_blasius.'
 #file_gen = 'mean_after_fixedbug.'
 ###############################################################################################################################################################
 
@@ -153,7 +153,7 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 1401     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_6_blasius_TS.1401.p0.res'
+IC_filename = 'results/test_6_blasius.1400.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.1336.p0.res'
 
 IC_single_loop       = F
@@ -326,10 +326,10 @@ buff_thick = 0.1
 ########## EXTRA VARIABLES ##########
 ############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
 
-    adaptden = 0 # adapt on density
+    adaptden = 1 # adapt on density
     denScale = 0.00002
 
-    adaptmom = 0  # adapt on momentum
+    adaptmom = 1  # adapt on momentum
     momScale = 1.0 #0.0100000e+00
 
     adapt_mom_vary = 1
@@ -345,7 +345,7 @@ buff_thick = 0.1
     adaptprs = 0 # adapt on pressure
     prsScale = 1.0
 
-    adapttmp = 0 # adapttmponly: T to adapt on temperature
+    adapttmp = 1 # adapttmponly: T to adapt on temperature
     tempScale = 0.00004  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
 
     adaptspc = 0  # adapt on species equations
@@ -408,9 +408,9 @@ prsScale_avg  = 1.0
 tempScale_avg = 0.00004
 
 
-adaptmom_flt = 1
-adaptden_flt = 1
-adapttmp_flt = 1
+adaptmom_flt = 0
+adaptden_flt = 0
+adapttmp_flt = 0
 adapteng_flt = 0
 adaptspc_flt = 0
 adaptprs_flt = 0
@@ -428,7 +428,7 @@ prsScale_flt =1.0
 tempScale_flt= 0.0002
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-avg_timestart = 1401.01892013718      #25.0     #   avg_timescale: moving average time window start 
+avg_timestart = 1200.0      #25.0     #   avg_timescale: moving average time window start 
 restart_ReyAvg = F         #T #      #   restart_ReyAvg: restart Reynolds averaging
 
 saveReyAvgFlt = T          #saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars
@@ -439,7 +439,7 @@ saveUrms = F
 avg_timestart_rms = 2000.0
 
 exp_avg = F                # exp_avg: if T uses exponential moving average (Reynolds Avg)
-avg_timescale = 0.2 
+avg_timescale = 400.0 
 #####################################
 
 ############## Additional Planes #################
@@ -487,8 +487,8 @@ pressure_correction = F
 constReyAvg = T           # flag to freeze the Rey Avg value
 IC_with_Avg = T
 freund_mean = F
-inflow_mean = F
-blasius_mean = T
+inflow_mean = T
+blasius_mean = F
 wlt_filtering = F
 j_filtBL = 5
 eps_filt = 2.0e-04
@@ -502,7 +502,7 @@ den_BL_scale = 3.000e-06
 U_BL_scale = 3.5000e-04
 V_BL_scale = 1.000e-06
 #########################################
-tvInflow = T
+tvInflow = F
 t0_perturb = 1402.00
 use_disturbance_band = F
 pert_center = 0.0
