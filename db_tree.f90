@@ -605,8 +605,8 @@ CONTAINS
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h > 0)        ! the right boundary
                       !swapping the backward_bias <-> forward_bias 
                       ii_l = MIN(MAX(ii_l,-ii_h-nd_assym,-ONE*i/step_jj),ii_h-ONE)           
-!OLD                      ii_l = ii_l+backward_bias !swapping the rigth boundary only
-!OLD                      ii_h = ii_h-forward_bias
+                      ii_l = ii_l+backward_bias !swapping the rigth boundary only
+                      ii_h = ii_h-forward_bias
                       ii_l = ii_l+forward_bias 
 !!$                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h == 0)                         ! right on the right boundary
@@ -620,9 +620,10 @@ CONTAINS
                       ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                       ii_h = ii_h-backward_bias
                    END WHERE
-                   IF(ANY(ii_l >= ii_h)) THEN
-                      PRINT *, 'ii_l >= ii_h'
-                   END IF
+                   WHERE ( ii_l >= ii_h )  ! recover unbiased case 
+                      ii_l = ii_l-forward_bias
+                      ii_h = ii_h+backward_bias
+                   END WHERE
                    WHERE ( ii_l == ii_h )  ! recover unbiased case 
                       ii_l = ii_l-backward_bias
                       ii_h = ii_h+forward_bias        
