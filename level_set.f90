@@ -16,7 +16,7 @@ MODULE Level_Set
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: normal_vec
   REAL (pr), PUBLIC :: LS_delta   !Geometry information
   INTEGER, PUBLIC :: LS_dir, LS_high, LS_low, dtauprint
-  REAL (pr), PUBLIC :: LS_gamma, LS_CFL, LS_alpha, LS_beta
+  REAL (pr), PUBLIC :: LS_gamma, LS_CFL, LS_alpha, LS_beta,LS_hom_diff_scl
   INTEGER, PUBLIC :: N_corr_steps, N_corr_steps_init  !Number of correction steps
   LOGICAL, PUBLIC :: LS_hyper, LS_precond_diag,LS_conv_upwind
   REAL (pr) :: CFL_diff
@@ -46,8 +46,12 @@ CONTAINS
 
     call input_real ('LS_CFL',LS_CFL,'stop',' LS_CFL')
 
- call input_real ('CFL_diff',CFL_diff,'stop',' CFL_diff')
+    call input_real ('CFL_diff',CFL_diff,'stop',' CFL_diff')
 
+    LS_hom_diff_scl = 1.0_pr
+    call input_real ('LS_hom_diff_scl',LS_hom_diff_scl,'default','LS_hom_diff_scl')
+    
+ 
     call input_integer ('N_corr_steps',N_corr_steps,'stop',' N_corr_steps: Number of correction steps')
     LS_hyper = .FALSE.
     call input_logical ('LS_hyper',LS_hyper,'stop',' LS_hyper:Add localized dissipation to the LS equations')
@@ -208,7 +212,7 @@ CONTAINS
        CALL c_diff_diag(du_diag, d2u_diag, j_lev, nwlt, meth_central, meth_central, -11)
        
        f_level_set_diag(:) = REAL(LS_A_local,pr)*LS_delta*(SUM(du_diag(:,1:dim)*normal_vec(:,1:dim),DIM=2))**2 & 
-            + REAL(LS_B_local,pr)*(1.0_pr + REAL(LS_A_local,pr)*(scl_fact(:) - 1.0_pr))*LS_delta*SUM(d2u_diag(:,1:dim),DIM=2)
+            + REAL(LS_B_local,pr)*(1.0_pr + REAL(LS_A_local,pr)*(LS_hom_diff_scl*scl_fact(:) - 1.0_pr))*LS_delta*SUM(d2u_diag(:,1:dim),DIM=2)
        
        IF(.NOT. LS_conv_upwind) THEN
           DO i = 1, dim
@@ -236,7 +240,7 @@ CONTAINS
           END DO
           
           DO i=1,dim
-             vTemp(1:nwlt,i) = 1.0_pr + REAL(LS_A_local,pr)*(scl_fact(:) - 1.0_pr)
+             vTemp(1:nwlt,i) = 1.0_pr + REAL(LS_A_local,pr)*(LS_hom_diff_scl*scl_fact(:) - 1.0_pr)
           END DO
           
           CALL shift_by_LS(vTemp, v_for, nwlt, 1)
@@ -293,7 +297,7 @@ CONTAINS
     !! 3- Multiply the normal vector by the first and second term + Homogenous diffusion (LS_C* ... ) + third term in level set equation (high order method) 
     DO i=1,dim
        !--All terms are high order
-      d2u(:,i)= f_level_set(:)*normal_vec(:,i) + REAL(LS_B_local,pr)*(1.0_pr + REAL(LS_A_local,pr)*(scl_fact(:) - 1.0_pr))*LS_delta*du(:,i) 
+      d2u(:,i)= f_level_set(:)*normal_vec(:,i) + REAL(LS_B_local,pr)*(1.0_pr + REAL(LS_A_local,pr)*(LS_hom_diff_scl*scl_fact(:) - 1.0_pr))*LS_delta*du(:,i) 
 
       !! ************************************* Just for checking
       !f_hom_difffusion(:,i) = REAL(LS_B_local,pr)*(1.0_pr + REAL(LS_A_local,pr)*(scl_fact(:) - 1.0_pr))*LS_delta*du(:,i) 
@@ -349,7 +353,7 @@ CONTAINS
        END DO
 
        DO i=1,dim
-          vTemp(1:nwlt,i) = 1.0_pr + REAL(LS_A_local,pr)*(scl_fact(:) - 1.0_pr)
+          vTemp(1:nwlt,i) = 1.0_pr + REAL(LS_A_local,pr)*(LS_hom_diff_scl*scl_fact(:) - 1.0_pr)
        END DO
 
        CALL shift_by_LS(vTemp, v_for, nwlt, 1)

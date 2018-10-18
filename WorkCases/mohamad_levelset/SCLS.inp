@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Vortex_test_jmx8_Lspost_hyper_precond_diag_upwind_adaptgradient_gamma2.'
+file_gen = 'Vortex_test_jmx8_Lspost_hyper_precond_diag_upwind_adaptmaskgradient_gamma2.'
 #file_gen =  'non_adaptive_case_10steps.'
 #file_gen = 'no_correction_visc.'
 
@@ -226,7 +226,7 @@ area_plot = F      # area_plot: T to calculate area
     min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
     max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
     savevisc = T
-    visc_scale = 2.0e+00
+    visc_scale = 1.0e+00
     LS_hyper = F
 #######################################
 

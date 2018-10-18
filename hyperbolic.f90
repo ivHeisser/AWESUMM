@@ -482,7 +482,7 @@ CONTAINS
        visc = visc_scale * visc
        ! Smooth the viscosity function
        visc = MAX(0.0_pr*visc,visc)
-       DO i=1,5
+       DO i=1,2
           CALL local_lowpass_filt (visc(1:nlocal), j_lev, nlocal, 1, 1, 1, 2, 0, .FALSE. )
        END DO
        

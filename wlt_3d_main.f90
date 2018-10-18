@@ -65,7 +65,7 @@ PROGRAM wavelet_transform
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
 
-  !DIR$ NAME (release_cache="_f90a_free_all")
+  !DIR NAME (release_cache="_f90a_free_all")
 
   !  USE test_routines
 
@@ -1147,9 +1147,7 @@ PROGRAM wavelet_transform
 
      END IF
      
-!!!!!!!! for level set only !!!!!!!!!!!!!
-	CALL user_pre_process
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
      !
      ! Calculate hyperbolic module variables
      ! 
@@ -1206,6 +1204,7 @@ PROGRAM wavelet_transform
      END IF
      
 !     CALL user_pre_process
+     CALL user_pre_process
 
      !--Calculate cfl
      CALL timer_reset(8); CALL timer_start(8)
