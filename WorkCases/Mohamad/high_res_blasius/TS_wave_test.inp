@@ -438,7 +438,7 @@ saveReyStrRsv = F          #saveReyStrRsv: if T adds and saves resolved Reynolds
 saveUrms = F
 avg_timestart_rms = 2000.0
 
-exp_avg = F                # exp_avg: if T uses exponential moving average (Reynolds Avg)
+exp_avg = T                # exp_avg: if T uses exponential moving average (Reynolds Avg)
 avg_timescale = 400.0 
 #####################################
 
@@ -485,10 +485,10 @@ zone_thickness =  0.0, 50.0, 0.0, 12.0, 0.0, 0.0
 use_mean_freund = F
 pressure_correction = F
 constReyAvg = F           # flag to freeze the Rey Avg value
-IC_with_Avg = T
+IC_with_Avg = F
 freund_mean = F
-inflow_mean = T
-blasius_mean = F
+inflow_mean = F
+blasius_mean = T
 wlt_filtering = F
 j_filtBL = 5
 eps_filt = 2.0e-04
