@@ -990,7 +990,6 @@ CONTAINS
           END DO
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('disk'))) THEN
-          PI = 2.0_pr*ASIN(1.0_pr)
           R1 = xyzlimits(1,1)
           R2 = xyzlimits(2,1)          
 
@@ -1015,7 +1014,6 @@ CONTAINS
           user_mapping(:,2) =  SIN(theta) * (1.0_pr-RR+RR/MAX(ABS(COS(theta)),ABS(SIN(theta)))) * R1 * exp( ( (1.0_pr+a)*RR(:) - 2.0_pr*a*RR(:)**2 + a*RR(:)**3) * log(R2/R1) )
 
        ELSE IF(TRIM(ADJUSTL(mapping_type)) == TRIM(ADJUSTL('ellipse'))) THEN
-          PI = 2.0_pr*ASIN(1.0_pr)
           R1 = xyzlimits(1,1)
           R2 = xyzlimits(2,1)          
 

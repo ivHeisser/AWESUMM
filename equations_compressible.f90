@@ -881,6 +881,7 @@ CONTAINS
           props(:,2) = props(:,2)*p(:)
        END IF
 
+!Oleg 10.18.2018: This section is case dependent and needs to be moved out to the specific case. Kept for now.
 !------------------- Begin special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
        IF (inviscidTop) THEN
           !Imposing inviscid condition at the top wall
@@ -1186,6 +1187,7 @@ CONTAINS
           props(:,2) = props(:,2)*p_prev(:) + props_prev(:,2)*p(:)
        END IF
 
+!Oleg 10.18.2018: This section is case dependent and needs to be moved out to the specific case. Kept for now.
 !------------------- Begin special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
        IF (inviscidTop) THEN
           !Imposing inviscid condition at the top wall
@@ -1510,6 +1512,7 @@ CONTAINS
     !
     IF(NS .AND. NSdiag .AND. IMEXswitch .GE. 0) THEN
 
+!Oleg 10.18.2018: This section is case dependent and needs to be moved out to the specific case. Kept for now.
 !------------------- Begin special treatments for inviscid top, not a generalized implementation. Needs improvement!------------------
        IF (inviscidTop) THEN
           !Imposing inviscid condition at the top wall
