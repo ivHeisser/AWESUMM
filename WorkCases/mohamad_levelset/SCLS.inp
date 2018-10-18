@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Vortex_test_jmx8_Lspost_hyper_precond_diag_upwind_noadaptmagnorm.'
+file_gen = 'Vortex_test_jmx8_Lspost_hyper_precond_diag_upwind_adaptgradient_gamma2.'
 #file_gen =  'non_adaptive_case_10steps.'
 #file_gen = 'no_correction_visc.'
 

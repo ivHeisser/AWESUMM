@@ -110,11 +110,11 @@ CONTAINS
     IF( dim .GE. 3 ) CALL register_var( var_name='velz', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
 
 !! mohamad added the normal vector output too
-    CALL register_var( var_name='normalX', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
+    CALL register_var( var_name='normalX', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
-    IF( dim .GE. 2 ) CALL register_var( var_name='normalY', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
+    IF( dim .GE. 2 ) CALL register_var( var_name='normalY', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
-    IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
+    IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
 CALL register_var( var_name='LSrhs', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
 
@@ -159,7 +159,8 @@ CALL register_var( var_name='magnorm', integrated=.FALSE., adapt=(/adaptmagnorm,
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
        n_var_hyper(n_var_phi) = .TRUE.
-       n_var_hyper(n_var_magnorm) = .TRUE.
+       n_var_hyper(n_var_norm(1:dim)) = .TRUE.
+
        !n_var_hyper(n_var_gradphi) = .TRUE.
 
 
@@ -419,9 +420,9 @@ CALL register_var( var_name='magnorm', integrated=.FALSE., adapt=(/adaptmagnorm,
        END DO
        !PRINT*, 'n_loop_init is: ', i,' and the error is: ', SQRT(error_1)
        
-       u(:,n_var_norm(1)) = u_normals(:,1)
-       IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
-       IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
+       !u(:,n_var_norm(1)) = u_normals(:,1)
+       !IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
+       !IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
        
     END IF
     
@@ -988,6 +989,8 @@ END SUBROUTINE user_stats
     
     u(:,n_var_LSrhs) = level_set_correction_rhs(u(:,n_var_phi),1, 1, 0)
 
+    u(:,n_var_norm(1:dim)) = dv(1,:,1:dim)
+
     LS_delta = LS_gamma*MINVAL(h(1,1:dim))
     LS_delta = LS_delta/2.0_pr**(j_mx - 1)
        
@@ -1197,9 +1200,9 @@ END SUBROUTINE user_stats
        END DO
        !PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', SQRT(error_1), 'and error count is: ', error_count
 
-       u(:,n_var_norm(1)) = u_normals(:,1)
-       IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
-       IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
+       !u(:,n_var_norm(1)) = u_normals(:,1)
+       !IF(dim .GE. 2) u(:,n_var_norm(2)) = u_normals(:,2)
+       !IF(dim .EQ. 3) u(:,n_var_norm(3)) = u_normals(:,3)
 
     END IF
 
