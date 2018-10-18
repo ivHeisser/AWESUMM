@@ -1097,7 +1097,6 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        CALL disturbance_band_func(user_rhs,0)
     END IF
 
-
     f_u(:) = inflow_aux(:,2)
     f_v(:) = inflow_aux(:,3)
     f_T(:) = inflow_aux(:,4)/inflow_aux(:,1)
@@ -1112,7 +1111,9 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     END IF
 
     !! Calculate the speed of sounds
-    sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution or mean flow
+    !sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution or mean flow
+    sos(:) = SQRT(F_compress*gamma_inp/u(1:nwlt,n_BL_den))! Speed of sounds based on Blasius solution or mean flow
+
     !! calculate the pressure 
     press(:) = calc_pressure( u_integrated, nwlt, ne ) 
     !! Calcualte the U velocity
@@ -1140,12 +1141,12 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 shift = ng*(n_den-1)
-                user_rhs(shift+iloc(1:nloc)) = - gamma_inp*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(duF(2,iloc(1:nloc),1)*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
+                user_rhs(shift+iloc(1:nloc)) = - gamma_inp*(u(iloc(1:nloc),n_BL_vel(1)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(duF(2,iloc(1:nloc),1)*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
                                              - duF(3,1:nwlt,2)
                 !user_rhs(shift+iloc(1:nloc)) = - (f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/F_compress/f_T(iloc(1:nloc))*(duF(2,iloc(1:nloc),1)*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))
 		IF(tvinflow .AND. .NOT. modified_inflow_TS)  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - u_integrated(iloc(1:nloc),n_den)*(fp_T(iloc(1:nloc))/f_T(iloc(1:nloc)) - gamma_inp/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
 		IF(tvinflow .AND. modified_inflow_TS)  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + fp_rho(iloc(1:nloc))  &
-                                                                                    - r_wave_num/perturb_freq*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(fp_P(iloc(1:nloc)) - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*fp_u(iloc(1:nloc)))
+                                                                                    - r_wave_num/perturb_freq*(u(iloc(1:nloc),n_BL_vel(1)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(fp_P(iloc(1:nloc)) - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*fp_u(iloc(1:nloc)))
 
             END IF
           END IF
@@ -1246,8 +1247,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     CALL c_diff_fast( aux_var(:,1:dim+3), duF(1:dim+3,1:nwlt,1:dim), d2u(1:dim+3,1:nwlt,1:dim), j_lev, nwlt, 1, 10, dim+3, 1, dim+3) !! derivatives are low order downwind or forward-biased
 
     !! Calculate the speed of sounds
-    sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution
-
+    !sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution
+    sos(:) = SQRT(F_compress*gamma_inp/u(1:nwlt,n_BL_den))! Speed of sounds based on Blasius solution or mean flow
 !--Go through all Boundary points that are specified!
     i_p_face(0) = 1
     DO i=1,dim
@@ -1260,11 +1261,11 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 shift = ng*(n_den-1)
-                user_Drhs(shift+iloc(1:nloc)) = -gamma_inp*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(F_compress*duF(1,iloc(1:nloc),1) & 
+                user_Drhs(shift+iloc(1:nloc)) = -gamma_inp*(u(iloc(1:nloc),n_BL_vel(1)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(F_compress*duF(1,iloc(1:nloc),1) & 
                                               - sos(iloc(1:nloc))*(u_p(iloc(1:nloc),n_den)*(duF(2,iloc(1:nloc),1) - duF(5,iloc(1:nloc),1)) + u_prev(iloc(1:nloc),n_den)*duF(3,iloc(1:nloc),1))) &
                                               - duF(4,iloc(1:nloc),2)
                 IF(tvinflow .AND. .NOT. modified_inflow_TS)  user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) - (fp_T(iloc(1:nloc))/f_T(iloc(1:nloc)) - gamma_inp/sos(iloc(1:nloc))*fp_u(iloc(1:nloc)))*u_p(iloc(1:nloc),n_den)
-                IF(tvinflow .AND. modified_inflow_TS)        user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + r_wave_num/perturb_freq*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))*u_p(iloc(1:nloc),n_den)*fp_u(iloc(1:nloc))
+                IF(tvinflow .AND. modified_inflow_TS)        user_Drhs(shift+iloc(1:nloc)) = user_Drhs(shift+iloc(1:nloc)) + r_wave_num/perturb_freq*(u(iloc(1:nloc),n_BL_vel(1)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))*u_p(iloc(1:nloc),n_den)*fp_u(iloc(1:nloc))
                                               
             END IF
           END IF
@@ -1343,8 +1344,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     CALL c_diff_fast( aux_var(:,1:2), duF(1:2,1:nwlt,1:dim), du_dummy(1:2,1:nwlt,1:dim), j_lev, nwlt, 1, 10, 2, 1, 2) !! derivatives are low order downwind or forward-biased
 
     !! Calculate the speed of sounds
-    sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution
-
+    !sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution
+    sos(:) = SQRT(F_compress*gamma_inp/u(1:nwlt,n_BL_den))! Speed of sounds based on Blasius solution or mean flow
 !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
@@ -1357,12 +1358,12 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 shift = ng*(n_den-1)
-                user_Drhs_diag(shift+iloc(1:nloc)) = -gamma_inp*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2 & 
+                user_Drhs_diag(shift+iloc(1:nloc)) = -gamma_inp*(u(iloc(1:nloc),n_BL_vel(1)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2 & 
                                                    *(F_compress*du_diag(iloc(1:nloc),1)*p_diag(iloc(1:nloc)) & 
                                                    - sos(iloc(1:nloc))*(duF(2,iloc(1:nloc),1) - duF(1,iloc(1:nloc),1) - u_prev(iloc(1:nloc),n_mom(1))/u_prev(iloc(1:nloc),n_den)*du_diag(iloc(1:nloc),1)))
 
                 IF(tvinflow .AND. .NOT. modified_inflow_TS) user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) - fp_T(iloc(1:nloc))/f_T(iloc(1:nloc)) + gamma_inp/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))
-		IF(tvinflow .AND. modified_inflow_TS)       user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) + r_wave_num/perturb_freq*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))
+		IF(tvinflow .AND. modified_inflow_TS)       user_Drhs_diag(shift+iloc(1:nloc)) = user_Drhs_diag(shift+iloc(1:nloc)) + r_wave_num/perturb_freq*(u(iloc(1:nloc),n_BL_vel(1)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))
  
             END IF
           END IF

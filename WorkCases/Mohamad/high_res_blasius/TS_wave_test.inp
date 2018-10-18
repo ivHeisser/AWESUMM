@@ -153,7 +153,7 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 1401     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_6_blasius.1400.p0.res'
+IC_filename = 'results/test_6_blasius.1399.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.1336.p0.res'
 
 IC_single_loop       = F
@@ -170,7 +170,7 @@ Data_file_format    = F         # T = formatted, F = unformatted
 domain_debug  =F
 domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 3      # domain meth decomposition is based on . . .
+domain_meth  = 4      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -388,14 +388,14 @@ buff_thick = 0.1
 
 ############## Additional Ave and Flt adaptation #################
 
-adaptmom_avg = 1
-adaptden_avg = 1
-adapttmp_avg = 1
+adaptmom_avg = 0
+adaptden_avg = 0
+adapttmp_avg = 0
 adapteng_avg = 0
 adaptspc_avg = 0
 adaptprs_avg = 0
 
-mom_Avg_vary = 1
+mom_Avg_vary = 0
 mom_Avg_ScaleU = 0.001
 mom_Avg_ScaleV = 0.0001
 mom_Avg_ScaleW = 1.0
@@ -428,7 +428,7 @@ prsScale_flt =1.0
 tempScale_flt= 0.0002
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-avg_timestart = 1200.0      #25.0     #   avg_timescale: moving average time window start 
+avg_timestart = 1399.0      #25.0     #   avg_timescale: moving average time window start 
 restart_ReyAvg = F         #T #      #   restart_ReyAvg: restart Reynolds averaging
 
 saveReyAvgFlt = T          #saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars
@@ -484,7 +484,7 @@ zone_thickness =  0.0, 50.0, 0.0, 12.0, 0.0, 0.0
 
 use_mean_freund = F
 pressure_correction = F
-constReyAvg = T           # flag to freeze the Rey Avg value
+constReyAvg = F           # flag to freeze the Rey Avg value
 IC_with_Avg = T
 freund_mean = F
 inflow_mean = T
