@@ -153,7 +153,7 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 1401     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_6_blasius.1399.p0.res'
+IC_filename = 'results/test_6_blasius.1458.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.1336.p0.res'
 
 IC_single_loop       = F
@@ -327,7 +327,7 @@ buff_thick = 0.1
 ############### adapt on ... : 0 - off, 1 - const scale, 2 - dynamic scale
 
     adaptden = 1 # adapt on density
-    denScale = 0.00002
+    denScale = 0.00001
 
     adaptmom = 1  # adapt on momentum
     momScale = 1.0 #0.0100000e+00
@@ -346,7 +346,7 @@ buff_thick = 0.1
     prsScale = 1.0
 
     adapttmp = 1 # adapttmponly: T to adapt on temperature
-    tempScale = 0.00004  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
+    tempScale = 0.00002  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
 
     adaptspc = 0  # adapt on species equations
     spcScale = 1.0
@@ -408,24 +408,24 @@ prsScale_avg  = 1.0
 tempScale_avg = 0.00004
 
 
-adaptmom_flt = 0
-adaptden_flt = 0
-adapttmp_flt = 0
+adaptmom_flt = 1
+adaptden_flt = 1
+adapttmp_flt = 1
 adapteng_flt = 0
 adaptspc_flt = 0
 adaptprs_flt = 0
 
 mom_flt_vary = 0
-mom_flt_ScaleU = 0.005
-mom_flt_ScaleV = 0.0005
+mom_flt_ScaleU = 0.001
+mom_flt_ScaleV = 0.0002
 mom_flt_ScaleW = 1.0
 
 momScale_flt = 1.0
-denScale_flt = 0.0001
+denScale_flt = 0.00002
 engScale_flt = 1.0 
 specScale_flt=1.0
 prsScale_flt =1.0 
-tempScale_flt= 0.0002
+tempScale_flt= 0.00004
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
 avg_timestart = 1399.0      #25.0     #   avg_timescale: moving average time window start 
