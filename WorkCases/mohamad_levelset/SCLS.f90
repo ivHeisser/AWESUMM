@@ -658,7 +658,7 @@ CALL register_var( var_name='magnorm', integrated=.FALSE., adapt=(/adaptmagnorm,
        !-- Freund BC, add artificial convection to bufferzone/obstacle
        IF (cnvtBC .OR. diffBC) CALL user_convectzone_BC_rhs (user_rhs, u_integrated, ne, ng, j_lev, HIGH_ORDER)
 
-       IF(hypermodel .NE. 0 .AND. .NOT. LS_hyper) THEN
+       IF(hypermodel .NE. 0 .AND. .NOT. LS_hyper ) THEN
           CALL hyperbolic(u_integrated,ng,user_rhs)
           IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
        END IF

@@ -19,7 +19,7 @@ MODULE hyperbolic_solver
   USE input_file_reader
   USE wavelet_filters_mod
   USE penalization
-  USE Level_Set
+
   IMPLICIT NONE
   PRIVATE
 
@@ -42,6 +42,7 @@ MODULE hyperbolic_solver
   ! ERIC: visc zone is just a local hack, do not merge
   REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone 
   LOGICAL, PRIVATE :: use_visc_zone
+  LOGICAL, PUBLIC :: LS_hyper
   PRIVATE :: set_visc_zone
   
 CONTAINS
@@ -119,6 +120,9 @@ CONTAINS
 
     visc_scale = 1.0_pr
     call input_real ('visc_scale',visc_scale,'default',' visc_scale: Scaling coefficient for controlling the computed viscosity')
+
+    LS_hyper = .FALSE.
+    call input_logical ('LS_hyper',LS_hyper,'stop',' LS_hyper:Add localized dissipation to around the interface region only: implemeted in the hyperbolic module')
 
     ! Use of a viscous zone on the computational domain
     use_visc_zone = .FALSE.
@@ -389,7 +393,7 @@ CONTAINS
     ! --------------- Viscosity Modifications ------------------------
     INTEGER :: adj_type 
     REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
-    REAL (pr) :: tmp1
+    REAL (pr) :: tmp1,LS_delta
     REAL (pr), DIMENSION(nlocal,dim) :: v,d2u
     REAL (pr), DIMENSION(nlocal) :: c_comp
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
@@ -509,6 +513,8 @@ CONTAINS
     IF (LS_hyper) THEN
        CALL c_diff_fast(u(1:nwlt,1), v(:,:), d2u, j_lev, nwlt, 1, 10, 1, 1, 1)
        !! This term doesn't have the SQRT 
+       LS_delta = 2.0_pr*MINVAL(h(1,1:dim))
+       LS_delta = LS_delta/2.0_pr**(j_mx - 1)
        uTemp(:) = SUM(v(:,1:dim)**2,DIM=2)
        visc = visc*(1.0_pr - LS_delta*SQRT(uTemp(:))/SQRT(LS_delta**2*uTemp(:)+EXP(-100.0_pr*LS_delta**2*uTemp(:))))
     END IF

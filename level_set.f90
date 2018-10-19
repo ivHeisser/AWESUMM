@@ -9,6 +9,7 @@ MODULE Level_Set
   USE wlt_trns_util_mod
   USE vector_util_mod
   USE variable_mapping
+  USE hyperbolic_solver
 
   PRIVATE
 
@@ -17,7 +18,7 @@ MODULE Level_Set
   INTEGER, PUBLIC :: LS_dir, LS_high, LS_low, dtauprint
   REAL (pr), PUBLIC :: LS_gamma, LS_CFL, LS_alpha, LS_beta,LS_hom_diff_scl
   INTEGER, PUBLIC :: N_corr_steps, N_corr_steps_init  !Number of correction steps
-  LOGICAL, PUBLIC :: LS_hyper, LS_precond_diag,LS_conv_upwind
+  LOGICAL, PUBLIC :: LS_precond_diag,LS_conv_upwind
   REAL (pr) :: CFL_diff
   PUBLIC :: level_set_correction, level_set_input, level_set_correction_rhs
 
@@ -52,8 +53,7 @@ CONTAINS
     
  
     call input_integer ('N_corr_steps',N_corr_steps,'stop',' N_corr_steps: Number of correction steps')
-    LS_hyper = .FALSE.
-    call input_logical ('LS_hyper',LS_hyper,'stop',' LS_hyper:Add localized dissipation to around the interface region only: implemeted in the hyperbolic module')
+
     LS_precond_diag = .FALSE.
     call input_logical ('LS_precond_diag',LS_precond_diag,'default',' LS_precond_diag:Add diagonal preconditioning')
    LS_conv_upwind = .FALSE. 
@@ -66,7 +66,7 @@ CONTAINS
   
   SUBROUTINE level_set_correction(u_level_set, LS_steps,LS_A_local, LS_B_local, LS_C_local,u_normals,LS_error)
     USE parallel
- 
+    USE wavelet_filters_mod
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt), INTENT(INOUT) :: u_level_set
     REAL (pr), DIMENSION (nwlt,dim), INTENT(OUT) :: u_normals
@@ -111,6 +111,11 @@ CONTAINS
 
     DO idim=1,dim
        normal_vec(:,idim)= LS_delta*du(:,idim) / scl_fact(:)
+       
+       DO i=1,1
+          CALL local_lowpass_filt (normal_vec(:,idim), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
+       END DO
+
        !! save normal vector in an array
        u_normals(:,idim) = normal_vec(:,idim)
     END DO
@@ -135,13 +140,12 @@ CONTAINS
           f_local = f_level_set(u_level_set, scl_fact,LS_A_local, LS_B_local, LS_C_local)
 
           
-          !IF(LS_hyper .AND. it .GE. 1) THEN
-          !   u_tar(:) = u_level_set(:)
-          !   CALL hyperbolic(u_tar(:),nwlt,f_local(:))
-          !   PRINT*, 'Using hyperbolic module in the LS module'
-          !END IF
+          IF(LS_hyper .AND. it .GE. 1) THEN
+             u_tar(:) = u_level_set(:)
+             CALL hyperbolic(u_tar(:),nwlt,f_local(:))
+             PRINT*, 'Using hyperbolic module in the LS module'
+          END IF
           
-
           u_level_set(:) =  u_level_set(:) + dtau*f_local(:)
 
           
