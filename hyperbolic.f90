@@ -516,7 +516,8 @@ CONTAINS
        LS_delta = 2.0_pr*MINVAL(h(1,1:dim))
        LS_delta = LS_delta/2.0_pr**(j_mx - 1)
        uTemp(:) = SUM(v(:,1:dim)**2,DIM=2)
-       visc = visc*(1.0_pr - LS_delta*SQRT(uTemp(:))/SQRT(LS_delta**2*uTemp(:)+EXP(-100.0_pr*LS_delta**2*uTemp(:))))
+       visc = visc*(1.0_pr - LS_delta*SQRT(uTemp(:))/SQRT(LS_delta**2*uTemp(:)+ 0.0001_pr*EXP(-100.0_pr*LS_delta**2*uTemp(:))))
+                                      
     END IF
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 

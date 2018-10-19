@@ -28,7 +28,7 @@ MODULE user_case
   !
   INTEGER :: n_var_pressure  ! start of pressure in u array
   INTEGER :: n_var_phiA
-  INTEGER :: n_var_phiC,n_var_gradphi,n_var_gradgradphi,n_var_modSij,n_var_LSrhs,n_var_magnorm
+  INTEGER :: n_var_phiC,n_var_gradphi,n_var_gradgradphi,n_var_modSij,n_var_LSrhs,n_var_magnorm,n_var_diffphi
   INTEGER, PUBLIC :: n_var_phi
 
   REAL (pr) :: nu     ! kinematic viscosity (1/Re)heat conduction
@@ -116,9 +116,11 @@ CONTAINS
 
     IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
-CALL register_var( var_name='LSrhs', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
+    CALL register_var( var_name='LSrhs', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
 
-CALL register_var( var_name='magnorm', integrated=.FALSE., adapt=(/adaptmagnorm,adaptmagnorm/),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
+    CALL register_var( var_name='magnorm', integrated=.FALSE., adapt=(/adaptmagnorm,adaptmagnorm/),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
+
+    CALL register_var( var_name='diffphi', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
     CALL setup_mapping()
 
@@ -130,6 +132,7 @@ CALL register_var( var_name='magnorm', integrated=.FALSE., adapt=(/adaptmagnorm,
     n_var_modSij = get_index('modSij')
     n_var_LSrhs = get_index('LSrhs')
     n_var_magnorm = get_index('magnorm')
+    n_var_diffphi = get_index('diffphi')
 
     IF (ALLOCATED(n_var_vel)) DEALLOCATE(n_var_vel)
     ALLOCATE( n_var_vel(dim) )
@@ -971,6 +974,7 @@ END SUBROUTINE user_stats
     INTEGER :: i, meth_central,idim
     DOUBLE PRECISION :: DERF
     REAL (pr), DIMENSION (dim,nwlt) :: h_arr
+    REAL (pr), DIMENSION(nwlt) :: u_tar
     EXTERNAL :: DERF
 
     meth_central  = HIGH_ORDER + BIASING_NONE     !to allow for constant flux testing
@@ -1003,7 +1007,12 @@ END SUBROUTINE user_stats
     !! TAKE the SQRT of the grad phi
     u(:,n_var_gradphi) = SQRT(u(:,n_var_gradphi))
 
+    u_tar(:) = u(:,n_var_phi) 
+    !CALL wlt_lowpass_filt(u_tar(:),1,j_mx - 1)
+    CALL local_lowpass_filt (u_tar(:), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
  
+    u(:,n_var_diffphi) = u(:,n_var_phi) - u_tar(:)
+
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
     ! DO i =1, nwlt

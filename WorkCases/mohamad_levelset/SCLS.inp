@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Vortex_test_jmx8_Lspost_hyper_precond_diag_upwind_adaptmaskgradient_viscmodified_filtered.'
+file_gen = 'Vortex_test_jmx8_Lspost_hyper_precond_diag_upwind_adaptmaskgradient_filterres_diffphi_lowpass.'
 #file_gen =  'non_adaptive_case_10steps.'
 #file_gen = 'no_correction_visc.'
 
@@ -186,7 +186,7 @@ N_corr_steps = 1        #  Number of time integration step
 N_corr_steps_init = 1 #  Number of correction steps during initial conditions
 
 N_loop = 10          #  Number of levelset calls in the pre-process
-N_loop_init = 200
+N_loop_init = 100
 
 N_loop_project = 0
 
@@ -202,8 +202,8 @@ LS_rhs_S = 1.0e+01
 LS_conv_upwind = T
 
 LS_precond_diag = T
-LS_hom_diff_scl = 2.000e+00
-
+LS_hom_diff_scl = 1.000e+00
+LS_filter_phi = T
 adaptmagnorm = F
 
 # eta_frac = LS_CFL
@@ -220,14 +220,14 @@ area_plot = F      # area_plot: T to calculate area
                    # area_txt = 'Circ_noLS'  # save plot text file name
 
 ###########Hyperbolic Module############
-    hypermodel = 1	       # hypermodel: flag to turn on hyperbolic module     
+    hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
     eps_high   = 5.000e-03     # eps_high: error upper bound
     eps_low    = 5.000e-04     # eps_low:  error lower bound
     hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 
     min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
     max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
     savevisc = T
-    visc_scale = 2.0e+00
-    LS_hyper = T
+    visc_scale = 1.0e+00
+    LS_hyper = F
 #######################################
 

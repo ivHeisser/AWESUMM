@@ -18,7 +18,7 @@ MODULE Level_Set
   INTEGER, PUBLIC :: LS_dir, LS_high, LS_low, dtauprint
   REAL (pr), PUBLIC :: LS_gamma, LS_CFL, LS_alpha, LS_beta,LS_hom_diff_scl
   INTEGER, PUBLIC :: N_corr_steps, N_corr_steps_init  !Number of correction steps
-  LOGICAL, PUBLIC :: LS_precond_diag,LS_conv_upwind
+  LOGICAL, PUBLIC :: LS_precond_diag,LS_conv_upwind,LS_filter_phi
   REAL (pr) :: CFL_diff
   PUBLIC :: level_set_correction, level_set_input, level_set_correction_rhs
 
@@ -58,6 +58,8 @@ CONTAINS
     call input_logical ('LS_precond_diag',LS_precond_diag,'default',' LS_precond_diag:Add diagonal preconditioning')
    LS_conv_upwind = .FALSE. 
    call input_logical ('LS_conv_upwind',LS_conv_upwind,'default',' LS_conv_upwind: upwinding the convective term')
+   LS_filter_phi = .FALSE.
+   call input_logical ('LS_filter_phi',LS_filter_phi,'default',' LS_filter_phi: filtering phi after time integration')
 
     N_corr_steps_init = N_corr_steps
     call input_integer ('N_corr_steps_init',N_corr_steps_init,'default',' N_corr_steps_init: Number of correction steps in initial condition')
@@ -112,9 +114,9 @@ CONTAINS
     DO idim=1,dim
        normal_vec(:,idim)= LS_delta*du(:,idim) / scl_fact(:)
        
-       DO i=1,1
-          CALL local_lowpass_filt (normal_vec(:,idim), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
-       END DO
+       !DO i=1,1
+       !   CALL local_lowpass_filt (normal_vec(:,idim), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
+       !END DO
 
        !! save normal vector in an array
        u_normals(:,idim) = normal_vec(:,idim)
@@ -146,9 +148,19 @@ CONTAINS
              PRINT*, 'Using hyperbolic module in the LS module'
           END IF
           
+          
+
+           IF (LS_filter_phi) THEN
+          !!! FILTERING PHI
+             u_tar(:)  = f_local(:)
+	     !CALL wlt_lowpass_filt(u_tar(:),1,j_mx - 1)
+             CALL local_lowpass_filt (u_tar(:), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
+             f_local(:) = f_local(:)*(1.0_pr - scl_fact(:)) + u_tar(:)*scl_fact(:)          
+          !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+          END IF
+
           u_level_set(:) =  u_level_set(:) + dtau*f_local(:)
 
-          
           !! Temp: calcualte the sum of residuals: 
           LS_error(:) = f_local(:)
           !PRINT*, 'L_2 error is: ', SQRT(SUM(f_local(:)**2*(1.0_pr - scl_fact(:)))/REAL(nwlt,pr))
