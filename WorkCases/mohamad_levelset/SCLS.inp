@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Vortex_test_jmx8_Lspost_hyper_precond_diag_upwind_adaptmaskgradient_filterres_diffphi_lowpass.'
+file_gen = 'Vortex_test_jmx8_Lspost_hyper_precond_diag_upwind_adaptmaskgradient_filterres_diffphi_wltfilt.'
 #file_gen =  'non_adaptive_case_10steps.'
 #file_gen = 'no_correction_visc.'
 
@@ -185,7 +185,7 @@ LS_beta = 10.0          # Parameter used in m vector
 N_corr_steps = 1        #  Number of time integration step
 N_corr_steps_init = 1 #  Number of correction steps during initial conditions
 
-N_loop = 10          #  Number of levelset calls in the pre-process
+N_loop = 5          #  Number of levelset calls in the pre-process
 N_loop_init = 100
 
 N_loop_project = 0

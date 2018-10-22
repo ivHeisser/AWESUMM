@@ -153,9 +153,9 @@ CONTAINS
            IF (LS_filter_phi) THEN
           !!! FILTERING PHI
              u_tar(:)  = f_local(:)
-	     !CALL wlt_lowpass_filt(u_tar(:),1,j_mx - 1)
-             CALL local_lowpass_filt (u_tar(:), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
-             f_local(:) = f_local(:)*(1.0_pr - scl_fact(:)) + u_tar(:)*scl_fact(:)          
+	     CALL wlt_lowpass_filt(u_tar(:),1,j_mx - 1)
+             !CALL local_lowpass_filt (u_tar(:), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
+             f_local(:) = u_tar(:)!f_local(:)*(1.0_pr - scl_fact(:)) + u_tar(:)*scl_fact(:)          
           !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
           END IF
 
