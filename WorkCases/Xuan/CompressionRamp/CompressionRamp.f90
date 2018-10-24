@@ -146,10 +146,11 @@ MODULE user_case
   LOGICAL :: user_debug
   LOGICAL :: NeumannOut
 
-  REAL (pr) :: GP1 = 7.0_pr, & ! Geometry parameter: distance from inflow to ramp corner
+  REAL (pr) :: GP0 = 5.169_pr, &  ! Geometry parameter: distance from inflow to reference profiles where Re_theta = 2400, delta99 = 1, and 7*delta99 upstream the ramp corner
+               GP1 = 12.169_pr, & ! Geometry parameter: distance from inflow to the ramp corner
                GP2 = 6.0_pr, & ! Geometry parameter: length of the ramp
                GP3 = 4.5_pr, & ! Geometry parameter: height
-               Rcl = 0.012_pr,& ! curvature radius at ramp corner (xcl) of the bottom boundary ! too small Rcl cause floating exception for cosh
+               Rcl = 0.020_pr,& ! curvature radius at ramp corner (xcl) of the bottom boundary ! too small Rcl cause floating exception for cosh
                Rcu = 5.0_pr, & ! curvature radius at corner (xcu) of the top boundary
                angle = 24.0_pr/180.0_pr*pi ! Geometry parameter: ramp angle
 
@@ -1494,7 +1495,7 @@ END SUBROUTINE user_initial_conditions
     ! Increasing c1 or decreasing c3 makes physical mesh more clustered at xi = c2
     c1  = 0.50_pr !0.5_pr  ! clustering param for s(xi)
     c3  = 0.50_pr !0.5_pr  ! clustering param for s(xi)
-    c2  = 0.5445633627244569_pr ! obtained by solving xl(s(c2)) = xcl
+    c2  = 0.641246442172825_pr ! obtained by solving xl(s(c2)) = xcl
     ! Increasing e1 or decreasing e3 makes physical mesh more clustered at eta = e2
     e1  = 0.54_pr  ! clustering param for r(eta)
     e3  = 0.49_pr  ! clustering param for r(eta)
@@ -1505,7 +1506,7 @@ END SUBROUTINE user_initial_conditions
     d1l = (1.0_pr+d2l**2)**1.5_pr/Rcl
     d3l = -1.0_pr/d1l*log(cosh(d1l*xcl))
 
-    d2u = 0.2162940334904676_pr !obtained by solving yu(1) = y1 + yeu, depending on xcu and choice of Rcu
+    d2u = 0.209529816436152_pr !obtained by solving yu(1) = y1 + yeu, depending on xcu and choice of Rcu
     d1u = (1.0_pr+d2u**2)**1.5_pr/Rcu;
     d3u = -1.0_pr/d1u*log(cosh(d1u*xcu));
 
@@ -1545,7 +1546,7 @@ END SUBROUTINE user_initial_conditions
       yu_s(:) = y1 + d2u*xu_s(:) + d2u/d1u*log(cosh(d1u*(xu_s(:)-xcu))) + d2u*d3u
 
       !interior coords by linear interpolation with respect to r between upper and lower boundaries
-      user_mapping(:,1) = (1.0_pr - r(:))*xl_s(:) + r(:)*xu_s(:)
+      user_mapping(:,1) = (1.0_pr - r(:))*xl_s(:) + r(:)*xu_s(:) - GP0
       user_mapping(:,2) = (1.0_pr - r(:))*yl_s(:) + r(:)*yu_s(:)
 
       !CALL print_extrema(r(:), nlocal, 'r')
@@ -1856,6 +1857,10 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_out                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
 
+    LOGICAL :: test_forcewrite
+    INTEGER :: ne_extract
+    INTEGER, ALLOCATABLE, DIMENSION(:) :: n_var_extract
+
     IF( additional_lines_active ) THEN
 
     x_phys(:,:) = user_mapping(x, nwlt, t )
@@ -1960,6 +1965,24 @@ END SUBROUTINE user_initial_conditions
          CLOSE(536, STATUS='KEEP')
          CLOSE(537, STATUS='KEEP')
 
+      END IF
+
+      !
+      !check control file <run name>.forcewrite in working directory,
+      !
+      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+      ! extract profiles at around x_phs(1) = 0.0
+        ne_extract = 3
+        ALLOCATE( n_var_extract(ne_extract) )
+        n_var_extract(1) = n_den_avg
+        n_var_extract(2) = n_mom_avg(1)
+        n_var_extract(3) = n_temp_avg
+
+        CALL extract_additional_line( u(:,:), n_var_extract, 2, nwlt, ne_extract, iwrite ) 
+        
+        DEALLOCATE( n_var_extract )
       END IF
 
     END IF !dim .EQ. 2 
@@ -2211,7 +2234,6 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER :: ne_extract
     INTEGER, ALLOCATABLE, DIMENSION(:) :: n_var_extract
-    CHARACTER (LEN=15), ALLOCATABLE, DIMENSION(:) :: var_string
     !REAL (pr), DIMENSION(nwlt, 1:dim) :: x_phys
 
     REAL (pr), DIMENSION (nwlt,dim) :: normal_vec
@@ -2338,11 +2360,6 @@ END SUBROUTINE user_initial_conditions
        !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
        !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
 
-       !
-       !check control file <run name>.forcewrite in working directory,
-       !
-       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
-
          tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
          tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -2428,15 +2445,13 @@ END SUBROUTINE user_initial_conditions
            !
            IF ( sgsmodel > sgsmodel_max .AND. additional_lines_active) THEN 
               ne_extract = 2
-              ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
+              ALLOCATE( n_var_extract(ne_extract) )
               n_var_extract(1) = n_var_cf
               n_var_extract(2) = n_var_cf_avg
-              var_string (1)   = 'Cf'
-              var_string (2)   = 'Cf_AVG'
 
-              CALL extract_additional_line( u(:,:), n_var_extract, var_string, 1, nwlt, ne_extract, iwrite ) 
+              CALL extract_additional_line( u(:,:), n_var_extract, 1, nwlt, ne_extract, iwrite ) 
               
-              DEALLOCATE( n_var_extract, var_string )
+              DEALLOCATE( n_var_extract)
            END IF
 
        END IF
@@ -3048,7 +3063,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE integrate_additional_line
 
   ! Extract data from additional line
-  SUBROUTINE extract_additional_line( ulocal, n_var_fields, var_string, i_line, nlocal, ne_local, it_local ) 
+  SUBROUTINE extract_additional_line( ulocal, n_var_fields, i_line, nlocal, ne_local, it_local ) 
     USE parallel
     USE variable_mapping
     USE curvilinear
@@ -3057,7 +3072,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER,                               INTENT(IN)  :: i_line, it_local
     REAL (pr), DIMENSION(nlocal,n_var),  INTENT(IN)  :: ulocal         
     INTEGER, DIMENSION(ne_local), INTENT(IN) :: n_var_fields !Locations of extracted fields in ulocal array
-    CHARACTER (LEN=15), DIMENSION(ne_local), INTENT(IN) :: var_string !Name strings of extracted fields
     REAL (pr), DIMENSION(dim+ne_local) :: variables_tmp
 
     INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_line(1:dim), ii
@@ -3066,7 +3080,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
 !    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
 
-    CHARACTER (LEN=4) :: it_string
+    CHARACTER (LEN=4) :: it_string, i_line_string
 
     ! Only valid in 2 or 3 dimensions
     IF( dim .GE. 2 .AND. additional_lines_active .AND. i_line .LE. n_additional_lines ) THEN
@@ -3074,8 +3088,9 @@ END SUBROUTINE user_initial_conditions
       IF (par_rank.EQ.0) THEN
 
          WRITE(it_string,'(I4.4)') it_local
+         WRITE(i_line_string,'(I4.4)') i_line
 
-         OPEN(UNIT=531, FILE = TRIM(res_path)//TRIM(file_gen)//it_string//'.extract.dat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
+         OPEN(UNIT=531, FILE = TRIM(res_path)//TRIM(file_gen)//it_string//'.extract_'//i_line_string//'.dat', STATUS = 'UNKNOWN', form="FORMATTED")
          IF (dim .EQ. 2) THEN
             WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
             'VARIABLES = "X", "Y"'
@@ -3085,7 +3100,7 @@ END SUBROUTINE user_initial_conditions
          END IF 
          DO ie = 1, ne_local
             WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
-               ', "'//TRIM(var_string(ie))//'"'
+             ', "'//TRIM(u_variable_names(n_var_fields(ie)))//'"'
          END DO 
          WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
             'ZONE T = "'//TRIM(file_gen)//'"'
@@ -3231,7 +3246,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
     REAL (pr), DIMENSION(nlocal,dim) :: v
-    REAL (pr), DIMENSION(nlocal) :: cf, y_plus
+    REAL (pr), DIMENSION(nlocal) :: cf, y_plus, temp
 
     REAL (pr) :: y_plus_mx, y_plus_mn, y_plus_sum, delta_min, tmp1, tmp2
 
@@ -3265,6 +3280,8 @@ END SUBROUTINE user_initial_conditions
     !  CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
     !  header_flag = .FALSE.
     !END IF
+
+    temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) ! temperature
 
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
@@ -3311,13 +3328,13 @@ END SUBROUTINE user_initial_conditions
                          normal_dir(1) = - tang_dir(2)
                          normal_dir(2) =   tang_dir(1)
 
-                         tmp1 = u(i_bnd, n_den) * Re
+                         tmp1 = u(i_bnd, n_den) * Re / ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr)
                          tmp2 = 0.0_pr
                          DO ii=1,dim
                              tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
                          END DO
 
-                         cf(i_bnd) = 2.0_pr*tmp2/Re ! tmp2 < 0 for separation
+                         cf(i_bnd) = 2.0_pr*tmp2/Re * ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr)! tmp2 < 0 for separation
                          y_plus(i_bnd) = tmp1 * SQRT( ABS(tmp2 / tmp1) ) * h_phys(i_bnd, 2)
                          IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
                          IF ( y_plus_mx .LT. y_plus(i_bnd)) y_plus_mx = y_plus(i_bnd)
