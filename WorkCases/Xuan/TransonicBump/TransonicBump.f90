@@ -1969,7 +1969,8 @@ END SUBROUTINE user_initial_conditions
       IF (ALLOCATED(x_phys_out)) DEALLOCATE(x_phys_out)
       ALLOCATE(x_phys_out(nx_plane, ny_plane,dim))
       IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
-      ALLOCATE(result_tmp(nx_plane, ny_plane,n_integrated))
+      !ALLOCATE(result_tmp(nx_plane, ny_plane,n_integrated))
+      ALLOCATE(result_tmp(nx_plane, ny_plane,n_var))
 
       x_phys_out = 0.0_pr
       result_tmp = 0.0_pr
@@ -1989,11 +1990,12 @@ END SUBROUTINE user_initial_conditions
 
             DO idim = 1, dim
                 x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
-              END DO
+            END DO
 
-            !DO ie = 1, n_integrated
-            !  result_tmp(ii,jj,ie) = u(inwlt(1),ie)
-            !END DO
+            DO ie = 1, n_var
+              result_tmp(ii,jj,ie) = u(inwlt(1),ie)
+            END DO
+            !overwrite 1:n_integrated by mean variables
             result_tmp(ii,jj,1) = u(inwlt(1),n_den_avg)
             result_tmp(ii,jj,1+1:1+dim) = u(inwlt(1),n_mom_avg(1:dim))
             result_tmp(ii,jj,dim+2) = u(inwlt(1),n_eng_avg)
@@ -2001,9 +2003,12 @@ END SUBROUTINE user_initial_conditions
 
           END IF
           CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:dim), LENGTH=dim)
-          CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_integrated), LENGTH=n_integrated)
+          CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_var), LENGTH=n_var)
         END DO
       END DO
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+        WRITE(it_string,'(I4.4)') iwrite
 
       IF (par_rank .EQ. 0) THEN 
          OPEN(536, FILE='xy_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
@@ -2022,7 +2027,61 @@ END SUBROUTINE user_initial_conditions
          CLOSE(536, STATUS='KEEP')
          CLOSE(537, STATUS='KEEP')
 
-      END IF
+        ! Profile at x = 0.0
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ '
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.0),DIM=1)
+        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 4(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/u_tau
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.3
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p3.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ '
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.3),DIM=1)
+        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 4(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/u_tau
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.6
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p6.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ '
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.6),DIM=1)
+        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 4(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/u_tau
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.9
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p9.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ '
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.9),DIM=1)
+        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 4(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/u_tau
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+      END IF ! par_rank .EQ. 0
+
+      END IF ! t >= twrite
 
     END IF !dim .EQ. 2 
 
@@ -2164,7 +2223,7 @@ END SUBROUTINE user_initial_conditions
         CLOSE(536, STATUS='KEEP')
         CLOSE(537, STATUS='KEEP')
 
-      END IF
+      END IF ! par_rank .EQ. 0
 
       END IF ! t >= twrite
 
