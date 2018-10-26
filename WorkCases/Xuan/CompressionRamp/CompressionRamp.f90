@@ -139,6 +139,7 @@ MODULE user_case
   
   INTEGER :: freund_inflow_type
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
+  INTEGER :: n_gradprs, n_gradden
   INTEGER, ALLOCATABLE :: n_mom_init(:)
   !REAL (pr) :: init_thickness
 
@@ -258,6 +259,9 @@ CONTAINS
         IF (sgsmodel == compressible_SA) CALL register_var( 'mutil_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
+    CALL register_var( 'MagGradPrs',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'MagGradDen',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+
     !Use variable thresholding
     CALL setup_VT
 
@@ -278,6 +282,9 @@ CONTAINS
 
     nmsk = get_index('Mask') 
     n_util = get_index('Utility') 
+
+    n_gradprs = get_index('MagGradPrs') 
+    n_gradden = get_index('MagGradDen') 
 
     n_den_init = get_index('Density_rho_init')
     IF (ALLOCATED(n_mom_init)) DEALLOCATE(n_mom_init)
@@ -2437,6 +2444,9 @@ END SUBROUTINE user_initial_conditions
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF
 
+    u(:,n_gradprs) = SQRT(SUM(grad(u(:,n_prs),nwlt,j_lev, meth)**2, DIM=2))
+    u(:,n_gradden) = SQRT(SUM(grad(u(:,n_den),nwlt,j_lev, meth)**2, DIM=2))
+
 
     !IF(flag .EQ. 1) THEN
        IF (t  >= twrite .OR. test_forcewrite ) THEN
@@ -2444,10 +2454,12 @@ END SUBROUTINE user_initial_conditions
            ! save friction coefficient Cf
            !
            IF ( sgsmodel > sgsmodel_max .AND. additional_lines_active) THEN 
-              ne_extract = 2
+              ne_extract = 4
               ALLOCATE( n_var_extract(ne_extract) )
               n_var_extract(1) = n_var_cf
               n_var_extract(2) = n_var_cf_avg
+              n_var_extract(3) = n_prs
+              n_var_extract(4) = n_prs_avg
 
               CALL extract_additional_line( u(:,:), n_var_extract, 1, nwlt, ne_extract, iwrite ) 
               
