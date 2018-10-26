@@ -1895,7 +1895,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     !REAL (pr), DIMENSION(1:dim) :: force 
     
-    INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane, ii
+    INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane, ii, k
     INTEGER :: j_line_loc, proc, inwlt(1)
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys
@@ -1910,6 +1910,13 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_out                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: plane_avg      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: plane_ins      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_plane      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    INTEGER :: ix
+    REAL (pr) :: u_tau, y_plus
+    LOGICAL :: test_forcewrite
 
     IF( additional_lines_active ) THEN
 
@@ -1962,7 +1969,8 @@ END SUBROUTINE user_initial_conditions
       IF (ALLOCATED(x_phys_out)) DEALLOCATE(x_phys_out)
       ALLOCATE(x_phys_out(nx_plane, ny_plane,dim))
       IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
-      ALLOCATE(result_tmp(nx_plane, ny_plane,n_integrated))
+      !ALLOCATE(result_tmp(nx_plane, ny_plane,n_integrated))
+      ALLOCATE(result_tmp(nx_plane, ny_plane,n_var))
 
       x_phys_out = 0.0_pr
       result_tmp = 0.0_pr
@@ -1982,11 +1990,12 @@ END SUBROUTINE user_initial_conditions
 
             DO idim = 1, dim
                 x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
-              END DO
+            END DO
 
-            !DO ie = 1, n_integrated
-            !  result_tmp(ii,jj,ie) = u(inwlt(1),ie)
-            !END DO
+            DO ie = 1, n_var
+              result_tmp(ii,jj,ie) = u(inwlt(1),ie)
+            END DO
+            !overwrite 1:n_integrated by mean variables
             result_tmp(ii,jj,1) = u(inwlt(1),n_den_avg)
             result_tmp(ii,jj,1+1:1+dim) = u(inwlt(1),n_mom_avg(1:dim))
             result_tmp(ii,jj,dim+2) = u(inwlt(1),n_eng_avg)
@@ -1994,9 +2003,12 @@ END SUBROUTINE user_initial_conditions
 
           END IF
           CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:dim), LENGTH=dim)
-          CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_integrated), LENGTH=n_integrated)
+          CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_var), LENGTH=n_var)
         END DO
       END DO
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+        WRITE(it_string,'(I4.4)') iwrite
 
       IF (par_rank .EQ. 0) THEN 
          OPEN(536, FILE='xy_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
@@ -2015,11 +2027,207 @@ END SUBROUTINE user_initial_conditions
          CLOSE(536, STATUS='KEEP')
          CLOSE(537, STATUS='KEEP')
 
-      END IF
+        ! Profile at x = 0.0
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ '
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.0),DIM=1)
+        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 4(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/u_tau
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.3
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p3.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ '
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.3),DIM=1)
+        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 4(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/u_tau
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.6
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p6.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ '
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.6),DIM=1)
+        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 4(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/u_tau
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.9
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p9.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ '
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.9),DIM=1)
+        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 4(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/u_tau
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+      END IF ! par_rank .EQ. 0
+
+      END IF ! t >= twrite
 
     END IF !dim .EQ. 2 
 
     END IF !additional_lines_active
+
+    IF( dim .EQ. 3 .AND. additional_planes_active) THEN
+      IF(ALLOCATED(plane_avg)) DEALLOCATE(plane_avg)
+      IF(ALLOCATED(plane_ins)) DEALLOCATE(plane_ins)
+      IF(ALLOCATED(x_phys_plane)) DEALLOCATE(x_phys_plane)
+      CALL spanwiseavg_additional_plane( plane_avg, plane_ins, u(:, 1:n_var), nwlt, n_var, x_phys_plane, nx_plane, ny_plane )
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+        WRITE(it_string,'(I4.4)') iwrite
+
+      IF (par_rank .EQ. 0) THEN
+
+        ! Output files in tecplot block format
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)', ADVANCE='NO') 'VARIABLES = "X" "Y"'
+        DO i=1,n_var-1
+          WRITE(UNIT=431, FMT='(3A)', ADVANCE='NO') ' "', TRIM(u_variable_names(i)), '"'
+        END DO
+        WRITE(UNIT=431, FMT='(3A)', ADVANCE='YES') ' "', TRIM(u_variable_names(n_var)), '"'
+        WRITE(UNIT=431, FMT='(A)') 'ZONE '
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='NO') 'I = ', nx_plane
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='YES') 'J = ', ny_plane
+        WRITE(UNIT=431, FMT='(A)') 'ZONETYPE = Ordered, DATAPACKING = BLOCK'
+        WRITE(UNIT=431, FMT=*) ((( x_phys_plane(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,2)
+        WRITE(UNIT=431, FMT=*) ((( plane_avg(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,n_var)
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeINS.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)', ADVANCE='NO') 'VARIABLES = "X" "Y"'
+        DO i=1,n_var-1
+          WRITE(UNIT=431, FMT='(3A)', ADVANCE='NO') ' "', TRIM(u_variable_names(i)), '"'
+        END DO
+        WRITE(UNIT=431, FMT='(3A)', ADVANCE='YES') ' "', TRIM(u_variable_names(n_var)), '"'
+        WRITE(UNIT=431, FMT='(A)') 'ZONE '
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='NO') 'I = ', nx_plane
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='YES') 'J = ', ny_plane
+        WRITE(UNIT=431, FMT='(A)') 'ZONETYPE = Ordered, DATAPACKING = BLOCK'
+        WRITE(UNIT=431, FMT=*) ((( x_phys_plane(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,2)
+        WRITE(UNIT=431, FMT=*) ((( plane_ins(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,n_var)
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at y = 0.0
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_Y0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Cf '
+        DO i = 1, nx_plane
+          WRITE(UNIT=431, FMT='(1X, 3(E20.10))') (x_phys_plane(i, 1, k), k=1,2), plane_avg(i, 1, n_var_cf_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.0
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ '
+        ix = 1
+        u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 8(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/u_tau, &
+                                              (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/u_tau**2
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.3
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p3.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ '
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.3),DIM=1)
+        u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 8(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/u_tau, &
+                                              (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/u_tau**2
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.6
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p6.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ '
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.6),DIM=1)
+        u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 8(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/u_tau, &
+                                              (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/u_tau**2
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.9
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p9.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ '
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.9),DIM=1)
+        u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 8(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/u_tau, &
+                                              (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/u_tau**2
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Output binary files for 2D span-wise averaged results and then may be used for a 2D run as the IC and calculation of Re_theta, etc.
+        OPEN(536, FILE='xy_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+        OPEN(537, FILE='solutions_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+
+        WRITE(536) nx_plane, ny_plane
+        WRITE(537) nx_plane, ny_plane
+
+        DO idim = 1,2
+          WRITE(536)((x_phys_plane(i,j,idim),i=1,nx_plane),j=1,ny_plane)
+        END DO
+        WRITE(537)((plane_avg(i,j,n_den_avg),i=1,nx_plane),j=1,ny_plane)
+        DO idim = 1,2
+          WRITE(537)((plane_avg(i,j,n_mom_avg(idim)),i=1,nx_plane),j=1,ny_plane)
+        END DO
+        WRITE(537)((plane_avg(i,j,n_eng_avg),i=1,nx_plane),j=1,ny_plane)
+        WRITE(537)((plane_avg(i,j,n_var_MT_avg),i=1,nx_plane),j=1,ny_plane)
+
+        CLOSE(536, STATUS='KEEP')
+        CLOSE(537, STATUS='KEEP')
+
+      END IF ! par_rank .EQ. 0
+
+      END IF ! t >= twrite
+
+    END IF
 
   END SUBROUTINE user_stats
 
@@ -2050,6 +2258,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
+
+    REAL (pr) :: dh_additional_planes
 
     CALL compressible_read_input()
     CALL compressible_mean_read_input()
@@ -2211,6 +2421,21 @@ END SUBROUTINE user_initial_conditions
      xyzzone(2,1) = -2.0_pr*pi + 0.1_pr
      END IF
 
+    IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
+      n_additional_planes = 40 
+      IF(par_rank .EQ. 0) PRINT *, 'MIN/MAX xyzlimits DIM ', dim, xyzlimits(1,dim), xyzlimits(2,dim)
+      dh_additional_planes = (xyzlimits(2,dim) - xyzlimits(1,dim))/n_additional_planes
+      IF (ALLOCATED(xyz_planes)) DEALLOCATE(xyz_planes)
+      IF (ALLOCATED(dir_planes)) DEALLOCATE(dir_planes)
+      ALLOCATE(xyz_planes(1:dim,1:n_additional_planes),dir_planes(1:n_additional_planes))
+      DO i=1,n_additional_planes
+        xyz_planes(dim, i) = (i-1)*dh_additional_planes + xyzlimits(1,dim)
+        dir_planes(i) = 3
+      END DO
+      xyz_planes(1,:) = 0.0_pr
+      xyz_planes(2,:) = 0.0_pr
+    END IF
+
     !variable thresholding
     CALL user_read_input__VT
 
@@ -2269,7 +2494,6 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER :: ne_extract
     INTEGER, ALLOCATABLE, DIMENSION(:) :: n_var_extract
-    CHARACTER (LEN=15), ALLOCATABLE, DIMENSION(:) :: var_string
     !REAL (pr), DIMENSION(nwlt, 1:dim) :: x_phys
 
     REAL (pr), DIMENSION (nwlt,dim) :: normal_vec
@@ -2396,11 +2620,6 @@ END SUBROUTINE user_initial_conditions
        !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
        !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
 
-       !
-       !check control file <run name>.forcewrite in working directory,
-       !
-       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
-
          tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
          tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -2486,15 +2705,13 @@ END SUBROUTINE user_initial_conditions
            !
            IF ( sgsmodel > sgsmodel_max .AND. additional_lines_active) THEN 
               ne_extract = 2
-              ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
+              ALLOCATE( n_var_extract(ne_extract) )
               n_var_extract(1) = n_var_cf
               n_var_extract(2) = n_var_cf_avg
-              var_string (1)   = 'Cf'
-              var_string (2)   = 'Cf_AVG'
 
-              CALL extract_additional_line( u(:,:), n_var_extract, var_string, 1, nwlt, ne_extract, iwrite ) 
+              CALL extract_additional_line( u(:,:), n_var_extract, 1, nwlt, ne_extract, iwrite ) 
               
-              DEALLOCATE( n_var_extract, var_string )
+              DEALLOCATE( n_var_extract )
            END IF
 
        END IF
@@ -2906,6 +3123,125 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE user_post_process
 
+  ! Spanwise averge over X-Y plane only, output spanmwise averged plane field
+  SUBROUTINE spanwiseavg_additional_plane( result_out1, result_out2, integrand, nlocal, ne_local, x_phys_out, nx_plane, ny_plane ) 
+    USE parallel
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER,                               INTENT(IN)  :: nlocal, ne_local  ! Number of points and number of fields to integrate
+    REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)  :: integrand         ! Field to be integrated
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:),INTENT(OUT) :: x_phys_out      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:),INTENT(OUT) :: result_out1      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:),INTENT(OUT) :: result_out2      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars 
+
+    INTEGER :: i_plane 
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
+
+    INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_plane(1:dim), ii, jj, nx_plane, ny_plane
+    INTEGER :: j_plane_loc, proc
+    INTEGER :: dir_1, dir_2 
+    INTEGER :: inwlt(1)
+
+    LOGICAL :: header_flag
+
+    ! Only valid in 3 dimensions
+    IF( dim .GE. 3 .AND. additional_planes_active ) THEN
+
+      header_flag = .TRUE.
+
+      ! Calculate the surface normal    
+      x_phys(:,:) = user_mapping(x, nwlt, t )
+
+      j_plane_loc = MIN(j_additional_planes,j_lev)
+      step = MAX(1,2**(j_lev-j_plane_loc))
+
+      DO i_plane = 1, n_additional_planes
+
+        IF (header_flag) THEN
+
+          IF (dir_planes(i_plane) .NE. dim) CALL error( 'streamwiseavg_additional_plane should ONLY be called when dir_planes = 3' )
+
+          ! Determine in-plane directions
+          idim = 1
+          dir_1 = 0
+          dir_2 = 0
+          DO WHILE ( idim .LE. dim .AND. dir_1 .EQ. 0 ) 
+            IF( idim .NE. dir_planes(i_plane) ) dir_1 = idim
+            idim = idim + 1
+          END DO
+          DO WHILE ( idim .LE. dim .AND. dir_2 .EQ. 0 )
+            IF( idim .NE. dir_planes(i_plane) ) dir_2 = idim
+          END DO
+
+          !PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
+
+          nx_plane = nxyz(dir_1)/step+1-prd(dir_1)
+          ny_plane = nxyz(dir_2)/step+1-prd(dir_2)
+          IF (ALLOCATED(x_phys_out)) DEALLOCATE(x_phys_out)
+          ALLOCATE(x_phys_out(nx_plane, ny_plane,2))
+          IF (ALLOCATED(result_out1)) DEALLOCATE(result_out1)
+          IF (ALLOCATED(result_out2)) DEALLOCATE(result_out2)
+          ALLOCATE(result_out1(nx_plane, ny_plane,ne_local), result_out2(nx_plane, ny_plane,ne_local))
+          result_out1 = 0.0_pr
+          result_out2= 0.0_pr
+
+          IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
+          ALLOCATE(result_tmp(nx_plane, ny_plane,ne_local))
+
+          header_flag = .FALSE.
+
+        END IF !header_flag
+
+        result_tmp = 0.0_pr
+        x_phys_out = 0.0_pr
+
+        !---------- go through all points on the plane for  j <= j_plane ------------------
+        DO idim = 1, dim
+          ixyz_plane(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_planes(idim,i_plane)), DIM = 1  ) - 1 )*step
+        END DO
+
+        !IF (par_rank .EQ. 0) PRINT *, 'number of grid points on the aditional plane #', i_plane, ' nx ', nx_plane, ' ny ', ny_plane
+
+        jj = 0
+        ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
+        DO j=0,nxyz(dir_2)-prd(dir_2),STEP
+          jj = jj + 1
+          ii = 0
+          DO i=0,nxyz(dir_1)-prd(dir_1),STEP
+            ii = ii + 1
+            ixyz(dir_1) = i
+            ixyz(dir_2) = j
+
+            CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+            IF (proc.EQ.par_rank) THEN
+              CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+              DO idim=1,2
+                x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
+              END DO
+              DO ie = 1, ne_local
+                result_tmp(ii,jj,ie) = integrand(inwlt(1),ie)
+              END DO
+
+            END IF
+            CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:ne_local), LENGTH=ne_local)
+            CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:2), LENGTH=2)
+          END DO
+        END DO
+
+        result_out1 = result_out1 + result_tmp
+
+      END DO !i_plane
+
+      result_out1 = result_out1/REAL(n_additional_planes, pr)
+      result_out2 = result_tmp
+
+    END IF ! additional_planes_active
+
+  END SUBROUTINE spanwiseavg_additional_plane
+
   ! Area integration (physical space) across an additional_plane
   SUBROUTINE integrate_additional_plane( result_out, integrand, i_plane,  nlocal, ne_local ) 
     USE parallel
@@ -3084,7 +3420,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE integrate_additional_line
 
   ! Extract data from additional line
-  SUBROUTINE extract_additional_line( ulocal, n_var_fields, var_string, i_line, nlocal, ne_local, it_local ) 
+  SUBROUTINE extract_additional_line( ulocal, n_var_fields, i_line, nlocal, ne_local, it_local ) 
     USE parallel
     USE variable_mapping
     USE curvilinear
@@ -3093,7 +3429,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER,                               INTENT(IN)  :: i_line, it_local
     REAL (pr), DIMENSION(nlocal,n_var),  INTENT(IN)  :: ulocal         
     INTEGER, DIMENSION(ne_local), INTENT(IN) :: n_var_fields !Locations of extracted fields in ulocal array
-    CHARACTER (LEN=15), DIMENSION(ne_local), INTENT(IN) :: var_string !Name strings of extracted fields
     REAL (pr), DIMENSION(dim+ne_local) :: variables_tmp
 
     INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_line(1:dim), ii
@@ -3102,7 +3437,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
 !    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
 
-    CHARACTER (LEN=4) :: it_string
+    CHARACTER (LEN=4) :: it_string, i_line_string
 
     ! Only valid in 2 or 3 dimensions
     IF( dim .GE. 2 .AND. additional_lines_active .AND. i_line .LE. n_additional_lines ) THEN
@@ -3110,8 +3445,9 @@ END SUBROUTINE user_initial_conditions
       IF (par_rank.EQ.0) THEN
 
          WRITE(it_string,'(I4.4)') it_local
+         WRITE(i_line_string,'(I4.4)') i_line
 
-         OPEN(UNIT=531, FILE = TRIM(res_path)//TRIM(file_gen)//it_string//'.extract.dat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
+         OPEN(UNIT=531, FILE = TRIM(res_path)//TRIM(file_gen)//it_string//'.extract_'//i_line_string//'.dat', STATUS = 'UNKNOWN', form="FORMATTED")
          IF (dim .EQ. 2) THEN
             WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
             'VARIABLES = "X", "Y"'
@@ -3121,7 +3457,7 @@ END SUBROUTINE user_initial_conditions
          END IF 
          DO ie = 1, ne_local
             WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
-               ', "'//TRIM(var_string(ie))//'"'
+             ', "'//TRIM(u_variable_names(n_var_fields(ie)))//'"' 
          END DO 
          WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
             'ZONE T = "'//TRIM(file_gen)//'"'
@@ -3267,7 +3603,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
     REAL (pr), DIMENSION(nlocal,dim) :: v
-    REAL (pr), DIMENSION(nlocal) :: cf, y_plus
+    REAL (pr), DIMENSION(nlocal) :: cf, y_plus, temp
 
     REAL (pr) :: y_plus_mx, y_plus_mn, y_plus_sum, delta_min, tmp1, tmp2
 
@@ -3301,6 +3637,8 @@ END SUBROUTINE user_initial_conditions
     !  CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
     !  header_flag = .FALSE.
     !END IF
+
+    temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) ! temperature
 
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
@@ -3347,13 +3685,13 @@ END SUBROUTINE user_initial_conditions
                          normal_dir(1) = - tang_dir(2)
                          normal_dir(2) =   tang_dir(1)
 
-                         tmp1 = u(i_bnd, n_den) * Re
+                         tmp1 = u(i_bnd, n_den) * Re / ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr)
                          tmp2 = 0.0_pr
                          DO ii=1,dim
                              tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
                          END DO
 
-                         cf(i_bnd) = 2.0_pr*tmp2/Re ! tmp2 < 0 for separation
+                         cf(i_bnd) = 2.0_pr*tmp2/Re * ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr)! tmp2 < 0 for separation
                          y_plus(i_bnd) = tmp1 * SQRT( ABS(tmp2 / tmp1) ) * h_phys(i_bnd, 2)
                          IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
                          IF ( y_plus_mx .LT. y_plus(i_bnd)) y_plus_mx = y_plus(i_bnd)
@@ -3383,10 +3721,6 @@ END SUBROUTINE user_initial_conditions
     CALL parallel_global_sum( REALMINVAL = delta_min )
     IF(par_rank .EQ. 0) PRINT *, 'delta_min by first grid spacing from the boundary: ', delta_min
 
-!    IF (y_plus_mx .GT. 1.5_pr .AND. forcewrite_flag) THEN
-!      OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
-!      forcewrite_flag = .FALSE.
-!    END IF
 
   END SUBROUTINE u_tau_y_plus_sfield
 

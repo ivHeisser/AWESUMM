@@ -1,0 +1,1 @@
+The current version of Trasonicbum.f90 does not consider the axi-symmetry effect of the original problem. It is mainly used to do the flat plate turbulence boundary layer problem.
