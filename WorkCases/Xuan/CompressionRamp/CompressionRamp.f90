@@ -1980,6 +1980,7 @@ END SUBROUTINE user_initial_conditions
       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
       IF (t  >= twrite .OR. test_forcewrite ) THEN
+      IF ( n_additional_lines .GE. 2 ) THEN
       ! extract profiles at around x_phs(1) = 0.0
         ne_extract = 3
         ALLOCATE( n_var_extract(ne_extract) )
@@ -1990,6 +1991,7 @@ END SUBROUTINE user_initial_conditions
         CALL extract_additional_line( u(:,:), n_var_extract, 2, nwlt, ne_extract, iwrite ) 
         
         DEALLOCATE( n_var_extract )
+      END IF
       END IF
 
     END IF !dim .EQ. 2 

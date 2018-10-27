@@ -62,12 +62,12 @@ MODULE URANS_compressible_SA
   ! Reynolds-averaged variables
   INTEGER, PROTECTED, PUBLIC :: n_var_MT_avg
 
-  PRIVATE
-
-  INTEGER, ALLOCATABLE :: &
+  INTEGER, PROTECTED, PUBLIC, ALLOCATABLE :: &
        n_stress_mdl(:), &   ! Reynolds stresses modeled
        n_stress_avg_mdl(:)  ! Reynolds stresses modeled - Ensemble (Reynolds) Average
-  
+
+  PRIVATE
+
   LOGICAL   :: adaptMT
 
   REAL (pr) :: mutil_min
