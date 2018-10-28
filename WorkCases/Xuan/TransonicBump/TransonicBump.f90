@@ -1917,8 +1917,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: ix
     REAL (pr) :: u_tau, y_plus
     LOGICAL :: test_forcewrite
-    INTEGER :: ne_extract
-    INTEGER, ALLOCATABLE, DIMENSION(:) :: n_var_extract
 
     IF( additional_lines_active ) THEN
 
@@ -2012,20 +2010,10 @@ END SUBROUTINE user_initial_conditions
       IF (t  >= twrite .OR. test_forcewrite ) THEN
         WRITE(it_string,'(I4.4)') iwrite
 
-        IF ( saveReyStrMdl .AND. n_additional_lines .GE. 2 ) THEN
-          ne_extract = 3
-          
-          IF (ALLOCATED(n_var_extract)) DEALLOCATE( n_var_extract )
-          ALLOCATE( n_var_extract(ne_extract) )
-          n_var_extract(1) = n_stress_mdl(3)
-          n_var_extract(2) = n_stress_avg_mdl(3)
-          n_var_extract(3) = n_den_avg
-
-          CALL extract_additional_line( u(:,:), n_var_extract, 2, nwlt, ne_extract, iwrite ) 
-        END IF
-
 
       IF (par_rank .EQ. 0) THEN 
+         IF (IC_restart_mode .NE. 0) THEN
+
          OPEN(536, FILE='xy_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
          OPEN(537, FILE='solutions_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
 
@@ -2093,6 +2081,8 @@ END SUBROUTINE user_initial_conditions
           WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        END IF ! IC_restart_mode
 
       END IF ! par_rank .EQ. 0
 
@@ -2715,10 +2705,10 @@ END SUBROUTINE user_initial_conditions
 
     !IF(flag .EQ. 1) THEN
        IF (t  >= twrite .OR. test_forcewrite ) THEN
-           !
-           ! save friction coefficient Cf
-           !
            IF ( sgsmodel > sgsmodel_max .AND. additional_lines_active) THEN 
+              !
+              ! save friction coefficient Cf
+              !
               ne_extract = 2
               
               IF (ALLOCATED(n_var_extract)) DEALLOCATE( n_var_extract )
@@ -2727,6 +2717,25 @@ END SUBROUTINE user_initial_conditions
               n_var_extract(2) = n_var_cf_avg
 
               CALL extract_additional_line( u(:,:), n_var_extract, 1, nwlt, ne_extract, iwrite ) 
+
+              !
+              ! save modeled Reynolds stresses
+              !
+              !Move this from user_stats because for IC_restart_mode == 0 and
+              !j_mn_init = j_mx, botn user_stats and user_additional_vars will
+              !be called only once while the former is called eariler than the
+              !latter, in which modeled Reynolds stresses will be calculated.
+              IF ( saveReyStrMdl .AND. n_additional_lines .GE. 2 ) THEN
+                ne_extract = 3
+                
+                IF (ALLOCATED(n_var_extract)) DEALLOCATE( n_var_extract )
+                ALLOCATE( n_var_extract(ne_extract) )
+                n_var_extract(1) = n_stress_mdl(3)
+                n_var_extract(2) = n_stress_avg_mdl(3)
+                n_var_extract(3) = n_den_avg
+
+                CALL extract_additional_line( u(:,:), n_var_extract, 2, nwlt, ne_extract, iwrite ) 
+              END IF
 
            END IF
 
