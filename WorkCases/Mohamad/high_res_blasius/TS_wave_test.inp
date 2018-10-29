@@ -138,7 +138,7 @@ dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 dtwrite = 1.0000000e-00	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 1.950000e-00 	#  cflmax
+cflmax = 0.950000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 hybridcfl = 0
 ###############################################################################################################################################################
@@ -153,7 +153,7 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 1401     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_7_blasius_TS.1904.p0.res'
+IC_filename = 'results/test_7_blasius_TS.1936.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.1336.p0.res'
 
 IC_single_loop       = F
@@ -409,15 +409,15 @@ tempScale_avg = 0.00002
 
 
 adaptmom_flt = 1
-adaptden_flt = 1
+adaptden_flt = 0
 adapttmp_flt = 1
 adapteng_flt = 0
 adaptspc_flt = 0
 adaptprs_flt = 0
 
 mom_flt_vary = 1
-mom_flt_ScaleU = 0.005
-mom_flt_ScaleV = 0.001
+mom_flt_ScaleU = 0.01
+mom_flt_ScaleV = 0.002
 mom_flt_ScaleW = 1.0
 
 momScale_flt = 1.0
@@ -425,7 +425,7 @@ denScale_flt = 0.0002
 engScale_flt = 1.0 
 specScale_flt=1.0
 prsScale_flt =1.0 
-tempScale_flt= 0.0002
+tempScale_flt= 0.0004
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
 avg_timestart = 1399.0      #25.0     #   avg_timescale: moving average time window start 
