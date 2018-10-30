@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Vortex_test_jmx8_hyper_precond_diag_central_10iter_hyper_MXY.'
+file_gen = 'Vortex_test_jmx9_hyper_precond_diag_central_10iter_hyper_Mdiv.'
 #file_gen =  'non_adaptive_case_10steps.'
 #file_gen = 'no_correction_visc.'
 
@@ -108,7 +108,7 @@ dtwrite = 1.00000e-02   # dtwrite 1.0000000e-02
 t_adapt = 1.e+10        # when t > t_adapt use an adaptive time step if possible
 	  		# NO time adaptation for RK and IMEX methods
 
-cflmax = 0.1000000e-00 	#  cflmax
+cflmax = 0.100000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 nu = 1.0000000e00       #  nu 1.0000000e-03, viscosity
@@ -190,7 +190,7 @@ N_loop_init = 100
 
 N_loop_project = 0
 
-LS_CFL = 0.1      #  CFL in level set correction
+LS_CFL = 0.05      #  CFL in level set correction
 CFL_diff = 0.50
 
 LS_dir = 1         # directional diffusion or Homogenous diffusion
@@ -204,7 +204,7 @@ LS_conv_upwind = F
 LS_precond_diag = T
 LS_hom_diff_scl = 1.000e+00
 LS_filter_phi = F
-adaptmagnorm = F
+adaptmagnorm = T
 
 # eta_frac = LS_CFL
 

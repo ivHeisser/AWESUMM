@@ -110,11 +110,11 @@ CONTAINS
     IF( dim .GE. 3 ) CALL register_var( var_name='velz', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
 
 !! mohamad added the normal vector output too
-    CALL register_var( var_name='normalX', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
+    CALL register_var( var_name='normalX', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
-    IF( dim .GE. 2 ) CALL register_var( var_name='normalY', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
+    IF( dim .GE. 2 ) CALL register_var( var_name='normalY', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
-    IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.FALSE., adapt=(/.TRUE.,.TRUE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
+    IF( dim .EQ. 3 ) CALL register_var( var_name='normalZ', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.   )
 
     CALL register_var( var_name='LSrhs', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./),interpolate=(/.FALSE.,.FALSE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.FALSE., FRONT_LOAD=.TRUE.)
 
@@ -162,9 +162,9 @@ CONTAINS
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
        !n_var_hyper(n_var_phi) = .TRUE.
-       n_var_hyper(n_var_norm(1:dim)) = .TRUE.
+       !n_var_hyper(n_var_norm(1:dim)) = .TRUE.
 
-       !n_var_hyper(n_var_magnorm) = .TRUE.
+       n_var_hyper(n_var_magnorm) = .TRUE.
 
 
        IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
@@ -1004,6 +1004,7 @@ END SUBROUTINE user_stats
     END DO
 
     u(:,n_var_magnorm) = div ( u(:,n_var_norm(1:dim)), nwlt, j_lev, meth_central)
+    u(:,n_var_magnorm) = u(:,n_var_magnorm)/(10.0_pr/LS_delta)
     u(:,n_var_magnorm) = u(:,n_var_magnorm)*(1.0_pr - SUM(u(:,n_var_norm(1:dim))**2,DIM=2))
     !DO idim=1,dim
     !   u(:,n_var_norm(idim)) = u(:,n_var_norm(idim))*(1.0_pr - LS_delta*SQRT(u(:,n_var_gradphi))/SQRT(LS_delta**2*u(:,n_var_gradphi)+1.0E-2*EXP(-100.0_pr*LS_delta**2*u(:,n_var_gradphi))))
@@ -1013,7 +1014,7 @@ END SUBROUTINE user_stats
 
     u_tar(:) = u(:,n_var_phi) 
     !CALL wlt_lowpass_filt(u_tar(:),1,j_mx - 1)
-    !CALL local_lowpass_filt (u_tar(:), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
+    CALL local_lowpass_filt (u_tar(:), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
  
     u(:,n_var_diffphi) = u(:,n_var_phi) - u_tar(:)
 
