@@ -779,39 +779,50 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping 
 
     REAL (pr) :: R1, R2, R3, R4
-    !REAL (pr), DIMENSION (nlocal) :: theta_0_field,theta_1_field 
-    !REAL (pr), DIMENSION (nlocal) :: support 
+    ! ******************** Moin and Beaudan 1994 *****************
+    REAL (pr), DIMENSION (nlocal) :: theta_0_field,theta_1_field 
+    REAL (pr), DIMENSION (nlocal) :: support 
 
     ! Theta indicates locations of intersaction on cylinder and far-field boundary
     !REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.4835298641951802_pr
     !REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
-    !REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.3089969389957472_pr
-    !REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
-    !REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr 
+    REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.3089969389957472_pr
+    REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
+    REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr 
 
-    REAL (pr), PARAMETER :: theta0 = 75.0_pr/180.0_pr*pi, &
-                            theta1 = 20.0_pr/180.0_pr*pi, &
-                            U_0 = -2.0_pr
-
-    !REAL (pr), PARAMETER :: A_param = PI*(-theta_0 + theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
-    !REAL (pr), PARAMETER :: B_param = 3.0_pr*PI**2*(theta_0 - theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
-    !REAL (pr), PARAMETER :: C_param = ( 6.0_pr*PI**2*theta_0**2 - 2.0_pr*PI**3*theta_1 + 2.0_pr*theta_0**3*theta_1 - 3.0_pr*PI* theta_0**2*(theta_0+theta_1) ) /( 2.0_pr*(-PI+theta_0)**3*theta_0)
-    !REAL (pr), PARAMETER :: D_param = PI*(3.0_pr*PI - 2.*theta_0)*theta_0*(theta_0-theta_1)/( 2.0_pr*(PI-theta_0)**3)
+    REAL (pr), PARAMETER :: A_param = PI*(-theta_0 + theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
+    REAL (pr), PARAMETER :: B_param = 3.0_pr*PI**2*(theta_0 - theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
+    REAL (pr), PARAMETER :: C_param = ( 6.0_pr*PI**2*theta_0**2 - 2.0_pr*PI**3*theta_1 + 2.0_pr*theta_0**3*theta_1 - 3.0_pr*PI* theta_0**2*(theta_0+theta_1) ) /( 2.0_pr*(-PI+theta_0)**3*theta_0)
+    REAL (pr), PARAMETER :: D_param = PI*(3.0_pr*PI - 2.*theta_0)*theta_0*(theta_0-theta_1)/( 2.0_pr*(PI-theta_0)**3)
 
     ! Radial stretching params
-    REAL (pr), PARAMETER :: s_wall = 1000000.0_pr, & !20000.0_pr, &                ! Stretching factor for the wall region, Dr(i+1)/Dr(i) = s_wall^(1/nx)
+    REAL (pr), PARAMETER :: s_wall = 1.2_pr, &                ! Stretching factor for the wall region
                             s_wake = 1.01_pr, &                ! Stretching factor for the wake region
-                            psi_wall = 0.56_pr, & !0.5_pr, &                ! fraction of the  computational domain in the 'wall' region for radial stretching
+                            psi_wall = 0.1_pr, &                ! fraction of the  computational domain in the 'wall' region for radial stretching
                             radial_trans_param = 50.0_pr      ! Parameter controlling transition from wall to wake stretching 
-    REAL(pr) ::             phi_wall                          ! fraction of azimuthal points in the 'envelope of the wake'
-    REAL(pr) :: stretch_const, x_tmp, t_tmp, tmp1, tmp2, frac
+    REAL(pr) :: stretch_const
+    ! ******************** Moin and Beaudan 1994 *****************
 
-    REAL(pr), ALLOCATABLE, DIMENSION(:) :: support
-    REAL (pr), SAVE :: R5, R6
-    INTEGER, SAVE :: nxyz_j_mx(1:2)
-    REAL(pr), ALLOCATABLE, DIMENSION(:), SAVE :: theta_wake, rad
-    LOGICAL, SAVE :: header_flag = .TRUE.
-    INTEGER :: i, imin
+    ! ******************** Moin and Beaudan 1994 revised *****************
+!    REAL (pr), PARAMETER :: theta0 = 75.0_pr/180.0_pr*pi, &
+!                            theta1 = 20.0_pr/180.0_pr*pi, &
+!                            U_0 = -2.0_pr
+!
+!    ! Radial stretching params
+!    REAL (pr), PARAMETER :: s_wall = 1000000.0_pr, & !20000.0_pr, &                ! Stretching factor for the wall region, Dr(i+1)/Dr(i) = s_wall^(1/nx)
+!                            s_wake = 1.01_pr, &                ! Stretching factor for the wake region
+!                            psi_wall = 0.56_pr, & !0.5_pr, &                ! fraction of the  computational domain in the 'wall' region for radial stretching
+!                            radial_trans_param = 50.0_pr      ! Parameter controlling transition from wall to wake stretching 
+!    REAL(pr) ::             phi_wall                          ! fraction of azimuthal points in the 'envelope of the wake'
+!    REAL(pr) :: stretch_const, x_tmp, t_tmp, tmp1, tmp2, frac
+!
+!    REAL(pr), ALLOCATABLE, DIMENSION(:) :: support
+!    REAL (pr), SAVE :: R5, R6
+!    INTEGER, SAVE :: nxyz_j_mx(1:2)
+!    REAL(pr), ALLOCATABLE, DIMENSION(:), SAVE :: theta_wake, rad
+!    LOGICAL, SAVE :: header_flag = .TRUE.
+!    INTEGER :: i, imin
+    ! ******************** Moin and Beaudan 1994 revised *****************
 
     user_mapping(:,1:dim) = xlocal(:,1:dim)
 
@@ -828,108 +839,108 @@ CONTAINS
       CALL parallel_global_sum(REALMAXVAL=R4)
 
       ! ******************** Moin and Beaudan 1994 *****************
-      !! Radial distribution 
-      !stretch_const = 1.0_pr + (R2-1.0_pr)/(1.0_pr - s_wake)
-      !support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(user_mapping(:,1) - (psi_wall*(R2-R1)+R1)  ) )
-      !!user_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
-      !!user_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
-      !user_mapping(:,1) = ( stretch_const - (stretch_const-R1)*EXP( (user_mapping(:,1)-R1 )/( R2-R1) * log(s_wall) ) ) * support &
-      !    + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (user_mapping(:,1)-R1 )/( R2-R1) - psi_wall ) + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
-      !! normalize into a parameter
-      !!user_mapping(:,1) = R1 * exp( ( user_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
-      !R1 = MINVAL( user_mapping(:,1) )
-      !R2 = MAXVAL( user_mapping(:,1) )
-      !CALL parallel_global_sum(REALMINVAL=R1)
-      !CALL parallel_global_sum(REALMAXVAL=R2)
-      !! Normalize into a parameter [0 1]
-      !user_mapping(:,1) = ( user_mapping(:,1) - R1 ) / (R2-R1) 
+      ! Radial distribution 
+      stretch_const = 1.0_pr + (R2-1.0_pr)/(1.0_pr - s_wake)
+      support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(user_mapping(:,1) - (psi_wall*(R2-R1)+R1)  ) )
+      !user_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
+      !user_mapping(:,1) = 1.0_pr + (R2 - 1.0_pr)*( 1.0_pr - stretch_factor )/( 1.0_pr - s_wake )
+      user_mapping(:,1) = ( stretch_const - (stretch_const-R1)*EXP( (user_mapping(:,1)-R1 )/( R2-R1) * log(s_wall) ) ) * support &
+          + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (user_mapping(:,1)-R1 )/( R2-R1) - psi_wall ) + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
+      ! normalize into a parameter
+      !user_mapping(:,1) = R1 * exp( ( user_mapping(:,1)-R1 )/( R2-R1) * log(R2/R1) ) 
+      R1 = MINVAL( user_mapping(:,1) )
+      R2 = MAXVAL( user_mapping(:,1) )
+      CALL parallel_global_sum(REALMINVAL=R1)
+      CALL parallel_global_sum(REALMAXVAL=R2)
+      ! Normalize into a parameter [0 1]
+      user_mapping(:,1) = ( user_mapping(:,1) - R1 ) / (R2-R1) 
 
-      !! Azimuthal stretching params
-      !theta_0_field = user_mapping(:,2) ! ERIC: can replace with a direct reference to x (computational coordinates) 
+      ! Azimuthal stretching params
+      theta_0_field = user_mapping(:,2) ! ERIC: can replace with a direct reference to x (computational coordinates) 
 
-      !WHERE( theta_0_field .LE. theta_0)
-      !  theta_1_field = ( theta_1/theta_0 * theta_0_field )
-      !ELSE WHERE( theta_0_field .GE. 2.0_pr * PI - theta_0)
-      !  theta_1_field = ( theta_1/theta_0 * theta_0_field + 2.0_pr * PI * ( 1.0_pr - theta_1 / theta_0 ) )
-      !ELSEWHERE
-      !  theta_1_field = ( A_param*theta_0_field*theta_0_field*theta_0_field + B_param*theta_0_field*theta_0_field + C_param*theta_0_field + D_param ) 
-      !              !+ ( (PI-theta_1)/(PI-theta_0) * user_mapping(:,2) + theta_1 - (PI-theta_1)/(PI-theta_0) * theta_0 )        * (1.0_pr - support1 - support2 )&
-      !END WHERE
+      WHERE( theta_0_field .LE. theta_0)
+        theta_1_field = ( theta_1/theta_0 * theta_0_field )
+      ELSE WHERE( theta_0_field .GE. 2.0_pr * PI - theta_0)
+        theta_1_field = ( theta_1/theta_0 * theta_0_field + 2.0_pr * PI * ( 1.0_pr - theta_1 / theta_0 ) )
+      ELSEWHERE
+        theta_1_field = ( A_param*theta_0_field*theta_0_field*theta_0_field + B_param*theta_0_field*theta_0_field + C_param*theta_0_field + D_param ) 
+                    !+ ( (PI-theta_1)/(PI-theta_0) * user_mapping(:,2) + theta_1 - (PI-theta_1)/(PI-theta_0) * theta_0 )        * (1.0_pr - support1 - support2 )&
+      END WHERE
 
-      !user_mapping(:,2) = (R2 * SIN(theta_1_field) - R1*SIN(theta_0_field(:)) + U_0*SIN(theta_0_field(:))) & 
-      !    *user_mapping(:,1)*user_mapping(:,1) &
-      !    - U_0*SIN(theta_0_field(:))*user_mapping(:,1) + R1*SIN(theta_0_field(:))
-      !user_mapping(:,1) = (R2 * COS(theta_1_field) - R1*COS(theta_0_field(:)) + U_0*COS(theta_0_field(:)))*user_mapping(:,1)*user_mapping(:,1) - U_0 *COS(theta_0_field(:))* user_mapping(:,1) + R1*COS(theta_0_field(:)) 
+      user_mapping(:,2) = (R2 * SIN(theta_1_field) - R1*SIN(theta_0_field(:)) + U_0*SIN(theta_0_field(:))) & 
+          *user_mapping(:,1)*user_mapping(:,1) &
+          - U_0*SIN(theta_0_field(:))*user_mapping(:,1) + R1*SIN(theta_0_field(:))
+      user_mapping(:,1) = (R2 * COS(theta_1_field) - R1*COS(theta_0_field(:)) + U_0*COS(theta_0_field(:)))*user_mapping(:,1)*user_mapping(:,1) - U_0 *COS(theta_0_field(:))* user_mapping(:,1) + R1*COS(theta_0_field(:)) 
       ! ******************** Moin and Beaudan 1994 *****************
 
       ! ******************** Moin and Beaudan 1994 revised *****************
-
-      stretch_const = 1.0_pr + (R2-1.0_pr)/(1.0_pr - s_wake)
-
-      !calculating non-adaptive radial coodinates rad and corresponding
-      !azimuthal coordinates theta_wake along the curve 'envelope of the wake'
-      IF (header_flag) THEN
-
-        nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
-        ALLOCATE(rad(nxyz_j_mx(1)+1-prd(1)))
-        ALLOCATE(theta_wake(nxyz_j_mx(1)+1-prd(1)))
-
-        DO i = 1, nxyz_j_mx(1)+1-prd(1)
-          rad(i) = (R2-R1)/nxyz_j_mx(1)*(i-1) + R1
-        END DO
-
-        IF(ALLOCATED(support)) DEALLOCATE(support); ALLOCATE(support(nxyz_j_mx(1)+1-prd(1)))
-        support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(rad(1:nxyz_j_mx(1)+1-prd(1)) - (psi_wall*(R2-R1)+R1)  ) )
-        rad(1:nxyz_j_mx(1)+1-prd(1)) = ( stretch_const - (stretch_const-R1)*EXP( (rad(1:nxyz_j_mx(1)+1-prd(1))-R1 )/( R2-R1) * log(s_wall) ) ) * support &
-            + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (rad(1:nxyz_j_mx(1)+1-prd(1))-R1 )/( R2-R1) - psi_wall ) &
-              + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
-
-        R5 = MINVAL(rad(1:nxyz_j_mx(1)+1-prd(1)))
-        R6 = MAXVAL(rad(1:nxyz_j_mx(1)+1-prd(1)))
-
-        DO i = 1, nxyz_j_mx(1)+1-prd(1)
-            CALL iteration_wake(t_tmp, func_wake, dfunc_wake, R5, R6, theta0, theta1, U_0, rad(i))
-            x_tmp = (R6*COS(theta1) - R5*COS(theta0) + U_0*COS(theta0))*t_tmp**2 - U_0*COS(theta0)*t_tmp + R5*COS(theta0)
-            !y_tmp = (R6*SIN(theta1) - R5*SIN(theta0) + U_0*SIN(theta0))*t_tmp**2 - U_0*SIN(theta0)*t_tmp + R5*SIN(theta0)
-            theta_wake(i) = acos(x_tmp/rad(i))
-        END DO
-        header_flag = .FALSE.
-      END IF
-
-      !calculating adaptive radial coodinates
-      IF(ALLOCATED(support)) DEALLOCATE(support); ALLOCATE(support(nlocal))
-      support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(user_mapping(:,1) - (psi_wall*(R2-R1)+R1)  ) )
-      user_mapping(:,1) = ( stretch_const - (stretch_const-R1)*EXP( (user_mapping(:,1)-R1 )/( R2-R1) * log(s_wall) ) ) * support &
-          + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (user_mapping(:,1)-R1 )/( R2-R1) - psi_wall ) &
-            + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
-
-      phi_wall = theta0/pi
-
-      DO i = 1, nlocal
-        imin = MINLOC(ABS(user_mapping(i,1)-rad(1:nxyz_j_mx(1)+1-prd(1))), DIM=1)
-        IF ( user_mapping(i,2) .LE. phi_wall*pi ) THEN
-          frac = (user_mapping(i,2) - R3)/((phi_wall*pi)-R3)
-          user_mapping(i,2) = frac*(theta_wake(imin)-R3)+R3
-        ELSE IF ( user_mapping(i,2) .GE. R4-phi_wall*pi ) THEN
-          frac = (user_mapping(i,2) - (R4-phi_wall*pi))/(R4 - (R4-phi_wall*pi))
-          user_mapping(i,2) = frac*(R4-(R4-theta_wake(imin)))+(R4-theta_wake(imin))
-        ELSE 
-          frac = (user_mapping(i,2) - phi_wall*pi) / (R4-2.0_pr*phi_wall*pi)
-          tmp1 = frac * (R4 - 2.0_pr*theta_wake(imin)) + theta_wake(imin)
-          tmp2 = (0.5_pr + 0.5_pr * TANH( 3.5_pr * ( frac - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.5_pr  ) + 1.0e-10_pr )) * (R4 - 2.0_pr*theta_wake(imin)) + theta_wake(imin)
-          frac = (user_mapping(i,1) - R5)/(R6 - R5)
-          user_mapping(i,2) = frac*(tmp2-tmp1)+tmp1
-        END IF
-      END DO
-
-      DO i = 1, nlocal
-        tmp1 = user_mapping(i,1) * COS(user_mapping(i,2))
-        tmp2 = user_mapping(i,1) * SIN(user_mapping(i,2))
-        IF (radius_adapt) u(i,n_rad) = user_mapping(i,1)
-        user_mapping(i,1) = tmp1
-        user_mapping(i,2) = tmp2
-      END DO
-
+!
+!      stretch_const = 1.0_pr + (R2-1.0_pr)/(1.0_pr - s_wake)
+!
+!      !calculating non-adaptive radial coodinates rad and corresponding
+!      !azimuthal coordinates theta_wake along the curve 'envelope of the wake'
+!      IF (header_flag) THEN
+!
+!        nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
+!        ALLOCATE(rad(nxyz_j_mx(1)+1-prd(1)))
+!        ALLOCATE(theta_wake(nxyz_j_mx(1)+1-prd(1)))
+!
+!        DO i = 1, nxyz_j_mx(1)+1-prd(1)
+!          rad(i) = (R2-R1)/nxyz_j_mx(1)*(i-1) + R1
+!        END DO
+!
+!        IF(ALLOCATED(support)) DEALLOCATE(support); ALLOCATE(support(nxyz_j_mx(1)+1-prd(1)))
+!        support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(rad(1:nxyz_j_mx(1)+1-prd(1)) - (psi_wall*(R2-R1)+R1)  ) )
+!        rad(1:nxyz_j_mx(1)+1-prd(1)) = ( stretch_const - (stretch_const-R1)*EXP( (rad(1:nxyz_j_mx(1)+1-prd(1))-R1 )/( R2-R1) * log(s_wall) ) ) * support &
+!            + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (rad(1:nxyz_j_mx(1)+1-prd(1))-R1 )/( R2-R1) - psi_wall ) &
+!              + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
+!
+!        R5 = MINVAL(rad(1:nxyz_j_mx(1)+1-prd(1)))
+!        R6 = MAXVAL(rad(1:nxyz_j_mx(1)+1-prd(1)))
+!
+!        DO i = 1, nxyz_j_mx(1)+1-prd(1)
+!            CALL iteration_wake(t_tmp, func_wake, dfunc_wake, R5, R6, theta0, theta1, U_0, rad(i))
+!            x_tmp = (R6*COS(theta1) - R5*COS(theta0) + U_0*COS(theta0))*t_tmp**2 - U_0*COS(theta0)*t_tmp + R5*COS(theta0)
+!            !y_tmp = (R6*SIN(theta1) - R5*SIN(theta0) + U_0*SIN(theta0))*t_tmp**2 - U_0*SIN(theta0)*t_tmp + R5*SIN(theta0)
+!            theta_wake(i) = acos(x_tmp/rad(i))
+!        END DO
+!        header_flag = .FALSE.
+!      END IF
+!
+!      !calculating adaptive radial coodinates
+!      IF(ALLOCATED(support)) DEALLOCATE(support); ALLOCATE(support(nlocal))
+!      support = 0.5_pr - 0.5_pr * TANH( radial_trans_param*(user_mapping(:,1) - (psi_wall*(R2-R1)+R1)  ) )
+!      user_mapping(:,1) = ( stretch_const - (stretch_const-R1)*EXP( (user_mapping(:,1)-R1 )/( R2-R1) * log(s_wall) ) ) * support &
+!          + ( ( - (stretch_const-R1)*EXP( psi_wall * log(s_wall))*log(s_wall)  )*( (user_mapping(:,1)-R1 )/( R2-R1) - psi_wall ) &
+!            + stretch_const - (stretch_const-R1)*EXP( psi_wall * log(s_wall) ) )*(1.0_pr - support)
+!
+!      phi_wall = theta0/pi
+!
+!      DO i = 1, nlocal
+!        imin = MINLOC(ABS(user_mapping(i,1)-rad(1:nxyz_j_mx(1)+1-prd(1))), DIM=1)
+!        IF ( user_mapping(i,2) .LE. phi_wall*pi ) THEN
+!          frac = (user_mapping(i,2) - R3)/((phi_wall*pi)-R3)
+!          user_mapping(i,2) = frac*(theta_wake(imin)-R3)+R3
+!        ELSE IF ( user_mapping(i,2) .GE. R4-phi_wall*pi ) THEN
+!          frac = (user_mapping(i,2) - (R4-phi_wall*pi))/(R4 - (R4-phi_wall*pi))
+!          user_mapping(i,2) = frac*(R4-(R4-theta_wake(imin)))+(R4-theta_wake(imin))
+!        ELSE 
+!          frac = (user_mapping(i,2) - phi_wall*pi) / (R4-2.0_pr*phi_wall*pi)
+!          tmp1 = frac * (R4 - 2.0_pr*theta_wake(imin)) + theta_wake(imin)
+!          tmp2 = (0.5_pr + 0.5_pr * TANH( 3.5_pr * ( frac - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.5_pr  ) + 1.0e-10_pr )) * (R4 - 2.0_pr*theta_wake(imin)) + theta_wake(imin)
+!          frac = (user_mapping(i,1) - R5)/(R6 - R5)
+!          user_mapping(i,2) = frac*(tmp2-tmp1)+tmp1
+!        END IF
+!      END DO
+!
+!      DO i = 1, nlocal
+!        tmp1 = user_mapping(i,1) * COS(user_mapping(i,2))
+!        tmp2 = user_mapping(i,1) * SIN(user_mapping(i,2))
+!        IF (radius_adapt) u(i,n_rad) = user_mapping(i,1)
+!        user_mapping(i,1) = tmp1
+!        user_mapping(i,2) = tmp2
+!      END DO
+!
       ! ******************** Moin and Beaudan 1994 revised *****************
 
       ! ******************** Eric: tanh and aspect ratio stretching *****************
@@ -1622,7 +1633,7 @@ CONTAINS
     CALL compressible_cal_mean( t_local, flag )
     ! Reynolds-averaged variables
     IF ( sgsmodel > sgsmodel_max ) THEN 
-       CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
+       !CALL nearest_wall_dist(nwlt, u(:,n_var_distw))
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF
 
@@ -1763,6 +1774,7 @@ CONTAINS
     use_default = .FALSE. 
 
     IF( .NOT. use_default ) THEN
+
        CALL compressible_scales(flag,use_default, u_loc, nlocal, ne_local, l_n_var_adapt , l_n_var_adapt_index, scl, scl_fltwt) 
 
        ! Use Linf scale for MagVort and NormS if Scale_Meth /= 1
@@ -1884,20 +1896,20 @@ CONTAINS
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
+    CALL nearest_wall_dist(nwlt, distance_t)
+    IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
+    ALLOCATE( distw_t(1:nwlt) )
+    distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+
+    CALL get_local_h_phys (nwlt)
+
     IF (sgsmodel == compressible_SA ) THEN
- 
-      CALL nearest_wall_dist(nwlt, distance_t)
-      IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
-      ALLOCATE( distw_t(1:nwlt) )
-      distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
-
-      CALL get_local_h_phys (nwlt)
-
-      IF (user_DDES) THEN
         CALL determine_h_phys_max(nwlt, h_phys_max)
         IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
         ALLOCATE( h_max(1:nwlt) )
         h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+ 
+      IF (user_DDES) THEN
 
         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
         !DO i = 1, nwlt
@@ -1906,10 +1918,6 @@ CONTAINS
         !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
       ELSE IF (user_IDDES) THEN
-        CALL determine_h_phys_max(nwlt, h_phys_max)
-        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
-        ALLOCATE( h_max(1:nwlt) )
-        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
 
         CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
         !DO i = 1, nwlt
