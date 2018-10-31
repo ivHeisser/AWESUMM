@@ -2401,7 +2401,7 @@ END IF
     INTEGER :: ii,jj,iii
     LOGICAL (pr), INTENT (IN), OPTIONAL :: time_derv
     REAL (pr), DIMENSION (nwlt) :: map_perturb_inflow,eta_temp,perturb_I,perturb_R
-    REAL (pr) :: Coef_tot1, Coef_tot2, Coef_tot3, Coef_tot4
+    REAL (pr) :: Coef_tot1, Coef_tot2, Coef_tot3, Coef_tot4,temp_t
     REAL (pr) :: lambda1, lambda2, lambda3, lambda4,k_wave_num
     REAL (pr), DIMENSION(nwlt,dim) :: x_phys 
 
@@ -2418,140 +2418,89 @@ END IF
     DO jj=1,nwlt
        
        eta_temp(jj) = x_phys(jj,2)
-       
-       IF (eta_temp(jj) .GE. 0.0_pr .AND. eta_temp(jj) .LT. Fpert(82,1)) THEN
-          DO ii=2,79
-             IF(eta_temp(jj) .EQ. Fpert(ii,1)) THEN !!! Exactly equal
+
+       IF (eta_temp(jj) .LT. Fpert(2,1)) THEN
+          ii=1  
+	  temp_t = (eta_temp(jj) - Fpert(ii,1))/(Fpert(ii+1,1) - Fpert(ii,1))
+
+          Coef_tot1 = 2.0_pr*temp_t**3 - 3.0_pr*temp_t**2 + 1.0_pr
+          Coef_tot2 = temp_t**3 - 2.0_pr*temp_t**2 + temp_t
+          Coef_tot3 = -2.0_pr*temp_t**3 + 3.0_pr*temp_t**2
+          Coef_tot4 = temp_t**3 - temp_t**2
                 
-                perturb_R(jj) = Fpert(ii,type_p) 
-                perturb_I(jj) = Ipert(ii,type_p)
-                EXIT
+          lambda1 = (Fpert(ii+1,type_p) - Fpert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1))
+          lambda2 = 0.5_pr*( (Fpert(ii+2,type_p) - Fpert(ii+1,type_p))/(Fpert(ii+2,1) - Fpert(ii+1,1)) + (Fpert(ii+1,type_p) - Fpert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1)))
+
+          lambda3 = (Ipert(ii+1,type_p) - Ipert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1)) 
+          lambda4 = 0.5_pr*( (Ipert(ii+2,type_p) - Ipert(ii+1,type_p))/(Fpert(ii+2,1) - Fpert(ii+1,1)) + (Ipert(ii+1,type_p) - Ipert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1)))
+
+          perturb_R(jj) = Coef_tot1*Fpert(ii,type_p) + Coef_tot2*lambda1*(Fpert(ii+1,1) - Fpert(ii  ,1)) + Coef_tot3*Fpert(ii+1,type_p) + Coef_tot4*lambda2*(Fpert(ii+1,1) - Fpert(ii  ,1))
+          perturb_I(jj) = Coef_tot1*Ipert(ii,type_p) + Coef_tot2*lambda3*(Fpert(ii+1,1) - Fpert(ii  ,1)) + Coef_tot3*Ipert(ii+1,type_p) + Coef_tot4*lambda4*(Fpert(ii+1,1) - Fpert(ii  ,1))
+
+       ELSE IF (eta_temp(jj) .GE. Fpert(81,1)) THEN
+          ii=81
+          temp_t = (eta_temp(jj) - Fpert(ii,1))/(Fpert(ii+1,1) - Fpert(ii,1))
+
+          Coef_tot1 = 2.0_pr*temp_t**3 - 3.0_pr*temp_t**2 + 1.0_pr
+          Coef_tot2 = temp_t**3 - 2.0_pr*temp_t**2 + temp_t
+          Coef_tot3 = -2.0_pr*temp_t**3 + 3.0_pr*temp_t**2
+          Coef_tot4 = temp_t**3 - temp_t**2
                 
-             ELSEIF (eta_temp(jj) .GE. Fpert(ii,1) .AND. eta_temp(jj) .LE. Fpert(ii+1,1)) THEN !!! other points
+          lambda1 = 0.5_pr*( (Fpert(ii+1,type_p) - Fpert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1)) + (Fpert(ii  ,type_p) - Fpert(ii-1,type_p))/(Fpert(ii  ,1) - Fpert(ii-1,1)))
+          lambda2 = (Fpert(ii+1,type_p) - Fpert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1))
+
+          lambda3 = 0.5_pr*( (Ipert(ii+1,type_p) - Ipert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1)) + (Ipert(ii  ,type_p) - Ipert(ii-1,type_p))/(Fpert(ii  ,1) - Fpert(ii-1,1)))
+          lambda4 = (Ipert(ii+1,type_p) - Ipert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1))
+
+          perturb_R(jj) = Coef_tot1*Fpert(ii,type_p) + Coef_tot2*lambda1*(Fpert(ii+1,1) - Fpert(ii  ,1)) + Coef_tot3*Fpert(ii+1,type_p) + Coef_tot4*lambda2*(Fpert(ii+1,1) - Fpert(ii  ,1))
+          perturb_I(jj) = Coef_tot1*Ipert(ii,type_p) + Coef_tot2*lambda3*(Fpert(ii+1,1) - Fpert(ii  ,1)) + Coef_tot3*Ipert(ii+1,type_p) + Coef_tot4*lambda4*(Fpert(ii+1,1) - Fpert(ii  ,1))
+ 
+       ELSE 
+          DO ii=2,80
+             IF (eta_temp(jj) .GE. Fpert(ii,1) .AND. eta_temp(jj) .LE. Fpert(ii+1,1)) THEN !!! other points
                 
-                Coef_tot1 = (Fpert(ii-1,1) - Fpert(ii  ,1))*(Fpert(ii-1,1) - Fpert(ii+1,1))*(Fpert(ii-1,1) - Fpert(ii+2,1));
-                Coef_tot2 = (Fpert(ii,1  ) - Fpert(ii-1,1))*(Fpert(ii,1  ) - Fpert(ii+1,1))*(Fpert(ii  ,1) - Fpert(ii+2,1));
-                Coef_tot3 = (Fpert(ii+1,1) - Fpert(ii-1,1))*(Fpert(ii+1,1) - Fpert(ii  ,1))*(Fpert(ii+1,1) - Fpert(ii+2,1));
-                Coef_tot4 = (Fpert(ii+2,1) - Fpert(ii-1,1))*(Fpert(ii+2,1) - Fpert(ii  ,1))*(Fpert(ii+2,1) - Fpert(ii+1,1));
+	        temp_t = (eta_temp(jj) - Fpert(ii,1))/(Fpert(ii+1,1) - Fpert(ii,1))
+
+                Coef_tot1 = 2.0_pr*temp_t**3 - 3.0_pr*temp_t**2 + 1.0_pr
+                Coef_tot2 = temp_t**3 - 2.0_pr*temp_t**2 + temp_t
+                Coef_tot3 = -2.0_pr*temp_t**3 + 3.0_pr*temp_t**2
+                Coef_tot4 = temp_t**3 - temp_t**2
                 
-                lambda1 =         (eta_temp(jj) - Fpert(ii  ,1));
-                lambda1 = lambda1*(eta_temp(jj) - Fpert(ii+1,1));
-                lambda1 = lambda1*(eta_temp(jj) - Fpert(ii+2,1));
-                
-                lambda2 =         (eta_temp(jj) - Fpert(ii-1,1));
-                lambda2 = lambda2*(eta_temp(jj) - Fpert(ii+1,1));
-                lambda2 = lambda2*(eta_temp(jj) - Fpert(ii+2,1));
-                
-                lambda3 =         (eta_temp(jj) - Fpert(ii-1,1));
-                lambda3 = lambda3*(eta_temp(jj) - Fpert(ii  ,1));
-                lambda3 = lambda3*(eta_temp(jj) - Fpert(ii+2,1));
-                
-                lambda4 =         (eta_temp(jj) - Fpert(ii-1,1));
-                lambda4 = lambda4*(eta_temp(jj) - Fpert(ii  ,1));
-                lambda4 = lambda4*(eta_temp(jj) - Fpert(ii+1,1));
-                
-                lambda1 = lambda1/Coef_tot1;
-                lambda2 = lambda2/Coef_tot2;
-                lambda3 = lambda3/Coef_tot3;
-                lambda4 = lambda4/Coef_tot4;
-                
-                perturb_R(jj) = lambda1*Fpert(ii-1,type_p) + lambda2*Fpert(ii,type_p) + lambda3*Fpert(ii+1,type_p) + lambda4*Fpert(ii+2,type_p)
-                perturb_I(jj) = lambda1*Ipert(ii-1,type_p) + lambda2*Ipert(ii,type_p) + lambda3*Ipert(ii+1,type_p) + lambda4*Ipert(ii+2,type_p)
+                lambda1 = 0.5_pr*( (Fpert(ii+1,type_p) - Fpert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1)) + (Fpert(ii  ,type_p) - Fpert(ii-1,type_p))/(Fpert(ii  ,1) - Fpert(ii-1,1)))
+	        lambda2 = 0.5_pr*( (Fpert(ii+2,type_p) - Fpert(ii+1,type_p))/(Fpert(ii+2,1) - Fpert(ii+1,1)) + (Fpert(ii+1,type_p) - Fpert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1)))
+		IF (lambda1*lambda2 .LE. 0.0_pr) THEN
+		   lambda1 = 0.0_pr
+		   lambda2 = 0.0_pr
+	        END IF
+
+                lambda3 = 0.5_pr*( (Ipert(ii+1,type_p) - Ipert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1)) + (Ipert(ii  ,type_p) - Ipert(ii-1,type_p))/(Fpert(ii  ,1) - Fpert(ii-1,1)))
+                lambda4 = 0.5_pr*( (Ipert(ii+2,type_p) - Ipert(ii+1,type_p))/(Fpert(ii+2,1) - Fpert(ii+1,1)) + (Ipert(ii+1,type_p) - Ipert(ii  ,type_p))/(Fpert(ii+1,1) - Fpert(ii  ,1)))
+		IF (lambda3*lambda4 .LE. 0.0_pr) THEN
+		   lambda3 = 0.0_pr
+		   lambda4 = 0.0_pr
+	        END IF
+                perturb_R(jj) = Coef_tot1*Fpert(ii,type_p) + Coef_tot2*lambda1*(Fpert(ii+1,1) - Fpert(ii  ,1)) + Coef_tot3*Fpert(ii+1,type_p) + Coef_tot4*lambda2*(Fpert(ii+1,1) - Fpert(ii  ,1))
+                perturb_I(jj) = Coef_tot1*Ipert(ii,type_p) + Coef_tot2*lambda3*(Fpert(ii+1,1) - Fpert(ii  ,1)) + Coef_tot3*Ipert(ii+1,type_p) + Coef_tot4*lambda4*(Fpert(ii+1,1) - Fpert(ii  ,1))
 
                 EXIT
              END IF
           END DO
-          !! Set the initial points
-          IF (eta_temp(jj) > Fpert(1,1) .AND. eta_temp(jj) < Fpert(2,1)) THEN !!! INITIAL points
-             !!ii = 2 change index for interpolation
-             iii = 2
-             Coef_tot1 = (Fpert(iii-1,1) - Fpert(iii  ,1))*(Fpert(iii-1,1) - Fpert(iii+1,1))*(Fpert(iii-1,1) - Fpert(iii+2,1));
-             Coef_tot2 = (Fpert(iii,1  ) - Fpert(iii-1,1))*(Fpert(iii,1  ) - Fpert(iii+1,1))*(Fpert(iii  ,1) - Fpert(iii+2,1));
-             Coef_tot3 = (Fpert(iii+1,1) - Fpert(iii-1,1))*(Fpert(iii+1,1) - Fpert(iii  ,1))*(Fpert(iii+1,1) - Fpert(iii+2,1));
-             Coef_tot4 = (Fpert(iii+2,1) - Fpert(iii-1,1))*(Fpert(iii+2,1) - Fpert(iii  ,1))*(Fpert(iii+2,1) - Fpert(iii+1,1));
-             
-             lambda1 =         (eta_temp(jj) - Fpert(iii  ,1));
-             lambda1 = lambda1*(eta_temp(jj) - Fpert(iii+1,1));
-             lambda1 = lambda1*(eta_temp(jj) - Fpert(iii+2,1));
-             
-             lambda2 =         (eta_temp(jj) - Fpert(iii-1,1));
-             lambda2 = lambda2*(eta_temp(jj) - Fpert(iii+1,1));
-             lambda2 = lambda2*(eta_temp(jj) - Fpert(iii+2,1));
-             
-             lambda3 =         (eta_temp(jj) - Fpert(iii-1,1));
-             lambda3 = lambda3*(eta_temp(jj) - Fpert(iii  ,1));
-             lambda3 = lambda3*(eta_temp(jj) - Fpert(iii+2,1));
-             
-             lambda4 =         (eta_temp(jj) - Fpert(iii-1,1));
-             lambda4 = lambda4*(eta_temp(jj) - Fpert(iii  ,1));
-             lambda4 = lambda4*(eta_temp(jj) - Fpert(iii+1,1));
-             
-             lambda1 = lambda1/Coef_tot1;
-             lambda2 = lambda2/Coef_tot2;
-             lambda3 = lambda3/Coef_tot3;
-             lambda4 = lambda4/Coef_tot4;
-
-
-             perturb_R(jj) = lambda1*Fpert(iii-1,type_p) + lambda2*Fpert(iii,type_p) + lambda3*Fpert(iii+1,type_p) + lambda4*Fpert(iii+2,type_p)
-             perturb_I(jj) = lambda1*Ipert(iii-1,type_p) + lambda2*Ipert(iii,type_p) + lambda3*Ipert(iii+1,type_p) + lambda4*Ipert(iii+2,type_p)
-                        
-          END IF
-          IF (eta_temp(jj) > Fpert(80,1) .AND. eta_temp(jj) < Fpert(81,1)) THEN !!! FINAL points
-             !!ii = 100 change index for interpolation
-             iii = 81
-             Coef_tot1 = (Fpert(iii-1,1) - Fpert(iii  ,1))*(Fpert(iii-1,1) - Fpert(iii+1,1))
-             Coef_tot2 = (Fpert(iii,1  ) - Fpert(iii-1,1))*(Fpert(iii,1  ) - Fpert(iii+1,1))
-             Coef_tot3 = (Fpert(iii+1,1) - Fpert(iii-1,1))*(Fpert(iii+1,1) - Fpert(iii  ,1))
-             
-             lambda1 =         (eta_temp(jj) - Fpert(iii  ,1));
-             lambda1 = lambda1*(eta_temp(jj) - Fpert(iii+1,1));
-             
-             lambda2 =         (eta_temp(jj) - Fpert(iii-1,1));
-             lambda2 = lambda2*(eta_temp(jj) - Fpert(iii+1,1));
-             
-             lambda3 =         (eta_temp(jj) - Fpert(iii-1,1));
-             lambda3 = lambda3*(eta_temp(jj) - Fpert(iii  ,1));
-
-             lambda1 = lambda1/Coef_tot1;
-             lambda2 = lambda2/Coef_tot2;
-             lambda3 = lambda3/Coef_tot3;
-             
-             perturb_R(jj) = lambda1*Fpert(iii-1,type_p) + lambda2*Fpert(iii,type_p) + lambda3*Fpert(iii+1,type_p)
-             perturb_I(jj) = lambda1*Ipert(iii-1,type_p) + lambda2*Ipert(iii,type_p) + lambda3*Ipert(iii+1,type_p)
-
-          END IF
-          IF (eta_temp(jj) > Fpert(81,1) .AND. eta_temp(jj) < Fpert(82,1)) THEN !!! FINAL points
-             !!ii = 100 change index for interpolation
-             iii = 81
-             Coef_tot1 = Fpert(iii+1,1) - Fpert(iii  ,1)
-	     Coef_tot2 = Fpert(iii,1  ) - Fpert(iii+1,1)
-             
-             lambda1 = eta_temp(jj) - Fpert(iii,1);
-             lambda2 = eta_temp(jj) - Fpert(iii+1,1);
-            
-             lambda1 = lambda1/Coef_tot1;
-             lambda2 = lambda2/Coef_tot2;
-             
-             perturb_R(jj) = lambda1*Fpert(iii+1,type_p) + lambda2*Fpert(iii,type_p)
-             perturb_I(jj) = lambda1*Ipert(iii+1,type_p) + lambda2*Ipert(iii,type_p)
-
-          END IF
-
-          IF(ABS(eta_temp(jj) - Fpert(1,1)) .LE. 1e-6) THEN !!! y~0 points
-                   perturb_R(jj) = Fpert(1,type_p)
-	           perturb_I(jj) = Ipert(1,type_p)
-          END IF
-
-       ELSE !! Free stream points
-
+       END IF
+       IF(ABS(eta_temp(jj) - Fpert(1,1)) .LE. 1.0_pr*1E-6) THEN !!! y~0 points
+          perturb_R(jj) = Fpert(1,type_p)
+          perturb_I(jj) = Ipert(1,type_p)
+       END IF
+    
+       IF(eta_temp(jj) .GE. Fpert(82,1)) THEN !!! Free stream points
           perturb_R(jj) = Fpert(82,type_p)
           perturb_I(jj) = Ipert(82,type_p)
-          
        END IF
-          
+    
     END DO
 
-	IF (PRESENT(time_derv)) THEN
+
+!!!!!!!!!!! TIME FUNCTIONS: !!!!!!!!!!!!!!!!!!!!
+    IF (PRESENT(time_derv)) THEN
 	   !! Forcing time derivative multiply by the control function
            map_perturb_inflow(:) =                         perturb_R(:)*perturb_amp*perturb_freq*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
            map_perturb_inflow(:) = map_perturb_inflow(:) + perturb_I(:)*perturb_amp*perturb_freq*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
@@ -2567,8 +2516,10 @@ END IF
            map_perturb_inflow(:) = map_perturb_inflow(:) - perturb_I(:)*perturb_amp*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
            map_perturb_inflow(:) = map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr))/(PI/perturb_freq/2.0_pr)))
         END IF 
-    
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
   END FUNCTION map_perturb_inflow
+
 
 
   SUBROUTINE user_disturbance_target(u_loc)
