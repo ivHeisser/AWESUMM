@@ -1151,7 +1151,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
                 !user_rhs(shift+iloc(1:nloc)) = - (f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/F_compress/f_T(iloc(1:nloc))*(duF(2,iloc(1:nloc),1)*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))
 		IF(tvinflow .AND. .NOT. modified_inflow_TS)  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - u_integrated(iloc(1:nloc),n_den)*(fp_T(iloc(1:nloc))/f_T(iloc(1:nloc)) - gamma_inp/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
 		IF(tvinflow .AND. modified_inflow_TS)  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) + fp_rho(iloc(1:nloc))  &
-                                                                                    - gamma_inp*r_wave_num/perturb_freq*(u(iloc(1:nloc),n_BL_vel(1)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(fp_P(iloc(1:nloc))*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) + duF(4,1:nwlt,2)
+                - gamma_inp*r_wave_num/perturb_freq*(u(iloc(1:nloc),n_BL_vel(1)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(fp_P(iloc(1:nloc))*F_compress - u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) + duF(4,1:nwlt,2)
 
             END IF
           END IF
@@ -2511,11 +2511,11 @@ END IF
            eta_temp(:) = eta_temp(:)*(0.5_pr*3.0_pr/(PI/perturb_freq/2.0_pr)*(1.0_pr - TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr)))**2))
            !! Sum them up
            map_perturb_inflow(:) = map_perturb_inflow(:) + eta_temp(:) 
-	ELSE
+   ELSE
            map_perturb_inflow(:) =                         perturb_R(:)*perturb_amp*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
            map_perturb_inflow(:) = map_perturb_inflow(:) - perturb_I(:)*perturb_amp*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
            map_perturb_inflow(:) = map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr))/(PI/perturb_freq/2.0_pr)))
-        END IF 
+   END IF 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
   END FUNCTION map_perturb_inflow
