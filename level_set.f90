@@ -18,7 +18,7 @@ MODULE Level_Set
   INTEGER, PUBLIC :: LS_dir, LS_high, LS_low, dtauprint
   REAL (pr), PUBLIC :: LS_gamma, LS_CFL, LS_alpha, LS_beta,LS_hom_diff_scl
   INTEGER, PUBLIC :: N_corr_steps, N_corr_steps_init  !Number of correction steps
-  LOGICAL, PUBLIC :: LS_precond_diag,LS_conv_upwind,LS_filter_phi
+  LOGICAL, PUBLIC :: LS_precond_diag,LS_conv_upwind,LS_filter_phi, LS_visc_sensor
   REAL (pr) :: CFL_diff
   PUBLIC :: level_set_correction, level_set_input, level_set_correction_rhs
 
@@ -60,6 +60,9 @@ CONTAINS
    call input_logical ('LS_conv_upwind',LS_conv_upwind,'default',' LS_conv_upwind: upwinding the convective term')
    LS_filter_phi = .FALSE.
    call input_logical ('LS_filter_phi',LS_filter_phi,'default',' LS_filter_phi: filtering phi after time integration')
+   
+   LS_visc_sensor = .FALSE.
+   call input_logical ('LS_visc_sensor',LS_visc_sensor,'default',' LS_visc_sensor: Viscous sensor for low order diff')
 
     N_corr_steps_init = N_corr_steps
     call input_integer ('N_corr_steps_init',N_corr_steps_init,'default',' N_corr_steps_init: Number of correction steps in initial condition')
@@ -192,7 +195,7 @@ CONTAINS
 
     REAL (pr), DIMENSION (nwlt), INTENT(IN) :: u_level_set
     REAL (pr), DIMENSION (nwlt), INTENT(IN) :: scl_fact
-    REAL (pr), DIMENSION (nwlt) :: f_level_set,f_level_set_conv,f_level_set_diag,ls_precond,norm
+    REAL (pr), DIMENSION (nwlt) :: f_level_set,f_level_set_conv,f_level_set_diag,ls_precond,norm,visc_sens
 
     REAL (pr), DIMENSION (nwlt,dim) :: f_convective
     REAL (pr), DIMENSION (nwlt,dim) :: f_dir_diff
@@ -240,7 +243,7 @@ CONTAINS
           DO i = 1, dim
              !norm(:) = normal_vec(:,i)*(1.0_pr - 2.0_pr*u_level_set(:))
              !f_level_set_diag(:) = f_level_set_diag(:) -  0.5_pr*(duBD(:, i)*(norm(:) + ABS(norm(:))) + duFD(:, i)*(norm(:) - ABS(norm(:))))
-
+             
              f_level_set_diag(:) = f_level_set_diag(:) -  0.5_pr*((u_level_set(:)*duFD(:, i) + (1.0_pr - u_level_set(:))*duBD(:,i))*(normal_vec(:,i) + ABS(normal_vec(:,i))) &
                   + (u_level_set(:)*duBD(:, i) + (1.0_pr - u_level_set(:))*duFD(:,i))*(normal_vec(:,i) - ABS(normal_vec(:,i))))*(1.0_pr - 2.0_pr*u_level_set(:))
              
@@ -367,8 +370,22 @@ CONTAINS
           i_p_face(i) = i_p_face(i-1)*3
        END DO
 
+       visc_sens = 1.0_pr
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+       
+       IF (LS_visc_sensor) THEN
+       !! Calculate the new form of sensor:
+          visc_sens = 0.0_pr
+          CALL c_diff_fast(normal_vec(:,1:dim), dv, d2v, j_lev, nwlt, meth_central, 10, dim, 1, dim)
+          DO i=1,dim
+             visc_sens = visc_sens + SUM(dv(i,:,1:dim)**2,DIM=2)
+          END DO
+          visc_sens = 1000.0_pr*visc_sens*LS_delta**3
+       END IF
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+       
        DO i=1,dim
-          vTemp(1:nwlt,i) = 1.0_pr + REAL(LS_A_local,pr)*(LS_hom_diff_scl*scl_fact(:) - 1.0_pr)
+          vTemp(1:nwlt,i) = visc_sens !+ REAL(LS_A_local,pr)*(LS_hom_diff_scl*scl_fact(:) - 1.0_pr)
        END DO
 
        CALL shift_by_LS(vTemp, v_for, nwlt, 1)

@@ -12,7 +12,7 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen = 'Vortex_test_jmx9_hyper_precond_diag_central_10iter_hyper_Mdiv.'
+file_gen = 'Vortex_test_jmx8_hyper_central_10iter_visc_sensor.'
 #file_gen =  'non_adaptive_case_10steps.'
 #file_gen = 'no_correction_visc.'
 
@@ -190,21 +190,22 @@ N_loop_init = 100
 
 N_loop_project = 0
 
-LS_CFL = 0.05      #  CFL in level set correction
+LS_CFL = 0.05     #  CFL in level set correction
 CFL_diff = 0.50
 
 LS_dir = 1         # directional diffusion or Homogenous diffusion
 LS_high = 1        # High order diffusion
-LS_low = 0        # Low order diffusion
+LS_low = 1        # Low order diffusion
 
 LS_user_rhs = F
 LS_rhs_S = 1.0e+01
 LS_conv_upwind = F
+LS_visc_sensor = T
 
 LS_precond_diag = T
 LS_hom_diff_scl = 1.000e+00
 LS_filter_phi = F
-adaptmagnorm = T
+adaptmagnorm = F
 
 # eta_frac = LS_CFL
 
@@ -220,7 +221,7 @@ area_plot = F      # area_plot: T to calculate area
                    # area_txt = 'Circ_noLS'  # save plot text file name
 
 ###########Hyperbolic Module############
-    hypermodel = 1	       # hypermodel: flag to turn on hyperbolic module     
+    hypermodel = 0	       # hypermodel: flag to turn on hyperbolic module     
     eps_high   = 5.000e-03     # eps_high: error upper bound
     eps_low    = 5.000e-04     # eps_low:  error lower bound
     hyper_mode = 1	       # hyper_mode: 0 for non-conservative, 1 for conservative 

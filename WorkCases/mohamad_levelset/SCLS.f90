@@ -1005,7 +1005,7 @@ END SUBROUTINE user_stats
 
     u(:,n_var_magnorm) = div ( u(:,n_var_norm(1:dim)), nwlt, j_lev, meth_central)
     u(:,n_var_magnorm) = u(:,n_var_magnorm)/(10.0_pr/LS_delta)
-    u(:,n_var_magnorm) = u(:,n_var_magnorm)*(1.0_pr - SUM(u(:,n_var_norm(1:dim))**2,DIM=2))
+    !u(:,n_var_magnorm) = u(:,n_var_magnorm)*(1.0_pr - SUM(u(:,n_var_norm(1:dim))**2,DIM=2))
     !DO idim=1,dim
     !   u(:,n_var_norm(idim)) = u(:,n_var_norm(idim))*(1.0_pr - LS_delta*SQRT(u(:,n_var_gradphi))/SQRT(LS_delta**2*u(:,n_var_gradphi)+1.0E-2*EXP(-100.0_pr*LS_delta**2*u(:,n_var_gradphi))))
     !END DO
@@ -1014,9 +1014,17 @@ END SUBROUTINE user_stats
 
     u_tar(:) = u(:,n_var_phi) 
     !CALL wlt_lowpass_filt(u_tar(:),1,j_mx - 1)
-    CALL local_lowpass_filt (u_tar(:), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
- 
-    u(:,n_var_diffphi) = u(:,n_var_phi) - u_tar(:)
+    !CALL local_lowpass_filt (u_tar(:), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
+
+!!!!! Viscc sensor
+    u(:,n_var_diffphi)  = 0.0_pr
+    CALL c_diff_fast(u(:,n_var_norm(1:dim)), du, d2u, j_lev, nwlt, meth_central, 10, dim, 1, dim)
+       DO i=1,dim
+          u(:,n_var_diffphi)  = u(:,n_var_diffphi)  + SUM(du(i,:,1:dim)**2,DIM=2)
+       END DO
+    u(:,n_var_diffphi)  = u(:,n_var_diffphi)*LS_delta**3*1000.0_pr
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
 
     t_zero = 0.0_pr
     IF(t_local == 0) t_zero = 1.0e-12_pr
