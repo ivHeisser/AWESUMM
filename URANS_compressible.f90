@@ -208,9 +208,12 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: urans_Drhs
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev         ! u_prev           - previous, u_p                         - perturbation                            
+    REAL (pr), DIMENSION (ng,ne)             :: u_prev_aux
 
     IF( sgsmodel == compressible_KOME ) THEN
-       CALL KOME_compressible_Drhs (urans_Drhs, u_p, u_prev, meth )
+       ! clipping integrated turbulence energy
+       u_prev_aux = u_prev
+       CALL KOME_compressible_Drhs (urans_Drhs, u_p, u_prev_aux, meth )
     ELSE IF( sgsmodel == compressible_SA ) THEN
        CALL SA_compressible_Drhs (urans_Drhs, u_p, u_prev, meth )
     END IF
@@ -236,10 +239,13 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: urans_Drhs_diag
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+    REAL (pr), DIMENSION (ng,ne)             :: u_prev_aux
 
 
     IF( sgsmodel == compressible_KOME ) THEN
-       CALL KOME_compressible_Drhs_diag (urans_Drhs_diag,u_prev,meth)
+       ! clipping integrated turbulence energy
+       u_prev_aux = u_prev
+       CALL KOME_compressible_Drhs_diag (urans_Drhs_diag,u_prev_aux,meth )
     ELSE IF( sgsmodel == compressible_SA ) THEN
        CALL SA_compressible_Drhs_diag (urans_Drhs_diag,u_prev,meth)
     END IF

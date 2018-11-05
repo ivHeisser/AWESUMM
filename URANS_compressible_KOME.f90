@@ -48,6 +48,7 @@ MODULE URANS_compressible_KOME
 
   REAL (pr) :: Ksgs_min, Kdiss_min
   REAL (pr) :: C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS, C7_RANS     ! constant parameters
+  REAL (pr) :: KsgsScale
 
   REAL (pr) :: floor
 
@@ -79,7 +80,7 @@ CONTAINS
     CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )  
     CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
     !u(:, n_var_MTB) = u(:, n_var_K)/(u(:, n_var_W)/u(:, n_den))
-    u(:, n_var_MTB) = MAX(0.0_pr,u(:,n_var_K))/MAX(u(:,n_var_W)/u(:,n_den),C7_RANS*Smod) 
+    u(:, n_var_MTB) = MAX(0.0_pr,u(:,n_var_K))/MAX(MAX(Kdiss_init,u(:,n_var_W))/u(:,n_den),C7_RANS*Smod) 
 
     IF ( saveReyStrMdl ) THEN
        nS = dim*(dim+1)/2               ! velocity gradient
@@ -275,7 +276,7 @@ CONTAINS
        n_var_MTB_avg = get_index('mut_AVG')
     END IF
 
-    scaleCoeff(n_var_K)  = 1.0_pr
+    scaleCoeff(n_var_K)  = KsgsScale !1.0_pr
     scaleCoeff(n_var_W)  = 1.0_pr
     scaleCoeff(n_var_MTB)  = 1.0_pr
 
@@ -370,6 +371,9 @@ CONTAINS
      C7_RANS = 2.916666667_pr
      call input_real ('C7_RANS_KOME',C7_RANS,'default', &
           'C7_RANS, constant parameter for stress-limiter (Wilcox 2008)')
+
+    KsgsScale = 1.0_pr
+    call input_real    ('KsgsScale',KsgsScale,'default',         '   KsgsScale: scale/coefficient for TKE')
      
    END SUBROUTINE  KOME_compressible_read_input
 
@@ -427,6 +431,7 @@ CONTAINS
     nS = dim*(dim+1)/2               ! velocity gradient
 
     u_integrated(:,n_var_K) = MAX(floor,u_integrated(:,n_var_K))
+    u_integrated(:,n_var_W) = MAX(Kdiss_init,u_integrated(:,n_var_W))
 
     DO i = 1, dim
         v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den)       ! u_i
@@ -644,7 +649,8 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev         ! u_prev           - previous, u_p                         - perturbation                            
+    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_prev           ! u_prev           - previous                            
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p                 ! u_p              - perturbation                            
 
     REAL (pr), DIMENSION (ng*ne) :: inc_Drhs                        ! incremental Drhs
     REAL (pr), DIMENSION (2*ne*dim,ng,dim) :: du, d2u               ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation
@@ -688,6 +694,9 @@ CONTAINS
     dimp2 = dim + 2                  ! k 
     dimp3 = dim + 3                  ! omega
     nS = dim*(dim+1)/2               ! velocity gradient
+
+    u_prev(:,n_var_K) = MAX(floor,u_prev(:,n_var_K))
+    u_prev(:,n_var_W) = MAX(Kdiss_init,u_prev(:,n_var_W))
 
     vshift = dimp3
     Fshift = ne*dim
@@ -924,6 +933,7 @@ CONTAINS
                                + C1_RANS*(prod(:,2)*v(:,dimp3)/MAX(v(:,dimp2),floor) +prod(:,1)*MAX(0.0_pr,SIGN(1.0_pr,v(:,dimp3)/v(:,dimp2))) &
                                * (u_p(:,n_var_W)/u_prev(:,n_var_K)-u_prev(:,n_den)*v(:,dimp3)*u_p(:,n_var_K)/u_prev(:,n_var_K)**2)) &
                                - C2_RANS*(2.0_pr*v(:,dimp3)*u_p(:,n_var_W)-v(:,dimp3)**2*u_p(:,n_den)) + cross(:,2) 
+
     ! finalizing int_Drhs
     int_Drhs = int_Drhs + inc_Drhs
 
@@ -938,7 +948,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs_diag
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_prev
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
     REAL (pr), DIMENSION (dim+3,ng,dim) :: du, d2u   
     REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S_ij, S0_ij  ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
@@ -970,6 +980,9 @@ CONTAINS
     dimp2 = dim + 2                  ! k 
     dimp3 = dim + 3                  ! omega
     nS = dim*(dim+1)/2               ! velocity gradient
+
+    u_prev(:,n_var_K) = MAX(floor,u_prev(:,n_var_K))
+    u_prev(:,n_var_W) = MAX(Kdiss_init,u_prev(:,n_var_W))
 
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
 
