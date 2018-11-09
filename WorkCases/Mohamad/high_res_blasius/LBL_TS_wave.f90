@@ -595,7 +595,7 @@ CONTAINS
              !! Deactive density, momentum damping for outflow (2,1) regions: XMAX
              freund_damping_active(2,1,n_den) = .FALSE.
              freund_damping_active(2,1,n_mom(1:dim)) = .FALSE.
-             freund_damping_active(2,1,n_eng) = .FALSE.
+             freund_damping_active(2,1,n_eng) = .TRUE.
              
              !! ******** XMIN Region: INFLOW ******* !!
              freund_damping_active(1,1,n_den:n_eng) = .FALSE.
