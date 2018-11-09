@@ -288,7 +288,7 @@ CONTAINS
           
        END IF !! for low order method in Homo. diffusion term
        
-       ls_precond(:) = 1.0_pr/(1.0_pr - dtau*f_level_set_diag(:))
+       ls_precond(:) = 1.0_pr/(1.0_pr - CFL_precond*dtau*f_level_set_diag(:))
     ELSE IF(.FALSE.) THEN
        DO j  = 1, j_lev
           DO wlt_type = MIN(j-1,1),2**dim-1

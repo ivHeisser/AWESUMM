@@ -17,6 +17,8 @@ MODULE equations_compressible
   USE input_file_reader
   USE parallel
   USE error_handling
+
+  !USE variable_mapping 
   !USE equations_compressible_vars
 
 
@@ -42,12 +44,14 @@ MODULE equations_compressible
     n_cvort(:), &   ! Components of vorticity
     n_gdy(:)        ! Gradient of species fraction 
   INTEGER,              PROTECTED :: Nspec, Nspecm   ! Nspec - number of species, Nspecm - number of species arrays (Nspec - 1)
-  INTEGER,              PROTECTED :: &
-    n_den_avg   = 0, &  ! Density
-    n_eng_avg   = 0     ! Energy
-  INTEGER, ALLOCATABLE, PROTECTED :: &
-    n_mom_avg(:), &     ! Momentum vector
-    n_spc_avg(:)        ! Species mass fraction array
+
+
+!!$  INTEGER,              PROTECTED :: &
+!!$    n_den_avg   = 0, &  ! Density
+!!$    n_eng_avg   = 0     ! Energy
+!!$  INTEGER, ALLOCATABLE, PROTECTED :: &
+!!$    n_mom_avg(:), &     ! Momentum vector
+!!$    n_spc_avg(:)        ! Species mass fraction array
 
   ! Public variables
 
@@ -76,9 +80,10 @@ MODULE equations_compressible
   INTEGER, PRIVATE :: kinevisc
 
   INTEGER, PRIVATE :: viscmodel = 0 ! possibly combine with kinevisc
-  INTEGER, PARAMETER, PRIVATE :: &
+  INTEGER, PARAMETER, PUBLIC :: &
     viscmodel_const = 0, & ! Constant viscosity
-    viscmodel_sutherland = 1    ! Sutherland's law 
+    viscmodel_sutherland = 1, &    ! Sutherland's law 
+    viscmodel_linear = 2
 
   REAL (pr), PRIVATE :: sutherland_const  ! Sutherland temperature 
 
@@ -88,18 +93,37 @@ MODULE equations_compressible
   INTEGER, PRIVATE :: adaptMagVort = 0, adaptComVort = 0, adaptMagVel = 0, adaptNormS = 0, adaptGradY = 0, adaptbuoy = 0
   INTEGER, PRIVATE :: adaptden = 0, adaptmom = 0, adapteng = 0, adaptspc = 0, adaptprs = 0, adapttmp = 0
   INTEGER, PRIVATE :: adaptDivU = 0
-  LOGICAL, PRIVATE :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.                   
+  
+  !LOGICAL, PRIVATE :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.
+
+  LOGICAL, PROTECTED :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.                   
+  LOGICAL, PROTECTED :: savetmp = .FALSE.
+  INTEGER, PROTECTED :: vel_vect_scale = 0        ! Scale for the velocity vector, defaults to the main scale selection
+  
   REAL (pr), PRIVATE :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
   REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, tempScale=1.0_pr
+
+  ! mohamad's change in the scaling for the momnetum EQ
+  REAL (pr), PRIVATE :: momScaleU=1.0_pr, momScaleV = 1.0_pr, momScaleW = 1.0_pr
+  LOGICAL, PRIVATE :: adapt_mom_vary = .FALSE.
+
   REAL (pr), PRIVATE :: divUScale=1.0_pr
-  LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
+  LOGICAL, PRIVATE :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE.  !!!!
   LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
-  LOGICAL, PRIVATE :: saveReyAvgInt = .FALSE.   ! Save Reynolds averaged integrated variables
-  INTEGER, PRIVATE :: vel_vect_scale = 0        ! Scale for the velocity vector, defaults to the main scale selection
+  
+  !LOGICAL, PRIVATE :: saveReyAvgInt = .FALSE.   ! Save Reynolds averaged integrated variables
+  !INTEGER, PRIVATE :: vel_vect_scale = 0        ! Scale for the velocity vector, defaults to the main scale selection
 
   REAL (pr), PRIVATE :: avg_timestart = 0.0_pr
   LOGICAL, PRIVATE   :: restart_ReyAvg = .FALSE., fluct_scales_vel = .FALSE. 
   
+
+  !! FOR HYBRID CFL calc.
+  ! Please add these two variables in the module declaration part
+  REAL (pr), DIMENSION (:) , ALLOCATABLE :: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
+  ! One can read the values of L_distw and hybridcfl from read_input
+  REAL (pr), PRIVATE :: L_distw = 4.0_pr!1.0_pr !length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.
+  LOGICAL, PRIVATE :: hybridcfl
 
 
   ! Function lists - All functions must be explicitly listed either public or
@@ -173,8 +197,8 @@ CONTAINS
     call input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
     CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
 
-    CALL input_integer ('viscmodel',viscmodel,'stop', 'viscmodel: 0 - const, 1-sutherland') 
-    IF ( viscmodel .LT. viscmodel_const .OR. viscmodel .GT. viscmodel_sutherland ) CALL error('Invalid selection for viscous model')
+    CALL input_integer ('viscmodel',viscmodel,'stop', 'viscmodel: 0 - const, 1-sutherland 2-linear') 
+    IF ( viscmodel .LT. viscmodel_const .OR. viscmodel .GT. viscmodel_linear) CALL error('Invalid selection for viscous model')
     IF ( viscmodel .EQ. viscmodel_sutherland )CALL input_real ('sutherland_const',sutherland_const,'stop', 'sutherland_const: Sutherland temperature (nondimensionalized by reference temperature') 
 
 
@@ -204,12 +228,12 @@ CONTAINS
       IF ( MW_in(i) .LT. 0.0_pr ) CALL error('Molecular weight must be > 0')
     END DO 
     
-
-
     ! CFL control
     call input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
     call input_real ('imexcfl',imexcfl,'stop', 'imexcfl  : cfl threshold for going to imex, set <0 to not check in time')
     call input_logical ('convcfl',convcfl,'stop', 'convcfl: T to use convective cfl, F to use acoustic cfl')
+    CALL input_logical ('hybridcfl',hybridcfl,'stop', 'hybridcfl: USE the hybrid formula for CFL')
+
 
     !call input_logical ('evolBC',evolBC,'stop', 'evolBC: T to use evol BCs, F to use algebraic BCs')
     call input_logical ('splitFBpress',splitFBpress,'stop', 'splitFBpress: to split derivs for pressure dp/dx FB/BB light/heavy')
@@ -224,6 +248,14 @@ CONTAINS
     call input_real    ('denScale',denScale,'stop',         '   denScale: scale/coefficient for density')
     call input_integer ('adaptmom',adaptmom,'stop',         'adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_real    ('momScale',momScale,'stop',         '   momScale: scale/coefficient for momentum')
+
+    !! MOhamad change in the scaling bc of the V velocity
+    call input_real    ('momScaleU',momScaleU,'stop',         '   momScaleU: scale/coefficient for U')
+    call input_real    ('momScaleV',momScaleV,'stop',         '   momScaleV: scale/coefficient for V')
+    call input_real    ('momScaleW',momScaleW,'stop',         '   momScaleW: scale/coefficient for W')  
+    call input_logical ('adapt_mom_vary',adapt_mom_vary,'stop', '   vary adaptivity for differnet velocity:')
+
+
     vel_vect_scale = Scale_Meth 
     call input_integer ('vel_vect_scale',vel_vect_scale,'default',         '   vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)')
     call input_logical ('adaptvelonly',adaptvelonly,'stop', '   adaptvelonly: T to adapt on velocity instead of momentum')
@@ -264,13 +296,14 @@ CONTAINS
     call input_real    ('divUScale',divUScale,'stop',       '   divUScale: scale/coefficient for divergence of velocity')
     call input_logical ('saveDivU',saveDivU,'stop',         'saveDivU: if T adds and saves Divergence of Velocity')
 
-    call input_logical ('saveReyAvgInt',saveReyAvgInt,'stop',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
-    IF (saveReyAvgInt) THEN
-      !call input_real    ('avg_timescale',avg_timescale,'stop',       '   avg_timescale: exponential moving average timescale (Reynolds Avg)')
-      call input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging') 
-      call input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging') 
-      call input_logical ('fluct_scales_vel', fluct_scales_vel,'stop',       '   fluct_scales: Use fluctuating scales for momenta/velocity adaptation')
-    END IF
+!!$    call input_logical ('saveReyAvgInt',saveReyAvgInt,'stop',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
+!!$    IF (saveReyAvgInt) THEN
+!!$      !call input_real    ('avg_timescale',avg_timescale,'stop',       '   avg_timescale: exponential moving average timescale (Reynolds Avg)')
+!!$      call input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging') 
+!!$      call input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging') 
+!!$      call input_logical ('fluct_scales_vel', fluct_scales_vel,'stop',       '   fluct_scales: Use fluctuating scales for momenta/velocity adaptation')
+!!$    END IF
+
 
     ! Sanity checks
     fail = .FALSE.
@@ -339,11 +372,11 @@ CONTAINS
       ! Integrated compressible flow variables
      
       ! Density
-      CALL register_var( 'Density_rho  ',  integrated=.TRUE.,  adapt=(/adaptden.GE.0,adaptden.GE.0/),   interpolate=(/.TRUE.,.TRUE./), &
+      CALL register_var( 'Density_rho  ',  integrated=.TRUE.,  adapt=(/adaptden.GT.0,adaptden.GT.0/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Velocity
-      tmp_adapt = (adaptmom .GE. 0) .AND. .NOT. adaptvelonly
+      tmp_adapt = (adaptmom .GT. 0) .AND. .NOT. adaptvelonly
       CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
       IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
@@ -352,13 +385,13 @@ CONTAINS
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Energy
-      tmp_adapt = (adapteng.GE. 0) .AND. .NOT. adaptengonly
+      tmp_adapt = (adapteng.GT. 0) .AND. .NOT. adaptengonly
       CALL register_var( 'E_Total  ',  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),    interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Species
       IF (Nspec>1) THEN
-        tmp_adapt = (adaptspc.GE.0) .AND. .NOT. adaptspconly
+        tmp_adapt = (adaptspc.GT.0) .AND. .NOT. adaptspconly
         DO l=1,Nspecm      
             WRITE (specnum,'(I8)') l          
             WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
@@ -367,37 +400,37 @@ CONTAINS
         END DO
       END IF
 
-      ! Reynolds Averaged integrated variables
-      IF (saveReyAvgInt ) THEN
-
-        ! Density
-        CALL register_var( 'Density_rho_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-
-      ! Velocity
-      CALL register_var( 'X_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-
-      ! Energy
-      CALL register_var( 'E_Total_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),    interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-
-      ! Species
-      IF (Nspec>1) THEN
-        DO l=1,Nspecm      
-            WRITE (specnum,'(I8)') l          
-            WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG  '
-            CALL register_var( specname,  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
-                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-        END DO
-      END IF
-
-
-      END IF
+!!$      ! Reynolds Averaged integrated variables
+!!$      IF (saveReyAvgInt ) THEN
+!!$
+!!$        ! Density
+!!$        CALL register_var( 'Density_rho_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+!!$            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+!!$
+!!$      ! Velocity
+!!$      CALL register_var( 'X_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+!!$          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+!!$      IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+!!$          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+!!$      IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+!!$          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+!!$
+!!$      ! Energy
+!!$      CALL register_var( 'E_Total_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),    interpolate=(/.TRUE.,.TRUE./), &
+!!$          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+!!$
+!!$      ! Species
+!!$      IF (Nspec>1) THEN
+!!$        DO l=1,Nspecm      
+!!$            WRITE (specnum,'(I8)') l          
+!!$            WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG  '
+!!$            CALL register_var( specname,  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+!!$                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+!!$        END DO
+!!$      END IF
+!!$ 
+!!$
+!!$      END IF
 
 
       ! Pressure
@@ -530,7 +563,7 @@ CONTAINS
       n_eng = get_index('E_Total') 
       IF (Nspec>1) THEN
         DO i=1,Nspecm
-          WRITE (specnum,'(I8)') l          
+          WRITE (specnum,'(I8)') i          
           WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
           n_spc(i) = get_index(specname) 
         END DO
@@ -538,27 +571,34 @@ CONTAINS
 
       IF (adaptden .GT. 0) scaleCoeff(n_den)                  = denScale 
       IF (adaptmom .GT. 0) scaleCoeff(n_mom(1):n_mom(dim))    = momScale
+      
+      IF (adapt_mom_vary .AND. adaptmom) THEN	
+         IF (adaptmom .AND. dim >= 1) scaleCoeff(n_mom(1))    = momScaleU		
+         IF (adaptmom .AND. dim >= 2) scaleCoeff(n_mom(2))    = momScaleV
+         IF (adaptmom .AND. dim >  2) scaleCoeff(n_mom(dim))  = momScaleW
+      END IF
+      
       IF (adapteng .GT. 0) scaleCoeff(n_eng)                  = engScale
       IF (adaptspc .GT. 0 .AND. Nspec .GT. 1) scaleCoeff(n_spc(1):n_spc(Nspecm)) = specScale
 
-      ! Integrated Variables - Reynolds averaging 
-      IF (ALLOCATED(n_mom_avg)) DEALLOCATE(n_mom_avg)
-      IF (ALLOCATED(n_spc_avg)) DEALLOCATE(n_spc_avg)
-      ALLOCATE( n_mom_avg(dim) )
-      IF( Nspec .GT. 1 ) ALLOCATE(n_spc_avg(Nspecm))  ! Only allocate species fields if the total number of species is greater than one
-      n_den_avg                     = get_index('Density_rho_AVG') 
-      n_mom_avg(1)                  = get_index('X_Momentum_AVG') 
-      IF( dim .GE. 2 )n_mom_avg(2)  = get_index('Y_Momentum_AVG') 
-      IF( dim .GE. 3 )n_mom_avg(3)  = get_index('Z_Momentum_AVG') 
-      n_eng_avg = get_index('E_Total_AVG') 
-      IF (Nspec>1) THEN
-        DO i=1,Nspecm
-          WRITE (specnum,'(I8)') l          
-          WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG '
-          n_spc_avg(i) = get_index(specname) 
-        END DO
-      END IF
 
+!!$      ! Integrated Variables - Reynolds averaging 
+!!$      IF (ALLOCATED(n_mom_avg)) DEALLOCATE(n_mom_avg)
+!!$      IF (ALLOCATED(n_spc_avg)) DEALLOCATE(n_spc_avg)
+!!$      ALLOCATE( n_mom_avg(dim) )
+!!$      IF( Nspec .GT. 1 ) ALLOCATE(n_spc_avg(Nspecm))  ! Only allocate species fields if the total number of species is greater than one
+!!$      n_den_avg                     = get_index('Density_rho_AVG') 
+!!$      n_mom_avg(1)                  = get_index('X_Momentum_AVG') 
+!!$      IF( dim .GE. 2 )n_mom_avg(2)  = get_index('Y_Momentum_AVG') 
+!!$      IF( dim .GE. 3 )n_mom_avg(3)  = get_index('Z_Momentum_AVG') 
+!!$      n_eng_avg = get_index('E_Total_AVG') 
+!!$      IF (Nspec>1) THEN
+!!$        DO i=1,Nspecm
+!!$          WRITE (specnum,'(I8)') l          
+!!$          WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG '
+!!$          n_spc_avg(i) = get_index(specname) 
+!!$        END DO
+!!$      END IF
 
       ! Additional variables
       n_prs = get_index('Pressure') 
@@ -659,76 +699,6 @@ CONTAINS
 
   END SUBROUTINE  compressible_finalize_setup_pde
 
-
-
-!  SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)
-!    IMPLICIT NONE
-!    INTEGER, INTENT (IN) :: nlocal
-!    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pderiv
-!    REAL (pr), DIMENSION (nlocal,Nspecm), INTENT(IN) :: Yloc
-!    INTEGER, INTENT(IN) :: meth, myjl
-!    LOGICAL, INTENT(IN) :: split
-!    INTEGER :: i
-!    REAL (pr), DIMENSION (nlocal,dim) :: du
-!    REAL (pr), DIMENSION (nlocal,dim) :: d2u
-!
-!    IF (split) THEN 
-!       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, 10, 1, 1, 1)
-!       d2u(:,1) = du(:,1)
-!       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, MOD(meth,2)+BIASING_FORWARD , 10, 1, 1, 1)
-!       IF (stepsplit) THEN
-!          d2u(:,2) = 1.0_pr
-!          d2u(:,2) = (SIGN(d2u(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr  ! ERIC: Y_Xhalf is not in this module
-!       ELSE
-!          d2u(:,2) = 1.0_pr  ! ERIC: check 
-!          IF (Nspec>1) d2u(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)  !Y_Nspec/W_Nspec
-!          DO i=1,Nspecm
-!             d2u(:,2) = d2u(:,2) + Yloc(:,i)/MW_in(i)  !Y_l/W_l
-!          END DO
-!          d2u(:,2) = Yloc(:,1)/MW_in(1)/d2u(:,2)  !X_1
-!          d2u(:,2) = (d2u(:,2)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
-!       END IF
-!       d2u(:,2) = MIN(1.0_pr,MAX(0.0_pr,d2u(:,2)))
-!       pderiv(:) = d2u(:,2)*d2u(:,1) + (1.0_pr - d2u(:,2))*du(:,1)
-!    ELSE
-!       CALL c_diff_fast(pderiv(:), du(:,:), d2u(:,:), myjl, nlocal, meth, 10, 1, 1, 1)
-!       pderiv(:) = du(:,1)
-!    END IF
-!  END SUBROUTINE dpdx
-!
-!  SUBROUTINE dpdx_diag (pd_diag,nlocal,Yloc,meth,myjl,split)
-!    IMPLICIT NONE
-!    INTEGER, INTENT (IN) :: nlocal
-!    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pd_diag
-!    REAL (pr), DIMENSION (nlocal,Nspecm), INTENT(IN) :: Yloc
-!    INTEGER, INTENT(IN) :: meth, myjl
-!    LOGICAL, INTENT(IN) :: split
-!    INTEGER :: i
-!    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-!
-!    IF (split) THEN 
-!       CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_BACKWARD, MOD(meth,2)+BIASING_FORWARD, 10) 
-!       pd_diag(:) = du_diag(:,1)
-!       CALL c_diff_diag(du_diag, d2u_diag, myjl, nlocal, MOD(meth,2)+BIASING_FORWARD, MOD(meth,2)+BIASING_BACKWARD, 10)   
-!       IF (stepsplit) THEN
-!          d2u_diag(:,2) = 1.0_pr
-!          d2u_diag(:,2) = (SIGN(d2u_diag(:,2), Yloc(:,1) - Y_Xhalf) + 1.0_pr)/2.0_pr
-!       ELSE
-!          d2u_diag(:,2) = (1.0_pr - SUM(Yloc(:,1:Nspecm),DIM=2))/MW_in(Nspec)
-!          DO i=1,Nspecm
-!             d2u_diag(:,2) = d2u_diag(:,2) + Yloc(:,i)/MW_in(i)
-!          END DO
-!          d2u_diag(:,2)=Yloc(:,1)/MW_in(1)/d2u_diag(:,2)  !X
-!          d2u_diag(:,2)=(d2u_diag(:,2)-peakchange)/(1.0_pr-2.0_pr*peakchange)  !X undoing peak change
-!       END IF
-!       d2u_diag(:,2) = MIN(1.0_pr,MAX(0.0_pr,d2u_diag(:,2)))
-!       pd_diag(:) = d2u_diag(:,2)*pd_diag(:) + (1.0_pr - d2u_diag(:,2))*du_diag(:,1)
-!    ELSE
-!       CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, 2*methpd+meth, 2*methpd+meth, 10)   !dp/dx done using methpd 
-!       pd_diag(:) = du_diag(:,1)
-!    END IF
-!  END SUBROUTINE dpdx_diag
-
 !--********************************  
   ! Arguments
   ! u         - field on adaptive grid
@@ -828,13 +798,21 @@ CONTAINS
     props(:,1) = p(:)*cp_in(Nspec) !cp_Nspec
     !props(:,2) = p(:)/MW_in(Nspec) !R_Nspec
     props(:,2) = p(:)*R_in(Nspec) !R_Nspec
-    DO l=1,Nspecm
-       props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp
-       props(:,2) = props(:,2) + v(:,dim+1+l)*R_in(l) !R
-       !props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
-    END DO
-    p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
+!    DO l=1,Nspecm
+!       props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp
+!       props(:,2) = props(:,2) + v(:,dim+1+l)*R_in(l) !R
+!       !props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
+!    END DO
+
+
+    p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr)/F_compress  !pressure
+
+    
     v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
+
+    !! Mohamad's formulation for temperature {based on acoustics}
+    !!v(:,dim+1) = p(:)/u_integrated(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)  !p(:)/props(:,2)/u_integrated(:,n_den)
+
     DO i = 1, dim
        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
     END DO
@@ -848,6 +826,7 @@ CONTAINS
 !       CALL c_diff_fast(v(:,1), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du/dx
 !       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)-du(1,:,1)*p(:)   !p*du/dx
 !    END IF
+
     !
     !--Form right hand side of Euler Equations
     !
@@ -881,11 +860,14 @@ CONTAINS
        props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec
        props(:,2)=p(:)*kk_in(Nspec)  !kk_Nspec
        props(:,3)=p(:)*bD_in(Nspec)  !bD_Nspec
+!! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+       !! For Nspec=1, Nspecm=0 and the following loop does nothing!
        DO l=1,Nspecm
           props(:,1)=props(:,1)+v(:,dim+1+l)*mu_in(l)  !mu
           props(:,2)=props(:,2)+v(:,dim+1+l)*kk_in(l)  !kk
           props(:,3)=props(:,3)+v(:,dim+1+l)*bD_in(l)  !bD
        END DO
+!!%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
        IF (kinevisc .GT. 0) THEN
           CALL buffkine (p, u_integrated(:,n_den), ng)
           props(:,1) = props(:,1)*p(:)
@@ -896,6 +878,11 @@ CONTAINS
          props(:,1) = props(:,1) * calc_nondim_sutherland_visc( v(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
          props(:,2) = props(:,2) * calc_nondim_sutherland_visc( v(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
          !CALL print_extrema(props(:,1),nwlt,'sutherland visc check in RHS')
+       END IF 
+       !! Linear model for viscosity 
+       IF ( viscmodel .EQ. viscmodel_linear ) THEN
+         props(:,1) = props(:,1) * v(:,dim+1) !(v(:,dim+1)
+         props(:,2) = props(:,2) * v(:,dim+1) !(v(:,dim+1)
        END IF 
        p(:) = du(1,:,1) !reuse of a variable
        DO i = 2, dim
@@ -1043,8 +1030,17 @@ CONTAINS
     p(:) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)) * (props_prev(:,1)*props(:,2)-props(:,1)*props_prev(:,2)) / (props_prev(:,1)-props_prev(:,2))**2 + &
            (u_p(:,n_eng)+0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2*u_p(:,n_den)-SUM(u_prev(:,n_mom(1):n_mom(dim))*u_p(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den)) /  &
              (props_prev(:,1)/props_prev(:,2)-1.0_pr) ) / F_compress
-    v_prev(:,dim+1) = p_prev(:)/props_prev(:,2)/u_prev(:,n_den)  !Temperature
-    v_prev(:,vshift+dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,n_den)/u_prev(:,n_den)))/props_prev(:,2)/u_prev(:,n_den)  !Temperature
+
+	v_prev(:,dim+1) = p_prev(:)/props_prev(:,2)/u_prev(:,n_den)  !Temperature
+
+	!! Mohamad's formulation for temprature {Acoustic ones}
+        !v_prev(:,dim+1) = p_prev(:)/u_prev(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)  !p(:)/props(:,2)/u_integrated(:,n_den)
+    
+	v_prev(:,vshift+dim+1) = (p(:)-p_prev(:)*(props(:,2)/props_prev(:,2)+u_p(:,n_den)/u_prev(:,n_den)))/props_prev(:,2)/u_prev(:,n_den)  !Temperature
+
+	!! Mohamad's formulation for temperature 
+	!!v_prev(:,vshift+dim+1) = gamm(1)/(gamm(1) - 1.0_pr)*(p(:)/u_prev(:,n_den) - p_prev(:)*u_p(:,n_den)/u_prev(:,n_den)**2)
+
     DO i = 1, dim
        v_prev(:,i) = u_prev(:,n_mom(i)) / u_prev(:,n_den) ! u_i
        v_prev(:,vshift+i) = u_p(:,n_mom(i))/u_prev(:,n_den) - u_prev(:,n_mom(i))*u_p(:,n_den)/u_prev(:,n_den)**2  !u_i
@@ -1127,6 +1123,16 @@ CONTAINS
          props(:,2) = props(:,2) * (1.5_pr*(1.0_pr+ sutherland_const )*v_prev(:,dim+1)**0.5_pr*v_prev(:,vshift+dim+1))/(v_prev(:,dim+1)+sutherland_const) &
               + v_prev(:,dim+1)**1.5_pr*( -(1.0_pr+ sutherland_const )*v_prev(:,vshift+dim+1) )/(v_prev(:,dim+1)+sutherland_const)**2.0_pr
        END IF 
+       IF ( viscmodel .EQ. viscmodel_linear ) THEN
+         !CALL print_extrema(v_prev(:,dim+1),nwlt,'temperature check in RHS')
+         props_prev(:,1) = props_prev(:,1) *v_prev(:,dim+1) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
+         props_prev(:,2) = props_prev(:,2) *v_prev(:,dim+1) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
+	 
+	 !! Linear model: props = T'
+         !props(:,1) = props(:,1)
+         !props(:,2) = props(:,2)
+       END IF
+
        p(:) = du(vshift+1,:,1) !reuse of a variable
        DO i = 2, dim
           p(:) = p(:) + du(vshift+i,:,i) !du'_i/dx_i
@@ -1296,7 +1302,8 @@ CONTAINS
 
     INTEGER :: i, j, l, ll, ie, shift
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
-    REAL (pr), DIMENSION (Nspec,ng,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim+Nspec,ng,dim) :: du, d2u
+
     REAL (pr), DIMENSION (ng,n_integrated,dim) :: F
     REAL (pr), DIMENSION (ng, Nspec) :: v_prev
     REAL (pr), DIMENSION (ng,6) :: props_prev
@@ -1327,6 +1334,13 @@ CONTAINS
        props_prev(:,4) = props_prev(:,4) * calc_nondim_sutherland_visc( props_prev(:,3), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
        props_prev(:,5) = props_prev(:,5) * calc_nondim_sutherland_visc( props_prev(:,3), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v_prev(:,dim+1) +sutherland_const)*(v_prev(:,dim+1))**(1.5_pr)
     END IF 
+    IF ( viscmodel .EQ. viscmodel_linear ) THEN ! ERIC: Only approximate, since it is slowly varying (consistent with DRHS)
+       props_prev(:,3) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/( u_prev(:,n_den) * (props_prev(:,1) - props_prev(:,2)) ) / F_compress)   !temperature
+      !CALL print_extrema(props_prev(:,3), nwlt, 'temperature check in NS_diag')       
+
+       props_prev(:,4) = props_prev(:,4) *props_prev(:,3)
+       props_prev(:,5) = props_prev(:,5) *props_prev(:,3)
+    END IF 
     props_prev(:,3) = props_prev(:,1)/(props_prev(:,1)-props_prev(:,2)) !gamma0 = cp0/(cp0-R0)  ERIC: better to just average?
 !    IF (((methpd .ne. 0) .OR. splitFBpress) .AND. IMEXswitch .LE. 0) THEN
 !       CALL c_diff_fast(u_prev(:,n_mom(1))/u_prev(:,n_den), du(1,:,:), d2u(1,:,:), j_lev, ng, meth, 10, 1, 1, 1) ! du0/dx
@@ -1355,8 +1369,8 @@ CONTAINS
        END DO
     END DO
     IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-       F(:,n_mom(1),1) = F(:,n_mom(1),1) + F_compress * u_prev(:,n_mom(j))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)
-       F(:,n_eng,1) = F(:,n_eng,1) - F_compress * (props_prev(:,3)-1.0_pr)*u_prev(:,n_mom(1))/u_prev(:,n_den)
+       F(:,n_mom(1),1) = F(:,n_mom(1),1) +  u_prev(:,n_mom(j))/u_prev(:,n_den)*(props_prev(:,3)-1.0_pr)
+       F(:,n_eng,1) = F(:,n_eng,1) -  (props_prev(:,3)-1.0_pr)*u_prev(:,n_mom(1))/u_prev(:,n_den)
     END IF
   END IF
     !
@@ -1382,6 +1396,7 @@ CONTAINS
           shift=(n_mom(j)-1)*ng
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*d2u_diag(:,j)/3.0_pr * d2u(j,:,j)
           shift=(n_eng-1)*ng
+
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,j) * d2u(2,:,j)
           DO l = 1, Nspecm
              shift=(n_spc(l)-1)*ng
@@ -1410,7 +1425,10 @@ CONTAINS
           END DO
        END IF
        shift=(n_eng-1)*ng
-       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
+      
+      int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F_compress * props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
+      !int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*d2u_diag(:,1) * d2u(2,:,1)
+       
        IF (Nspec>1) THEN
           DO l = 1, Nspec
              v_prev(:,l) = du(l,:,1)*props_prev(:,6)*u_prev(:,n_den)
@@ -1482,18 +1500,20 @@ CONTAINS
 
     ! Reynolds averaged vars
 
-    ! Integarated
-    IF (saveReyAvgInt ) THEN
-      IF( restart_ReyAvg .AND. first_call ) THEN
-        u(:,n_den_avg) = u(:,n_den)
-        DO i = 1,dim
-          u(:,n_mom_avg(i)) = u(:,n_mom(i))
-        END DO
-        u(:,n_eng_avg) = u(:,n_eng)
-        DO i=1,Nspecm
-          u(:,n_spc_avg(i)) = u(:,n_spc(i))
-        END DO
-      END IF
+
+
+!!$    ! Integarated
+!!$    IF (saveReyAvgInt ) THEN
+!!$      IF( restart_ReyAvg .AND. first_call ) THEN
+!!$        u(:,n_den_avg) = u(:,n_den)
+!!$        DO i = 1,dim
+!!$          u(:,n_mom_avg(i)) = u(:,n_mom(i))
+!!$        END DO
+!!$        u(:,n_eng_avg) = u(:,n_eng)
+!!$        DO i=1,Nspecm
+!!$          u(:,n_spc_avg(i)) = u(:,n_spc(i))
+!!$        END DO
+!!$      END IF
 
       !exp_avg = dt / avg_timescale
       !u(:,n_den_avg) = ( 1.0_pr - exp_avg ) * u(:,n_den_avg) + ( exp_avg ) * u(:,n_den)
@@ -1504,17 +1524,17 @@ CONTAINS
       !DO i=1,Nspecm
       !  u(:,n_spc_avg(i)) = ( 1.0_pr -  exp_avg ) * u(:,n_spc_avg(i)) + ( exp_avg ) * u(:,n_spc(i))
       !END DO
-      u(:,n_den_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_den_avg) + dt * u(:,n_den) ) / ( ABS( t_local - avg_timestart  ) + dt)
-      DO i = 1,dim
-        u(:,n_mom_avg(i)) = ( ABS(  t_local - avg_timestart  ) * u(:,n_mom_avg(i)) + dt * u(:,n_mom(i)) ) / ( ABS( t_local - avg_timestart  ) + dt)
-      END DO
-      u(:,n_eng_avg) = ( ABS(  t_local - avg_timestart  ) * u(:,n_eng_avg) + dt * u(:,n_eng) ) / ( ABS( t_local - avg_timestart  ) + dt)
-      DO i=1,Nspecm
-        u(:,n_spc_avg(i)) = ( ABS( t_local - avg_timestart  ) * u(:,n_spc_avg(i)) + dt * u(:,n_spc(i)) ) / ( ABS( t_local - avg_timestart  ) + dt)
-      END DO
-    END IF
+!!$      u(:,n_den_avg) = ( ABS( t_local - avg_timestart  ) * u(:,n_den_avg) + dt * u(:,n_den) ) / ( ABS( t_local - avg_timestart  ) + dt)
+!!$      DO i = 1,dim
+!!$        u(:,n_mom_avg(i)) = ( ABS(  t_local - avg_timestart  ) * u(:,n_mom_avg(i)) + dt * u(:,n_mom(i)) ) / ( ABS( t_local - avg_timestart  ) + dt)
+!!$      END DO
+!!$      u(:,n_eng_avg) = ( ABS(  t_local - avg_timestart  ) * u(:,n_eng_avg) + dt * u(:,n_eng) ) / ( ABS( t_local - avg_timestart  ) + dt)
+!!$      DO i=1,Nspecm
+!!$        u(:,n_spc_avg(i)) = ( ABS( t_local - avg_timestart  ) * u(:,n_spc_avg(i)) + dt * u(:,n_spc(i)) ) / ( ABS( t_local - avg_timestart  ) + dt)
+!!$      END DO
+!!$    END IF
 
-
+	!print*, Nspec
     d2u(1,:,2) = cp_in(Nspec) 
     d2u(1,:,1) = R_in(Nspec)   ! ERIC: removed 1/Ma**2 factor
     !d2u(1,:,1) = 1.0_pr/MW_in(Nspec)   ! ERIC: removed 1/Ma**2 factor
@@ -1530,7 +1550,11 @@ CONTAINS
     END IF
     u(:,n_prs) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr) / F_compress ! p
 
+    
     IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
+    !! Mohamad's way to calcualte temeprature
+    !IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)*gamm(1)/(gamm(1) - 1.0_pr)
+
     IF (adaptmom  .GT. 0 .AND.  adaptvelonly ) THEN
        DO i=1,dim
           u(:,n_vel(i)) = u(:,n_mom(i))/u(:,n_den)
@@ -1574,6 +1598,7 @@ CONTAINS
 !       END IF
 !       IF (par_rank.EQ.0 .AND. verb_level>0) PRINT *, 'MAXABS of dp/dx+rho*g:', MAXVAL(ABS(u(:,n_buoy)))
     END IF
+
     IF( adaptMagVort .GT. 0  .OR. saveMagVort &
         .OR. adaptComVort .GT. 0  .OR. saveComVort &
         .OR. adaptMagVel .GT. 0  .OR. saveMagVel &
@@ -1585,6 +1610,7 @@ CONTAINS
        END DO
        CALL bonusvars_vel(du(1,:,1:dim))  !4extra - call it
     END IF
+
     IF( ( adaptGradY .GT. 0  .OR. saveGradY ) .AND. Nspec>1 ) THEN
        DO i=1,Nspecm
           du(1,:,i) = u(:,n_spc(i))/u(:,n_den)
@@ -1660,7 +1686,7 @@ CONTAINS
           CALL cal_vort (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
           u(:,n_qcrit) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
           CALL Sij( velvec ,nwlt, tmp(:,1:2*dim), Smod, .TRUE. )
-          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) + Smod * Smod )
+          u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) - Smod * Smod )
        END IF
        ! Calculate the Divergence of U 
        IF( adaptDivU .GT. 0  .OR. saveDivU) THEN
@@ -1760,21 +1786,24 @@ CONTAINS
           END IF
           !END IF
        END DO
+ 
        DO ie=1,ne_local
           IF( Scale_Meth == 1 ) THEN ! Use Linf scale
              !scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie_index) - mean(ie) ) )
-             scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie) - mean(ie) ) )
+             scl(ie)= MAXVAL ( ABS( u_loc(1:nlocal,ie) ) )
              CALL parallel_global_sum( REALMAXVAL=scl(ie) )
           ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
              !scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2 )
-             scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2 )
+             !scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2 )
+	      scl(ie)= SUM( (u_loc(1:nlocal,ie))**2 )
              tmpint=nlocal
              CALL parallel_global_sum( REAL=scl(ie) )
              CALL parallel_global_sum(INTEGER=tmpint)
              scl(ie)=SQRT(scl(ie)/REAL(tmpint,pr))
           ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
              !scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2*dA )
-             scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2*dA )
+             !scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2*dA )
+             scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA )
              CALL parallel_global_sum(REAL=scl(ie))
              scl(ie)=SQRT(scl(ie)/sumdA_global)
           ELSE
@@ -1787,24 +1816,24 @@ CONTAINS
        END DO
 
        ! Fluctuating scales for momenta 
-       IF ( fluct_scales_vel ) THEN
-          DO i=1,dim
-             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
-                scl(n_mom(i))= MAXVAL ( ABS( u_loc(1:nlocal,n_mom(i)) - u_loc(1:nlocal,n_mom_avg(i)) ) )
-                CALL parallel_global_sum( REALMAXVAL=scl(n_mom(i)) )
-             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
-                scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2 )
-                tmpint=nlocal
-                CALL parallel_global_sum( REAL=scl(n_mom(i)) )
-                CALL parallel_global_sum(INTEGER=tmpint)
-                scl(n_mom(i))=SQRT(scl(n_mom(i))/REAL(tmpint,pr))
-             ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
-                scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2*dA )
-                CALL parallel_global_sum(REAL=scl(n_mom(i)))
-                scl(n_mom(i))=SQRT(scl(n_mom(i))/sumdA_global)
-             END IF
-          END DO
-       END IF
+!!      IF ( fluct_scales_vel ) THEN
+!!         DO i=1,dim
+!!             IF( Scale_Meth == 1 ) THEN ! Use Linf scale
+!!                scl(n_mom(i))= MAXVAL ( ABS( u_loc(1:nlocal,n_mom(i)) - u_loc(1:nlocal,n_mom_avg(i)) ) )
+!!                CALL parallel_global_sum( REALMAXVAL=scl(n_mom(i)) )
+!!             ELSE IF ( Scale_Meth == 2 ) THEN ! Use L2 scale
+ !!               scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2 )
+  !!              tmpint=nlocal
+   !!             CALL parallel_global_sum( REAL=scl(n_mom(i)) )
+    !!            CALL parallel_global_sum(INTEGER=tmpint)
+    !!            scl(n_mom(i))=SQRT(scl(n_mom(i))/REAL(tmpint,pr))
+        !!     ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
+   !!             scl(n_mom(i))= SUM( (u_loc(1:nlocal,n_mom(i))-u_loc(1:nlocal,n_mom_avg(i)) )**2*dA )
+    !!            CALL parallel_global_sum(REAL=scl(n_mom(i)))
+     !!           scl(n_mom(i))=SQRT(scl(n_mom(i))/sumdA_global)
+      !!       END IF
+      !!    END DO
+      !! END IF
 
        !
        ! take appropriate vector norm over scl(1:dim)
@@ -1819,6 +1848,7 @@ CONTAINS
              scl(n_vel(1):n_vel(dim)) = SQRT(SUM(scl(n_vel(1):n_vel(dim))**2))
           END IF
        END IF
+
        IF( vel_vect_scale == 1 ) THEN ! Use Linf scale
           scl(n_mom(1):n_mom(dim)) = MAXVAL(scl(n_mom(1):n_mom(dim)))
        ELSE IF ( vel_vect_scale == 2 ) THEN ! Use L2 scale
@@ -1862,34 +1892,34 @@ CONTAINS
        !
        ! Print out new scl
        !
-       DO ie=1,ne_local
+       !DO ie=1,ne_local
           !IF(l_n_var_adapt(ie)) THEN
           !this is done if one of the variable is exactly zero inorder not to adapt to the noise
-          IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
-          tmp = scl(ie)
+       !   IF(scl(ie) .le. floor) scl(ie)=1.0_pr 
+       !   tmp = scl(ie)
           ! temporally filter scl
-          IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
-          scl_old(ie) = scl(ie)           !save scl for this time step
-          scl(ie) = scaleCoeff(ie) * scl(ie)
-          IF (par_rank.EQ.0 .AND. verb_level .GT. 0) THEN
-             WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
-                     ie, scl(ie), scaleCoeff(ie)
-             WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
-          END IF
+       !   IF(.not. startup_init ) scl(ie) = scl_fltwt * scl_old(ie) + (1.0_pr - scl_fltwt) * scl(ie)
+       !   scl_old(ie) = scl(ie)           !save scl for this time step
+       !   scl(ie) = scaleCoeff(ie) * scl(ie)
+       !   IF (par_rank.EQ.0 .AND. verb_level .GT. 0) THEN
+       !      WRITE (6,'("Scale factor eqn", I4 ," = ", es11.4 ," scalecoeff = ",es11.4 )') &
+       !              ie, scl(ie), scaleCoeff(ie)
+       !      WRITE (6,'("(before filtering = ",es11.4,")" )') tmp
+       !   END IF
           !END IF
-       END DO
+       !END DO
        
        !scl_old = scl !save scl for this time step
-       startup_init = .FALSE.
+       !startup_init = .FALSE.
     END IF
     
-    IF (par_rank.EQ.0) THEN
-       WRITE(*,'("************************ SCALES **************************")')
-       DO ie=1,ne_local
-          WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(ie), scl(ie)
-       END DO
-       WRITE(*,'("**********************************************************")')
-    END IF
+    !IF (par_rank.EQ.0) THEN
+    !   WRITE(*,'("************************ SCALES **************************")')
+    !   DO ie=1,ne_local
+    !      WRITE(*,'("***", A,E12.5,"        ***")') u_variable_names(ie), scl(ie)
+    !   END DO
+    !   WRITE(*,'("**********************************************************")')
+    !END IF
   END SUBROUTINE compressible_scales
 
   SUBROUTINE compressible_cal_cfl (use_default, ulocal, cfl_out)
@@ -1903,16 +1933,22 @@ CONTAINS
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: ulocal
-    INTEGER                    :: i
+    INTEGER                    :: i,iidim,jdim,kdim
     REAL (pr)                  :: flor, npert, CFLtemp
+
     REAL (pr), DIMENSION(nwlt,dim) :: cfl_local, cfl_conv, cfl_acou
-    REAL (pr), DIMENSION(nwlt,dim) :: v 
+    REAL (pr), DIMENSION(nwlt,dim) :: v, stretch 
+
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
     REAL (pr), DIMENSION(dim) :: delxyz
     REAL (pr), DIMENSION(nwlt) :: den_array, sos, props1, props2, props3
     INTEGER :: l, mynwlt_global, fullnwlt, maxnwlt, minnwlt, avgnwlt
-    REAL (pr), DIMENSION (nwlt) :: tmpArray
+    !REAL (pr), DIMENSION (nwlt) :: tmpArray
     REAL (pr) :: maxMa
+
+    !! for Hybrid CFL calc.
+    REAL (pr), DIMENSION (nwlt) :: tmpArray, tmpArray2
+    REAL (pr), DIMENSION (1,nwlt,dim) :: dun,du_dummy
 
     use_default = .FALSE.
 
@@ -1921,9 +1957,8 @@ CONTAINS
 
     CALL get_all_local_h (h_arr)
 
-    ! Calculate contravarient of momentum vector to alighn with local computational coordinates
-    v(:,1:dim) = transform_vector_to_comp( ulocal(:,n_mom(1:dim)) )
- 
+    ! Calculate contravarient of momentum vector to align with local computational coordinates
+    CALL calc_mesh_stretching( v, stretch, ulocal(:,n_mom(1:dim)), MESH_STRETCHING_PHYS )
     ! Calculating speed of sound ! ERIC: wrap this in a helper function 
     !gam(:) = cp_in(Nspec)
     !sos(:) = R_in(Nspec)
@@ -1954,7 +1989,7 @@ CONTAINS
     ! Transformed acoustic characteristics on the computational grid
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
-          cfl_acou(:,i) = ( sos(:) * SQRT( SUM(curvilinear_jacobian(1:dim,i,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)
+          cfl_acou(:,i) = sos(:) * stretch(:,i) * dt/h_arr(i,:)
        END DO
     ELSE
        DO i=1,dim
@@ -1964,9 +1999,58 @@ CONTAINS
 
     DO i=1,dim
        cfl_conv(:,i)  = ( ABS(v(:,i)/ulocal(:,n_den))        ) * dt/h_arr(i,:)
-       cfl_local(:,i) = sqrt( cfl_conv(:,i)**2 + cfl_acou(:,i)**2 ) !triangular inequalty per direction
+       cfl_local(:,i) = cfl_conv(:,i) + cfl_acou(:,i) 
     END DO
+
+   ! Please add these lines before calculate CFLnonl 
+
+   !hybridcfl with wall damping and directional anisotropy
+    IF (hybridcfl) THEN
+
+      IF (.NOT. ALLOCATED(distw_t)) THEN
+
+        CALL error('Current hybridcfl is not valid unless the wall distance function (distw_t) is defined')
+
+      ELSE
+
+        CALL c_diff_fast (distw_t(1:nwlt), dun(1,1:nwlt,1:dim), du_dummy, j_lev, nwlt, HIGH_ORDER, 10, 1, 1, 1)
+
+        DO jdim = 1, dim
+
+          !NOTE that curvilinear_coordgrad is well-defined for both w/ and w/o curviliear mapping
+          DO i = 1, nwlt
+            v(i, jdim) = SUM( ulocal(i,n_mom(1:dim))*curvilinear_coordgrad(1:dim,i,jdim) )
+          END DO
+
+          tmpArray2(:) = 0.0_pr
+          DO iidim = 1, dim
+            tmpArray(:) = 0.0_pr
+            DO kdim = 1, dim
+              IF (kdim == iidim) THEN
+                tmpArray(:) = tmpArray(:) + (1.0_pr - dun(1,:,iidim)*dun(1,:,kdim))*curvilinear_coordgrad(kdim,:,jdim)
+              ELSE
+                tmpArray(:) = tmpArray(:) - dun(1,:,iidim)*dun(1,:,kdim)*curvilinear_coordgrad(kdim,:,jdim)
+              END IF
+            END DO
+            tmpArray2(:) = tmpArray2(:) + tmpArray(:)**2
+          END DO
+
+          !cfl1(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos(:)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + &
+          !                EXP(-(distw_t(:)/L_distw)**3)*sos(:)*SQRT(tmpArray2(:)) ) / SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1) * dt / h_arr(jdim,:)
+
+        END DO
+
+      END IF !.NOT. ALLOCATED(distw_t)
+
+    END IF !hybridcfl
+
+    !! Replace hybrid cfl with nonlinear one
+    !IF (hybridcfl) THEN
+   ! 	CFLnonl = MAXVAL(cfl1(:,:))
+    !ELSE
     CFLnonl = MAXVAL(cfl_local(:,:))
+    !END IF
+
     CFLconv = MAXVAL(cfl_conv(:,:))
     CFLacou = MAXVAL(cfl_acou(:,:))
     CALL parallel_global_sum(REALMAXVAL=CFLnonl)
@@ -2000,6 +2084,13 @@ CONTAINS
          props2(:) = props2(:) * tmpArray 
          !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
     END IF 
+    IF ( viscmodel .EQ. viscmodel_linear ) THEN
+         tmpArray = calc_temperature(ulocal, nwlt, n_integrated) 
+         props1(:) = props1(:) * tmpArray 
+         props2(:) = props2(:) * tmpArray 
+         !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
+    END IF
+
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! ERIC: verify? ERIC: cv? 
       CFLvisc = MAXVAL( 2.0_pr*dt*props1(:)/ulocal(:,n_den)           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
       CFLspec = MAXVAL( 2.0_pr*dt*props2(:)                           *MAXVAL(( SUM(curvilinear_jacobian(:,1:dim,:)**2, DIM=1 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1)  )
@@ -2133,6 +2224,8 @@ CONTAINS
     gam(:) = gam(:)/(gam(:)-props(:))
 
     calc_speed_of_sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
+     
+    !calc_speed_of_sound(:) = SQRT(gamm(1)*(gamm(1)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
 
   END FUNCTION calc_speed_of_sound 
 
@@ -2154,16 +2247,22 @@ CONTAINS
     ! ERIC: Scott R's formulation.  Why can't we calc this directly from gamma input array (would simplify the number of intermediate calcs)?
     cp_field(:) = cp_in(Nspec)
     R_field(:) = R_in(Nspec)
-    IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
-    IF (Nspec>1) R_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
-    DO l=1,Nspecm
-       cp_field(:) = cp_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
-       R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
-    END DO
+
+    !IF (Nspec>1) cp_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*cp_in(Nspec) !cp_Nspec
+    !IF (Nspec>1) R_field(:) = (1.0_pr-SUM(ulocal(:,n_spc(1):n_spc(Nspecm)),DIM=2)/ulocal(:,n_den))*R_in(Nspec) !R_Nspec
+
+    !DO l=1,Nspecm
+    !   cp_field(:) = cp_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cp_in(l) !cp
+    !   R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
+    !END DO
 
     calc_temperature(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-        /( ulocal(:,n_den) * ( cp_field - R_field) ) / F_compress
+        /( ulocal(:,n_den) * ( cp_field - R_field) )/ F_compress
 
+	!! Mohamad's new non dimensional temperature
+	!!calc_temperature(:) = (ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) & ! Internal Energy
+			      !!/(ulocal(:,n_den)/gamm(1))
+  
   END FUNCTION calc_temperature
 
   ! Helper function to calculate the pressure from integrated variables 
