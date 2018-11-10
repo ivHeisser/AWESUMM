@@ -139,9 +139,9 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
         %[X,Y]=meshgrid(x,y);
          
         
-        %if myplot_comp=='U'
-        %    u_var = u_var + 1.0;
-        %end
+        if myplot_comp=='U'
+            u_var = u_var + 1.0;
+        end
         if myplot_comp=='P'
             u_var = u_var - u_var(1);
         end

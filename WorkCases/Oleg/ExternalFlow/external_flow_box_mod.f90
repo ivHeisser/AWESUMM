@@ -1710,6 +1710,30 @@ END SUBROUTINE user_read_command_line_input
 
   END FUNCTION user_chi
 
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
+    USE curvilinear
+    USE curvilinear_mesh
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+
+    REAL (pr), DIMENSION (dim)  :: box_half_width
+
+    ! Tensorial stretching variables
+    REAL (pr), DIMENSION (dim)  :: stretch_factor, central_stretch_factor
+!    REAL (pr), DIMENSION (dim)  :: homogeneous_stretch_factor
+    REAL (pr), DIMENSION (dim)  :: in_A, in_B
+    REAL (pr), DIMENSION (dim)  :: out_A, out_B, out_C, out_D 
+    REAL (pr), DIMENSION (dim)  :: limit, trans_width, tmp
+    REAL (pr) :: ilimit, idim 
+
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
+
+  END FUNCTION user_mapping
+
+  
   !
   ! Calculate any statitics
   !
