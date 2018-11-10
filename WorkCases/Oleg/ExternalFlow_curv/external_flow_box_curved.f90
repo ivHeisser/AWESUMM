@@ -159,6 +159,34 @@ CONTAINS
        PRINT *, '****************************************************'
     END IF
 
+    IF (doassym) THEN
+       !**************** Predefine maximum assymetry allowed ***********************************
+       !CALL set_max_assymetry   ! from wlt_vars module
+    
+       nd_assym_high        = 4 !n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high                                     %
+       nd_assym_bnd_high    = 4 !n_diff+1 !MAX(1,n_diff)!1 !1 !  Nd_assym_bnd_high                                 %
+       nd2_assym_high       = 4 !n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high                                    %
+       nd2_assym_bnd_high   = 4 !n_diff+2 !MAX(2,n_diff)   !1 !  Nd2_assym_bnd_high                                %
+       nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low                                      %
+       nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low                                  %
+       nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low                                     %
+       nd2_assym_bnd_low    = 2 !2*n_diff +3 !2 !  Nd2_assym_bnd_low                                 %
+       !**********************************************************************************
+    
+       nd_assym =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high/)
+       nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
+       nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
+       nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/) 
+
+       DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
+          n_assym_prdct(:,i)     = 3 !  N_assym_prdct for regualr wavelet transform       %
+          n_assym_prdct_bnd(:,i) = 4 !  N_assym_prdct_bnd for regualr wavelet transform   %
+          n_assym_updt(:,i)      = 3 !  N_assym_updt for regualr wavelet transform        %
+          n_assym_updt_bnd(:,i)  = 4 !  N_assym_updt_bnd for regualr wavelet transform    %
+       END DO
+    END IF    
+
+    
   END SUBROUTINE  user_setup_pde
 
   !
@@ -288,10 +316,8 @@ CONTAINS
   call input_logical (' two_step_pressure',two_step_pressure,'default', &
        ' if T - implements 2 step solution, with prediction for pressure using Derichlet BC')
 
-!!$  doassym = .FALSE.
-!!$  call input_logical ('doassym',doassym,'default', 'doassym: T to modify assym parameters in user_code')
-
-
+  doassym = .FALSE.
+  call input_logical ('doassym',doassym,'default', 'doassym: T to modify assym parameters in user_code')
 
   IF (sgsmodel /= 0) THEN
 

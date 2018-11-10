@@ -55,8 +55,8 @@ coord_zone_max =   9.5,  4.5,  1.0e+05  # XMAXzone, etc
 
 #-------------- Parameters related to sponge zone settings:
 sponge_active   = T           	      	# if .TRUE. adds sponge layer to dump velocity fluctuations
-sponge_zone_min = -5.0, -4.0, -1.0e+05  # sponge zone, etc
-sponge_zone_max =  9.0,  4.0,  1.0e+05  # sponge zone, etc
+sponge_zone_min = -5.0e+05, -4.0, -1.0e+05  # sponge zone, etc
+sponge_zone_max =  9.0,      4.0,  1.0e+05  # sponge zone, etc
 del_sponge_min  =  0.25, 0.25, 0.2      # del_sponge: widths of sponge layer at sponge_zone_min(0,1;dim) locations
 del_sponge_max  =  0.25, 0.25, 0.2      # del_sponge: widths of sponge layer at sponge_zone_max(0,1;dim) locations
 eta_sponge      =  0.1, 0.1, 0.1        # eta_sponge: characteristic dumping time of sponge layer for each direction
@@ -123,16 +123,17 @@ display_Vcycle = F
 GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
 elliptic_project = F            #  if T, perform additional zero-mean projection every iteration on every level
+doassym 	 = F 		# if T - change assymetry of wavelet transform and derivatives in user_setup_pde
 
 Jacoby_correction    = T        # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
 GMRES_correction     = F        # GMRES_correction 
-kry_p = 5			#  kry_p
-kry_perturb = 3			#  kry_perturb
+kry_p = 8			#  kry_p
+kry_perturb = 0			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
 len_bicgstab = 6             	#  len_bicgstab
 len_bicgstab_coarse = 100 	#  len_bicgstab_coarse
-len_iter = 10            	#  len_iter
+len_iter = 5            	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
@@ -142,7 +143,7 @@ W_GS = 0.6000000e+00 	#  W_GS overrelaxation factor for Gauss-Sidel (inner point
 W_min = 1.00000e-02	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-tol_gmres =  1.0e-5
+tol_gmres =  1.0e-10
 tol_gmres_stop_if_larger = F   # If true stop iterating in gmres solver if error of last iteration was smaller
 
 dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
@@ -271,13 +272,13 @@ drag_max   = 1.5E+00   # if for t>t-decision drag>drag_max the codes stops with 
  
 div_grad                = T # if F - div(grad) is approximated analitically as Laplacian
 pressure_high_order     = T # if F - meth_p = LOW_ORDER
-divergence_correction   = F # if T - additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free
+divergence_correction   = T # if T - additional projection is perfromed to ensure that the velcity on interpolated mesh is div-free
 set_to_zero_if_diverged = F # if T - set the solution of elliptic problem to zero if diverged, F - do not do anything
 zero_flux_correction    = F # if T - corrects mean velocity based on net mass flux trhough boundary to ensure no mass accumulation inside of the domain
-two_step_pressure       = F # if T - implements 2 step solution, with prediction for pressure using Derichlet BC
+two_step_pressure       = T # if T - implements 2 step solution, with prediction for pressure using Derichlet BC
 
 #-------------- Parameters for parallel version
-domain_split = 0,0,1
+domain_split = 0,1,1
 domain_meth  = 0          # 0 geometric  2 zoltan geometric  3 zoltan hypergraph
 
 #-------------- Parameters for Ksgs-equation
