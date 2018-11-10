@@ -27,7 +27,7 @@ do_Sequential_run       = F
 
 dimension = 2		#  dim (2,3), # of dimensions
 
-coord_min = 0,0, 0.0            #  XMIN, YMIN, ZMIN, etc
+coord_min = 0.0,0.0            #  XMIN, YMIN, ZMIN, etc
 coord_max = 1.0, 1.0   		#  XMAX, YMAX, ZMAX, etc
 
 coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
@@ -59,8 +59,8 @@ N_update = 3             	#  N_update
 N_update_low_order = 0  # N_update_low_order
 N_diff = 3             		#  N_diff
 
-IJ_ADJ = 1,1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
-ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
+IJ_ADJ = 1,1		# IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)
+ADJ_type = 1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level) # (0 - less conservative, 1 - more conservative)
 
 BNDzone = F	  	#  BNDzone
 BCtype = 0             	#  BCtype (0 - Dirichlet, 1 - Neuman, 2 - Mixed)
