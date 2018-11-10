@@ -30,7 +30,7 @@
 !-------------------------------------------------------!
 ! option to use MPI_ISend/IRecv instead of MPI_Alltoall !
 ! (1) DO irecv; DO isend; waitall; waitall
-!#define COMM_ONE2ONE_RKL
+#define COMM_ONE2ONE_RKL
 ! (2) circular isend-irecv; waitall; waitall
 !#define COMM_ONE2ONE_RKL_1
 !-------------------------------------------------------!
@@ -578,7 +578,7 @@ CONTAINS
 #ifdef COMM_ONE2ONE_RKL_1
     scount = 0
     rcount = 0
-    
+
     DO shift=1,par_size-1
        proc1 = MOD(par_rank+shift,par_size)
        IF ( pbr(proc1).NE.0 ) THEN
@@ -600,7 +600,7 @@ CONTAINS
 #elif defined COMM_ONE2ONE_RKL
     scount = 0
     rcount = 0
-    
+
     DO proc=0, par_size-1
        IF ( pbr(proc).NE.0 ) THEN
           rcount = rcount + 1
@@ -619,7 +619,7 @@ CONTAINS
     CALL MPI_WAITALL( scount, sreq, sstat, ierror)
     CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
     
-#else !COMM_ONE2ONE_RKL
+#else !ALLTOALL (default)
 
     CALL MPI_ALLTOALLV( valuebuffer_to_send, & ! values the current processor will send to others
          pbs,                          &
@@ -631,7 +631,7 @@ CONTAINS
          MPI_DOUBLE_PRECISION,               &
          MPI_COMM_WORLD, ierror )
     MPIALLTOALL_counter(1) = MPIALLTOALL_counter(1) + SUM(sdispl(0:par_size-1))
-#endif !COMM_ONE2ONE_RKL
+#endif 
 
     
 
@@ -1654,6 +1654,18 @@ CONTAINS
     ! so set for reading of all the files just in case
     IF (ANY(IC_mxyz(1:dim).NE.mxyz(1:dim)).OR.ANY(IC_prd(1:dim).NE.prd(1:dim))) RETURN
 
+    ! error check for developers
+    IF (.NOT. ALLOCATED(par_proc_tree) ) THEN
+       PRINT *, ' In parallel::parallel_set_files_to_read()', &
+            ' par_proc_tree() has not been allocated'
+       CALL parallel_finalize
+    END IF
+    IF (.NOT. ALLOCATED(IC_par_proc_tree) ) THEN
+       PRINT *, ' In parallel::parallel_set_files_to_read()', &
+            ' IC_par_proc_tree() has not been allocated'
+       CALL parallel_finalize
+    END IF
+    
 !!$    PRINT *, 'IC_par_proc_tree=',IC_par_proc_tree
 !!$    PRINT *, 'par_proc_tree   =',par_proc_tree
     
@@ -1843,6 +1855,11 @@ CONTAINS
     
     ! single processor shortcut
     IF (par_size.EQ.1) THEN
+       number_of_trees = 1
+       IF (.NOT.do_usesavedpartitioning.AND.do_firstcall) THEN
+          ALLOCATE( par_proc_tree(1:number_of_trees) )
+          ALLOCATE( Nwlt_per_Tree(1:number_of_trees) )
+       END IF
        par_proc_tree = 0
        Nwlt_per_Tree = 0
        RETURN
@@ -2811,9 +2828,10 @@ CONTAINS
     INTEGER :: i, j, trees_in_dim, trees_per_proc, trees_per_bin, &
          number_of_bins, proc_num, proc_per_bin, trees_left, &
          first_proc_new, last_proc_new, bin_limits_new(dim*2), &
-         tmp1, tmp2, i_p(0:dim), i_pg(0:dim), ixyz(dim), ii, proc_left, &
+         tmp1, tmp2, i_p(0:dim), i_pg(0:dim), ixyz(dim), proc_left, &
          mult__proc_per_bin__trees_per_proc,                            &
          local_prod, local_side
+    INTEGER*8 :: i_INTEGER8
     
     do_verb = .FALSE.
     IF (PRESENT(VERB)) do_verb = VERB
@@ -2839,16 +2857,16 @@ CONTAINS
           END DO
           !PRINT *, '  ixyz=',INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1)), '-->', ixyz
           
-          ii = 1+SUM(ixyz(1:dim)*i_pg(0:dim-1))
-          IF (ii.GT.proc_to_tree_len) THEN
-             PRINT *, 'ii index is greater than number of trees'
+          i_INTEGER8 = 1+SUM(ixyz(1:dim)*i_pg(0:dim-1))
+          IF (i_INTEGER8.GT.proc_to_tree_len) THEN
+             PRINT *, 'i_INTEGER8 index is greater than number of trees'
              CALL parallel_finalize; STOP
           END IF
-          IF (proc_to_tree(ii).NE.-1) THEN
-             PRINT *, 'already assigned to', proc_to_tree (ii), first_proc
+          IF (proc_to_tree(i_INTEGER8).NE.-1) THEN
+             PRINT *, 'already assigned to', proc_to_tree (i_INTEGER8), first_proc
              CALL parallel_finalize; STOP
           END IF
-          proc_to_tree (ii) = first_proc
+          proc_to_tree (i_INTEGER8) = first_proc
        END DO
     ELSE
        ! propagate slab limits from the previous dimension
@@ -3242,7 +3260,7 @@ CONTAINS
     IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE(IC_Nwlt_per_Tree )  !OLEG: 07.14.2011 for beter load balancing of restart files
     
     IF (ALLOCATED(procbuffer)) DEALLOCATE( procbuffer )
-print *, "Waiting for finalize on proc", par_rank
+    !print *, "Waiting for finalize on proc", par_rank
     CALL MPI_BARRIER( MPI_COMM_WORLD, ierror )
     CALL MPI_FINALIZE(ierror)
     

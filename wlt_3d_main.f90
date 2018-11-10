@@ -72,8 +72,6 @@ PROGRAM wavelet_transform
 
   IMPLICIT NONE
 
-
-
   !--Wavelet transform variables
 
   REAL (pr), DIMENSION (:), POINTER :: scl
@@ -109,6 +107,7 @@ PROGRAM wavelet_transform
 
   CHARACTER (LEN = 12) DATE_TIME_ZONE(3)
   INTEGER :: DATE_TIME(8)             ! Date and Time   to be written in   file_gen.sequentialrun.log
+
   
 #ifdef OLEG_CONV
   !OLEG: convergence test
@@ -226,13 +225,11 @@ PROGRAM wavelet_transform
   
   ! Initialize tree and compute initial domain decomposition
   ! (we have already read all the input parameters)
-  IF(IC_restart_mode > 0 ) THEN
-     CALL read_solution_version( IC_filename )
-     !!!!IF ( IC_COMMONFILE ) &
-     IF ( IC_RES_VERSION .EQ. 5 ) &
-        CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE, VERBLEVEL=verb_level )
-  END IF
+  IF(IC_restart_mode > 0 ) &
+       CALL read_solution( scl, IC_filename, READ_COMMONFILE=.TRUE., VERBLEVEL=verb_level )
+  
   CALL pre_init_DB
+  
 
 
   !********* Open _user_stats and _log files ************
@@ -241,30 +238,27 @@ PROGRAM wavelet_transform
   !********* Write header for stats _log file*******************
   CALL write_log_header( j_mx, dim )
   
-
   !
   ! We either restart, take restart file as initial condition or do a clean fresh start.
   !
-  IF ((IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) ) THEN !--Restart with
-     IF( IC_restart .AND. par_rank.EQ.0 .AND. verb_level.GT.0 ) THEN 
+  IF ( IC_restart_mode .GT. 0 ) THEN
+     IF( par_rank.EQ.0 .AND. verb_level.GT.0 ) THEN 
         PRINT *, '********************** RESTART ************************'
         PRINT *, 'Restarting from file:', TRIM(IC_filename)
         PRINT *, 'Next station number after restart will be: ', IC_restart_station
      END IF
      
-     flag = 0                     ! restart from IC
-     IF(IC_restart) flag = 1      ! pure restart
-
+     flag = 1                                      ! hard/soft restart
+     IF (IC_restart_mode .EQ. 3) flag = 0          ! restart with IC
+     
+     
      !
      ! Read in restart data
      ! data is read in field u(,)
      ! in wlt space.
-     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_FALSE, VERBLEVEL=verb_level )
+     CALL read_solution( scl, IC_filename, READ_COMMONFILE=.FALSE., VERBLEVEL=verb_level )
      
-
      !j_lev_old = j_lev ! added DG I think this is correct
-     
-     
      
      !********* Open _user_stats and _log files ************
      !CALL open_single_file( 'user_stats', 'old' )
@@ -278,19 +272,23 @@ PROGRAM wavelet_transform
 
      CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
           j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz, &
-          (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
+          .TRUE. )
 
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'coordgrad in main', nwlt )
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
-        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+        CALL test_alloc( io_status, 'Jacobian in main', nwlt )
+        CALL form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
 
 
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
+     
 
      IF (BTEST(verb_level,3)) THEN
         PRINT *, 'main: after init_DB and set_weights'
@@ -348,13 +346,13 @@ PROGRAM wavelet_transform
 
      !
      ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a restart
-     ! by looking at the logical flag IC_restart
+     ! by looking at the flag IC_restart_mode
      ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
      IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
      CALL user_post_process
-
+     
      IF(flag == 1 .AND. sgsmodel /= 0) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
@@ -409,7 +407,14 @@ PROGRAM wavelet_transform
         c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
         CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
-     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_coordgrad(x,nwlt,t,user_mapping) )  
+        ELSE
+           CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+        END IF
+     END IF
      
      CALL user_scalar_vars( flag ) !update any user defined scalar variables
      
@@ -479,10 +484,13 @@ PROGRAM wavelet_transform
      END IF
      
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_coordgrad ) )  DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'coordgrad in main', nwlt )
         IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
-        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+        CALL test_alloc( io_status, 'Jacobian in main', nwlt )
+        CALL form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
 
      !--Set weights for area/volume associated with each wlt collocation point
@@ -545,7 +553,7 @@ PROGRAM wavelet_transform
         CALL Check_Exact_Soln(u,  u_ex,  t, scl,(n_var_exact_soln(:,flag) .AND. n_var_interpolate(:,flag)) )
         !PRINT *, MAXVAL(u-u_ex), MINVAL(u-u_ex)
      END IF
-
+     
   ELSE
      ALLOCATE ( scl(1:n_var), scl_global(1:n_var), STAT=io_status )
      CALL test_alloc( io_status, 'scl, scl_global in main', n_var*2 )
@@ -556,8 +564,10 @@ PROGRAM wavelet_transform
   CALL timer_stop(1)
   CALL timer_start(2)
 
-     
-  IF( .NOT. IC_restart ) THEN !--Fresh start (possibly with a restart file as the IC )
+  
+
+  !--Fresh start (0) (possibly with a restart file as the IC (3))
+  IF ( (IC_restart_mode .EQ. 0) .OR. (IC_restart_mode .EQ. 3) ) THEN
   
      !CALL open_single_file( 'user_stats', 'replace' )
      !     OPEN  (13, FILE = TRIM(res_path)//TRIM(file_gen)//'_comp_rate', FORM='formatted', STATUS='replace') ; CLOSE (13)
@@ -570,8 +580,8 @@ PROGRAM wavelet_transform
      IF( .NOT. (IC_from_file .AND. IC_file_fmt == 0)  ) THEN
         CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
              j_lev_old, j_lev_a, j_mn, j_mx , MAXVAL(nxyz) , nxyz_a,&
-             (IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)))
-     ENDIF
+             .FALSE. )
+     END IF
      !*****************************************************************
      !*        Adapt wavelet grid to initial conditions               *
      !*****************************************************************
@@ -580,10 +590,13 @@ PROGRAM wavelet_transform
      !--- Analytical Initial Conditions or IC from a data file
 
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'coordgrad in main', nwlt )
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
-        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+        CALL test_alloc( io_status, 'Jacobian in main', nwlt )
+        CALL form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
 
      !--Set weights for area/volume associated with each wlt collocation point
@@ -678,7 +691,6 @@ PROGRAM wavelet_transform
         !
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
 
-
         IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
         CALL user_post_process
@@ -723,7 +735,14 @@ PROGRAM wavelet_transform
            c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
            CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
-        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+           IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+              CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+              CALL record_Jij_mapping( form_linear_coordgrad(x,nwlt,t,user_mapping) )  
+           ELSE
+              CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+           END IF
+        END IF
 
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
         
@@ -759,9 +778,19 @@ PROGRAM wavelet_transform
 !!$        CALL count_DB(.TRUE.,2,6, VERB=.TRUE.)
 
 
+        !--Save the solution at the most recent time step
+        ! (in the form of function values in .res file)
+        IF (.NOT.res_save_coeff) THEN
+           CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
+                nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB, &
+                SKIP_TRANSFORM = .TRUE.)
+           CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+        END IF
+        
+        
         CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
              nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
-
+        
         
         IF ( BTEST(verb_level,3) ) THEN
            DO i=1,n_var
@@ -800,7 +829,9 @@ PROGRAM wavelet_transform
         END IF
 
         !--Save the solution at the most recent time step
-       CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+        ! (in the form of wavelet coefficients in .res file)
+        IF (res_save_coeff) &
+             CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
         !************ Analyzing wavelet coefficients ***************
         !*        Start grid adaptation criteria                   *
@@ -836,11 +867,15 @@ PROGRAM wavelet_transform
         END IF
 
         IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+           IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+           ALLOCATE(curvilinear_coordgrad(dim,dim,nwlt), STAT=io_status)
+           CALL test_alloc( io_status, 'coordgrad in main', nwlt )
            IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
            ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
-           CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-           curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
-        END IF 
+           CALL test_alloc( io_status, 'Jacobian in main', nwlt )
+
+           CALL form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
+        END IF
 
         !-- Update weights for area/volume associated with each wlt collocation point
         CALL set_weights()
@@ -923,7 +958,7 @@ PROGRAM wavelet_transform
         
         IF( BTEST(debug_level,0) ) PAUSE
 
-		IF(IC_SINGLE_LOOP) EXIT INITIAL_CONDITIONS_LOOP
+        IF(IC_SINGLE_LOOP) EXIT INITIAL_CONDITIONS_LOOP
 
      END DO INITIAL_CONDITIONS_LOOP
      
@@ -994,8 +1029,9 @@ PROGRAM wavelet_transform
   ! Ensure that the data array is zero for variables that were not adapted to in initial conditions section
   ! or in the case of restart we will zero out vars that will not be adapted to in main time integration loop
   !
+  ! hard (1) or soft (2) restart
   DO ie = 1,n_var
-     IF( IC_restart) THEN
+     IF ( (IC_restart_mode .EQ. 1) .OR. (IC_restart_mode .EQ. 2) ) THEN
         IF( .NOT. (n_var_interpolate(ie,1) .OR. n_var_adapt(ie,1)) ) u(:,ie) = 0.0_pr
      ELSE
         IF( .NOT. (n_var_interpolate(ie,0) .OR. n_var_adapt(ie,0)) ) u(:,ie) = 0.0_pr
@@ -1017,15 +1053,10 @@ PROGRAM wavelet_transform
   IF (par_rank.EQ.0) WRITE (6,'("Start Time Integration"/)')
   new_grid = .TRUE.
   
-  IF (IC_restart_mode .eq. 2) THEN 
-
-     CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
-
-     iwrite = iwrite + 1
-  END IF
+  
   
   !*********** Initial Conditions ************
-  IF(IC_restart) THEN
+  IF ( (IC_restart_mode .EQ. 1) .OR. (IC_restart_mode .EQ. 2) ) THEN
      twrite = t + dtwrite 
      first_loop_after_restart = .TRUE.
   ELSE
@@ -1050,11 +1081,15 @@ PROGRAM wavelet_transform
   CALL timer_start(1)
 
   IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+     IF ( ALLOCATED( curvilinear_coordgrad ) )  DEALLOCATE( curvilinear_coordgrad )
+     ALLOCATE(curvilinear_coordgrad(dim,dim,nwlt), STAT=io_status)
+     CALL test_alloc( io_status, 'coordgrad in main', nwlt )
      IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
      ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
-     CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-     curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
-  END IF 
+     CALL test_alloc( io_status, 'Jacobian in main', nwlt )
+
+     CALL form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
+  END IF
 
   !--Set weights for area/volume associated with each wlt collocation point
   CALL set_weights()
@@ -1310,7 +1345,15 @@ PROGRAM wavelet_transform
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
      IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
-     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_coordgrad(x,nwlt,t,user_mapping) )
+        ELSE
+           CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+        END IF
+     END IF
+
 
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 
@@ -1339,11 +1382,33 @@ PROGRAM wavelet_transform
      IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
      CALL user_stats(u ,j_mn, 1)
 
-
+     
+     !
+     !check control file <run name>.forcewrite in working directory,
+     !
+     IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
+     INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+     IF( test_forcewrite.AND.par_rank.EQ.0 ) PRINT *,'Forcing write of data'
+     
+     
+     
      !************ Forward Wavelet Transform ****************
      ! fwd wlt transform is done on adapted, interpolated and saved variables (if we are saving this time step)
      ! The inverse wlt transform at the end of the loop is only done on the interpolated variables
      ! 
+     
+     !--Save the solution
+     ! (in the form of function values in .res file)
+     IF (.NOT.res_save_coeff) THEN
+        CALL c_wlt_trns_mask(u, u, n_var, n_var_interpolate(:,1), (n_var_adapt(:,1) .OR. (t > twrite .AND. n_var_save )), .TRUE. ,&
+             .FALSE., nwlt, &
+             nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB, &
+             SKIP_TRANSFORM = .TRUE.)
+        IF (t  >= twrite .OR. test_forcewrite ) &
+             CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+     END IF
+     
+
      CALL timer_reset(7); CALL timer_start(7)
      CALL c_wlt_trns_mask(u, u, n_var, n_var_interpolate(:,1), (n_var_adapt(:,1) .OR. (t > twrite .AND. n_var_save )), .TRUE. ,&
           .FALSE., nwlt, &
@@ -1373,19 +1438,16 @@ PROGRAM wavelet_transform
         END IF
         u_old = u
      END IF
-
-     !
-     !check control file <run name>.forcewrite in working directory,
-     !
-     IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Checking for forcewrite file:',TRIM(file_gen)//'forcewrite' 
-     INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
-     IF( test_forcewrite.AND.par_rank.EQ.0 ) PRINT *,'Forcing write of data'
+     
+     
 
      IF (t  >= twrite .OR. test_forcewrite ) THEN  
 
 
         !--Save the solution
-        CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
+        ! (in the form of wavelet coefficients in .res file)
+        IF (res_save_coeff) &
+             CALL save_solution(nwlt, n_var, scl, iwrite, VERBLEVEL=verb_level)
 
         !--Save the solution in wavelet space
         !        IF (INT (t/dtwrite) > 0 .AND. ABS (t - INT (t/dtwrite)*dtwrite) < dt) THEN  
@@ -1403,7 +1465,7 @@ PROGRAM wavelet_transform
            WRITE (UNIT_SEQUENTIAL_RUN, FMT='(I12)')  iwrite-1
            WRITE (UNIT_SEQUENTIAL_RUN, FMT='(3A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
                                                      'This is the last station number (iwrite) which was saved for file_gen=',TRIM(file_gen),&
-                                                     ' on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
+                                                     ' on ',DATE_TIME(2),slash,DATE_TIME(3),slash,DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
                                                      ' at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
            CLOSE (UNIT_SEQUENTIAL_RUN)
         END IF
@@ -1492,10 +1554,13 @@ PROGRAM wavelet_transform
      END IF
 
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
+        ALLOCATE(curvilinear_coordgrad(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'coordgrad in main', nwlt )
         IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
         ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
-        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+        CALL test_alloc( io_status, 'Jacobian in main', nwlt )
+        CALL form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
 
      !--Update weights for area/volume associated with each wlt collocation point

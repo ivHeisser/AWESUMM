@@ -196,13 +196,12 @@ CONTAINS
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
        CALL parallel_global_sum( REAL=tmp3 )
 #endif
+       IF (par_rank.EQ.0)  THEN
 !!$       PRINT *, 'sumdA_global=',sumdA_global
-       WRITE(*,'("after exactsolver: ||res||=", 3(2x,E15.8))') SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
-            tmp2, SQRT( tmp3/sumdA_global )
+          WRITE(*,'("after exactsolver: ||res||=", 3(2x,E15.8))') SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
+               tmp2, SQRT( tmp3/sumdA_global )
+       END IF
     END IF
-
-    
-
 
     DO ie = 1, ne_local
        tmp1 = SUM(res(:,ie,j_lev)**2*dA)
@@ -271,8 +270,7 @@ CONTAINS
              CALL parallel_global_sum( INTEGER=m_global )
              CALL parallel_global_sum( REAL=tmp1 )
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
-   
-             PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
+             IF (par_rank.EQ.0) PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
           END IF
           
 !!$        IF(diagnostics_elliptic) PRINT *, 'Low pass filtering'
@@ -323,8 +321,7 @@ CONTAINS
           CALL parallel_global_sum( INTEGER=m_global )
           CALL parallel_global_sum( REAL=tmp1 )
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
-          
-          PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
+          IF (par_rank.EQ.0) PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
        END IF
 
        !-- Up V-cycle ------------------
@@ -416,8 +413,10 @@ CONTAINS
              CALL parallel_global_sum( REAL=tmp1 )
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
              
-             PRINT *, 'j=', j, ' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), &
-                  tmp2!, ' m=', m
+             IF (par_rank.EQ.0)  THEN
+                PRINT *, 'j=', j, ' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), &
+                     tmp2!, ' m=', m
+             END IF
           END IF
           
        END DO
@@ -494,9 +493,11 @@ CONTAINS
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           CALL parallel_global_sum( REAL=tmp3 )
 
-          PRINT *, 'before exact solver: ||res||=', &
-               SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
-               SQRT( tmp3/sumdA_global )
+          IF (par_rank.EQ.0)  THEN
+             PRINT *, 'before exact solver: ||res||=', &
+                  SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+                  SQRT( tmp3/sumdA_global )
+          END IF
        END IF
 #endif                                                                                                         
        
@@ -545,9 +546,11 @@ CONTAINS
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           CALL parallel_global_sum( REAL=tmp3 )
           
-          WRITE(*,'("After exact solver: ||res||=",3(1x,E15.8))') &
-               SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
-               SQRT( tmp3/sumdA_global )
+          IF (par_rank.EQ.0)  THEN
+             WRITE(*,'("After exact solver: ||res||=",3(1x,E15.8))') &
+                  SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+                  SQRT( tmp3/sumdA_global )
+          END IF
        END IF
 
        IF(diagnostics_elliptic) THEN
@@ -588,10 +591,11 @@ CONTAINS
              CALL parallel_global_sum( REAL=tmp1 )
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
              CALL parallel_global_sum( REAL=tmp3 )
-             
-          WRITE(*,'("After GMRES correction: ||res||=",3(1x,E15.8))') &
-               SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
-               SQRT( tmp3/sumdA_global )
+             IF (par_rank.EQ.0)  THEN
+                WRITE(*,'("After GMRES correction: ||res||=",3(1x,E15.8))') &
+                     SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+                     SQRT( tmp3/sumdA_global )
+             END IF
           END IF
           
           IF (ALL(w_correction==w_min) ) THEN
@@ -833,12 +837,11 @@ CONTAINS
        CALL parallel_global_sum( REALMAXVAL=tmp2 )
        CALL parallel_global_sum( REAL=tmp3 )
 #endif
-       PRINT *, 'after exactsolver: ||res||=', SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
-            tmp2, SQRT( tmp3/sumdA_global )
+       IF (par_rank.EQ.0)  THEN
+          PRINT *, 'after exactsolver: ||res||=', SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), &
+               tmp2, SQRT( tmp3/sumdA_global )
+       END IF
     END IF
-
-    
-
 
     DO ie = 1, ne_local
        tmp1 = SUM(res(:,ie,j_lev)**2*dA)
@@ -907,7 +910,7 @@ CONTAINS
              CALL parallel_global_sum( REAL=tmp1 )
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
    
-             PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
+             IF (par_rank.EQ.0) PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
           END IF
           
 !!$        IF(diagnostics_elliptic) PRINT *, 'Low pass filtering'
@@ -958,7 +961,7 @@ CONTAINS
           CALL parallel_global_sum( REAL=tmp1 )
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           
-          PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
+          IF (par_rank.EQ.0)  PRINT *, 'j=',j,' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), tmp2
        END IF
 
        !-- Up V-cycle ------------------
@@ -1051,8 +1054,10 @@ CONTAINS
              CALL parallel_global_sum( REAL=tmp1 )
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
              
-             PRINT *, 'j=', j, ' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), &
-                  tmp2!, ' m=', m
+             IF (par_rank.EQ.0)  THEN
+                PRINT *, 'j=', j, ' ||res||=', SQRT( tmp1/REAL(m_global*ne_local,pr) ), &
+                     tmp2!, ' m=', m
+             END IF
           END IF
           
        END DO
@@ -1129,9 +1134,11 @@ CONTAINS
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           CALL parallel_global_sum( REAL=tmp3 )
 
-          PRINT *, 'before exact solver: ||res||=', &
-               SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
-               SQRT( tmp3/sumdA_global )
+          IF (par_rank.EQ.0)  THEN
+             PRINT *, 'before exact solver: ||res||=', &
+                  SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+                  SQRT( tmp3/sumdA_global )
+          END IF
        END IF
 #endif                                                                                                         
        
@@ -1179,9 +1186,11 @@ CONTAINS
           CALL parallel_global_sum( REALMAXVAL=tmp2 )
           CALL parallel_global_sum( REAL=tmp3 )
           
-          WRITE(*,'("After exact solver: ||res||=",3(1x,E15.8))') &
-               SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
-               SQRT( tmp3/sumdA_global )
+          IF (par_rank.EQ.0)  THEN
+             WRITE(*,'("After exact solver: ||res||=",3(1x,E15.8))') &
+                  SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+                  SQRT( tmp3/sumdA_global )
+          END IF
        END IF
 
        IF(diagnostics_elliptic) THEN
@@ -1223,11 +1232,12 @@ CONTAINS
              CALL parallel_global_sum( REALMAXVAL=tmp2 )
              CALL parallel_global_sum( REAL=tmp3 )
              
-             WRITE(*,'("After GMRES correction: ||res||=",3(1x,E15.8))') &
-               SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
-               SQRT( tmp3/sumdA_global )
+             IF (par_rank.EQ.0)  THEN
+                WRITE(*,'("After GMRES correction: ||res||=",3(1x,E15.8))') &
+                     SQRT( tmp1/REAL(nlocal_global*ne_local,pr) ), tmp2, &
+                     SQRT( tmp3/sumdA_global )
+             END IF
           END IF
-          
           IF (ALL(w_correction==w_min) ) THEN
              repeart_corrections = repeart_corrections + 1
           ELSE
@@ -2736,7 +2746,7 @@ END SUBROUTINE WGMRES_OLD
              END DO
 
 #ifdef DEBUG_JACOBY
-             IF(print_diag_Jacoby) THEN
+             IF (par_rank.EQ.0 .AND. print_diag_Jacoby) THEN
                 PRINT *, 'k,i=',k,i
                 DO ie=1, ne_local
                    shift=(ie-1)*nlocal
@@ -2793,7 +2803,7 @@ SUBROUTINE setup_elliptic_zone(nlocal)
   USE wlt_trns_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: nlocal
-  INTEGER, DIMENSION(0:dim) :: i_p
+  INTEGER*8, DIMENSION(0:dim) :: i_p
   INTEGER :: i, ii, j, jj, iloc, wlt_type, face_type, j_df, i_ez, idim
   INTEGER, DIMENSION(dim) :: ixyz
 
@@ -2854,7 +2864,7 @@ SUBROUTINE setup_GS(nlocal)
   USE wlt_trns_vars
   IMPLICIT NONE
   INTEGER, INTENT(IN) :: nlocal
-  INTEGER, DIMENSION(0:dim) :: i_p
+  INTEGER*8, DIMENSION(0:dim) :: i_p
   INTEGER :: i, ii, j, jj, iloc, wlt_type, face_type, j_df, idim, i_type
   INTEGER, DIMENSION(dim) :: ixyz
 

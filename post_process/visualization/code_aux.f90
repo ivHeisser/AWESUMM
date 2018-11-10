@@ -72,16 +72,17 @@ CONTAINS
     LOGICAL, INTENT(IN) :: SAVE_TREE, TRANSFORM_TO_REAL
     INTEGER, ALLOCATABLE :: par_proc_tree_nonprd(:)
 !   INTEGER :: nprd_num_of_trees, ONE(dim), i_p(0:dim), i_p_nprd(0:dim), &                                        !AR 2/23/2011! commented by AR
-    INTEGER :: nprd_num_of_trees, ONE(dim),  &                                                                    !AR 2/23/2011! added by AR
+    INTEGER :: nprd_num_of_trees, ONE(dim),  ii, &                                                                    !AR 2/23/2011! added by AR
          xyz_nprd(dim), i, i_nprd, xyz(dim), t_max_coord(dim)
 
     INTEGER*8 :: i_p(0:dim), i_p_nprd(0:dim)                                                                      !AR 2/23/2011! added by AR
 
     LOGICAL :: domain_change   ! parallel domain decompose() output parameter
     
-
     IF ( SAVE_TREE ) RETURN
     
+
+
     ! decomposition uses current prd(:) values
     ! use it as it is for nonperiodic
     ! and remap for periodic grid
@@ -92,6 +93,7 @@ CONTAINS
          METH=-1, &
          FIRSTCALL=.TRUE.)
     
+
     IF ( ALL(prd(1:dim).EQ.0).OR.par_size.EQ.1 ) THEN
        ! domain decomposition is performed for nonperiodic prd()
        ! similar to nonperiodic visualization tree
@@ -112,30 +114,25 @@ CONTAINS
        END DO
        DO i_nprd=1,nprd_num_of_trees
           xyz_nprd(1:dim) = INT(MOD(i_nprd-1,i_p_nprd(1:dim))/i_p_nprd(0:dim-1))
-          xyz(1:dim) = MOD( xyz_nprd(1:dim) + t_max_coord(1:dim), t_max_coord(1:dim) )
+          DO ii = 1,dim
+             xyz(ii) = xyz_nprd(ii)
+             IF (prd(ii).EQ.1) &
+                  xyz(ii) = MOD( xyz_nprd(ii) + t_max_coord(ii), t_max_coord(ii) )
+          END DO
           i = 1+SUM(xyz(1:dim)*i_p(0:dim-1))
           par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
-!!$          ! here par_proc_tree_nonprd(:) extra nodes are filled by their prd counterparts
-!!$          ! below they are filled by their neighbours
-!!$          IF ( ANY(xyz_nprd.EQ.t_max_coord) ) THEN
-!!$             xyz(1:dim) = xyz_nprd(1:dim)
-!!$             DO i=1,dim
-!!$                IF (xyz_nprd(i).EQ.t_max_coord(i)) xyz(i) = xyz_nprd(i) - 1
-!!$             END DO
-!!$             i = 1+SUM(xyz(1:dim)*i_p(0:dim-1))
-!!$             par_proc_tree_nonprd(i_nprd) = par_proc_tree(i)
-!!$          END IF
-          
-          !IF (par_rank.EQ.0) WRITE(*,'("i_nprd=",I3,X,2I3,", i=",I3,X,2I3)') i_nprd, xyz_nprd, i, xyz
        END DO
 
 !!$       IF (par_rank.EQ.0) THEN
-!!$          PRINT *, 'par_proc_tree of size',SIZE(par_proc_tree)
-!!$          WRITE(*,'(8I3)') par_proc_tree
-!!$          PRINT *, 'par_proc_tree_nonprd of size',SIZE(par_proc_tree_nonprd)
-!!$          WRITE(*,'(9I3)') par_proc_tree_nonprd
+!!$          PRINT *, 'prd=',prd
+!!$          PRINT *, 'i_p     =', i_p
+!!$          PRINT *, 'i_p_nprd=', i_p_nprd
+!!$          PRINT *, 't_max_coord=',t_max_coord
+!!$          PRINT *, 'par_proc_tree_nonprd(aux_init_vis_db)=', par_proc_tree_nonprd
+!!$          PRINT *, 'par_proc_tree(aux_init_vis_db)=', par_proc_tree
+!!$          PRINT *, 'TRANSFORM_TO_REAL=', TRANSFORM_TO_REAL
 !!$       END IF
-
+       
 
        CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
             par_size, par_rank, par_proc_tree_nonprd )
@@ -143,14 +140,14 @@ CONTAINS
        ALLOCATE (par_proc_tree(nprd_num_of_trees))
        par_proc_tree = par_proc_tree_nonprd
        DEALLOCATE (par_proc_tree_nonprd)
-
     END IF
+
   END SUBROUTINE aux_init_vis_db
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
   ! prepare and perform inverse transform if required
-  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, verb_level, do_pre_init_DB )
+  SUBROUTINE aux_0 ( TRANSFORM_TO_REAL, SAVE_TREE, RE_PARTITION, verb_level, pre_init_DB_only )
     USE precision
     USE share_consts
     USE pde
@@ -166,47 +163,39 @@ CONTAINS
     LOGICAL, INTENT(IN) :: TRANSFORM_TO_REAL, RE_PARTITION
     LOGICAL, INTENT(INOUT) :: SAVE_TREE
     INTEGER, INTENT(IN), OPTIONAL :: verb_level
-    LOGICAL, INTENT(IN), OPTIONAL :: do_pre_init_DB
-    INTEGER   :: i, do_verb_level
-    LOGICAL :: new_grid
+    LOGICAL, INTENT(IN), OPTIONAL :: pre_init_DB_only
+    INTEGER   :: i, j, k, do_verb_level, n_var_local
+    LOGICAL :: new_grid, do_pre_init_DB
     INTEGER :: j_lev_old, j_filt
 
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_loc       ! Local Logical map into Variables in u(,) used in 
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_interpolate_loc ! Local Logical map into Variables in u(,)
+    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_loc       ! Local Logical map into Variables in u(,) used in 
+    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_interpolate_loc ! Local Logical map into Variables in u(,)
+    
 
+#ifdef MULTIPROC
+    domain_meth_old = domain_meth              ! original domain decomposition
+    IF (.NOT.RE_PARTITION) domain_meth = -1    ! use original partition if no repartitioning set
+#endif
+
+    
+    do_verb_level = 0             ! no output
+    do_pre_init_DB = .TRUE.       ! return after pre_init_DB() call
+
+    IF (PRESENT(verb_level))        do_verb_level  = verb_level
+    IF (PRESENT (pre_init_DB_only)) do_pre_init_DB = pre_init_DB_only
+    
 
     
     
     ! set pre-init parameters
-    j_tree_root = j_mn                    ! db_tree related variable (normally set in read_input)
-
-#ifdef MULTIPROC
-    domain_meth_old = domain_meth            ! original domain decomposition
-    IF(.NOT.RE_PARTITION)domain_meth = -1    ! use original partition if no repartitioning set
-#endif
-
     
-    IF (.NOT.TRANSFORM_TO_REAL) THEN
-        SAVE_TREE = .FALSE.               ! the tree has not been saved
-        RETURN
-    END IF
-
-    do_verb_level = 0
-    IF (PRESENT(verb_level)) do_verb_level = verb_level
-
     !-----------------------------------------------------------
     ! CALL read_input(...)
     maxval_n_updt = maxval(n_updt)
     maxval_n_prdct = maxval(n_prdct)
     n_diff = 1
 
-    !In Parallel, for do_pre_init_DB==.TRUE.,  .p*.res files  are not yet read; therefore, xx() array is not allocated/assigned at this point.
-    !That is why this loop is moved to after  IF (do_pre_init_DB==.TRUE.) statement.
-    !DO i=1,dim
-    !   xyzlimits(1,i) = xx(0,i)
-    !   xyzlimits(2,i) = xx(nxyz(i),i)
-    !END DO
-
+    j_tree_root = j_mn                  ! db_tree related variable (normally set in read_input)
     j_mn_init = j_mn                    ! to make sure j_mn will not change in init_DB
     
     !-----------------------------------------------------------
@@ -250,56 +239,68 @@ CONTAINS
     END IF
     !-----------------------------------------------------------
     !-----------------------------------------------------------
-    !  CALL alloc_variable_mappings
-    !  CALL map_veloc_timesteps
-    IF(.NOT.ALLOCATED(n_var_adapt_loc) )       ALLOCATE (n_var_adapt_loc(1:n_var,0:1))
-    IF(.NOT.ALLOCATED(n_var_interpolate_loc) ) ALLOCATE (n_var_interpolate_loc(1:n_var,0:1))
-    IF(.NOT.ALLOCATED(n_var_index) )       ALLOCATE (n_var_index(1:n_var))
-    n_var_adapt_loc(:,0) = .TRUE.
-    n_var_interpolate_loc(:,0) = .TRUE.
-    DO i=1,n_var        
-        CALL set_adapt( i, (/.TRUE.,.FALSE./) )
-        CALL set_interpolate( i, (/.TRUE.,.FALSE./) )
-        n_var_index(i) = i        
-    END DO
-
-
-    IF (par_rank.EQ.0)   PRINT *, '   IN aux_0   do_pre_init_DB : ', do_pre_init_DB
-    IF (do_pre_init_DB==.TRUE.) THEN        
-        !-----------------------------------------------------------
-        ! Initialize tree; compute the domain decomposition; initialize transform related things
-        ! pre-init called from main in parallel
-    !!$    IF (par_size.EQ.1) 
-        CALL pre_init_DB
-        
-#ifdef MULTIPROC
-        ! Stop at pre-initialization
-        RETURN
-#endif     
+    ! Initialize tree; compute the domain decomposition; initialize transform related things
+    ! pre-init called from main in parallel
+    IF (do_pre_init_DB==.TRUE.) THEN
+       CALL pre_init_DB
+       RETURN
     END IF
     
     
+    ! get n_var from variable_mapping module
+    n_var_local = get_n_var()    
+
+    IF (n_var_local.EQ.0) THEN
+       CALL error ('Something is wrong.','In aux_0 (in code_aux.f90) n_var=0.', &
+            'Please contact the developers.')
+    END IF
+
+    !-----------------------------------------------------------
+    !  CALL alloc_variable_mappings
+    !  CALL map_veloc_timesteps
+    IF(.NOT.ALLOCATED(n_var_adapt_loc) )       ALLOCATE (n_var_adapt_loc(1:n_var_local,0:1))
+    IF(.NOT.ALLOCATED(n_var_interpolate_loc) ) ALLOCATE (n_var_interpolate_loc(1:n_var_local,0:1))
+    IF(.NOT.ALLOCATED(n_var_index))            ALLOCATE (n_var_index(1:n_var_local))
+    n_var_adapt_loc(:,0) = .TRUE.
+    n_var_interpolate_loc(:,0) = .TRUE.
+    DO i=1,n_var_local        
+       CALL set_adapt( i, (/.TRUE.,.FALSE./) )
+       CALL set_interpolate( i, (/.TRUE.,.FALSE./) )
+       n_var_index(i) = i        
+    END DO
 
 
+    
+    ! For do_pre_init_DB==.TRUE.,  .p*.res files  are not yet read; therefore, xx() array is not allocated/assigned at this point.
+    ! That is why this loop is moved to after  IF (do_pre_init_DB==.TRUE.) statement.
     DO i=1,dim
-        xyzlimits(1,i) = xx(0,i)
-        xyzlimits(2,i) = xx(nxyz(i),i)
-        !IF (par_rank.EQ.0)   WRITE(*,'(A, 2I6, 2F )') '   par_rank i xyzlimits(1,i) xyzlimits(2,i)  : ', par_rank, i, xyzlimits(1,i), xyzlimits(2,i) 
+       xyzlimits(1,i) = xx(0,i)
+       xyzlimits(2,i) = xx(nxyz(i),i)
     END DO
     
-        
+    
+    
+    IF (.NOT.TRANSFORM_TO_REAL) THEN
+        SAVE_TREE = .FALSE.               ! the tree has not been saved
+        RETURN
+    END IF
+    
+    
+    
+    
+    
     
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
-            j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
+         j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
     
     !WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
-
+    
     ! this is conditioned by non-updated init_DB subroutine for db_lines,
     ! as soon as it is updated, inverse transform to be removed for all the databases
     IF (TYPE_DB.EQ.DB_TYPE_LINES) &
             CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
             nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
-    
+
     ! make sure the tree used for the transform does not interfere 
     !  with the tree which will be used for visualization
     IF ((TYPE_DB.EQ.DB_TYPE_TREE_C).AND.(.NOT.SAVE_TREE )) CALL DB_finalize
@@ -324,19 +325,21 @@ CONTAINS
   ! PUBLIC
   ! add all significant nodes and make the data non-periodic
   ! assumes that indx_DB has been initialized (through read_solution)
-  SUBROUTINE aux_1 (n_var, prd_old, eps_max_level, db_j_max, var_add_mode, &
+  SUBROUTINE aux_1 (n_var_local, prd_old, eps_max_level, db_j_max, var_add_mode, &
        SAVE_TREE, EXPAND_DATA, ADD_LEVEL, ADD_DOMAIN, P_D, RDL)
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
+    USE variable_mapping 
     USE wlt_trns_vars             ! indx_DB
     USE db_tree_vars              ! node pointers
     USE parallel                  ! par_size, IC_par_proc_tree, IC_par_size
     USE debug_vars
-#ifdef MULTIPROC
     USE db_tree                   ! request_boundary_nodes()
-#endif
-    INTEGER, INTENT(IN) :: n_var, &                                   ! number of variables
+!!$#ifdef MULTIPROC
+!!$    USE db_tree                   ! request_boundary_nodes()
+!!$#endif
+    INTEGER, INTENT(IN) :: n_var_local, &                                   ! number of variables
          prd_old(1:dim), &                                            ! *.res file periodicity
          eps_max_level, &                                             ! max level to use
          db_j_max, &                                                  ! j_max for the tree database
@@ -350,31 +353,32 @@ CONTAINS
     
 !   INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &                                                           !AR 2/23/2011! commented by AR
 !        i_p(0:dim), i_pm(0:dim), i, xyz(1:dim), ierror, &                                                             !AR 2/23/2011! commented by AR
-    INTEGER :: j, wlt_type, face_type, j_df, kk,     iwlt, &                                                           !AR 2/23/2011! added by AR
+    INTEGER :: j, k, wlt_type, face_type, j_df, kk,     iwlt, &                                                        !AR 2/23/2011! added by AR
                                   i, xyz(1:dim), ierror, &                                                             !AR 2/23/2011! added by AR
          xyz_e(1:dim), j_max_to_consider, domain, proc, add_size, &
          i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2), &
          do_rdl, mxv                                                  ! max random multiplier for domain numbers
-    INTEGER*8 :: ii, i_p(0:dim), i_p_db(0:dim), i_pm(0:dim)                                                                      !AR 2/23/2011! added by AR
-          
+    INTEGER*8 :: ii, i_p(0:dim), i_p_db(0:dim), i_pm(0:dim)                                                            !AR 2/23/2011! added by AR
          
-    REAL*8 :: f_in(1:n_var)                                           ! single node function values
+    REAL*8 :: f_in(1:n_var_local)                                           ! single node function values
     INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
     INTEGER, ALLOCATABLE :: dom_stat(:), &                            ! number of points at each domain
          dom_rnd_mult(:), &                                           ! multiply domain number at this value
          dom_loc(:)                                                   ! domain number (for colormap)
     INTEGER :: i_level, i_domain                                      ! integer variables positions
     INTEGER*8, POINTER :: add_coord(:)  ! 1D coord of boundary nodes from other processors              !AR 2/23/2011!  INTEGER changed to INTEGER*8
-    REAL(pr), POINTER :: add_u(:,:)   ! u value of boundary nodes from other processors (1:n_var,iwlt)
+    REAL(pr), POINTER :: add_u(:,:)   ! u value of boundary nodes from other processors (1:n_var_local,iwlt)
     REAL(pr) :: rnd
-    LOGICAL :: var_mask(n_var), PRESERVE_DECOMPOSITION
+    LOGICAL :: var_mask(n_var_local), PRESERVE_DECOMPOSITION
 
     CHARACTER(LEN=256) :: WRITE_NUM_FMT
 
+    INTEGER :: Coord_map(dim), Jij_map(dim,dim)  ! auxiliary variable for periodic curvilinear coordinate adjustment
+     
 #ifdef TREE_NODE_POINTER_STYLE_C
-    INTEGER(pointer_pr) :: c_ptr                                ! C style node pointer
+    INTEGER(pointer_pr) :: c_ptr, c_ptr1                                ! C style node pointer
 #elif defined TREE_NODE_POINTER_STYLE_F
-    TYPE(node), POINTER :: c_ptr                           ! (Fortran's native pointer)
+    TYPE(node), POINTER :: c_ptr, c_ptr1                           ! (Fortran's native pointer)
 #endif
     
     
@@ -386,7 +390,7 @@ CONTAINS
     INTEGER, ALLOCATABLE :: node_to_recv(:)
     INTEGER :: node_to_recv_len, tmpwrite, xyz_tmpd(dim), ii_tmp, iii
 #endif
-   
+
     NULLIFY(add_coord)
     NULLIFY(add_u)
  
@@ -399,16 +403,16 @@ CONTAINS
     IF (PRESENT(ADD_DOMAIN)) THEN
        IF(ADD_DOMAIN) THEN
           i_domain = i_level + 1
-          ALLOCATE( dom_stat(0:MAX(IC_par_size,par_size)-1) )
+          ! ALLOCATE( dom_stat(0:MAX(IC_par_size,par_size)-1) )
        END IF
     END IF
+    ALLOCATE( dom_stat(0:MAX(IC_par_size,par_size)-1) )
     
     PRESERVE_DECOMPOSITION = .FALSE.
     IF (PRESENT(P_D)) PRESERVE_DECOMPOSITION = P_D
     
     do_rdl = 0
     IF (PRESENT(RDL)) do_rdl = RDL
-    
     
     IF (i_domain.GT.0) THEN
        IF (PRESERVE_DECOMPOSITION) THEN
@@ -435,7 +439,6 @@ CONTAINS
           END IF
        END IF
        
-       
        ! randomize domain numbers (for better visualization)
        mxv = MAXVAL(IC_par_proc_tree)
        IF (debug_level.GT.0) PRINT *, 'MAXVAL(IC_par_proc_tree)=', mxv
@@ -456,7 +459,6 @@ CONTAINS
           dom_loc(i) = i
        END DO
        
-       
        !
        ! manual adjustment for domains to look separately with standard paraview colormap
        !
@@ -465,8 +467,6 @@ CONTAINS
 !!$       CALL switch_ij (dom_loc, mxv, 6, 7)
 !!$       CALL switch_ij (dom_loc, mxv, 0, 1)
     END IF
-
-
 
     ! ----------------------------------------------------------
     ! define EBUG_SINGLE_PROC_ZONE
@@ -482,9 +482,6 @@ CONTAINS
     END IF
 #endif
 
-
-
-    
     ! initialize i_p array for 1d into 3d coordinate transform
     i_p(0)    = 1
     i_p_db(0) = 1
@@ -527,15 +524,13 @@ CONTAINS
                       iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i         ! wavelet number
 
                       IF (var_add_mode.EQ.0) &
-                           f_in(1:n_var) = u(iwlt,1:n_var)
+                           f_in(1:n_var_local) = u(iwlt,1:n_var_local)
 
-!!$                   PRINT *, 'ii=',ii
-!!$                   PRINT *, 'adding node: xyz=',xyz
                       CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
 
 #ifdef TREE_NODE_POINTER_STYLE_C
                       IF (var_add_mode.EQ.0) THEN
-                         CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+                         CALL DB_set_function_by_pointer ( c_ptr, 1, n_var_local, f_in )
                       ELSE IF (var_add_mode.EQ.1) THEN
                          CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
                       END IF
@@ -579,7 +574,7 @@ CONTAINS
                       END IF
 #elif defined TREE_NODE_POINTER_STYLE_F
                       IF (var_add_mode.EQ.0) THEN
-                         c_ptr%val(1:n_var) = f_in(1:n_var)
+                         c_ptr%val(1:n_var_local) = f_in(1:n_var_local)
                       ELSE IF (var_add_mode.EQ.1) THEN
                          c_ptr%ival(1) = iwlt
                       END IF
@@ -614,10 +609,10 @@ CONTAINS
                       END IF
 #endif
 
-
+!!$
                       IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
                          xyz_e(1:dim) = xyz(1:dim)
-                         CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
+                         CALL expand ( iwlt, n_var_local, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
                       END IF
 
                       !END IF ! of adding the nodes of the current domain
@@ -628,7 +623,7 @@ CONTAINS
        END DO
     END IF
     
-
+    
     
     
     IF (ALLOCATED(dom_rnd_mult)) DEALLOCATE (dom_rnd_mult)
@@ -653,7 +648,7 @@ CONTAINS
 #ifdef MULTIPROC
     !  All to all communication: j_max_to_consider not used
     !  Returns add_coord in db_j_max coordinates
-    CALL request_boundary_nodes( add_coord, add_u, add_size, n_var, j_max_to_consider, prd_old )
+    CALL request_boundary_nodes( add_coord, add_u, add_size, n_var_local, j_max_to_consider, prd_old )
 #else
     ! db_wrk and others do not have that subroutine
     add_size = 0
@@ -666,14 +661,14 @@ CONTAINS
        xyz(1:dim) = INT( MOD( add_coord(iwlt)-1,i_p_db(1:dim) )/i_p_db(0:dim-1))        ! 3D coordinate \in [0..N-1]
        
        IF (var_add_mode.EQ.0) &
-            f_in(1:n_var) = add_u(1:n_var,iwlt)
+            f_in(1:n_var_local) = add_u(1:n_var_local,iwlt)
        
        !CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, 1 )
        CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
        
 #ifdef TREE_NODE_POINTER_STYLE_C
        IF (var_add_mode.EQ.0) THEN
-          CALL DB_set_function_by_pointer ( c_ptr, 1, n_var, f_in )
+          CALL DB_set_function_by_pointer ( c_ptr, 1, n_var_local, f_in )
        ELSE IF (var_add_mode.EQ.1) THEN
           CALL DB_set_ifunction_by_pointer ( c_ptr, 1, 1, iwlt )
        END IF
@@ -688,7 +683,7 @@ CONTAINS
        END IF
 #elif defined TREE_NODE_POINTER_STYLE_F
        IF (var_add_mode.EQ.0) THEN
-          c_ptr%val(1:n_var) = f_in(1:n_var)
+          c_ptr%val(1:n_var_local) = f_in(1:n_var_local)
        ELSE IF (var_add_mode.EQ.1) THEN
           c_ptr%ival(1) = iwlt
        END IF
@@ -704,7 +699,7 @@ CONTAINS
 #endif
 !!$       IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
 !!$          xyz_e(1:dim) = xyz(1:dim)
-!!$          CALL expand ( iwlt, n_var, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
+!!$          CALL expand ( iwlt, n_var_local, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
 !!$       END IF       
     END DO
     ! delete boundary nodes
@@ -743,6 +738,71 @@ CONTAINS
       END IF
     END IF
     
+!====================================
+    Coord_map = 0
+    Jij_map = 0
+    DO i=1,n_var_local
+       IF(TRIM(ADJUSTL(u_variable_names(i))) == 'XCoord') Coord_map(1) = i
+       IF(dim > 1 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'YCoord') Coord_map(2) = i
+       IF(dim > 2 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'ZCoord') Coord_map(3) = i
+       IF(TRIM(ADJUSTL(u_variable_names(i))) == 'J11' ) Jij_map(1,1) = i
+       IF(dim > 1 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J12' ) Jij_map(1,2) = i
+       IF(dim > 1 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J21' ) Jij_map(2,1) = i
+       IF(dim > 1 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J22' ) Jij_map(2,2) = i
+       IF(dim > 2 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J13' ) Jij_map(1,3) = i
+       IF(dim > 2 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J23' ) Jij_map(2,3) = i
+       IF(dim > 2 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J31' ) Jij_map(3,1) = i
+       IF(dim > 2 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J32' ) Jij_map(3,2) = i
+       IF(dim > 2 .AND. TRIM(ADJUSTL(u_variable_names(i))) == 'J33' ) Jij_map(3,3) = i
+    END DO
+
+    IF( .NOT.ALL(Coord_map(1:dim)==0) .AND. .NOT.ALL(Jij_map(1:dim,1:dim)==0) ) THEN
+
+       DO proc = 0, par_size-1
+          DO j = 1, j_lev
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                DO face_type = 0, 3**dim - 1
+                   CALL DB_get_initial_type_level_node (proc, wlt_type, j, face_type, ii, c_ptr, list_sig)
+                   IF(ii > 0 ) THEN
+                      DO WHILE (is_ok(c_ptr))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_ifunction_by_pointer( c_ptr, nvarI_nwlt, nvarI_nwlt, iwlt )
+                         CALL DB_get_coordinates_by_pointer ( c_ptr, xyz )
+                         CALL DB_get_function_by_pointer( c_ptr, 1, n_var_local, f_in )
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         CALL DB_get_ifunction_by_pointer( c_ptr, nvarI_nwlt, nvarI_nwlt, iwlt )
+                         CALL DB_get_coordinates_by_pointer ( c_ptr, xyz )
+                         f_in(1:n_var_local) = c_ptr%val(1:n_var_local) 
+#endif   
+                         xyz = xyz/2**(db_j_max-j_lev)    !Oleg: xyz is on db_j_max level and NOT on j_mx
+                         DO i = 1, dim
+                            DO k = 1, dim 
+                               f_in(Coord_map(i)) =  f_in(Coord_map(i))  +  f_in(Jij_map(i,k)) * ( xx(xyz(k),k) - xyzlimits(1,k) )
+                            END DO
+                         END DO
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_set_function_by_pointer ( c_ptr, 1, n_var_local, f_in )
+                         CALL DB_get_next_type_level_node (proc, wlt_type, j, face_type, c_ptr, c_ptr1, list_sig)
+                         c_ptr = c_ptr1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                         c_ptr%val(1:n_var_local) = f_in(1:n_var_local)
+                         CALL DB_get_next_type_level_node (c_ptr)
+#endif   
+                      END DO
+                   END IF
+                END DO
+             END DO
+          END DO
+       END DO
+    END IF
+
+    ! GO through list by pointers
+
+
+!=====================================
+
+
+
     ! clean locals
     IF (ALLOCATED(dom_stat)) DEALLOCATE (dom_stat)
 
@@ -790,7 +850,7 @@ CONTAINS
           WRITE (*,'("Terminating ...")')
        END IF
        CALL parallel_finalize
-       STOP 1
+       STOP 0
     END IF
 
     ! find maximum level to consider
@@ -801,7 +861,7 @@ CONTAINS
     ! test for early termination
     IF ((eps_filter.LE.0.0_pr).AND.(j_max_to_consider.GE.j_lev)) &
          RETURN
-
+    
     ! filter
     num = 0
     DO j = 1, j_lev
@@ -823,9 +883,6 @@ CONTAINS
           END DO
        END DO
     END DO
-    
-    WRITE (*,'("nwlt=",I7,", ",I7," nodes afer filtering")') nwlt, num
-    PRINT *, 'aux__1: coefficient filtering - done'
     
   END SUBROUTINE aux__1
 
@@ -852,9 +909,13 @@ CONTAINS
        WRITE (*,'("                         (coordinates are real by default)")')
        WRITE (*,'("  -g                     output wavelet level as an additional variable")')
        WRITE (*,'("  -d                     output domain number as an additional variable")')
-       WRITE (*,'("  -m <method>            REQUIRED FOR PARALLEL EXECUTION, ignored in serial: ")')
-       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
-       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
+       WRITE (*,'("  -s                     search each timestep in a separate subdirectory")')
+       WRITE (*,'("                         (write the correspondent output files into these subdirectories)")')
+       WRITE (*,'("  -S                     search each timestep in a separate subdirectory,")')
+       WRITE (*,'("                         (write the correspondent output files into one directory)")')
+!!$       WRITE (*,'("  -m <method>            REQUIRED FOR PARALLEL EXECUTION, ignored in serial: ")')
+!!$       WRITE (*,'("                         from the number of processors, use that method for domain re-decomposition")')
+!!$       WRITE (*,'("                         of input data; check main wavelet code manual for the available values")')
        WRITE (*,'("Output formats:")')
        WRITE (*,'("  -v                     VTK file (default)")')
        WRITE (*,'("  -p                     plot3D files")')
@@ -898,21 +959,25 @@ CONTAINS
        WRITE (*,'("    Each processor reads one input and writes one output file.")')
        WRITE (*,'(" 1) Single timestep processing:")')
        WRITE (*,'("  mpirun -np 2 res2vis in.0001.p0.res out")')
-       WRITE (*,'("    each processor write its own VTK file (out.p0.vtk, out.p1.vtk)")')
        WRITE (*,'("    each processor read its own input (in.0001.p0.res, in.0001.p1.res)")')
+       WRITE (*,'("    each processor write its own VTK file (out.p0.vtk, out.p1.vtk)")')
        WRITE (*,'(" 2) Several timesteps processing:")')
        WRITE (*,'("  mpirun -np 2 res2vis results/in.0000.p0.res 5 5 -t")')
        WRITE (*,'("    two processors write: in.0000.p0.vtk, in.0000.p0.vtk, in.0000.p1.vtk, in.0005.p1.vtk")')
        WRITE (*,'("    into ./results/ directory for each of the input file from the directory ./results/")')
        WRITE (*,'("    (in.0000.p0.res, in.0005.p0.res, in.0000.p1.res, in.0005.p1.res) ")')
-       !WRITE (*,'("Warnings:")')
-       !WRITE (*,'("    In parallel runs, make sure that the number of processors is equal")')
-       !WRITE (*,'("    to the number of input files. Otherwise, the code is erroneous.")')
-       !WRITE (*,'("    Each processor expects one input file during a parallel run.")')
+       WRITE (*,'("Several timesteps:")')
+       WRITE (*,'("    -s or -S will search each timestep file(s) in a separate subdirectory, which name is the tumestep number")')
+       WRITE (*,'(" ")')
+       WRITE (*,'("Warning:")')
+       WRITE (*,'("    In a parallel run of res2vis, make sure that the number of processors is equal")')
+       WRITE (*,'("    to the number of .res input files. Each processor expects one .res input file!")')
+       WRITE (*,'("    Use a separate n2m, or NtoMonP, tool to convers N .res files produced on N processors")')
+       WRITE (*,'("    into M .res files for a possible restart or visualization on M processors.")')
 
     END IF
     CALL parallel_finalize
-    STOP 1
+    STOP 0
   END SUBROUTINE usage_res2vis
   
   !------------------------------------------------------------------------------------------------
@@ -973,7 +1038,7 @@ CONTAINS
        WRITE (*,'("    ")')
     END IF
     CALL parallel_finalize
-    STOP 1
+    STOP 0
   END SUBROUTINE usage_int
 
   !------------------------------------------------------------------------------------------------
@@ -981,23 +1046,24 @@ CONTAINS
   ! PUBLIC
   ! read command line parameters
   SUBROUTINE read_file_type_res2vis (VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, eps_filter, eps_num, &
-       SINGLE_FILE, input_file_name, output_file_name, par_name, &
+       SINGLE_TIMESTEP, input_file_name, output_file_name, par_name, original_input_file_name, &
        begin_station_num, end_station_num, step_station_num, &
        eps_max_level, TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
        ADD_DOMAIN, DO_APPEND, io_verb_level, debug_level, PRESERVE_DECOMPOSITION, &
-       rand_domain_limit, ENSGHT_OUTPUT, RE_PARTITION)
+       rand_domain_limit, ENSGHT_OUTPUT, RE_PARTITION, DO_TIMESTEP_SUBDIR, DO_OUTPUT_SUBDIR)
     USE precision
 #ifdef _MSC_VER
     USE DFLIB         ! getarg()
 #endif
     USE parallel      ! par_rank_str
-    LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_FILE, &
+    LOGICAL, INTENT (INOUT) :: VTK_OUTPUT, PLOT_3D_OUTPUT, IS_BINARY, SINGLE_TIMESTEP, &
          TRANSFORM_TO_REAL, COORD_INTEGER, MAKE_TETRAHEDRA, CGNS_OUTPUT, ADD_LEVEL, &
-         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION, ENSGHT_OUTPUT, RE_PARTITION
+         ADD_DOMAIN, DO_APPEND, PRESERVE_DECOMPOSITION, ENSGHT_OUTPUT, RE_PARTITION, &
+         DO_TIMESTEP_SUBDIR, DO_OUTPUT_SUBDIR
     REAL(pr), INTENT (INOUT) :: eps_filter
     INTEGER, INTENT(INOUT) :: eps_num, begin_station_num, end_station_num, step_station_num, &
          eps_max_level, io_verb_level, debug_level, rand_domain_limit
-    CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, par_name
+    CHARACTER(LEN=MAXLEN), INTENT(INOUT) :: input_file_name, output_file_name, par_name, original_input_file_name
     INTEGER, PARAMETER :: MAX_NAMES = 3
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
     INTEGER :: i, j, name_counter, iargc
@@ -1015,7 +1081,7 @@ CONTAINS
     CGNS_OUTPUT = .FALSE.             ! CGNS output
     ENSGHT_OUTPUT = .FALSE.              ! Ensight Gold output
     IS_BINARY = .TRUE.                ! binary output
-    SINGLE_FILE = .TRUE.              ! single input file
+    SINGLE_TIMESTEP = .TRUE.          ! single input file (single timestep processed)
     eps_max_level = 0                 ! indicator of no filtering by maximum level
     TRANSFORM_TO_REAL = .FALSE.       ! show wavelet coefficients only
     COORD_INTEGER = .FALSE.           ! coordinates are real
@@ -1028,6 +1094,8 @@ CONTAINS
     PRESERVE_DECOMPOSITION = .FALSE.  ! preserve domain data even if read at single processor
     rand_domain_limit = 0             ! no maximum => no randomization of domain numbers
     RE_PARTITION = .FALSE.            ! re-partition a parallel domain 
+    DO_TIMESTEP_SUBDIR = .FALSE.      ! all timesteps .res files are in the same directory
+    DO_OUTPUT_SUBDIR = .FALSE.        ! output files are in the same directory
     ! default values -------
 
 #ifdef MULTIPROC
@@ -1056,12 +1124,16 @@ CONTAINS
              IF ( tmp(j:j).EQ.'g' ) ADD_LEVEL = .TRUE.
              IF ( tmp(j:j).EQ.'d' ) ADD_DOMAIN = .TRUE.
              IF ( tmp(j:j).EQ.'P' ) PRESERVE_DECOMPOSITION = .TRUE.
+             IF ( ( tmp(j:j).EQ.'s' ) .OR. &
+                  ( tmp(j:j).EQ.'S' ) ) &
+                  DO_TIMESTEP_SUBDIR = .TRUE.
+             IF ( tmp(j:j).EQ.'s' ) DO_OUTPUT_SUBDIR = .TRUE.
 #ifdef MULTIPROC
              IF ( tmp(j:j).EQ.'m' ) THEN
                 domain_meth_set = .TRUE. 
                 i = i + 1
                 CALL getarg( i, tmp )
-                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) domain_meth   
+                READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) domain_meth
                 IF( domain_meth .NE. -1 ) RE_PARTITION = .TRUE. 
              END IF
 #endif
@@ -1106,12 +1178,14 @@ CONTAINS
        i = i + 1
     END DO
     IF (name_counter.EQ.2) THEN                  ! "input.0001[.p0].res   out"
-       SINGLE_FILE = .TRUE.
+       SINGLE_TIMESTEP = .TRUE.
        input_file_name = TRIM(name(1))
+       original_input_file_name = TRIM(name(1))
        output_file_name = TRIM(name(2))
     ELSE IF (name_counter.EQ.3) THEN             ! "res/in.0000[.p0].res   6   3"
-       SINGLE_FILE = .FALSE.
+       SINGLE_TIMESTEP = .FALSE.
        input_file_name = TRIM(name(1))
+       original_input_file_name = TRIM(name(1))
        CALL get_begin_station_num ( begin_station_num, input_file_name, par_name )
        READ( UNIT=name(2), FMT=NUM_FMT, ERR=3 ) end_station_num
        IF (begin_station_num.GT.end_station_num) THEN
@@ -1132,8 +1206,6 @@ CONTAINS
          VTK_OUTPUT = .TRUE.
     ! default values -------
 
-    
-
     !PRINT *, 'in read: input_file_name = ', par_rank, TRIM(input_file_name)
     ! --- WARNING ---
     IF (par_size.GT.1) THEN
@@ -1141,7 +1213,7 @@ CONTAINS
        ! though it is called as 'mpirun ... res2vis ... {some.NUM}.p{NN}.res'.
        ! We substitute ... p{NN}.res by the current p{rank} processor string.
        DO_APPEND = .FALSE.
-       IF (SINGLE_FILE) THEN
+       IF (SINGLE_TIMESTEP) THEN
           input_file_name = input_file_name( 1:INDEX(input_file_name(1:LEN_TRIM(input_file_name)-4),'.',BACK=.TRUE.)-1 ) &
                //TRIM(par_rank_str)//'.res'
        ELSE
@@ -1149,6 +1221,13 @@ CONTAINS
        END IF
     END IF
 #ifdef MULTIPROC
+             !------------------------------------------------------------
+             ! WARNING: temporal fix
+             domain_meth_set = .TRUE.
+             domain_meth = -1
+             RE_PARTITION = .FALSE.
+             !------------------------------------------------------------
+
     IF(RE_PARTITION .AND. PRESERVE_DECOMPOSITION ) THEN
        IF( par_rank .EQ. 0 ) THEN
           WRITE (*,'("WARNING: Cannot re-partition the domain AND preserve the original decomposition.")')
@@ -1168,7 +1247,7 @@ CONTAINS
        END IF
        !CALL usage_res2vis
         CALL parallel_finalize
-        STOP 1
+        STOP 0
     END IF
 #endif
     ! --- WARNING ---
@@ -1200,7 +1279,8 @@ CONTAINS
     dpr = LEN_TRIM(input_file_name)-3             ! dpr =                    ^   ,          ^
     dpl = INDEX(input_file_name(1:LEN_TRIM(input_file_name)-4),'.',BACK=.TRUE.)
     pr_name = ''
-    IF (input_file_name(dpl+1:dpl+1).EQ.'p') THEN
+    IF ( (input_file_name(dpl+1:dpl+1).EQ.'p') .OR. &
+         (input_file_name(dpl+1:dpl+1).EQ.'c') ) THEN
        pr_name = input_file_name(dpl:dpr-1)
        dpr = dpl
        dpl = INDEX(input_file_name(1:dpl-1),'.',BACK=.TRUE.)
@@ -1369,8 +1449,7 @@ CONTAINS
                f_in(1:n_var) = u(iwlt,1:n_var)
           CALL DB_add_node ( xyz_e, db_j_max, ierror, c_ptr, id_sig, 1 )
 
-          CALL DB_get_proc_by_coordinates ( xyz_e, db_j_max, domain )
-!!$          PRINT *, par_rank, 'added expanded node', xyz_e, 'domain',domain
+          !CALL DB_get_proc_by_coordinates ( xyz_e, db_j_max, domain )
 
 #ifdef TREE_NODE_POINTER_STYLE_C
           IF (var_add_mode.EQ.0) THEN

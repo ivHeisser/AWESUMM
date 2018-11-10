@@ -112,7 +112,7 @@ CONTAINS
 
     REAL (pr), DIMENSION(nlocal,dim) :: x_phys
 
-    x_phys(:,:) = user_mapping (nlocal, t )
+    x_phys(:,:) = user_mapping ( x, nlocal, t )
     u(:,n_var_temp) =  exact_fourier_solution( x_phys, t_local, nlocal )
     !WRITE( *,'( "in user_exact_soln t_local, nwlt " , f30.20, 1x , i8.8 )' ) t_local , nlocal
    
@@ -164,7 +164,7 @@ CONTAINS
        END DO
 
        !BC for both 2D and 3D cases
-       x_phys(:,:) = user_mapping (nlocal, t )
+       x_phys(:,:) = user_mapping ( x, nlocal, t )
 
        u(:,n_var_temp) =  exact_fourier_solution( x_phys, t_local, nlocal )
 
@@ -290,7 +290,7 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt) :: u_exact 
 
     !BC for both 2D and 3D cases
-    x_phys(:,:) = user_mapping (nlocal, t )
+    x_phys(:,:) = user_mapping ( x, nlocal, t )
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -460,11 +460,12 @@ CONTAINS
   END FUNCTION user_chi
 
 
-  FUNCTION user_mapping (nlocal, t_local )
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
     USE curvilinear
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     REAL (pr), DIMENSION(nlocal) :: blending
@@ -475,7 +476,7 @@ CONTAINS
 
     REAL (pr), PARAMETER :: PI = 3.14159265358979323846_pr
 
-    user_mapping(:,1:dim) = x(:,1:dim)
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
 
 
     IF ( transform_dir(2) .EQ. 1  ) THEN 
@@ -488,30 +489,30 @@ CONTAINS
       polyB = polyB / (PI)
       polyD = polyD * (PI)
 
-      user_mapping(:,2) = polyA * x(:,2) * x(:,2)* x(:,2) + polyB* x(:,2)* x(:,2)+polyC* x(:,2) + polyD
+      user_mapping(:,2) = polyA * xlocal(:,2) * xlocal(:,2)* xlocal(:,2) + polyB* xlocal(:,2)* xlocal(:,2)+polyC* xlocal(:,2) + polyD
     END IF
 
     IF ( transform_dir(1) .EQ. 1 ) THEN 
-      !WHERE ( x(:,1) .LT. 0.5_pr * PI ) 
-      !  user_mapping(:,1) = ( x_ratio - 1.0_pr ) * x(:,1) * x(:,1)/PI + x_ratio * x(:,1)
+      !WHERE ( xlocal(:,1) .LT. 0.5_pr * PI ) 
+      !  user_mapping(:,1) = ( x_ratio - 1.0_pr ) * xlocal(:,1) * xlocal(:,1)/PI + x_ratio * xlocal(:,1)
       !ELSEWHERE
-      !  user_mapping(:,1) = ( 1.0_pr - x_ratio ) * x(:,1) * x(:,1)/PI + x_ratio * x(:,1)
+      !  user_mapping(:,1) = ( 1.0_pr - x_ratio ) * xlocal(:,1) * xlocal(:,1)/PI + x_ratio * xlocal(:,1)
       !END WHERE
 
-      polyA = 2.0_pr * x_ratio 
+      polyA =  2.0_pr * x_ratio 
       polyB = -3.0_pr * x_ratio
-      polyC = 1.0_pr + x_ratio
-      polyD = 0.0_pr 
+      polyC =  1.0_pr + x_ratio
+      polyD =  0.0_pr 
 
       polyA = polyA / (PI*PI)
       polyB = polyB / (PI)
       polyD = polyD * (PI)
 
-      user_mapping(:,1) = polyA * x(:,1) * x(:,1)* x(:,1) + polyB* x(:,1)* x(:,1)+polyC* x(:,1) + polyD
+      user_mapping(:,1) = polyA * xlocal(:,1) * xlocal(:,1)* xlocal(:,1) + polyB* xlocal(:,1)* xlocal(:,1)+polyC* xlocal(:,1) + polyD
 
-      !blending = 0.25_pr * x(:,2)*x(:,2)*x(:,2)/PI/PI - 0.75_pr * x(:,2) + 0.5_pr
-      blending = -2.0_pr * x(:,2)*x(:,2)*x(:,2)/(PI*PI*PI) +3.0_pr * x(:,2)*x(:,2)/(PI*PI) 
-      user_mapping(:,1) = user_mapping(:,1) * ( blending(:) ) + x(:,1) * (1.0_pr - blending(:) ) 
+      !blending = 0.25_pr * xlocal(:,2)*xlocal(:,2)*xlocal(:,2)/PI/PI - 0.75_pr * xlocal(:,2) + 0.5_pr
+      blending = -2.0_pr * xlocal(:,2)*xlocal(:,2)*xlocal(:,2)/(PI*PI*PI) +3.0_pr * xlocal(:,2)*xlocal(:,2)/(PI*PI) 
+      user_mapping(:,1) = user_mapping(:,1) * ( blending(:) ) + xlocal(:,1) * (1.0_pr - blending(:) ) 
     END IF
 
 
@@ -549,7 +550,7 @@ CONTAINS
       END IF
 
       ! Calc error
-      x_phys(:,:) = user_mapping (nwlt, t )
+      x_phys(:,:) = user_mapping ( x, nwlt, t )
       u_ex_loc =  exact_fourier_solution( x_phys, t, nwlt)
       L2error_scale = SUM(u_ex_loc(:)**2.0_pr*dA) !--L2 error 
       Linferror_scale = MAXVAL( ABS(u_ex_loc(:))) !--Linf error
@@ -639,7 +640,7 @@ CONTAINS
     INTEGER :: i
     REAL (pr), DIMENSION(nwlt,dim) :: x_phys
 
-    x_phys(:,:) = user_mapping (nwlt, t )
+    x_phys(:,:) = user_mapping ( x, nwlt, t )
     u(:,n_var_error) =  exact_fourier_solution( x_phys, t_local, nwlt)
 
   END SUBROUTINE user_additional_vars

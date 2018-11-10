@@ -84,15 +84,15 @@ PROGRAM wavelet_interpolation
   IF (do_par_read.EQ.0) THEN
      ! read .res file from a single processor
      CALL read_solution_dim( 'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.res' ,& 
-          IGNOREINIT = .TRUE. )
+          IGNOREINIT = .TRUE., EXACT=.TRUE., PARTREAD=4, CLEAN_IC_DD=.FALSE. )
   ELSE
      ! read multiple processor .res files
      CALL read_solution_dim( 'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res', &
-          IGNOREINIT = .TRUE. )
+          IGNOREINIT = .TRUE., EXACT=.TRUE., PARTREAD=4, CLEAN_IC_DD=.FALSE. )
   END IF
   
 
-  !PRINT *,'after  read_solution_dim , dim = ', dim
+  !PRINT *,'after  read_solution_dim , dim = ', dim; PAUSE
   !find magnitude of the velocity field
      mag =  0
      !ALLOCATE (u_variable_names(1) )
@@ -101,7 +101,6 @@ PROGRAM wavelet_interpolation
     CALL register_var( plot_component, integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.FALSE. )
     CALL setup_mapping()
   !n_var = SIZE(u_variable_names)
-
 
   ! set global parameters to be used directly in read_solution
   !!!!!!!!!
@@ -128,13 +127,25 @@ PROGRAM wavelet_interpolation
         IC_filename = 'results/'//file_gen(1:INDEX(file_gen//' ' ,' ')-1)//file_num_str//'.p0.res'
      END IF
 
-     CALL read_solution_version( IC_filename )
-     IF ( IC_RES_VERSION .EQ. 5 ) CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE , IGNOREINIT = .TRUE. ) !, APPEND=appendit) !, VERBLEVEL=2 )
-     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_FALSE , IGNOREINIT = .TRUE. ) !, APPEND=appendit) !, VERBLEVEL=2 )
      
+     !CALL read_solution_version( IC_filename )
+     !IF ( IC_RES_VERSION .EQ. 5 ) CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_TRUE , IGNOREINIT = .TRUE. ) !, APPEND=appendit) !, VERBLEVEL=2 )
+     !CALL read_solution( scl, IC_filename, READ_ALL_VARS=.TRUE., READ_COMMONFILE=.FALSE., VERBLEVEL=2, &
+     !     EXACT=.TRUE., IGNOREINIT = .TRUE., APPEND=.TRUE.)
+     !PRINT *, 'u_variable_names of size',SIZE(u_variable_names), u_variable_names
+     CALL read_solution( scl, IC_filename, DO_READ_ALL_VARS_FALSE, DO_READ_COMMONFILE_FALSE, &
+          IGNOREINIT = .TRUE. , EXACT=.FALSE., APPEND=.TRUE., CLEAN_IC_DD=.FALSE., VERBLEVEL=2 )
+     !STOP 5
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
      j_out = MIN( j_lev, j_max_in)
+
+     
+     n_prdct = n_prdct_resfile
+     n_updt = n_updt_resfile
+     maxval_n_prdct = maxval(n_prdct)
+     maxval_n_updt = maxval(n_updt)
+
 
      nxyz_out = 0
      nxyz_out(1:dim)=mxyz(1:dim)*2**(j_out-1)
@@ -223,7 +234,9 @@ PROGRAM wavelet_interpolation
           MAXVAL( u_out(ibounds(1):ibounds(2),ibounds(3):ibounds(4),ibounds(5):ibounds(6),1))
 
      WRITE (1) t
+     WRITE (1) prd
      CLOSE(1)
+
 
      ! clear the memory after READ SOLUTION
      ! ( last arguments: store function values (0) or iwlt number (1) inside visualization tree

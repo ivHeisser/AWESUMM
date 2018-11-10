@@ -14,7 +14,6 @@ MODULE io_3D
        read_input,                    &
        read_input_finalize,           &
        read_solution,                 &  ! read .res file
-       read_solution_version,         &  ! get version from .res file
        read_solution_dim,             &  ! get dimension and number of processors from .res file
        save_solution,                 &  ! write .res file
        error_opening,                 &  ! terminate program due to file opening error
@@ -28,6 +27,7 @@ MODULE io_3D
        read_solution_aux_0,           &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        read_solution_aux_1,           &  ! 02/01/2007 format
        read_solution_aux_2,           &  ! 09/01/2011 format
+       read_solution_version,         &  ! get version from .res file
        read_solution_aux_2common,     &  ! 09/01/2011 format
        read_solution_dim_aux_0,       &  ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
        read_solution_hdr,             &  ! obsolete 01/31/2007 format, auxiliary function, do NOT edit
@@ -41,11 +41,16 @@ MODULE io_3D
        allocate_u,                    &  ! allocate u for multiple .res files
        allocate_indx_DB,              &  ! allocate indx_DB for multiple .res files
        rearrange_indx_DB_iu,          &  ! set correct iwlt index in indx_DB and u for multiple .res files
-       io_verb_flag                      ! transfer verb_flag into 0,1,2 for I/O subroutines
+       io_verb_flag,                  &  ! transfer verb_flag into 0,1,2 for I/O subroutines
+       directory_create                  ! create directory (may be system dependent)
   
   LOGICAL, PRIVATE, PARAMETER :: ok_to_pause = .FALSE.   ! turn on/off pauses inside io_3D module
 
   CHARACTER (LEN=u_variable_name_len), PRIVATE ::  tmp_name_str  ! Temporary storage for variables
+
+  ! Flag to write each timestep into a separate subdirectory.
+  ! System dependent. Use with caution.
+  LOGICAL, PRIVATE :: allow_subdir_timestep
 
   INTEGER, PRIVATE :: i_default                          ! default INTEGER for RES_READ/WRITE
   REAL(pr), PRIVATE :: r_default                         ! default REAL for RES_READ/WRITE
@@ -63,12 +68,14 @@ MODULE io_3D
   ! in order to utilize that version information.
 
 
+  INTEGER, PRIVATE   :: dot_res_file_version   ! save_solution() writes that version of .res file
+
   INTEGER, PRIVATE :: i_l_inp , i_h_inp             ! i_l and i_h that are read in from input file
   INTEGER, PRIVATE :: curparrank             ! current processor we are on
 
  ! Global values of  n_var_rst_file, card_n_var_save, save_vort  
- !   which are assigned in  SUBROUTINE read_solution_aux_2common(...)  
- !   and used in            SUBROUTINE read_solution_aux_2(...) 
+ !   which are assigned in  read_solution_aux_2common(...)  
+ !   and used in            read_solution_aux_2(...) 
   INTEGER, PRIVATE ::     len_uvars__aux_2__global, n_var_rst_file__aux_2__global, card_n_var_save__aux_2__global, save_vort__aux_2__global, n_integrated_tmp__aux_2__global
 
 !#define INTEGER8_DEBUG_AR                                                                                         !AR 2/24/2011! added by AR
@@ -110,10 +117,13 @@ CONTAINS
           CALL DATE_AND_TIME( DATE_TIME_ZONE(1), DATE_TIME_ZONE(2), DATE_TIME_ZONE(3), DATE_TIME )
           WRITE (UNIT_LOG, FMT='(A, I6, 2A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
                                                     '% Run on ', par_size, ' CPUs', &
-                                                    '     on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
+                                                    '     on ',DATE_TIME(2),slash,DATE_TIME(3),slash,DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
                                                     '     at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
-
-          IF ( .NOT. IC_restart ) THEN
+          
+          ! new log file for a (0) new run
+          ! or for a (3) restart with initial conditions
+          IF ( (IC_restart_mode .EQ. 0) .OR. (IC_restart_mode .EQ. 3) ) THEN
+             
              ! columns  1 : 4+dim
              WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='("% t,  dt,  j_lev,  nwlt")') 
              DO i=1,dim_local
@@ -452,21 +462,25 @@ CONTAINS
        CALL clean_write (nlocal*ieq, u(1:nlocal,1:ieq), 1.0e-12_pr)
     END IF
     !============== GENERAL SECTION END ===========================================================
-
-!#ifdef PARALLEL_RES
-#ifdef MULTIPROC
-    !------------------------
-    ! 09/01/2011 .res endian independent format
-    ! this is the recommended format for parallel
-    IF (par_rank .EQ. 0 ) &
-    CALL save_solution_aux_2common( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
-    CALL save_solution_aux_2      ( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
-#else
-    !------------------------
-    ! 02/01/2007 .res endian independent format
-    ! this is the recommended format
-    CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
-#endif
+    
+    
+    
+    IF (( (dot_res_file_version.EQ.5).OR.(dot_res_file_version.EQ.7) ) .AND. ( par_size.GT.1 )) THEN
+       !------------------------
+       ! v7 - 05/20/2018
+       ! v5 - 09/01/2011 .res endian independent format
+       ! this is the recommended format for parallel
+       IF (par_rank .EQ. 0 ) &
+            CALL save_solution_aux_2common( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
+       CALL save_solution_aux_2      ( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
+    ELSE
+       !------------------------
+       ! v6 - 05/20/2018
+       ! v4 - 09/01/2011 .res endian independent format
+       ! this is the recommended format
+       ! for sequential or single processor run
+       CALL save_solution_aux_1( nlocal, ieq, scl, it_local, save_vort, verb_level_local, name_tmp, name_len, do_exact )
+    END IF
     
   END SUBROUTINE save_solution
 
@@ -508,7 +522,7 @@ CONTAINS
     REAL(pr) :: tmp1, tmp2                                        ! temp for parallel printing
 
 
-    INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)                  !added by SR on 04/06/2011 
+!!$    INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)                  !added by SR on 04/06/2011 
     INTEGER              :: alloc_stat                            ! allocation status                              !AR 3/30/2011! added by AR 
     INTEGER (4)          :: version_len_4                         ! Length of version_string                       !AR 3/30/2011! added by AR   
 
@@ -518,7 +532,8 @@ CONTAINS
        res_file_out = TRIM(name)
     ELSE
        ! add "XXXX.res" to the generic filename file_wlt (global)
-       CALL open_file_aux (file_wlt, it_local, res_file_out)
+       ! put the file into a separate subdirectory XXXX/ (if .inp parameter results_dir_timestep=T)
+       CALL open_file_aux (file_wlt, it_local, res_file_out, SUBDIR=allow_subdir_timestep)
     END IF
     
     
@@ -558,7 +573,7 @@ CONTAINS
     ! set integer and real types for RES_WRITE
     CALL set_default_types( it_2, rt_2 )
 
-    version_string = 'VERSION=4 @'                                                                                !AR 3/30/2011! added by AR   
+    version_string = 'VERSION=6 @'                                                                                !AR 3/30/2011! added by AR   
 
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
     version_len_4 = num_4                                                                                         !AR 3/30/2011! added by AR   
@@ -639,13 +654,19 @@ CONTAINS
        PRINT *, 't =',t
        PRINT *, 'dt=',dt
     END IF
-
-
+    
+    
+    ! res_save_coeff=T - save wavelet coefficients in .res file
+    num_4 = 0; IF (res_save_coeff) num_4 = 1
+    CALL RES_WRITE( it_2, num_4, 1_4 )
+    
+    
+    
     DO i = 1,dim
        num_4 = nxyz(i) + 1                            ! xx(0:nxyz(i),1:dim)
        CALL RES_WRITE( rt_2, xx(0,i), num_4 )         ! ...
     END DO
-
+    
     DO j = 1, j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
@@ -655,23 +676,24 @@ CONTAINS
                 IF( length > 0 ) THEN
                    num_4 = length
                    CALL RES_WRITE( it_2, indx_DB(j_df,wlt_type,face_type,j)%p(1:length)%i,    num_4 )
+                   CALL RES_WRITE( 'i8', indx_DB(j_df,wlt_type,face_type,j)%p(1:length)%ixyz, num_4 )
 
-                   IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                                      !added by SR on 04/06/2011       
-                   ALLOCATE( ixyz_INTEGER8(1:length), STAT=alloc_stat )                                          !added by SR on 04/06/2011
-                   ixyz_INTEGER8(1:length) = indx_DB(j_df,wlt_type,face_type,j)%p(1:length)%ixyz                 !added by SR on 04/06/2011
-                   CALL RES_WRITE( 'i8', ixyz_INTEGER8(1:length), num_4 )                                        !added by SR on 04/06/2011   
-                   IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                                      !added by SR on 04/06/2011       
-                   
-!AR 2/24/2011!  The following 9 lines are added by AR
-#ifdef INTEGER8_DEBUG_AR
-    WRITE (*,'(A, A, A, I, A, I, A, I2, A, I6, A, I6)')  &
-             'RES_WRITE     it_2=',                                   it_2, & 
-             '   indx_DB(j_df,wlt_type,face_type,j)%p(1)%ixyz=',      indx_DB(j_df,wlt_type,face_type,j)%p(1)%ixyz, &
-             '   indx_DB(j_df,wlt_type,face_type,j)%p(length)%ixyz=', indx_DB(j_df,wlt_type,face_type,j)%p(length)%ixyz, &
-             '   KIND(indx_DB_ptr%p()%ixyz)=',                        KIND(indx_DB(j_df,wlt_type,face_type,j)%p(length)%ixyz), &
-             '   num_4=',                                             num_4, &
-             '   length=',                                            length
-#endif
+!!$                   IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                                      !added by SR on 04/06/2011       
+!!$                   ALLOCATE( ixyz_INTEGER8(1:length), STAT=alloc_stat )                                          !added by SR on 04/06/2011
+!!$                   ixyz_INTEGER8(1:length) = indx_DB(j_df,wlt_type,face_type,j)%p(1:length)%ixyz                 !added by SR on 04/06/2011
+!!$                   CALL RES_WRITE( 'i8', ixyz_INTEGER8(1:length), num_4 )                                        !added by SR on 04/06/2011   
+!!$                   IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                                      !added by SR on 04/06/2011       
+!!$                   
+!!$!AR 2/24/2011!  The following 9 lines are added by AR
+!!$#ifdef INTEGER8_DEBUG_AR
+!!$    WRITE (*,'(A, A, A, I, A, I, A, I2, A, I6, A, I6)')  &
+!!$             'RES_WRITE     it_2=',                                   it_2, & 
+!!$             '   indx_DB(j_df,wlt_type,face_type,j)%p(1)%ixyz=',      indx_DB(j_df,wlt_type,face_type,j)%p(1)%ixyz, &
+!!$             '   indx_DB(j_df,wlt_type,face_type,j)%p(length)%ixyz=', indx_DB(j_df,wlt_type,face_type,j)%p(length)%ixyz, &
+!!$             '   KIND(indx_DB_ptr%p()%ixyz)=',                        KIND(indx_DB(j_df,wlt_type,face_type,j)%p(length)%ixyz), &
+!!$             '   num_4=',                                             num_4, &
+!!$             '   length=',                                            length
+!!$#endif
                    
                 END IF
              END DO
@@ -778,7 +800,7 @@ CONTAINS
        res_file_out = TRIM(name)
     ELSE
        ! add "XXXX.res" to the generic filename file_wlt (global)
-       CALL open_file_aux_common (file_wlt, it_local, res_file_out)
+       CALL open_file_aux_common (file_wlt, it_local, res_file_out, SUBDIR=allow_subdir_timestep)
     END IF
     
     
@@ -816,7 +838,7 @@ CONTAINS
     !              for old parallel run and .p*.res              are saved for each station   but
     ! VERSION=5 is for parallel run     and  .com.res & .p*.res  are saved for each station
     !
-    version_string = 'VERSION=5 @'                                                                            
+    version_string = 'VERSION=7 @'                                                                            
 
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
     version_len_4 = num_4      
@@ -899,6 +921,11 @@ CONTAINS
     END IF
 
 
+    ! res_save_coeff=T - save wavelet coefficients in .res file
+    num_4 = 0; IF (res_save_coeff) num_4 = 1
+    CALL RES_WRITE( it_2, num_4, 1_4 )
+    
+    
 
     CALL close_res_file( res_file_out )
 
@@ -952,7 +979,7 @@ CONTAINS
        res_file_out = TRIM(name)
     ELSE
        ! add "XXXX.res" to the generic filename file_wlt (global)
-       CALL open_file_aux (file_wlt, it_local, res_file_out)
+       CALL open_file_aux (file_wlt, it_local, res_file_out, SUBDIR=allow_subdir_timestep)
     END IF
     
     
@@ -999,7 +1026,7 @@ CONTAINS
     !              for old parallel run and .p*.res              are saved for each station   but
     ! VERSION=5 is for parallel run     and  .com.res & .p*.res  are saved for each station
     !
-    version_string = 'VERSION=5 @'                                                                          
+    version_string = 'VERSION=7 @'                                                                          
 
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
     version_len_4 = num_4                                                                              
@@ -1134,12 +1161,13 @@ CONTAINS
   ! ZERO_UPDATE (default T) set n_update to zero (n2m does not need that)
   !                         for parallel code only, otherwise - ignored
   !
-  ! POSTPROCESS_PRE_INIT_DB (default F)    CALL read_solution_aux_1  with PART_READ=3  [partial read - read all but u and indx_DB]
+  ! POSTPROCESS_PRE_INIT_DB (default F)    CALL read_solution_aux_1  with PART_READ=2  [partial read - read all but u and indx_DB]
   !                                        This can be used for post-processing tools (such as Adaptive Spectrum)
   !                                        in order to have the required parameters to   CALL pre_init_DB   prior to reading the solutions in loop
   !
-  SUBROUTINE read_solution ( scl, filename, do_read_all_vars, do_read_commonfile, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
-                             CLEAN_IC_DD, ZERO_UPDATE, POSTPROCESS_PRE_INIT_DB )
+  ! PART_READ (default 0)
+  SUBROUTINE read_solution ( scl, filename, READ_ALL_VARS, READ_COMMONFILE, VERBLEVEL, EXACT, APPEND, IGNOREINIT, &
+                                            CLEAN_IC_DD, ZERO_UPDATE, POSTPROCESS_PRE_INIT_DB, PART_READ, NUM_VARS )
     USE PRECISION   ! (pr)
     USE pde         ! u_variable_names
     USE variable_mapping ! u_variable_names
@@ -1153,23 +1181,26 @@ CONTAINS
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr) ,  DIMENSION (:), POINTER :: scl
-    LOGICAL   , INTENT (IN) :: do_read_all_vars   ! if true read all vars
-    LOGICAL   , INTENT (IN) :: do_read_commonfile ! if true read .com.res file
-    INTEGER, INTENT(IN), OPTIONAL :: VERBLEVEL    ! verbouse reading
-    LOGICAL, INTENT(IN), OPTIONAL :: EXACT        ! get data without any assumptions
-    LOGICAL, INTENT(IN), OPTIONAL :: APPEND       ! append data from multiple .res files
-    LOGICAL, INTENT(IN), OPTIONAL :: IGNOREINIT   ! ingore .inp values
-    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD  ! deallocate IC_par_proc_tree() & IC_Nwlt_per_Tree
-    LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE  ! set n_update to zero (n2m does not need that)
-    LOGICAL, INTENT(IN), OPTIONAL :: POSTPROCESS_PRE_INIT_DB   ! set PART_READ=3  [partial read - read all but u and indx_DB]
+    LOGICAL, INTENT(IN), OPTIONAL :: READ_ALL_VARS             ! if true read all vars
+    LOGICAL, INTENT(IN), OPTIONAL :: READ_COMMONFILE           ! if true read .com.res file and exit
+    INTEGER, INTENT(IN), OPTIONAL :: VERBLEVEL                 ! verbouse reading
+    LOGICAL, INTENT(IN), OPTIONAL :: EXACT                     ! get data without any assumptions
+    LOGICAL, INTENT(IN), OPTIONAL :: APPEND                    ! append data from multiple .res files
+    LOGICAL, INTENT(IN), OPTIONAL :: IGNOREINIT                ! ingore .inp values
+    LOGICAL, INTENT(IN), OPTIONAL :: CLEAN_IC_DD               ! deallocate IC_par_proc_tree() & IC_Nwlt_per_Tree
+    LOGICAL, INTENT(IN), OPTIONAL :: ZERO_UPDATE               ! set n_update to zero (n2m does not need that)
+    LOGICAL, INTENT(IN), OPTIONAL :: POSTPROCESS_PRE_INIT_DB   ! set PART_READ=2  [partial read - read all but u and indx_DB]
+    INTEGER, INTENT(IN), OPTIONAL :: PART_READ                 ! partial reading
+    INTEGER, INTENT(OUT), OPTIONAL :: NUM_VARS                 ! number of variables inside .res file
     INTEGER :: verb_level_local,                      & ! 0, 1, 2
          len_uvars, ierr,                       &
          IC_par_rank, i, &                              ! counter of files to read
-         local_PART_READ
-    INTEGER :: alloc_stat                               ! allocation status
-    LOGICAL :: do_exact, read_all_vars, &
+         do_part_read, &
+         alloc_stat                                     ! allocation status
+    LOGICAL :: do_exact, do_read_all_vars, &
          do_append, do_ignoreinit, do_clean_ic_dd, &
-         do_zero_update, do_postprocess_preinitdb
+         do_zero_update, do_postprocess_preinitdb, &
+         do_read_commonfile
     CHARACTER (LEN=par_LENSTR1) :: IC_par_rank_str,  & ! par_rank_str of .res file
          tmp_str
     CHARACTER (LEN=par_LENSTR1) :: IC_par_rank_read_string
@@ -1178,115 +1209,133 @@ CONTAINS
     REAL (pr), POINTER :: utmp(:,:), uold(:,:)         ! buffers for u array rearranging
     INTEGER, POINTER :: olen(:,:,:,:)        ! old length buffer for index_DB
     
+    
     !============== GENERAL SECTION BEGIN =========================================================
-    verb_level_local = 1                            ! default - do print short output
-    IF (PRESENT(VERBLEVEL)) &
-         verb_level_local = io_verb_flag (VERBLEVEL)
-    do_exact = .FALSE.                        ! default - allow assumptions while reading
-    IF (PRESENT(EXACT)) do_exact = EXACT
-    read_all_vars = do_read_all_vars          ! default - pass flags as they are
-    do_append = .TRUE.                        ! default - append data from multiple .res files
-    IF (PRESENT(APPEND)) do_append = APPEND
-    do_ignoreinit = .FALSE.
-    IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
+    do_read_all_vars    = .FALSE.          ! read some variables only (e.g. in restart)
+    do_read_commonfile  = .FALSE.          ! do not exit after commonfile reading
+    verb_level_local = 1                   ! do print short output
+    do_exact = .FALSE.                     ! allow assumptions while reading
+    do_append = .TRUE.                     ! append data from multiple .res files
+    do_ignoreinit = .FALSE.                ! do not ignore .inp file
     do_clean_ic_dd = .TRUE.
-    IF (PRESENT(CLEAN_IC_DD)) do_clean_ic_dd = CLEAN_IC_DD
     do_zero_update = .TRUE.
-    IF (PRESENT(ZERO_UPDATE)) do_zero_update = ZERO_UPDATE
     do_postprocess_preinitdb = .FALSE.
+    do_part_read = 0                       ! read all
+    
+    
+    IF (PRESENT(READ_ALL_VARS)) do_read_all_vars = READ_ALL_VARS
+    IF (PRESENT(READ_COMMONFILE)) do_read_commonfile = READ_COMMONFILE
+    IF (PRESENT(VERBLEVEL)) verb_level_local = io_verb_flag (VERBLEVEL)
+    IF (PRESENT(EXACT)) do_exact = EXACT
+    IF (PRESENT(APPEND)) do_append = APPEND
+    IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
+    IF (PRESENT(CLEAN_IC_DD)) do_clean_ic_dd = CLEAN_IC_DD
+    IF (PRESENT(ZERO_UPDATE)) do_zero_update = ZERO_UPDATE
     IF (PRESENT(POSTPROCESS_PRE_INIT_DB)) do_postprocess_preinitdb = POSTPROCESS_PRE_INIT_DB
-
+    IF (PRESENT(PART_READ)) do_part_read = PART_READ
+    
+    
     NULLIFY (fntr)
     NULLIFY (utmp)
     NULLIFY (uold)
     NULLIFY (olen)
-
-       !!verb_level_local = 3   !For Debugging
-    IF ( (IC_RES_VERSION .NE. 5) .OR. (do_read_commonfile) ) THEN
-
-
-       IF (do_exact) THEN
-          !IF (ALLOCATED(u_variable_names)) DEALLOCATE (u_variable_names)  ! no assumptions
-          read_all_vars = .TRUE.                                          ! reset flags
-          !! why do we do this !!!!!!!!!!!!!!!
-          !!  IC_restart = .FALSE.                                            ! ...
-          !! why do we do this !!!!!!!!!!!!!!!
-       ELSE
-          ! Check arguments make sense
-          IF ( do_read_all_vars .AND. IC_restart ) &
-               CALL error ( &
-               'Error calling  read_solution()', &
-               'do_read_all_vars=T and IC_restart=T', &
-               'Both arguments may not be set to true while calling read_solution()' )
-       END IF
-       len_uvars = 0
-       IF (ALLOCATED(u_variable_names))   len_uvars = SIZE(u_variable_names(:))
+    
+    
+    !
+    ! read .res file version
+    ! initialize IC_RES_VERSION
+    !
+    CALL read_solution_version( filename )
+    
+    
+    ! reset flags and check arguments
+    IF (do_exact) THEN
+       do_read_all_vars = .TRUE.
     END IF
-    !PRINT *, 'u_variable_names 0:',u_variable_names( : )
-
-    IF (verb_level_local.GE.2) PRINT *, ' len_uvars ', len_uvars, do_exact, do_read_commonfile, IC_RES_VERSION
-    IF (par_rank.EQ.0) THEN 
-       IF (do_read_commonfile) THEN
-          WRITE (*, '("Reading Common Solution file(s): ",A,"   by   rank=0")')         TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' )
-       ELSE IF (do_postprocess_preinitdb) THEN        
-          WRITE (*, '("Reading Solution file(s): ",       A,"   by ",I6," processes")') TRIM(filename), par_size
-       END IF
-    END IF
+    len_uvars = 0; IF (ALLOCATED(u_variable_names)) len_uvars = SIZE(u_variable_names(:))
+    
+    
+    ! set default for old .res file versions
+    ! wavelet coefficients are stored in .res file
+    res_save_coeff_IC = .TRUE.
+    
+    
     !============== GENERAL SECTION END ===========================================================
-
+    
     
     !-----------------------------------------
     ! Read domain decomposition related data:
     ! dim, IC_par_size, IC_par_proc_tree(:), IC_Nwlt_per_Tree allocate and set fntr(:)
     ! from the file which exact name is provided in .inp (it could be from some other processor)
     ! First, try reading in 02/01/2007 .res endian independent format
-    local_PART_READ = 2
-    IF (do_postprocess_preinitdb) local_PART_READ = 3
-        
-    IF ( IC_RES_VERSION .EQ. 5 ) THEN
-    !!!!IF ( IC_COMMONFILE ) THEN
-       IF (do_read_commonfile) &
-       CALL read_solution_aux_2common( &
-            scl, &
+    
+    
+    ierr = 0
+       
+    IF ((IC_RES_VERSION .EQ. 5).OR.(IC_RES_VERSION .EQ. 7)) THEN
+       !
+       ! read common .res file v5 or v7 with PART_READ=2 (read all the file, similar to PART_READ=0)
+       !
+       CALL read_solution_aux_2common( scl, &
             TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' ), &
-            .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, FILENUMTOREAD=fntr, &
+            .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, PART_READ=2, FILENUMTOREAD=fntr, &
             IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
     ELSE
-       CALL read_solution_aux_1( &
-            scl, filename, .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, PART_READ=local_PART_READ, FILENUMTOREAD=fntr, &
+       !
+       ! read .res file v4 or v6 with PART_READ=2 to mimics read_solution_aux_2common behaviour
+       !
+       CALL read_solution_aux_1( scl, &
+            filename, &
+            .FALSE., len_uvars, ierr, verb_level_local, EXACT=do_exact, PART_READ=2, FILENUMTOREAD=fntr, &
             IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, ZERO_UPDATE=do_zero_update )
-       IF (ierr.NE.0 ) THEN
-          ! warn users and
-          ! try reading old 01/31/2007 .res format
-          CALL serious_warning_message
-          CALL read_solution_aux_0( scl, IC_restart, filename, do_read_all_vars, len_uvars )
-          RETURN
-       END IF
+    END IF
+    IF (ierr.NE.0 ) THEN
+       !
+       ! warn users and 
+       ! try reading old 01/31/2007 .res format
+       CALL serious_warning_message
+       CALL read_solution_aux_0( scl, .FALSE. , filename, do_read_all_vars, len_uvars ) ! the 2nd variable - dummy
+       IF (PRESENT(NUM_VARS)) NUM_VARS = len_uvars
+       RETURN
     END IF
 
+    
+    !PRINT *, '3: u_variable_names of size',SIZE(u_variable_names), u_variable_names;STOP 5
+    
     IF (do_postprocess_preinitdb .OR. do_read_commonfile)  RETURN
     
-
-
-
+    
+    
+    
     !-----------------------------------------
     ! CALL parallel_set_files_to_read(...) :
     ! read_solution_aux_2common(...)  does not CALL parallel_set_files_to_read(...)
     ! since par_proc_tree() is not allocated  before  CALL read_solution_aux_2common(...)
     ! par_proc_tree() is now allocated after first  CALL parallel_domain_decompose(...)  via  CALL pre_init_DB.
-    IF ( (IC_RES_VERSION .EQ. 5) .AND. (.NOT.do_read_commonfile) ) THEN
-       ! define which files to read
-       IF (.NOT.ASSOCIATED(fntr)) THEN
-          ALLOCATE( fntr(IC_par_size), STAT=alloc_stat )
-          CALL test_alloc( alloc_stat, 'fntr in read_solution', IC_par_size )
-          ! set fntr - which files to read
-          CALL parallel_set_files_to_read (fntr, IC_mxyz_global, IC_prd_global)
 
-       END IF
+    
+    ! define which files to read
+    IF (.NOT.ASSOCIATED(fntr)) THEN
+       ALLOCATE( fntr(IC_par_size), STAT=alloc_stat )
+       CALL test_alloc( alloc_stat, 'fntr in read_solution', IC_par_size )
+       ! set fntr - file names to read
+       CALL parallel_set_files_to_read (fntr, IC_mxyz_global, IC_prd_global)
+       
+!!$       ! clean allocated
+!!$       IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+!!$       IF (do_clean_ic_dd.AND.ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
     END IF
+    
+!!$    ! prepare for readings from multiple stations
+!!$    IF(ALLOCATED(xx) ) DEALLOCATE(xx)
+!!$    IF(ALLOCATED(u) ) DEALLOCATE(u)
+    !-----------------------------------------
 
-    IF (verb_level_local.GE.2) PRINT *, IC_RES_VERSION, local_PART_READ, do_read_commonfile, do_postprocess_preinitdb, IC_par_size, IC_restart
-
+    
+    
+    
+!!$    IF (verb_level_local.GE.2) PRINT *, IC_RES_VERSION, do_postprocess_preinitdb, IC_par_size, IC_restart_mode
+    
     IF (verb_level_local.GE.1) THEN
        fntr_read_string = ""
        DO IC_par_rank = 0,IC_par_size-1
@@ -1303,7 +1352,7 @@ CONTAINS
        IF (par_rank.EQ.0)   WRITE (*, '("Reading Solution file(s):        ",A,".p*.res   by ",I6," processes")') TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )), par_size
     END IF
 
-
+    
     
     !-------------- parallel reading --------------
     ! compute which files to read,
@@ -1337,31 +1386,31 @@ CONTAINS
                   IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' &
                   )
              
-             IF ( IC_RES_VERSION .EQ. 5 ) THEN
+             IF (( IC_RES_VERSION .EQ. 5 ).OR.( IC_RES_VERSION .EQ. 7 )) THEN
              !!!!IF ( IC_COMMONFILE ) THEN
                 CALL read_solution_aux_2( scl, &
                   TRIM( IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' ), &
-                  read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
+                  do_read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
              ELSE
                 CALL read_solution_aux_1( scl, &
                   TRIM( IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' ), &
-                  read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
+                  do_read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
              END IF
              
           ELSE                ! <<---------------------------------- single file mode
              IF (verb_level_local.GE.2) WRITE (*,'("reading at ",I5,": ", A)') par_rank, TRIM(filename)
-             IF ( IC_RES_VERSION .EQ. 5 ) THEN
+             IF (( IC_RES_VERSION .EQ. 5 ).OR.( IC_RES_VERSION .EQ. 7 )) THEN
              !!!!IF ( IC_COMMONFILE ) THEN
                 CALL read_solution_aux_2( scl, &
                   filename, &
-                  read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
+                  do_read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
              ELSE
                 CALL read_solution_aux_1( scl, &
                   filename, &
-                  read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
+                  do_read_all_vars, len_uvars, ierr, verb_level_local, EXACT=do_exact, APPEND=do_append, &
                   UTMP=utmp, UOLD=uold, OLEN=olen, IGNOREINIT=do_ignoreinit, ZERO_UPDATE=do_zero_update )
              END IF
              EXIT
@@ -1371,10 +1420,14 @@ CONTAINS
     END DO
     
     
+    ! display the total number of variables inside .res file
+    IF (PRESENT(NUM_VARS)) NUM_VARS = len_uvars
+    
+    
 #ifdef VIS_IO3D        
-    ! For rs2vis, in case of  ADD_DOMAIN, we need IC_par_proc_tree(:) and it should not be DEALLOCATED  here.
+    ! For res2vis, in case of  ADD_DOMAIN, we need IC_par_proc_tree(:) and it should not be DEALLOCATED  here.
     ! SUBROUTINE read_solution_free(...), which is called at end of the loop through data files, will DEALLOCATE both IC_par_proc_tree(:) & IC_Nwlt_per_Tree(:).
-    !!$PRINT *,' #ifdef VIS_IO3D'
+!!$PRINT *,' #ifdef VIS_IO3D'
 #else
     IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
     IF (ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
@@ -1410,8 +1463,9 @@ CONTAINS
   ! In a stand alone application we don't care, we need exact data, set EXACT=T.
   !
   ! PART_READ:  - 0 - default; read all the file
-  !             - 1 -          read dimension
-  !             - 2 -          read domain decomposition
+  !             - 1 -          read dimension and exit
+  !             - 4 -          read domain decomposition and exit
+  !             - 2 -          mimic read_solution_aux_2common behaviour
   !
   ! IGNOREINIT (false by default) - if true, ignore initial data, e.g. from .inp
   !                                 file, and do not check for errors
@@ -1426,7 +1480,7 @@ CONTAINS
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
-    USE io_3D_vars         ! IC_restart, IC_from_file
+    USE io_3D_vars         ! IC_restart_mode
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
     USE unused
@@ -1452,7 +1506,7 @@ CONTAINS
     CHARACTER (LEN=2) :: it_2, rt_2                               ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string       ! I/O version in .res file
 
-    INTEGER*8 :: ii                                          !AR 2/22/2011! added by AR
+    INTEGER*8 :: i_INTEGER8                                          !AR 2/22/2011! added by AR
     INTEGER*4, ALLOCATABLE :: ixyz_INTEGER4(:)             !AR 2/27/2011! added by AR
     INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)             !AR 2/27/2011! added by AR
 
@@ -1527,7 +1581,7 @@ CONTAINS
     END IF
     dim = i
     
-    ! partial read - read dimension
+    ! partial read - read dimension ------------------------------------------------------------------------
     IF (do_part_read.EQ.1) THEN
        CALL close_res_file( filename )
        RETURN
@@ -1563,31 +1617,36 @@ CONTAINS
        
     ELSE IF (version_string(1:version_len_4) .EQ. 'VERSION=2 @' .OR. & 
              version_string(1:version_len_4) .EQ. 'VERSION=3 @' .OR. &
-             version_string(1:version_len_4) .EQ. 'VERSION=4 @') THEN
+             version_string(1:version_len_4) .EQ. 'VERSION=4 @' .OR. &
+             version_string(1:version_len_4) .EQ. 'VERSION=6 @' ) THEN
        ! file has been written after the addition of NtoM transform to the main code
        ! (for old files of 'VERSION=1 @' use the standalone NtoMonP tool)
        CALL RES_READ( it_2, IC_par_size, 1_4 )                          ! par_size of .res file
        CALL RES_READ( 'i4', num_4, 1_4 )                                ! size of par_proc_tree(:)
-       IF (ALLOCATED(IC_par_proc_tree)) THEN
-          IF (SIZE(IC_par_proc_tree).LT.num_4) DEALLOCATE (IC_par_proc_tree)
-       END IF
-       IF (.NOT.ALLOCATED(IC_par_proc_tree)) THEN
-          ALLOCATE( IC_par_proc_tree(num_4), STAT=alloc_stat )
-          CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_1', num_4 )
-       END IF
+       
+!!$       IF (ALLOCATED(IC_par_proc_tree)) THEN
+!!$          IF (SIZE(IC_par_proc_tree).LT.num_4) DEALLOCATE (IC_par_proc_tree)
+!!$       END IF
+!!$       IF (.NOT.ALLOCATED(IC_par_proc_tree)) THEN
+       IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+       ALLOCATE( IC_par_proc_tree(num_4), STAT=alloc_stat )
+       CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_1', num_4 )
+!!$       END IF
+       
        CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
-!OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
-          IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
-             IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
-          END IF
-          IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) THEN
-             ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
-             CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
-          END IF
-       IF (version_string(1:version_len_4) .EQ. 'VERSION=4 @') THEN
+       !OLEG: 07.14.2011 BEGIN CHANGES for beter load balancing of restart files
+       IF (ALLOCATED(IC_Nwlt_per_Tree)) THEN
+          IF (SIZE(IC_Nwlt_per_Tree).LT.num_4) DEALLOCATE (IC_Nwlt_per_Tree)
+       END IF
+       IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) THEN
+          ALLOCATE( IC_Nwlt_per_Tree(num_4), STAT=alloc_stat )
+          CALL test_alloc( alloc_stat, 'IC_Nwlt_per_Tree in read_solution_aux_1', num_4 )
+       END IF
+       IF (version_string(1:version_len_4) .EQ. 'VERSION=4 @' .OR. &
+           version_string(1:version_len_4) .EQ. 'VERSION=6 @' ) THEN
           CALL RES_READ( it_2, IC_Nwlt_per_Tree, num_4 )                   ! ...
        END IF
-!OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
+       !OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
        num_4 = dim
        CALL RES_READ( it_2, mxyz_tmp, num_4 )               ! IC_mxyz - may be different in .res and .inp
        CALL RES_READ( it_2, prd_tmp, num_4 )                ! IC_prd  - ...
@@ -1595,29 +1654,45 @@ CONTAINS
        WRITE (*,'("unsupported version: ",A)') TRIM(version_string)
        CALL error
     END IF
+
     
+    IF (.NOT.ASSOCIATED(IC_mxyz_global)) ALLOCATE( IC_mxyz_global(1:dim), STAT=alloc_stat )
+    IF (.NOT.ASSOCIATED(IC_prd_global))  ALLOCATE( IC_prd_global(1:dim),  STAT=alloc_stat )    
+    IC_mxyz_global(1:dim) =  mxyz_tmp(1:dim)
+    IC_prd_global(1:dim)  =  prd_tmp(1:dim)
+    
+    
+    ! partial read - read domain decomposition -------------------------------------------------------------
+    IF (do_part_read.EQ.4) THEN
+       CALL close_res_file( filename )
+       RETURN
+    END IF
     
     IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE (*,'("#",I6," processor(s)")') IC_par_size
     
-    ! partial read - initial read of parallel restart
-    IF (do_part_read.EQ.2) THEN
-       ! define which files to read
-       IF (.NOT.ASSOCIATED(FILENUMTOREAD)) THEN
-          ALLOCATE( FILENUMTOREAD(IC_par_size), STAT=alloc_stat )
-          CALL test_alloc( alloc_stat, 'fntr in read_solution_aux_1', IC_par_size )
-          ! set FILENUMTOREAD - which files to read
-          CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
-
-          ! clean allocated
-          IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
-          IF (do_clean_ic_dd.AND.ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
-       END IF
-       CALL close_res_file( filename )
-       ! prepare for readings from multiple stations
-       IF(ALLOCATED(xx) ) DEALLOCATE(xx)
-       IF(ALLOCATED(u) ) DEALLOCATE(u)
-       RETURN
-    END IF
+    
+!!$    ! partial read - initial read of parallel restart
+!!$    IF (do_part_read.EQ.2) THEN
+!!$       !
+!!$       ! moved inside read_solution ()
+!!$       !
+!!$       ! define which files to read
+!!$       IF (.NOT.ASSOCIATED(FILENUMTOREAD)) THEN
+!!$          ALLOCATE( FILENUMTOREAD(IC_par_size), STAT=alloc_stat )
+!!$          CALL test_alloc( alloc_stat, 'fntr in read_solution_aux_1', IC_par_size )
+!!$          ! set FILENUMTOREAD - which files to read
+!!$          CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
+!!$
+!!$          ! clean allocated
+!!$          IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+!!$          IF (do_clean_ic_dd.AND.ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
+!!$       END IF
+!!$       ! prepare for readings from multiple stations
+!!$       IF(ALLOCATED(xx) ) DEALLOCATE(xx)
+!!$       IF(ALLOCATED(u) ) DEALLOCATE(u)
+!!$       CALL close_res_file( filename )
+!!$       RETURN
+!!$    END IF
     
     
     CALL RES_READ( it_2, n_wlt_fmly_tmp, 1_4 )
@@ -1670,7 +1745,7 @@ CONTAINS
          '       wavelets correctly if N_update changes on several processors.      ', &
          '       N_predict modifications will be remaped correctly in any case.     ' )
     
-    IF (do_part_read.EQ.0) THEN                      ! Only if the whole .res file is read:
+!!$    IF (do_part_read.EQ.0) THEN                      ! Only if the whole .res file is read:
        IF (do_exact.OR.do_ignoreinit) THEN
           n_prdct = n_prdct_resfile                            !   Set equal to prevent
           n_updt = n_updt_resfile                              !   renormalization in init_DB.
@@ -1679,7 +1754,7 @@ CONTAINS
        
        maxval_n_prdct = maxval(n_prdct)
        maxval_n_updt = maxval(n_updt)
-    END IF
+!!$    END IF
     
 
     
@@ -1741,14 +1816,14 @@ CONTAINS
     CALL RES_READ( it_2, n_time_levels, 1_4 ) !No longer in use, left for backward compatibility 
 
     
-    ! partial read - read all but u and indx_DB
-    IF (do_part_read.EQ.3) THEN
-       mxyz(1:dim) = mxyz_tmp(1:dim)
-       j_mn = j_mn_read
-       j_mx = j_mx_read
-       CALL close_res_file( filename )
-       RETURN
-    END IF
+!!$    ! partial read - read all but u and indx_DB
+!!$    IF (do_part_read.EQ.3) THEN
+!!$       mxyz(1:dim) = mxyz_tmp(1:dim)
+!!$       j_mn = j_mn_read
+!!$       j_mx = j_mx_read
+!!$       CALL close_res_file( filename )
+!!$       RETURN
+!!$    END IF
 
     
     IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
@@ -1783,10 +1858,10 @@ CONTAINS
     END IF
 
 
-    IF (do_exact) THEN ! ERIC: will be set later when vars registered
-      !CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
-      !CALL set_n_integrated ( n_integrated_tmp )  ! Instead, the first n_integrated_tmp variables will be set as integrated !ERIC: but names are only populated with read_all_vars
-    END IF
+!!$    IF (do_exact) THEN ! ERIC: will be set later when vars registered
+!!$      !CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
+!!$      !CALL set_n_integrated ( n_integrated_tmp )  ! Instead, the first n_integrated_tmp variables will be set as integrated !ERIC: but names are only populated with read_all_vars
+!!$    END IF
     
     
     ! this is a call from code1/nmp/exact
@@ -1797,27 +1872,27 @@ CONTAINS
 
     
     ! this is pure restart
-    IF( IC_restart .AND. ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
-       PRINT *, 'Mxyz from input file  :' ,mxyz
-       PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
-       CALL error ( &
-            'Not Supported: Pure restart with different Mxyz.', &
-            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
-            'and increase maximum level of resolution J_MX.')
-    END IF
-    
-    
-    ! Check that if we are doing a restart, j_mn(from input file) = j_mn_read (from restart file)
-    ! Actually this is more restrictive than is necessary. It would work to have 
-    ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
-    !   
-    IF( IC_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
-       PRINT *, 'j_mn, j_mx from input file:' ,j_mn, j_mx
-       PRINT *, 'j_mn, j_mx from restart file:' ,j_mn_read, j_mx_read
-       CALL error ( &
-            'Not Supported: Pure restart with j_mn or j_mx different from restart file.', &
-            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
-            'in you input parameter file.')
+    IF ( (IC_restart_mode.EQ.1) .OR. (IC_restart_mode.EQ.2) ) THEN
+       IF ( ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
+          PRINT *, 'Mxyz from input file  :' ,mxyz
+          PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
+          CALL error ( &
+               'Not Supported: Pure restart with different Mxyz.', &
+               'Instead, use restart with initial conditions: set (IC_restart_mode=3)', &
+               'and increase maximum level of resolution J_MX.')
+       END IF
+       ! Check that if we are doing a restart, j_mn(from input file) = j_mn_read (from restart file)
+       ! Actually this is more restrictive than is necessary. It would work to have 
+       ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
+       !   
+       IF ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read ) THEN
+          PRINT *, 'j_mn, j_mx from input file:' ,j_mn, j_mx
+          PRINT *, 'j_mn, j_mx from restart file:' ,j_mn_read, j_mx_read
+          CALL error ( &
+               'Not Supported: Pure restart with j_mn or j_mx different from restart file.', &
+               'Instead, use restart with initial conditions: set (IC_restart_mode=3)', &
+               'in you input parameter file.')
+       END IF
     END IF
     
     
@@ -1832,7 +1907,7 @@ CONTAINS
     END IF
     !
     ! it is restart as IC
-    IF( .NOT.IC_restart .AND. j_mx < j_lev) THEN
+    IF ( IC_restart_mode.EQ.3 .AND. j_mx < j_lev) THEN
        WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
        CALL error ( &
             'not supported: j_mx (from .inp) < j_lev (from .res)' )
@@ -1852,7 +1927,9 @@ CONTAINS
     !
     ! Use dt from input file if we are doing a restart
     !
-    IF( IC_restart.OR.do_exact.OR.do_ignoreinit ) THEN     ! pure restart or postprocessing
+    IF ( IC_restart_mode.EQ.1 .OR. &          !
+         IC_restart_mode.EQ.2 .OR. &          !
+         do_exact.OR.do_ignoreinit ) THEN     ! pure restart or postprocessing
        dt = dt_tmp
     ELSE                                                   ! restart as IC
        IF( dt /= dt_tmp) THEN
@@ -1871,7 +1948,35 @@ CONTAINS
        END IF
     END IF
     dt = MIN(dt, dt_original)
-      
+    
+    
+    !
+    ! res_save_coeff=T - save wavelet coefficients in .res file (given in .inp file)
+    ! res_save_coeff_IC - (given in .res file)
+    !
+    res_save_coeff_IC = .TRUE.  ! all previous versions have coefficients in .res file
+    num_4 = 1
+    IF (version_string(1:version_len_4) .EQ. 'VERSION=6 @') &
+         CALL RES_READ( it_2, num_4, 1_4 )
+    IF ( num_4.EQ.0 ) res_save_coeff_IC = .FALSE.
+    
+    
+    
+    ! mimic read_solution_aux_2common behaviour
+    ! Make  n_var_rst_file, card_n_var_save, save_vort  global  in order to use them in  SUBROUTINE read_solution_aux_2(...)
+    len_uvars__aux_2__global        = len_uvars
+    n_var_rst_file__aux_2__global   = n_var_rst_file
+    card_n_var_save__aux_2__global  = card_n_var_save
+    save_vort__aux_2__global        = save_vort
+    n_integrated_tmp__aux_2__global = n_integrated_tmp
+    
+    IF (do_part_read.EQ.2) THEN
+       CALL close_res_file( filename )
+       RETURN
+    END IF
+
+
+
     ! ------------------------------------------------------
     ! prepare for single file reading
     IF (.NOT.do_append) THEN
@@ -1899,7 +2004,7 @@ CONTAINS
     ! ------------------------------------------------------
     
     
-    IF( IC_restart ) THEN
+    IF ( (IC_restart_mode.EQ.1).OR.(IC_restart_mode.EQ.2) ) THEN
        ! pure restart parameter check
        IF( (n_var > n_var_rst_file).AND.(verb.GE.1) ) THEN
           CALL error ( &
@@ -1977,7 +2082,9 @@ CONTAINS
                       CALL RES_READ( 'i4', ixyz_INTEGER4(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
                       indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz = ixyz_INTEGER4(1:len_tmp)             !added by SR on 04/06/2011
                       IF( ALLOCATED(ixyz_INTEGER4) ) DEALLOCATE(ixyz_INTEGER4)                             !added by SR on 04/06/2011
-                   ELSE IF ( (version_string(1:version_len_4) .EQ. 'VERSION=3 @') .OR. (version_string(1:version_len_4) .EQ. 'VERSION=4 @') )   THEN                     !added by SR on 04/06/2011
+                   ELSE IF ( (version_string(1:version_len_4) .EQ. 'VERSION=3 @') .OR. &
+                             (version_string(1:version_len_4) .EQ. 'VERSION=4 @') .OR. &
+                             (version_string(1:version_len_4) .EQ. 'VERSION=6 @') )   THEN                 !added by SR on 04/06/2011
                       IF( ALLOCATED(ixyz_INTEGER8) ) DEALLOCATE(ixyz_INTEGER8)                             !added by SR on 04/06/2011
                       ALLOCATE( ixyz_INTEGER8(len_tmp), STAT=alloc_stat )                                  !added by SR on 04/06/2011
                       CALL RES_READ( 'i8', ixyz_INTEGER8(1:len_tmp), num_4 )                               !added by SR on 04/06/2011
@@ -1989,11 +2096,11 @@ CONTAINS
                       CALL parallel_finalize; STOP                                                         !added by SR on 04/06/2011 
                    END IF
 
-                   ii = indx_DB_ptr%p(1+len_old)%ixyz
+                   i_INTEGER8 = indx_DB_ptr%p(1+len_old)%ixyz
 
 !AR 2/24/2011!  The following 6 lines are added by AR
 #ifdef INTEGER8_DEBUG_AR
-    WRITE (*,'(A, A, A, I, A, I2, A, I2, A, I6, A, I6)')  'RES_READ    it_2=', it_2, '  ii=', ii, '   KIND(ii)=',KIND(ii), '   KIND(indx_DB_ptr%p()%ixyz)=', KIND(indx_DB_ptr%p(len_old+len_tmp)%ixyz), '     num_4=', num_4, '   len_tmp=', len_tmp
+    WRITE (*,'(A, A, A, I, A, I2, A, I2, A, I6, A, I6)')  'RES_READ    it_2=', it_2, '  i_INTEGER8=', i_INTEGER8, '   KIND(i_INTEGER8)=',KIND(i_INTEGER8), '   KIND(indx_DB_ptr%p()%ixyz)=', KIND(indx_DB_ptr%p(len_old+len_tmp)%ixyz), '     num_4=', num_4, '   len_tmp=', len_tmp
 #endif
 
                 END IF
@@ -2038,7 +2145,7 @@ CONTAINS
     IF( (verb.EQ.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
     IF (verb.GE.2) THEN
        PRINT *, 'scl_rst_file=',scl_rst_file
-       PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly
+       PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly_local
     END IF
     
     
@@ -2050,11 +2157,11 @@ CONTAINS
        scl = scl_rst_file
     END IF
     
-    
+
     ! -----------------------------------------------------------
     ! ---------------------------- U ----------------------------
     ! -------------------------- begin --------------------------
-    IF(IC_restart ) THEN
+    IF ( (IC_restart_mode.EQ.1).OR.(IC_restart_mode.EQ.2) ) THEN
        ie_found(:) = .FALSE.
        DO ie = 1, card_n_var_save
 
@@ -2166,7 +2273,7 @@ CONTAINS
              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN      ! Diagnostic
                 IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
                    WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
-                   WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")')
+                   WRITE(*,'("WARNING: read_solution - possible error u_slot /= i")')
                    CALL error (IW=ignore_warnings, F=.TRUE.)
                 END IF
              END IF
@@ -2190,6 +2297,7 @@ CONTAINS
           !
           ! Save the variable name if we are doing do_read_all_vars
           !
+
           IF( do_read_all_vars ) THEN !CALL set_var_name( u_slot, tmp_name_str ) !u_variable<<_names( u_slot ) = tmp_name_str
             ! Since all vars are being read in order (see above), we just register them here ERIC: we can consolidate some of this logic with above
             !ERIC: n_integrated
@@ -2208,9 +2316,10 @@ CONTAINS
        END DO
        
        !check that we got all the variables requested
-       IF( .NOT. done .AND. IC_restart ) &
+       IF( .NOT. done .AND. &
+            ((IC_restart_mode.EQ.1).OR.(IC_restart_mode.EQ.2)) ) &
             CALL error ('Error in reading in some variables')
-
+       
        IF( do_read_all_vars ) CALL setup_mapping()
        
     END IF
@@ -2258,8 +2367,8 @@ CONTAINS
   ! In a stand alone application we don't care, we need exact data, set EXACT=T.
   !
   ! PART_READ:  - 0 - default; read all the file
-  !             - 1 -          read dimension
-  !             - 2 -          read domain decomposition
+  !             - 1 -          read dimension and exit
+  !             - 4 -          read domain decomposition and exit
   !
   ! IGNOREINIT (false by default) - if true, ignore initial data, e.g. from .inp
   !                                 file, and do not check for errors
@@ -2274,7 +2383,7 @@ CONTAINS
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
-    USE io_3D_vars         ! IC_restart, IC_from_file
+    USE io_3D_vars         ! IC_restart_mode
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
     USE unused
@@ -2301,7 +2410,7 @@ CONTAINS
     CHARACTER (LEN=2)                     :: it_2, rt_2                             ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string                         ! I/O version in .res file
 
-    INTEGER*8 :: ii                                       
+    INTEGER*8 :: i_INTEGER8                                     
     INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)            
 
     INTEGER   :: n_wlt_fmly_tmp, j_mn_read, j_mx_read,    &
@@ -2382,7 +2491,7 @@ CONTAINS
     END IF
     dim = i
     
-    ! partial read - read dimension
+    ! partial read - read dimension ------------------------------------------------------------------
     IF (do_part_read.EQ.1) THEN
        IF (par_rank.EQ.0) &
           CALL close_res_file( filename )
@@ -2400,7 +2509,8 @@ CONTAINS
     END IF
     
     ! read number of processors
-    IF (version_string(1:version_len_4) .EQ. 'VERSION=5 @') THEN
+    IF ( (version_string(1:version_len_4) .EQ. 'VERSION=5 @') .OR. &
+         (version_string(1:version_len_4) .EQ. 'VERSION=7 @') ) THEN
        ! 
        ! VERSION=5 is the first parallel version which saves the common information in a separate file called .com.res
        ! VERSION=4 and VERSION=5 are the same in terms of the information which are saved; however,
@@ -2414,15 +2524,11 @@ CONTAINS
        END IF
        CALL parallel_broadcast_int( IC_par_size )    
        CALL parallel_broadcast_int( num_4 )    
-      
-       IF (ALLOCATED(IC_par_proc_tree)) THEN
-          IF (SIZE(IC_par_proc_tree).LT.num_4) DEALLOCATE (IC_par_proc_tree)
-       END IF
-       IF (.NOT.ALLOCATED(IC_par_proc_tree)) THEN
-          ALLOCATE( IC_par_proc_tree(num_4), STAT=alloc_stat )
-          CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_1', num_4 )
-       END IF
-
+       
+       IF (ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+       ALLOCATE( IC_par_proc_tree(num_4), STAT=alloc_stat )
+       CALL test_alloc( alloc_stat, 'IC_par_proc_tree in read_solution_aux_1', num_4 )
+       
        IF (par_rank.EQ.0) &
           CALL RES_READ( it_2, IC_par_proc_tree, num_4 )                   ! ...
        CALL parallel_broadcast_int_1D_array( IC_par_proc_tree, num_4 )   
@@ -2459,27 +2565,35 @@ CONTAINS
     IC_prd_global(1:dim)  =  prd_tmp(1:dim)
 
     
+    ! partial read - read domain decomposition --------------------------------------------------------
+    IF (do_part_read.EQ.4) THEN
+       IF (par_rank.EQ.0) &
+          CALL close_res_file( filename )
+       RETURN
+    END IF
+
     IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE (*,'("#",I6," processor(s)")') IC_par_size
     
-!!    ! partial read - initial read of parallel restart
-!!    IF (do_part_read.EQ.2) THEN
-!!       ! define which files to read
-!!       IF (.NOT.ASSOCIATED(FILENUMTOREAD)) THEN
-!!          ALLOCATE( FILENUMTOREAD(IC_par_size), STAT=alloc_stat )
-!!          CALL test_alloc( alloc_stat, 'fntr in read_solution_aux_1', IC_par_size )
-!!          ! set FILENUMTOREAD - which files to read
-!!          CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
-!!
-!!          ! clean allocated
-!!          IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
-!!          IF (do_clean_ic_dd.AND.ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
-!!       END IF
-!!       CALL close_res_file( filename )
-       ! prepare for readings from multiple stations
-       IF(ALLOCATED(xx) ) DEALLOCATE(xx)
-       IF(ALLOCATED(u) ) DEALLOCATE(u)
-!!       RETURN
-!!    END IF
+!!$    ! partial read - initial read of parallel restart
+!!$    IF ( (do_part_read.EQ.2).OR.(do_part_read.EQ.0) ) THEN
+!!$       ! define which files to read
+!!$       IF (.NOT.ASSOCIATED(FILENUMTOREAD)) THEN
+!!$          ALLOCATE( FILENUMTOREAD(IC_par_size), STAT=alloc_stat )
+!!$          CALL test_alloc( alloc_stat, 'fntr in read_solution_aux_1', IC_par_size )
+!!$          ! set FILENUMTOREAD - which files to read
+!!$          CALL parallel_set_files_to_read (FILENUMTOREAD, mxyz_tmp, prd_tmp)
+!!$          
+!!$          ! clean allocated
+!!$          IF (do_clean_ic_dd.AND.ALLOCATED(IC_par_proc_tree)) DEALLOCATE (IC_par_proc_tree)
+!!$          IF (do_clean_ic_dd.AND.ALLOCATED(IC_Nwlt_per_Tree)) DEALLOCATE (IC_Nwlt_per_Tree)
+!!$       END IF
+!!$       IF (par_rank.EQ.0) &
+!!$            CALL close_res_file( filename )
+!!$       ! prepare for readings from multiple stations
+!!$       IF(ALLOCATED(xx) ) DEALLOCATE(xx)
+!!$       IF(ALLOCATED(u) ) DEALLOCATE(u)
+!!$       RETURN
+!!$    END IF
     
     
     IF (par_rank.EQ.0) &
@@ -2538,7 +2652,7 @@ CONTAINS
          '       wavelets correctly if N_update changes on several processors.      ', &
          '       N_predict modifications will be remaped correctly in any case.     ' )
     
-    IF (do_part_read.EQ.0) THEN                      ! Only if the whole .res file is read:
+!!$    IF (do_part_read.EQ.0) THEN                      ! Only if the whole .res file is read:
        IF (do_exact.OR.do_ignoreinit) THEN
           n_prdct = n_prdct_resfile                            !   Set equal to prevent
           n_updt = n_updt_resfile                              !   renormalization in init_DB.
@@ -2547,7 +2661,7 @@ CONTAINS
        
        maxval_n_prdct = maxval(n_prdct)
        maxval_n_updt = maxval(n_updt)
-    END IF
+!!$    END IF
     
 
     
@@ -2633,17 +2747,18 @@ CONTAINS
     END SELECT
     
     
-
     
-!!    ! partial read - read all but u and indx_DB
-!!    IF (do_part_read.EQ.3) THEN
-!!       mxyz(1:dim) = mxyz_tmp(1:dim)
-!!      j_mn = j_mn_read
-!!       j_mx = j_mx_read
-!!       CALL close_res_file( filename )
-!!       RETURN
-!!    END IF
-
+    
+!!$    ! partial read - read all but u and indx_DB
+!!$    IF (do_part_read.EQ.3) THEN
+!!$       mxyz(1:dim) = mxyz_tmp(1:dim)
+!!$       j_mn = j_mn_read
+!!$       j_mx = j_mx_read
+!!$       IF (par_rank.EQ.0) &
+!!$            CALL close_res_file( filename )
+!!$       RETURN
+!!$    END IF
+    
     
     IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
        WRITE (*,'("# read_solution: proc #",I5)') par_rank
@@ -2677,10 +2792,10 @@ CONTAINS
     END IF
 
 
-    IF (do_exact) THEN  ! ERIC: will be set later when vars registered
-      !CALL set_n_integrated ( n_integrated_tmp )
-      !CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
-    END IF
+!!$    IF (do_exact) THEN  ! ERIC: will be set later when vars registered
+!!$      !CALL set_n_integrated ( n_integrated_tmp )
+!!$      !CALL error ( 'Cannot do_exact and directly set n_integrated (nothing else being set)' )
+!!$    END IF
     
     ! this is a call from code1/nmp/exact
     IF( do_read_all_vars .OR. do_exact ) THEN
@@ -2690,27 +2805,27 @@ CONTAINS
 
     
     ! this is pure restart
-    IF( IC_restart .AND. ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
-       IF (par_rank.EQ.0) PRINT *, 'Mxyz from input   file:' ,mxyz
-       IF (par_rank.EQ.0) PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
-       CALL error ( &
-            'Not Supported: Pure restart with different Mxyz.', &
-            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
-            'and increase maximum level of resolution J_MX.')
-    END IF
-    
-    
-    ! Check that if we are doing a restart, j_mn(from input file) = j_mn_read (from restart file)
-    ! Actually this is more restrictive than is necessary. It would work to have 
-    ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
-    !   
-    IF( IC_restart .AND. ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read) )THEN
-       IF (par_rank.EQ.0) PRINT *, 'j_mn, j_mx from input   file:', j_mn,      j_mx
-       IF (par_rank.EQ.0) PRINT *, 'j_mn, j_mx from restart file:', j_mn_read, j_mx_read
-       CALL error ( &
-            'Not Supported: Pure restart with j_mn or j_mx different from restart file.', &
-            'Instead, use restart with initial conditions: set (IC_restart_mode=3)   OR   (IC_from_file=T and IC_restart=F)', &
-            'in you input parameter file.')
+    IF ( (IC_restart_mode.EQ.1) .OR. (IC_restart_mode.EQ.2) ) THEN
+       IF ( ANY(mxyz_tmp(1:dim).NE.mxyz(1:dim)) ) THEN
+          IF (par_rank.EQ.0) PRINT *, 'Mxyz from input   file:' ,mxyz
+          IF (par_rank.EQ.0) PRINT *, 'Mxyz from restart file:' ,mxyz_tmp
+          CALL error ( &
+               'Not Supported: Pure restart with different Mxyz.', &
+               'Instead, use restart with initial conditions: set (IC_restart_mode=3)', &
+               'and increase maximum level of resolution J_MX.')
+       END IF
+       ! Check that if we are doing a restart, j_mn(from input file) = j_mn_read (from restart file)
+       ! Actually this is more restrictive than is necessary. It would work to have 
+       ! j_mn(from input file) <= j_mn_read but to support this we need to change init_lines_db().
+       !
+       IF ( j_mn /= j_mn_read .OR. j_mx /= j_mx_read ) THEN
+          IF (par_rank.EQ.0) PRINT *, 'j_mn, j_mx from input   file:', j_mn,      j_mx
+          IF (par_rank.EQ.0) PRINT *, 'j_mn, j_mx from restart file:', j_mn_read, j_mx_read
+          CALL error ( &
+               'Not Supported: Pure restart with j_mn or j_mx different from restart file.', &
+               'Instead, use restart with initial conditions: set (IC_restart_mode=3)', &
+               'in you input parameter file.')
+       END IF
     END IF
     
     
@@ -2725,7 +2840,7 @@ CONTAINS
     END IF
     !
     ! it is restart as IC
-    IF( .NOT.IC_restart .AND. j_mx < j_lev) THEN
+    IF ( IC_restart_mode.EQ.3 .AND. j_mx < j_lev) THEN
        IF (par_rank.EQ.0) WRITE(*,'("j_mx=",I2,", j_lev=",I2)') j_mx, j_lev
        CALL error ( &
             'Not Supported: j_mx (from .inp) < j_lev (from .res)' )
@@ -2749,7 +2864,9 @@ CONTAINS
     !
     ! Use dt from input file if we are doing a restart
     !
-    IF( IC_restart.OR.do_exact.OR.do_ignoreinit ) THEN     ! pure restart or postprocessing
+    IF ( IC_restart_mode.EQ.1 .OR. &          !
+         IC_restart_mode.EQ.2 .OR. &          !
+         do_exact.OR.do_ignoreinit ) THEN     ! pure restart or postprocessing
        dt = dt_tmp
     ELSE                                                   ! restart as IC
        IF( dt /= dt_tmp) THEN
@@ -2767,9 +2884,22 @@ CONTAINS
           END IF
        END IF
     END IF
-    dt = MIN(dt, dt_original)
-      
-
+    dt = MIN(dt, dt_original)      
+    
+    
+    !
+    ! res_save_coeff=T - save wavelet coefficients in .res file (given in .inp file)
+    ! res_save_coeff_IC - (given in .res file)
+    !
+    res_save_coeff_IC = .TRUE.  ! all previous versions have coefficients in .res file
+    num_4 = 1
+    IF ( (par_rank.EQ.0) .AND. (version_string(1:version_len_4) .EQ. 'VERSION=7 @') ) &
+         CALL RES_READ( it_2, num_4, 1_4 )
+    CALL parallel_broadcast_int (num_4)
+    IF ( num_4.EQ.0 ) res_save_coeff = .FALSE.
+    
+    
+    
     ! Make  n_var_rst_file, card_n_var_save, save_vort  global  in order to use them in  SUBROUTINE read_solution_aux_2(...)
     len_uvars__aux_2__global        = len_uvars
     n_var_rst_file__aux_2__global   = n_var_rst_file
@@ -2809,8 +2939,8 @@ CONTAINS
   !!! ========= IMPORTANT FOR CODE DEVELOPERS ==================== 
   ! NOTE, then this subroutine can be only called if and only if 
   ! IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0),
-  ! the subroutine is called from main with do_restart = IC_restart,
-  ! thus, if IC_restart=.FALSE., that means that it is initial condition from 
+  ! the subroutine is called from main with do_restart = IC_restart ,
+  ! thus, if IC_restart =.FALSE., that means that it is initial condition from 
   ! file in native format
   !
   ! EXACT (false by default) is introduced to allow use of read_solution from
@@ -2818,15 +2948,11 @@ CONTAINS
   ! without making assumptions if it is a restart or initial condition.
   ! In a stand alone application we don't care, we need exact data, set EXACT=T.
   !
-  ! PART_READ:  - 0 - default; read all the file
-  !             - 1 -          read dimension
-  !             - 2 -          read domain decomposition
-  !
   ! IGNOREINIT (false by default) - if true, ignore initial data, e.g. from .inp
   !                                 file, and do not check for errors
   !===============================================================
   SUBROUTINE read_solution_aux_2( scl, filename, do_read_all_vars, len_uvars, ierr, verb, &
-                                  EXACT, PART_READ, FILENUMTOREAD, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD, ZERO_UPDATE )
+                                  EXACT, APPEND, UTMP, UOLD, OLEN, IGNOREINIT, CLEAN_IC_DD, ZERO_UPDATE )
     USE PRECISION
     USE pde                ! it, iwrite, dt
     USE variable_mapping   ! n_var
@@ -2835,7 +2961,7 @@ CONTAINS
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
-    USE io_3D_vars         ! IC_restart, IC_from_file
+    USE io_3D_vars         ! IC_restart_mode
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
     USE error_handling
@@ -2848,20 +2974,17 @@ CONTAINS
     INTEGER,                 INTENT(IN)           :: verb                 ! verbouse reading (0,1,2)
     LOGICAL,                 INTENT(IN), OPTIONAL :: EXACT                ! read without assumptions
     LOGICAL,                 INTENT(IN), OPTIONAL :: IGNOREINIT           ! check for .inp errors
-    INTEGER,                 INTENT(IN), OPTIONAL :: PART_READ            ! read the beginning of the file only
-    LOGICAL,                 POINTER,    OPTIONAL :: FILENUMTOREAD(:)     ! which .res files to read
     LOGICAL,                             OPTIONAL :: APPEND               ! append data from multiple .res files
     REAL (pr),               POINTER,    OPTIONAL :: UTMP(:,:), UOLD(:,:) ! buffers for u array rearranging
     INTEGER,                 POINTER,    OPTIONAL :: OLEN(:,:,:,:)        ! old length buffer for index_DB
     LOGICAL,                 INTENT(IN), OPTIONAL :: CLEAN_IC_DD          ! deallocate IC_par_proc_tree() and IC_Nwlt_per_Tree()
     LOGICAL,                 INTENT(IN), OPTIONAL :: ZERO_UPDATE          ! set n_update to zero for multiproc run
 
-    INTEGER                               :: do_part_read
     INTEGER*4                             :: ierr_4, num_4, version_len_4
     CHARACTER (LEN=2)                     :: it_2, rt_2                             ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string                         ! I/O version in .res file
 
-    INTEGER*8 :: ii                                       
+    INTEGER*8 :: i_INTEGER8                                      
     INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)            
 
     INTEGER   :: n_wlt_fmly_tmp, j_mn_read, j_mx_read,    &
@@ -2889,13 +3012,11 @@ CONTAINS
     NULLIFY(indx_DB_ptr)
     
     ! set default values:
-    do_part_read    = 0        ! read all the file
     do_exact        = .FALSE.  ! make assumptions as if it is a restart
     do_append       = .TRUE.   ! append data from multiple .res files;
     do_ignoreinit   = .FALSE.  ! check for errors and compare with .inp data
     do_clean_ic_dd  = .TRUE.   ! deallocate IC_par_proc_tree() and IC_Nwlt_per_tree while reading .res files
     do_zero_update  = .TRUE.   ! normally, set n_update to zero (n2m does not need that)
-    IF (PRESENT(PART_READ))    do_part_read = PART_READ
     IF (PRESENT(EXACT))        do_exact = EXACT
     IF (PRESENT(APPEND))       do_append = APPEND
     IF (PRESENT(IGNOREINIT))   do_ignoreinit = IGNOREINIT
@@ -2903,7 +3024,7 @@ CONTAINS
     IF (PRESENT(ZERO_UPDATE))  do_zero_update = ZERO_UPDATE
 
     
-    ! Load global values of  n_var_rst_file, card_n_var_save, save_vort  which were assigned in  SUBROUTINE read_solution_aux_2common(...)
+    ! Load global values of  n_var_rst_file, card_n_var_save, save_vort  which were assigned in read_solution_aux_2common(...)
     len_uvars       = len_uvars__aux_2__global
     n_var_rst_file  = n_var_rst_file__aux_2__global  
     card_n_var_save = card_n_var_save__aux_2__global   
@@ -2964,7 +3085,7 @@ CONTAINS
     ! ------------------------------------------------------
     
     
-    IF( IC_restart ) THEN
+    IF ( (IC_restart_mode.EQ.1).OR.(IC_restart_mode.EQ.2) ) THEN
        ! pure restart parameter check
        IF( (n_var > n_var_rst_file).AND.(verb.GE.1) ) THEN
           CALL error ( &
@@ -3047,10 +3168,10 @@ CONTAINS
 #else
                    CALL RES_READ( 'i8', indx_DB_ptr%p(1+len_old:len_old+len_tmp)%ixyz, num_4 )                              
 #endif
-                   ii = indx_DB_ptr%p(1+len_old)%ixyz
+                   i_INTEGER8 = indx_DB_ptr%p(1+len_old)%ixyz
 
 #ifdef INTEGER8_DEBUG_AR
-    WRITE (*,'(A, A, A, I, A, I2, A, I2, A, I6, A, I6)')  'RES_READ    it_2=', it_2, '  ii=', ii, '   KIND(ii)=',KIND(ii), '   KIND(indx_DB_ptr%p()%ixyz)=', KIND(indx_DB_ptr%p(len_old+len_tmp)%ixyz), '     num_4=', num_4, '   len_tmp=', len_tmp
+    WRITE (*,'(A, A, A, I, A, I2, A, I2, A, I6, A, I6)')  'RES_READ    it_2=', it_2, '  i_INTEGER8=', i_INTEGER8, '   KIND(i_INTEGER8)=',KIND(i_INTEGER8), '   KIND(indx_DB_ptr%p()%ixyz)=', KIND(indx_DB_ptr%p(len_old+len_tmp)%ixyz), '     num_4=', num_4, '   len_tmp=', len_tmp
 #endif
                 END IF
                 
@@ -3094,7 +3215,7 @@ CONTAINS
     IF( (verb.EQ.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) WRITE(*,'( "Reading in iteration:", I3 ,",  t = ", E12.5 )') it, t
     IF (verb.GE.2) THEN
        PRINT *, 'scl_rst_file=',scl_rst_file
-       PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly
+       PRINT *, 'n_var_wlt_fmly=',n_var_wlt_fmly_local
     END IF
     
     
@@ -3110,7 +3231,7 @@ CONTAINS
     ! -----------------------------------------------------------
     ! ---------------------------- U ----------------------------
     ! -------------------------- begin --------------------------
-    IF(IC_restart ) THEN
+    IF ( (IC_restart_mode.EQ.1).OR.(IC_restart_mode.EQ.2) ) THEN
        ie_found(:) = .FALSE.
        DO ie = 1, card_n_var_save
 
@@ -3221,7 +3342,7 @@ CONTAINS
              IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
                 IF ( (verb.GE.1.AND.par_rank.EQ.0).OR.(verb.GE.2) ) THEN
                    WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
-                   WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")')
+                   WRITE(*,'("WARNING: read_solution - possible error u_slot /= i")')
                    CALL error (IW=ignore_warnings, F=.TRUE.)
                 END IF
              END IF
@@ -3266,8 +3387,8 @@ CONTAINS
        END DO
        
        !check that we got all the variables requested
-       IF( .NOT. done .AND. IC_restart ) &
-       !!IF( (.NOT. done) .AND. (.NOT. IC_restart) ) &
+       IF( .NOT. done .AND. &
+            ((IC_restart_mode.EQ.1).OR.(IC_restart_mode.EQ.2)) ) &
             CALL error ('Error in reading in some variables')
        
        IF( do_read_all_vars .AND. .NOT. ALLOCATED(u_variable_names) ) CALL setup_mapping()
@@ -3321,7 +3442,7 @@ CONTAINS
     USE wlt_vars           ! dim, j_lev, j_mx
     USE wlt_trns_mod
     USE wlt_trns_vars      ! TYPE_DB, indx_DB, xx
-    USE io_3D_vars         ! IC_restart, IC_from_file
+    USE io_3D_vars         ! IC_restart_mode
     USE debug_vars         ! test_alloc, timers, error
     USE parallel           ! par_size
     IMPLICIT NONE
@@ -3364,7 +3485,11 @@ CONTAINS
              CASE ('VERSION=4 @')    
                 IC_RES_VERSION = 4
              CASE ('VERSION=5 @')    
-                IC_RES_VERSION = 5
+                IC_RES_VERSION = 5 
+             CASE ('VERSION=6 @')      
+                IC_RES_VERSION = 6
+             CASE ('VERSION=7 @')    
+                IC_RES_VERSION = 7
              CASE DEFAULT        ! something else
                 ierr = 2
           END SELECT
@@ -3404,46 +3529,85 @@ CONTAINS
   ! Read dimension in solution file. Used for restarting and in separate post_processing codes
   ! if VERB - print some output
   ! if PAR  - read domain decomposition related variables
-  SUBROUTINE  read_solution_dim( filename, VERBLEVEL, EXACT, IGNOREINIT, PARTREAD )
+  SUBROUTINE read_solution_dim( filename, VERBLEVEL, EXACT, IGNOREINIT, PARTREAD, CLEAN_IC_DD )
+    USE io_3D_vars   ! IC_RES_VERSION
     USE parallel
     IMPLICIT NONE
-    CHARACTER (LEN=*) , INTENT(IN) ::  filename
-    LOGICAL, OPTIONAL, INTENT(IN) :: EXACT
-    LOGICAL, OPTIONAL, INTENT(IN) :: IGNOREINIT
-    INTEGER, OPTIONAL, INTENT(IN) :: VERBLEVEL
-    INTEGER, OPTIONAL, INTENT(IN) :: PARTREAD
+    CHARACTER (LEN=*) , INTENT(IN) ::  filename              ! default values:
+    LOGICAL, OPTIONAL, INTENT(IN) :: EXACT                   ! .FALSE.
+    LOGICAL, OPTIONAL, INTENT(IN) :: IGNOREINIT              ! .FALSE.
+    INTEGER, OPTIONAL, INTENT(IN) :: VERBLEVEL               ! .FALSE.
+    INTEGER, OPTIONAL, INTENT(IN) :: PARTREAD                ! 1 - dim, 2 - partition
+    LOGICAL, optiONAL, INTENT(IN) :: CLEAN_IC_DD             ! deallocate IC_par_proc_tree() and IC_Nwlt_per_Tree()
     INTEGER :: ierr, len_uvars, do_partread, do_verblevel
     REAL (pr), DIMENSION(:), POINTER :: scl
-    LOGICAL :: do_exact, do_ignoreinit
+    LOGICAL :: do_exact, do_ignoreinit, do_clean_ic_dd
    
     NULLIFY(scl)
  
-    do_verblevel = 0; IF (PRESENT(VERBLEVEL)) do_verblevel = io_verb_flag (VERBLEVEL)
-    do_exact = .FALSE.; IF (PRESENT(EXACT)) do_exact = EXACT
-    do_ignoreinit = .FALSE.; IF (PRESENT(IGNOREINIT)) do_ignoreinit = IGNOREINIT
-    do_partread = 1; IF (PRESENT(PARTREAD)) do_partread = PARTREAD
+    do_verblevel    = 0
+    do_exact        = .FALSE.  ! make assumptions as if it is a restart
+    do_ignoreinit   = .FALSE.  ! check for errors and compare with .inp data
+    do_partread     = 1        ! 0 - read all the file, 1 - dim, 2 - partition
+    do_clean_ic_dd  = .TRUE.   ! deallocate IC_par_proc_tree() and IC_Nwlt_per_tree while reading .res files
+    IF (PRESENT(VERBLEVEL))    do_verblevel = io_verb_flag (VERBLEVEL)
+    IF (PRESENT(EXACT))        do_exact = EXACT
+    IF (PRESENT(IGNOREINIT))   do_ignoreinit = IGNOREINIT
+    IF (PRESENT(PARTREAD))     do_partread = PARTREAD
+    IF (PRESENT(CLEAN_IC_DD))  do_clean_ic_dd = CLEAN_IC_DD
+
+    ierr = 0
     
     IF ( (do_verblevel.GE.1.AND.par_rank.EQ.0).OR.(do_verblevel.GE.2) ) &
          WRITE (*,'("Reading Solution file dimension:",A)') TRIM (filename)
     
-    ! try reading in 02/01/2007 .res endian independent format
-    CALL read_solution_aux_1( scl, filename, .FALSE., len_uvars, ierr, do_verblevel, &
-         PART_READ=do_partread, EXACT=do_exact, IGNOREINIT=do_ignoreinit )
-    IF (ierr.EQ.0 ) &
-         RETURN
+    ! read .res file version 
+    CALL read_solution_version( filename )
+
+    IF ((IC_RES_VERSION .EQ. 5).OR.(IC_RES_VERSION .EQ. 7)) THEN
+       ! read common file only at processor 0 and broadcast
+       CALL read_solution_aux_2common( &
+            scl, &
+            TRIM( filename( 1:INDEX(filename(1:LEN_TRIM(filename)-4),'.',BACK=.TRUE.)-1 )//'.com.res' ), &
+            .FALSE., len_uvars, ierr, do_verblevel, EXACT=do_exact,  &
+            IGNOREINIT=do_ignoreinit, CLEAN_IC_DD=do_clean_ic_dd, PART_READ=do_partread)
+    ELSE
+       
+       ! try reading in 02/01/2007 .res endian independent format
+       ! at each processor
+       CALL read_solution_aux_1( scl, filename, .FALSE., len_uvars, ierr, do_verblevel, &
+            PART_READ=do_partread, EXACT=do_exact, IGNOREINIT=do_ignoreinit )
+    END IF
+    
+    
+    CALL parallel_global_sum( INTEGER=ierr )
+    IF (ierr.EQ.0 ) RETURN
     
     ! warn users
     CALL serious_warning_message
     
     ! try reading old 01/31/2007 .res format
     CALL read_solution_dim_aux_0( filename )
-  END SUBROUTINE  read_solution_dim
-
+  END SUBROUTINE read_solution_dim
+!!$
+!!$    CALL parallel_broadcast_int( ierr )
+!!$   
+!!$    IF (ierr .NE. 0)  THEN
+!!$       SELECT CASE (ierr)   
+!!$          CASE (1)    
+!!$             IF (par_rank.EQ.0) WRITE (*,'("Cannot open the file: ",A)') TRIM(filename)
+!!$             CALL error ('Error while reading solution file')
+!!$          CASE (2)    
+!!$             IF (par_rank.EQ.0) WRITE (*,'("unsupported version: ",A)') TRIM(version_string)      
+!!$             IF (par_rank.EQ.0) PRINT *, 'Exiting ...'                                            
+!!$       END SELECT
+!!$       CALL parallel_finalize; STOP
+!!$    END IF
 
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
   ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
-  SUBROUTINE  read_solution_dim_aux_0( filename )
+  SUBROUTINE read_solution_dim_aux_0( filename )
     USE PRECISION
     USE wlt_vars           ! dim
     USE debug_vars         ! test_alloc
@@ -3479,14 +3643,14 @@ CONTAINS
        DEALLOCATE (header2)
     END IF
     CLOSE(10)
-  END SUBROUTINE  read_solution_dim_aux_0
+  END SUBROUTINE read_solution_dim_aux_0
 
 
   !--------------------------------------------------------------------------------------------
   ! PRIVATE
   ! Read in solution header.
   ! obsolete 01/31/2007 format, do NOT edit, for backward compatibility only
-  SUBROUTINE  read_solution_hdr(funit, form, version, hdr_len)
+  SUBROUTINE read_solution_hdr(funit, form, version, hdr_len)
     USE PRECISION
     USE pde
     USE io_3D_vars
@@ -3550,7 +3714,7 @@ CONTAINS
        PRINT *, header(1:INDEX(header,'@'))
     END IF
 
-  END SUBROUTINE  read_solution_hdr
+  END SUBROUTINE read_solution_hdr
 
 
   !--------------------------------------------------------------------------------------------
@@ -3615,36 +3779,50 @@ CONTAINS
     call input_string ('file_gen',file_gen,'stop', '  base file name')
         
     ! set the directory to write results into,
-    ! remove spaces around and add '/'
+    ! remove spaces around and add slash (/ as defined in io_3D_vars)
 #ifdef USE_USER_CLI
-    res_path = './'
+    res_path = '.'//slash
 #else
-    res_path = 'results/'
+    res_path = 'results'//slash
 #endif
     call input_string ('results_dir',res_path,'default')
     res_path = TRIM(ADJUSTL(res_path))
-    IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. '/') res_path = TRIM(ADJUSTL(res_path))//'/'
+    IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. slash) res_path = TRIM(ADJUSTL(res_path))//slash
+    
     
     ! create the directory to write results into
     ! (system dependent, use with caution)
     !  we may need to use preprocessor here if Fortran's SYSTEM is not supported
     allow_dir_creation = .FALSE.
     call input_logical ('results_dir_create',allow_dir_creation,'default')
-    IF (allow_dir_creation) CALL SYSTEM('mkdir -p '//TRIM(res_path))
+    IF (allow_dir_creation) CALL directory_create( TRIM(res_path), RANK_ZERO_ONLY=.TRUE. )
+    
+    
+    
+    ! allow creation of subdirectories for each timestep .res files
+    ! (system dependent, use with caution)
+    allow_subdir_timestep = .FALSE.
+    call input_logical ('results_dir_timestep',allow_subdir_timestep,'default')
+    
+    ! set the directory to write each timestep into (default - the same)
+    res_path_timestep = TRIM(ADJUSTL(res_path))
     
     
     call input_integer ('dimension',dim,'stop', &
          '  dim (2,3), # of dimensions')
     
 
-   !--------------------------- WARNING ------------------- 
-   ! for transition to IC_restart_mode
+    !--------------------------- WARNING ------------------- 
+    ! for transition to IC_restart_mode
     IC_restart_mode = -1 !not activated value
     call input_integer ('IC_restart_mode',IC_restart_mode,'default', & !'stop', &
          '  0-new run; 1-hard restart; 2-soft restart; 3-restart from IC')
 
-    IC_restart = .FALSE.
-    IC_from_file = .FALSE.
+
+    IC_restart = .FALSE.   ! for backward compatibility only
+    IC_from_file = .FALSE. ! 
+
+
     IF (IC_restart_mode.EQ.-1) THEN ! IC_restart_mode is not used in .inp file
        call input_logical ('IC_restart',IC_restart,'default', &
             '  T or F, restart a previous run. (multually exclusive with IC_from_file)')
@@ -3653,7 +3831,7 @@ CONTAINS
     ELSE
        IF (par_rank.EQ.0) THEN
           PRINT *, ' '
-          PRINT *, 'Thank you for using IC_restart_mode instead of IC_restart/IC_restart_from_file'
+          PRINT *, 'Thank you for using IC_restart_mode instead of IC_restart/IC_from_file'
           PRINT *, ' '
        END IF
        SELECT CASE (IC_restart_mode)
@@ -3729,7 +3907,14 @@ CONTAINS
                     // char(ichar('0') + mod(tmp_int/100,10))  &
                     // char(ichar('0') + mod(tmp_int/10,10))   &
                     // char(ichar('0') + mod(tmp_int,10)) 
-          IC_filename = TRIM(res_path)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'      ! For now, only works in parallel           
+          
+          IF ( allow_subdir_timestep ) res_path_timestep =  TRIM(res_path)//slash//TRIM(ADJUSTL(tmp_str))//slash
+          
+          IF (par_size.GT.1) THEN
+             IC_filename = TRIM(res_path_timestep)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'
+          ELSE
+             IC_filename = TRIM(res_path_timestep)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.res'
+          END IF
        END SELECT
     END IF
   
@@ -3754,7 +3939,7 @@ CONTAINS
     call input_real ('eps_expl',eps_expl,'default', &
          '  EPSexpl used in explicit wavelet threshold filteirng')
     
-    IF (par_rank.EQ.0.AND.(IC_restart.OR.IC_from_file)) THEN
+    IF ( (par_rank.EQ.0) .AND. (IC_restart_mode.GT.0) ) THEN
        WRITE(*,'("*************************************************************************")')
        WRITE(*,'("*                                                                       *")')
        WRITE(*,'("* !!! WARNING !!!                                                       *")')
@@ -3811,6 +3996,8 @@ CONTAINS
     j_zn = j_mn
     call input_integer ('j_zn',j_zn,'default', &
          ' j_zn, set level of resoluiton outised the zone to j_zn')
+    j_zn = MIN(j_zn, j_mx_loc)  !sanity check
+    
     xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
     call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
@@ -4610,9 +4797,30 @@ CONTAINS
     IC_par_size = 0
     call input_integer ('IC_processors',IC_par_size,'default')
 
+
+    ! Set version to save solution .res files.
+    ! Used in save_solution()
+    ! In short, in a parallel run v4 stores partition info at each processor's .res file
+    ! while v5 stores partition info into a separate .com file.
+    ! In a sequential run v4 and v5 .res files are identical.
+    ! v6 and v7 can store coefficients or function values
+    dot_res_file_version = 5
+    call input_integer ( 'dot_res_file_version',dot_res_file_version,'default')
+    IF ( (dot_res_file_version.NE.4).AND.(dot_res_file_version.NE.5) ) dot_res_file_version = 5
+    
+    
+    ! Function or wavelet coefficient (TRUE - default) are stored in .res file
+    res_save_coeff = .TRUE.
+    call input_logical ('res_save_coeff', res_save_coeff, 'default')
+    ! the parameter to be stored in ,res file, therefore
+    ! .res file versions are 6 and 7
+    IF ( (dot_res_file_version.EQ.4).OR.(dot_res_file_version.EQ.5) ) &
+         dot_res_file_version = dot_res_file_version + 2
+    
+    
     
   END SUBROUTINE read_input
-
+  
   
   !--------------------------------------------------------------------------------------------
   !
@@ -4630,7 +4838,7 @@ CONTAINS
     USE share_kry
     USE pde
     USE input_file_reader
-    USE io_3d_vars            ! file_name_log
+    USE io_3d_vars            ! file_name_log, IT_STRING_LEN
     USE debug_vars            ! error
     USE parallel              ! par_rank
     IMPLICIT NONE
@@ -4684,13 +4892,17 @@ CONTAINS
 
     
     !******** INFO FOR SAVING FILES ***********
-    IF ( LEN(TRIM(res_path)//TRIM(file_gen)) + LEN(it_string) + LEN(par_rank_str) .GT. LEN(file_wlt) ) THEN
+    IF ( LEN(TRIM(res_path)//TRIM(file_gen)) + 2*IT_STRING_LEN+1 + LEN(par_rank_str) .GT. LEN(file_wlt) ) THEN
        CALL error ( &
             '   Filename '//TRIM(res_path)//TRIM(file_gen)//' ... might be too long', &
             '   Try decreasing the length of file_gen in your input (.inp) file', &
             '   or increase parameter FLEN of io_3d_vars module and recompile.')
     ELSE
-       file_wlt  = TRIM(res_path)//TRIM(file_gen)
+       IF ( allow_subdir_timestep ) THEN
+          file_wlt = TRIM(res_path) // IT_STRING_PLACEHOLDER // slash // TRIM(file_gen)
+       ELSE
+          file_wlt = TRIM(res_path)//TRIM(file_gen)
+       END IF
     END IF
 
 
@@ -4928,23 +5140,40 @@ CONTAINS
   ! check if filename had no blanks at the end; add "XXXX.res" to the generic filename
   ! (NOTE, LEN(filename).EQ.LEN(file_out), therefore if open_file called with a constant
   ! parameter, i.e. open_file('something', ...), this subroutine does nothing
-  SUBROUTINE open_file_aux (filename, it, file_out)
+  SUBROUTINE open_file_aux (filename, it, file_out, SUBDIR)
     USE parallel
+    USE io_3d_vars            ! res_path
     CHARACTER (LEN=*), INTENT (IN) :: filename
     INTEGER, INTENT (IN) :: it
     CHARACTER (LEN=LEN(filename)), INTENT (OUT) :: file_out
-    CHARACTER (LEN=4) :: it_string
+    CHARACTER (LEN=4) :: it_string_local
+    LOGICAL, INTENT(IN), OPTIONAL :: SUBDIR
+    LOGICAL :: do_subdir
+    INTEGER :: pos                           ! '####' position (IT_STRING_PLACEHOLDER)
+    CHARACTER (LEN=LEN(filename)) :: tmp_str
+
+    do_subdir = .FALSE.
+    IF(PRESENT(SUBDIR)) do_subdir = SUBDIR
     
     ! default behavior if called open_file('something', ...)
     file_out = filename
     
     ! iteration addition for a .res file
-    WRITE(it_string,'(I4.4)') it
-    IF ( LEN_TRIM( TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res') &
+    WRITE(it_string_local,'(I4.4)') it
+    IF ( LEN_TRIM( TRIM(ADJUSTL(filename))//it_string_local//TRIM(par_rank_str)//'.res') &
          .LE. LEN(filename) ) THEN
-       file_out = TRIM(ADJUSTL(filename))//it_string//TRIM(par_rank_str)//'.res'
+       file_out = TRIM(ADJUSTL(filename))//it_string_local//TRIM(par_rank_str)//'.res'
     END IF
-
+    
+    ! create subdirectory XXXX for a timestep
+    ! and adjust the subdirectory name in filename ####
+    IF (do_subdir) THEN
+       CALL directory_create( TRIM(res_path)//slash//it_string_local )
+       pos = INDEX(file_out,IT_STRING_PLACEHOLDER,BACK=.TRUE.)
+       tmp_str = file_out
+       file_out = TRIM( tmp_str(1:pos-1) //it_string_local// tmp_str(pos+IT_STRING_LEN:LEN(tmp_str)) )
+    END IF
+    
   END SUBROUTINE open_file_aux
 
 
@@ -4953,23 +5182,40 @@ CONTAINS
   ! check if filename had no blanks at the end; add "XXXX.res" to the generic filename
   ! (NOTE, LEN(filename).EQ.LEN(file_out), therefore if open_file called with a constant
   ! parameter, i.e. open_file('something', ...), this subroutine does nothing
-  SUBROUTINE open_file_aux_common (filename, it, file_out)
+  SUBROUTINE open_file_aux_common (filename, it, file_out, SUBDIR)
     USE parallel
+    USE io_3d_vars            ! res_path
     CHARACTER (LEN=*), INTENT (IN) :: filename
     INTEGER, INTENT (IN) :: it
     CHARACTER (LEN=LEN(filename)), INTENT (OUT) :: file_out
-    CHARACTER (LEN=4) :: it_string
+    CHARACTER (LEN=4) :: it_string_local
+    LOGICAL, INTENT(IN), OPTIONAL :: SUBDIR
+    LOGICAL :: do_subdir
+    INTEGER :: pos                           ! '####' position (IT_STRING_PLACEHOLDER)
+    CHARACTER (LEN=LEN(filename)) :: tmp_str
+
+    do_subdir = .FALSE.
+    IF(PRESENT(SUBDIR)) do_subdir = SUBDIR
     
     ! default behavior if called open_file('something', ...)
     file_out = filename
     
     ! iteration addition for a .res file
-    WRITE(it_string,'(I4.4)') it
-    IF ( LEN_TRIM( TRIM(ADJUSTL(filename))//it_string//'.com.res') &
+    WRITE(it_string_local,FILE_NUM_FMT) it
+    IF ( LEN_TRIM( TRIM(ADJUSTL(filename))//it_string_local//'.com.res') &
          .LE. LEN(filename) ) THEN
-       file_out = TRIM(ADJUSTL(filename))//it_string//'.com.res'
+       file_out = TRIM(ADJUSTL(filename))//it_string_local//'.com.res'
     END IF
-
+    
+    ! create subdirectory XXXX for a timestep
+    ! and adjust the subdirectory name in filename ####
+    IF (do_subdir) THEN
+       CALL directory_create( TRIM(res_path)//slash//it_string_local )
+       pos = INDEX(file_out,IT_STRING_PLACEHOLDER,BACK=.TRUE.)
+       tmp_str = file_out
+       file_out = TRIM( tmp_str(1:pos-1) //it_string_local// tmp_str(pos+IT_STRING_LEN:LEN(tmp_str)) )
+    END IF
+    
   END SUBROUTINE open_file_aux_common
   
   !--------------------------------------------------------------------------------------------
@@ -5022,7 +5268,7 @@ CONTAINS
   !
   ! The recommended format is in read_solution_aux_1
   !
-  SUBROUTINE read_solution_aux_0( scl, do_restart, filename, do_read_all_vars, len_uvars )
+  SUBROUTINE read_solution_aux_0( scl, dummy, filename, do_read_all_vars, len_uvars )
     USE PRECISION
     USE pde
     USE variable_mapping   ! n_var
@@ -5032,16 +5278,17 @@ CONTAINS
     USE wlt_trns_mod
     USE wlt_trns_vars
     USE debug_vars         ! test_alloc, error
-    USE io_3D_vars         ! IC_restart
+    USE io_3D_vars         ! IC_restart_mode
     USE parallel           ! par_size
     USE unused
     IMPLICIT NONE
     CHARACTER (LEN=*) , INTENT(IN) ::  filename
     REAL (pr), DIMENSION(:), POINTER :: scl
-    LOGICAL, INTENT(IN) :: do_restart            ! true if are called for restart
+    LOGICAL, INTENT(IN) :: dummy                 ! for backward compatibility only
     LOGICAL, INTENT(IN) :: do_read_all_vars      ! if true read all vars
     INTEGER, INTENT(INOUT) :: len_uvars
 
+    LOGICAL :: do_restart                        ! for backward compatibility only
     CHARACTER , DIMENSION(:), ALLOCATABLE  :: header2
     INTEGER   ::  hdr_len !length of actual header in the file
     INTEGER   :: card_n_var_save !number of field variables saved in file
@@ -5060,7 +5307,11 @@ CONTAINS
     INTEGER :: alloc_stat
    
     INTEGER, DIMENSION(:), ALLOCATABLE :: n_var_wlt_fmly_local ! wavelet transform family for each variable
-
+    
+    
+    do_restart = .FALSE.
+    IF ( (IC_restart_mode.EQ.1).OR.(IC_restart_mode.EQ.2) ) do_restart = .TRUE.
+    
     !read in header and see if this file is formatted or unformatted.
     OPEN (10, FILE = filename, FORM='formatted', STATUS='old')
 
@@ -5169,7 +5420,7 @@ CONTAINS
           PRINT *, 'restart file.'
           PRINT *, 'This is not currently supported.'
           PRINT *, 'This can be done currently by using the restart file as the IC file by setting:' 
-          PRINT *, 'IC_from_file = T and IC_restart = F'
+          PRINT *, 'IC_restart_mode = 3'
           PRINT *, 'DG. Exiting ...'
           STOP 1
        END IF
@@ -5239,7 +5490,7 @@ CONTAINS
           IF( n_var < n_var_rst_file ) THEN
              PRINT *,' '
              PRINT *,'*************************************************************************'
-             IF(IC_restart) THEN
+             IF( (IC_restart_mode.EQ.1).OR.(IC_restart_mode.EQ.2) ) THEN
                 PRINT *,'Restart with n_var <  n_var in restart file! This is not supported. Exiting...'
                 PRINT *,'*************************************************************************'
                 PRINT *,' '
@@ -5413,7 +5664,7 @@ CONTAINS
              IF( found ) THEN
                 IF(u_slot /= i .AND. .NOT. do_read_all_vars ) THEN
                    WRITE(*,'("i=",I8," u_slot=",I8)') i,u_slot
-                   WRITE(*,'("WARNING: SUBROUTINE read_solution - possible error u_slot /= i")') 
+                   WRITE(*,'("WARNING: read_solution - possible error u_slot /= i")') 
                 END IF
                 IF( do_read_all_vars ) THEN
                    u_slot = num_found ! if getting all the vars we just put it in the next slot
@@ -5448,7 +5699,8 @@ CONTAINS
           END DO
 
           !check that we got all the variables requested
-          IF( .NOT. done .AND. IC_restart ) THEN
+          IF( .NOT. done .AND. &
+               ( (IC_restart_mode.EQ.1).OR.(IC_restart_mode.EQ.2) ) ) THEN
              PRINT *,'Error in reading in some variables. Exiting ...'
              STOP 1
           END IF
@@ -5462,7 +5714,7 @@ CONTAINS
     END IF
 
     IF(ALLOCATED(u_dummy) ) DEALLOCATE ( u_dummy )
-  END SUBROUTINE  read_solution_aux_0
+  END SUBROUTINE read_solution_aux_0
 
 
   !--------------------------------------------------------------------------------------------
@@ -5792,5 +6044,45 @@ CONTAINS
 
   END SUBROUTINE read_solution_free
   
+  
+  !--------------------------------------------------------------------------------------------
+  ! create directory (may be system and/or compiler dependent)
+  SUBROUTINE directory_create ( dirname, RANK_ZERO_ONLY )
+    USE parallel                      ! par_rank
+#ifdef IFORT
+    USE IFPORT                        ! ifort SYSTEM call
+#endif
+    CHARACTER (LEN=*), INTENT(IN) :: dirname            ! directory to create
+    LOGICAL, INTENT(IN), OPTIONAL :: RANK_ZERO_ONLY     ! run on 0 proc only
+    LOGICAL                       :: do_rank_zero_only
+    INTEGER                       :: ierr               ! SYSTEM call status / sync flag
+    
+    do_rank_zero_only = .FALSE.
+    IF (PRESENT(RANK_ZERO_ONLY)) do_rank_zero_only = RANK_ZERO_ONLY
+    
+    ierr = 0
+    IF (do_rank_zero_only) THEN
+       IF (par_rank .EQ. 0) THEN
+#ifdef IFORT
+          ierr =  SYSTEM('mkdir -p '//TRIM(dirname))  ! Intel fortran
+#else
+          CALL SYSTEM('mkdir -p '//TRIM(dirname))     ! PGI fortran
+#endif
+       END IF
+       ! make procs to wait for proc #0
+       CALL parallel_broadcast_int( ierr )
 
+    ELSE
+       
+#ifdef IFORT
+       ierr =  SYSTEM('mkdir -p '//TRIM(dirname))  ! Intel fortran
+#else
+       CALL SYSTEM('mkdir -p '//TRIM(dirname))     ! PGI fortran
+#endif 
+       
+    END IF
+    
+  END SUBROUTINE directory_create
+  
+  
 END MODULE io_3D

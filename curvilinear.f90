@@ -3,8 +3,11 @@ MODULE curvilinear
   USE precision
   USE user_case_db
   PUBLIC
-  REAL (pr), DIMENSION (:,:,:), ALLOCATABLE ::  curvilinear_jacobian
-  INTEGER, DIMENSION ( max_dim )                    ::  transform_dir 
+  REAL (pr), DIMENSION (:,:,:), ALLOCATABLE ::  curvilinear_coordgrad ! curvilinear_coordgrad(i,j,:) = d x_i/d xi_j
+  REAL (pr), DIMENSION (:,:,:), ALLOCATABLE ::  curvilinear_jacobian  ! curvilinear_jacobian(i,j,:)  = d xi_i/d x_j
+  INTEGER, DIMENSION ( max_dim )            ::  transform_dir
+  INTEGER, PARAMETER :: MESH_STRETCHING_PHYS = 0, & ! based on d x_i/d xi_j (coordgrad)
+                        MESH_STRETCHING_COMP = 1    ! based on d xi_j/d x_i (Jacobian)
 
   PUBLIC :: calc_jacobian_determinant
 

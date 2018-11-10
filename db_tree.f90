@@ -79,10 +79,8 @@ MODULE db_tree
        nvarI_jD   = 2    ! derivative level
   INTEGER, PARAMETER, PRIVATE :: NvecI_DB   = 2    ! # of integer positions per node in tree-structure
   INTEGER, PRIVATE ::            NvecR_DB          !NvecR_DB - # of real(pr) variables per node in tree-structure
-
-  !????????????????????????????
+  INTEGER*8, PRIVATE :: i_INTEGER8 ! integer used for INTEGER*8 indexing (global index)    
   INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC:: indx
-  !????????????????????????????
 !!$  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
   LOGICAL :: first_call_of_DBIB = .TRUE.
 
@@ -212,7 +210,7 @@ CONTAINS
   !===================================================================!
 
   SUBROUTINE init_DB_tree_aux( nvec )
-    USE io_3D_vars              ! IC_from_file
+    USE io_3D_vars              ! IC_restart_mode
     USE wlt_vars                ! j_tree_root
     USE parallel                ! parallel domain decompose()
     USE debug_vars
@@ -252,11 +250,10 @@ CONTAINS
     
     
     
-    IF( (IC_restart_mode > 0) .AND. (IC_RES_VERSION .EQ. 5) ) THEN
+    IF ( (IC_restart_mode > 0) .AND. (IC_par_size .GT. 1) ) THEN
 #ifdef MULTIPROC
-!!!!    IF( (IC_restart_mode > 0) .AND. (IC_COMMONFILE) ) THEN
 
-#define init_DB_tree_aux_DEBUG  
+!!$#define init_DB_tree_aux_DEBUG  
 
        ONE(1:dim) = 1
        number_of_trees = PRODUCT( mxyz(1:dim)*2**(j_tree_root-1) + ONE(1:dim) - prd(1:dim) )
@@ -291,8 +288,8 @@ CONTAINS
        ! NOTE: for Nwlt_per_Tree the number of processors does not need to be the same, should always work.
        IF (j_tree_root >= IC_j_tree_root) THEN
           N_tree_split = 2**(dim*(j_tree_root-IC_j_tree_root))
-#ifdef init_DB_tree_aux_DEBUG  
-          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 1'
+!!$#ifdef init_DB_tree_aux_DEBUG  
+!!$          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 1'
 !!$       IF(N_tree_split <=0) THEN  ! SANITY CHECK
 !!$          WRITE(*,'("ERROR: N_tree_split <=0")') 
 !!$          STOP
@@ -304,7 +301,7 @@ CONTAINS
 !!$       PRINT *, 'init_DB_tree_aux     N_tree_split =', N_tree_split
 !!$       IF (ALLOCATED(IC_Nwlt_per_Tree))      PRINT *, ' IC_Nwlt_per_Tree   allocated '
 !!$       IF (.NOT.ALLOCATED(IC_Nwlt_per_Tree)) PRINT *, ' IC_Nwlt_per_Tree   NOT allocated '
-#endif
+!!$#endif
           DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
              ! current processor's tree coordinates
@@ -318,9 +315,9 @@ CONTAINS
 !!$          PRINT *, ' '
           END DO
        ELSE !NOTE that if j_tree_root < IC_j_tree_root, par_proc_tree can not be recalculated, since it could be double valued.
-#ifdef init_DB_tree_aux_DEBUG  
-          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 2'
-#endif
+!!$#ifdef init_DB_tree_aux_DEBUG  
+!!$          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 2'
+!!$#endif
           Nwlt_per_tree(:)=0
           N_tree_split = 2**(IC_j_tree_root-j_tree_root)
           DO IC_i=1,IC_number_of_trees
@@ -339,17 +336,15 @@ CONTAINS
        END IF
     
     
+       
        ! NOTE: if the number of the processors is the same and j_tree_root >= IC_j_tree_root, par_proc_tree can be recalculated from IC_par_proc_tree
        ! NOTE: this should work regardles of the domain_meth, NEED TO BE VERIFIED!!!!!!
-       IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 ) THEN 
-#ifdef init_DB_tree_aux_DEBUG  
-          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 3'
-#endif
+       IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size ) THEN 
+
           par_proc_tree(:) = IC_par_proc_tree(:)
-       ELSE IF (par_size.EQ.IC_par_size .AND. IC_restart_mode > 0 .AND. j_tree_root > IC_j_tree_root)  THEN 
-#ifdef init_DB_tree_aux_DEBUG  
-          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 4'
-#endif
+
+       ELSE IF (par_size.EQ.IC_par_size .AND. j_tree_root > IC_j_tree_root)  THEN 
+
           N_tree_split = 2**(j_tree_root-IC_j_tree_root)
           DO i=1,number_of_trees
 !!$          PRINT *, 'tree #',i
@@ -362,10 +357,9 @@ CONTAINS
              par_proc_tree(i) = IC_par_proc_tree(IC_i)
 !!$          PRINT *, ' IC_par_proc_tree(IC_i)+1 =', IC_par_proc_tree(IC_i)+1
           END DO
-       ELSE IF(IC_restart_mode > 0 .AND. domain_meth > 0 .AND. MAXVAL(Nwlt_per_Tree) > 1 ) THEN ! repartition domain with correct load balancing
-#ifdef init_DB_tree_aux_DEBUG  
-          IF (par_rank.EQ.0) PRINT *, 'init_DB_tree_aux     OPTION 5'
-#endif
+
+       ELSE IF ( domain_meth > 0 .AND. MAXVAL(Nwlt_per_Tree) > 1 ) THEN ! repartition domain with correct load balancing
+
           !--------------- setup tree structure -----------------------------------------
           ! distribute domains among processors
           ! (j_tree_root will be used in domain decomposition to find the number of trees,
@@ -382,18 +376,31 @@ CONTAINS
                METH=domain_meth,           &
                FIRSTCALL=.TRUE.,           &
                USESAVEDPARTITIONING=.TRUE. )
+
+       ELSE ! repartition disregarding Nwlt_per_Tree
+          i = 0
+          IF (par_rank.EQ.0) i = verb_level
+          CALL parallel_domain_decompose ( &
+               domain_change,              &
+               VERBLEVEL=i,                &
+               METH=domain_meth,           &
+               FIRSTCALL=.TRUE.)
+          
        END IF
        ! The above loop replaces this line.
        !!$    IF (j_tree_root.EQ.IC_j_tree_root .AND. par_size.EQ.IC_par_size .AND. IC_restart_mode.GT.0 .AND. domain_meth.EQ.3) par_proc_tree(:) = IC_par_proc_tree(:)
        !OLEG: 07.14.2011 END CHANGES for beter load balancing of restart files
 #endif
-    ELSE
+
+
+    ELSE ! if NOT ( (IC_restart_mode > 0) .AND. (IC_par_size .GT. 1) ) 
+
        !--------------- setup tree structure -----------------------------------------
        ! distribute domains among processors
        ! (j_tree_root will be used in domain decomposition to find the number of trees,
        !   optional integer argument meth - method of decomposition,
        !   par_size, par_rank - set in parallel_init(), par_proc_tree - in domain decomposition)
- 
+       
        !   This is the first call of domain partitioning,
        !   the second one is in adapt_grid after synchronizing all the adjacent.
        i = 0
@@ -469,13 +476,13 @@ CONTAINS
          ALLOCATE(lh_wlt(0:1,0:1,0:n_wlt_fmly,0:n_trnsf_type,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
 
 !PRINT *, '  #INT variables in (lh_wlt) :: ', 2 * 2 * (n_wlt_fmly+1) * (n_trnsf_type+1) * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
          IF (par_rank.EQ.0) THEN
             print_number = 2 * 2 * (n_wlt_fmly+1) * (n_trnsf_type+1) * j_mx 
             print_number = print_number * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
             PRINT *, '  #INT variables in (lh_wlt) ::  ', print_number
          ENDIF
-!#endif
+#endif
 
 
     IF( BTEST(do_reset,0) ) THEN
@@ -551,13 +558,13 @@ CONTAINS
  
          
 !PRINT *, '  #INT variables in (lh_diff) :: ', (n_df+1) * 2 * 2 * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim  !AR 2/10/2011!
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
          IF (par_rank.EQ.0) THEN
             print_number = (n_df+1) * 2 * 2 * j_mx 
             print_number = print_number * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
             PRINT *, '  #INT variables in (lh_diff) :: ', print_number
          ENDIF
-!#endif
+#endif
          
          
     IF ( BTEST(do_reset,1) ) THEN
@@ -658,7 +665,7 @@ CONTAINS
     
     IF ( BTEST(do_reset,2) ) THEN
 
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
        IF (par_rank.EQ.0) THEN
          !PRINT *, '  #REAL variables saved (wgh_DB) :: ', (2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+1) * (MAXVAL(nxyz_DB)+1) * (j_mx-1) * (wlt_fmly+1) * (n_trnsf_type+1) * dim  !AR 2/8/2011!
           print_number = (2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+2*MAX(MAXVAL(n_prdct),MAXVAL(n_updt))+1) * (MAXVAL(nxyz_DB)+1)
@@ -669,7 +676,7 @@ CONTAINS
           PRINT *, '  #REAL variables in (wgh_DB)    :: ', print_number
 #endif
        ENDIF
-!#endif
+#endif
 
 
 #ifdef COP_1
@@ -730,7 +737,7 @@ CONTAINS
     
     IF ( BTEST(do_reset,3) ) THEN
 
-!#ifdef INTEGER8_DEBUG_AR
+#ifdef INTEGER8_DEBUG_AR
        IF (par_rank.EQ.0) THEN
           print_number = (2*n_diff+1+2*n_diff+2) * (MAXVAL(nxyz_DB)+1)
           print_number = print_number * j_mx * (n_df+1) * 2 * dim
@@ -740,7 +747,7 @@ CONTAINS
           PRINT *, '  #REAL variables in (wgh_df_DB) :: ', print_number
 #endif
        ENDIF
-!#endif
+#endif
 
 
 #ifdef COP_1
@@ -824,9 +831,8 @@ CONTAINS
 
 
 #ifdef INTEGER8_DEBUG_AR
-                      WRITE (*,'(A, I2, A, 2I)')    'indices_DB par_rank=', par_rank, ' nvarI_nwlt,nvarI_jD ', nvarI_nwlt, nvarI_jD
+    WRITE (*,'(A, I2, A, 2I)')    'indices_DB par_rank=', par_rank, ' nvarI_nwlt,nvarI_jD ', nvarI_nwlt, nvarI_jD
 #endif
-
     
     proc_l_ = 0
     proc_h_ = par_size-1
@@ -1209,8 +1215,6 @@ CONTAINS
     
     scl_leps(1:ihigh-ilow+1) = scl_local(1:ihigh-ilow+1) * leps                ! Spatial Adaptive Epsilon
 
-
-
     proc_l_ = 0
     proc_h_ = par_size-1
     IF (PRESENT(proc_l)) proc_l_ = proc_l
@@ -1221,14 +1225,8 @@ CONTAINS
     inum2 = 0
     !j_lev = MAX(1,j_mn-1) !OLEG: change
     IF (do_in_adapt_grid) j_lev=1
-    
-
-
-
-
 
     IF ( Adp_Eps_Spatial ) THEN  
-
 
        IF   ( .NOT. ANY(var_adapt_eps) ) THEN     ! ANY should be changed, I think we need a loop over each element of var_adapt_eps(..)
           IF (par_rank.EQ.0) PRINT *,' At the moment, Spatial Variable Thresholding can only be applied to all variables '
@@ -1366,11 +1364,7 @@ CONTAINS
 
     END IF     !  IF ( do_in_adapt_grid ) THEN    
 
-
-
     ELSE       !  IF ( Adp_Eps_Spatial ) THEN
-
-
 
     IF (do_in_adapt_grid ) THEN
 
@@ -1442,9 +1436,7 @@ CONTAINS
        END DO
     END DO
 
-
     ELSE       !  IF ( do_in_adapt_grid ) THEN    
-
 
     DO proc = proc_l_, proc_h_
        DO j = 1, j_mx !O+A+AR 04.25.2011: need to set id to j> j_mx_adj
@@ -1486,22 +1478,14 @@ CONTAINS
 
     END IF     !  IF ( Adp_Eps_Spatial ) THEN
 
-
-
-
-
-
-
-
-    
     IF (.NOT.do_in_adapt_grid) RETURN
     
 #ifdef MULTIPROC
     CALL parallel_global_sum (INTEGERMAXVAL=j_lev)
 #endif
 
-
     j_lev = MAX( j_mn, MIN (j_lev+1, j_mx, j_mx_adj) )
+
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
        j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_nodes, j_mx, j_mx_adj))
     END IF
@@ -1521,9 +1505,11 @@ CONTAINS
        END IF
     END IF
 
+    !OLEG (09.14.2019): if zone is active, j_lev should be no lower than j_zn
+    IF( .NOT.(ALL(xyzzone(1,1:dim) .LE. xyzlimits(1,1:dim)) .AND. ALL( xyzlimits(2,1:dim) .LE. xyzzone(2,1:dim) ) ) ) j_lev = MIN(j_mx, MAX(j_lev,j_zn))
+        
     IF ( BTEST(debug_level,3) ) &
          PRINT *,'finish significant_DB: ',inum,inum1,inum2
-
 
     IF (j_lev /= j_lev_old) THEN
        nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1)
@@ -1548,8 +1534,7 @@ CONTAINS
   ! adj_type(-1)     - is always set to be conservative (no distiction) 
   ! j_in             -
   ! j_out            -
-  ! j_mn             -
-  ! j_mx             -
+  ! j_mn             -  ! j_mx             -
   !
   ! in_adapt_grid = .FALSE. <--> add adjacent (as id_msk) to id_msk of sig_list
 
@@ -1573,8 +1558,6 @@ CONTAINS
          pos_set, &                                         ! set 'adjacent' as pos_set
          i_p_cube(0:dim), ixyz_cube(1:dim)                  ! to set zone around the current processor's adj.
     
-    INTEGER*8              :: i_p(0:dim) 
-
     do_in_adapt_grid = .TRUE.
     IF (PRESENT(in_adapt_grid)) do_in_adapt_grid = in_adapt_grid
     
@@ -1648,8 +1631,8 @@ CONTAINS
                                DO i =1, dim
                                   i_p(i) = i_p(i-1)*i_p(i)
                                END DO
-                               DO i = 1,i_p(dim)
-                                  ixyz1_DB = i_l + INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step_adj
+                               DO i_INTEGER8 = 1,i_p(dim)
+                                  ixyz1_DB = i_l + INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step_adj
                                   ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                                   CALL set_id (ixyz1_DB, j_mx, pos_set, beg_list)
 !!$                                  write (*,'( "add pt:", 3I4)') ixyz1_DB
@@ -1718,16 +1701,16 @@ CONTAINS
 #endif
        
        ! all the points are added at j_mn level as adjacent
-       DO i = 1,i_p(dim)
-          ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+       DO i_INTEGER8 = 1,i_p(dim)
+          ixyz_DB = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
           CALL set_id (ixyz_DB, j_mx, pos_set, beg_list) 
        END DO
        
 #ifdef MULTIPROC
     ELSE IF (interpolation_adj.EQ.0) THEN
        ! add the point itself only
-       DO i = 1,i_p(dim)
-          ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+       DO i_INTEGER8 = 1,i_p(dim)
+          ixyz_DB = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
           CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)  
           IF (cproc.EQ.par_rank) CALL set_id (ixyz_DB, j_mx, pos_set, beg_list) 
        END DO
@@ -1740,8 +1723,8 @@ CONTAINS
           i_p_cube(i) = i_p_cube(i-1)*i_p_cube(i)
        END DO
        
-       DO i = 1,i_p(dim)
-          ixyz_DB = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+       DO i_INTEGER8 = 1,i_p(dim)
+          ixyz_DB = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
           CALL DB_get_proc_by_coordinates (ixyz_DB, j_mx, cproc)
           IF (cproc.EQ.par_rank) THEN
              DO ii = 1,i_p_cube(dim)
@@ -1779,7 +1762,7 @@ CONTAINS
     INTEGER :: inum,j,step,step_adj, proc_l_, proc_h_, cproc, &
          wlt_type, face_type, i, ii, kk, ixyz(dim), idim,   &
          id, proc, size_node, num, num_recv, &
-         pos_try, pos_set, i_p(0:dim), dimval(1:dim)                            
+         pos_try, pos_set, i_ps(0:dim), dimval(1:dim)                            
 
     do_in_adapt_grid = .TRUE.
     IF (PRESENT(in_adapt_grid)) do_in_adapt_grid = in_adapt_grid
@@ -1796,9 +1779,9 @@ CONTAINS
        pos_try = pos_msk; pos_set = pos_msk
     END IF
  
-    i_p(0) = 1
+    i_ps(0) = 1
     DO ii=1,dim
-       i_p(ii) = i_p(ii-1)*2
+       i_ps(ii) = i_ps(ii-1)*2
     END DO
 
     inum = 0
@@ -1816,7 +1799,7 @@ CONTAINS
                          inum = inum + 1
                          CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                          DO i = 1, 2**dim - 1
-                            dimval = INT(MOD(i,i_p(1:dim))/i_p(0:dim-1))
+                            dimval = INT(MOD(i,i_ps(1:dim))/i_ps(0:dim-1))
                             IF (SUM(dimval(1:dim)*(1-dosymmloc(1:dim))) .EQ. 0) THEN
                                ixyz1_DB(:) = dimval(:)*MOD(nxyz_DB(:)-ixyz_DB(:),nxyz_DB(:)-prd_DB(:)+1) + (1-dimval(:))*ixyz_DB(:)
                                CALL set_id (ixyz1_DB, j_mx, pos_set, beg_list) 
@@ -1855,8 +1838,6 @@ CONTAINS
          n_BNDzone, s(0:1), i_l(dim), i_h(dim), jxyz(1:dim), face(1:dim), wlt(1:dim), ZERO(1:dim), &
          ixyz(1:dim), ixyz1(1:dim), nxyz_out(1:dim), &
          i_p_cube(0:dim), ierr, face_type, wlt_type, proc  
-
-    INTEGER*8              :: i_p(0:dim) 
 
     LOGICAL :: check, check1(1:dim)
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1, c_pointer2
@@ -1983,7 +1964,6 @@ CONTAINS
          PRINT *, 'starting zone_wlt_DB'
 
     !---------- exclude points outside of the zone ------------------
-
 !!$    PRINT *, 'in zone_wlt_DB: j_out=',j_out, 'j_zone=',j_zone
 !!$    PRINT *, 'xx=',xx, 'length(xx)=',SIZE(xx(:,1))
 !!$    PRINT *, 'xyzzone=',xyzzone
@@ -2009,6 +1989,7 @@ CONTAINS
                          DO idim = 1, dim
                             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
                          END DO
+                         IF(check .OR. j .LE. j_zone) check = .TRUE.
                          IF (check) THEN
                             num1p = num1p + 1
                             !PRINT *, 'i_mask==true',ixyz
@@ -2038,15 +2019,14 @@ CONTAINS
     END DO
 
     !---------- include all points  j <= j_zone ------------------
-    step = MAX(1,2**(j_mx - j_zone))
-    i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
+    step = MAX(1,2**(j_out - j_zone))
+    i_p(1:dim) = INT((nxyz(:)-prd_DB(:))/step) + 1
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
-    DO i = 1,i_p(dim)
-       ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
-        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
-       ixyz = ixyz / 2**(j_mx-j_out)
+    DO i_INTEGER8 = 1,i_p(dim)
+       ixyz = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
+       CALL DB_get_proc_by_coordinates (ixyz, j_out, proc)
        IF (proc.EQ.par_rank) THEN
           check=.TRUE.
           DO idim = 1, dim
@@ -2059,7 +2039,7 @@ CONTAINS
        END IF
     END DO
     
-    !CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
+   CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
     
     IF ( BTEST(debug_level,3) ) THEN
        PRINT *, 'ajacent points set            =', num1p
@@ -2101,8 +2081,8 @@ CONTAINS
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
-    DO i = 1,i_p(dim)
-       ixyz = INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step
+    DO i_INTEGER8 = 1,i_p(dim)
+       ixyz = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
        ixyz(dir_plane) = ixyz_plane(dir_plane)
        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
        IF (proc.EQ.par_rank) THEN
@@ -2142,9 +2122,9 @@ CONTAINS
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
-    DO i = 1,i_p(dim)
+    DO i_INTEGER8 = 1,i_p(dim)
        ixyz = ixyz_line
-       ixyz(dir_line) = INT(MOD(i-1,i_p(dir_line))/i_p(dir_line-1))*step
+       ixyz(dir_line) = INT(MOD(i_INTEGER8-1,i_p(dir_line))/i_p(dir_line-1))*step
        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
        IF (proc.EQ.par_rank) THEN
           CALL set_id(ixyz,j_mx,pos_adj,end_list)
@@ -2263,8 +2243,8 @@ CONTAINS
                          DO i =1, dim
                             i_p(i) = i_p(i-1)*i_p(i)
                          END DO
-                         DO i = 1,i_p(dim)
-                            ixyz1_DB = i_l + INT(MOD(i-1,i_p(1:dim))/i_p(0:dim-1))*step2
+                         DO i_INTEGER8 = 1,i_p(dim)
+                            ixyz1_DB = i_l + INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step2
                             ixyz1_DB(:) = (1-prd_DB(:))*ixyz1_DB(:) + prd_DB(:)*MOD(ixyz1_DB(:)+9*nxyz_DB(:),nxyz_DB(:))
                             CALL set_id (ixyz1_DB, j_mx, pos_h, end_list)
                             !CALL DB_get_proc_by_coordinates (ixyz1_DB, j_mx, nproc)
@@ -2614,7 +2594,6 @@ CONTAINS
     REAL(pr) :: tmp_r(5)
     LOGICAL :: lchk, do_clean
     
-    INTEGER*8              :: i_p(0:dim)  
     INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index  
     INTEGER*8, POINTER     :: nodebuffer_recv(:)                               
    
@@ -3368,7 +3347,7 @@ CONTAINS
   !*          SUBROUTINES for wavelet transform                      *
   !*******************************************************************
 
-  SUBROUTINE wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, trnsf_type, flag) !, update_db_from_u)
+  SUBROUTINE wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, trnsf_type, flag, SKIP_TRANSFORM)
     USE precision
     USE wlt_vars
     USE parallel
@@ -3376,9 +3355,17 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in, wlt_fmly, &
          trnsf_type, &       ! NORMAL/INTERNAL transform, internal does not include boundary points
          flag
-    !    LOGICAL, INTENT (IN) :: update_db_from_u
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: ulocal
+
+    LOGICAL, INTENT(IN), OPTIONAL :: SKIP_TRANSFORM
+    LOGICAL                       :: do_skip_transform
     INTEGER  :: j
+    
+    ! default
+    do_skip_transform = .FALSE.
+    IF (PRESENT(SKIP_TRANSFORM)) do_skip_transform = SKIP_TRANSFORM
+    
+    
 !!$    !!INTEGER :: step_in
 !!$    INTEGER, DIMENSION(2*dim)::  ibch
 
@@ -3390,19 +3377,23 @@ CONTAINS
 
     !    IF( update_db_from_u ) CALL  write_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
-    IF (flag > 0) THEN       ! forward transform
-       DO j = j_in,2,-1
-          CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
-       END DO
-    ELSE IF (flag < 0) THEN  ! inverse transform
-       DO j = 2,j_in
-          CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
-       END DO
+    IF (.NOT.do_skip_transform) THEN
+       
+       IF (flag > 0) THEN       ! forward transform
+          DO j = j_in,2,-1
+             CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
+          END DO
+       ELSE IF (flag < 0) THEN  ! inverse transform
+          DO j = 2,j_in
+             CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
+          END DO
+       END IF
+       
     END IF
-
+    
     ! read data from the database
     CALL  read_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
-
+    
   END SUBROUTINE wlt_trns_DB
 
   SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag, proc_l, proc_h)
@@ -4318,9 +4309,6 @@ CONTAINS
          kk, size_node_to_recv, size_node_to_recv_gho, list, &
          num_gho, num_gho_which_are_sig, i
          
-    INTEGER*8            :: i_p(0:dim) 
-
-    
 #ifdef MULTIPROC
     
     IF (.NOT.ALLOCATED(procbuffer_to_recv) ) THEN
@@ -5109,12 +5097,12 @@ CONTAINS
     END DO
     
 
-#ifdef INTEGER8_DEBUG_AR
-    WRITE (*,'(A, I4, A, 4I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' i_pt   = ', i_pt,  ' CHECK !!!!!!!!!!!!!!!'
-    WRITE (*,'(A, I4, A, 3I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' t_max  = ', t_max, ' CHECK !!!!!!!!!!!!!!!'
-#endif
+!!$!#ifdef INTEGER8_DEBUG_AR
+!!$    WRITE (*,'(A, I4, A, 4I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' i_pt   = ', i_pt,  ' CHECK !!!!!!!!!!!!!!!'
+!!$    WRITE (*,'(A, I4, A, 3I12, A)')     'request_boundary_nodes  par_rank=', par_rank, ' t_max  = ', t_max, ' CHECK !!!!!!!!!!!!!!!'
+!!$!#endif
 
-    
+
     !!PRINT *, 'i_pt=',i_pt,'iveclocal=',iveclocal
     
     ! pass through the processor trees and mark ones to receive
@@ -5134,7 +5122,7 @@ CONTAINS
           END DO
        END IF
     END DO
-    !!PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
+    !PRINT *,'tmp=',tmp, 'SUM(tmp)=', SUM(tmp)
     
     ! SUM (tmp) gives maximum possible number of trees to receive
     ALLOCATE( tree_to_recv(1:2*SUM(tmp)) )
@@ -5163,6 +5151,15 @@ CONTAINS
        END IF
     END DO
     !!PRINT *,'tree_to_recv=',tree_to_recv,'tn=',tn
+
+!!$    IF (par_rank.EQ.1) THEN
+!!$    PRINT *, 'par_proc_tree(request_boundary_nodes)=',par_proc_tree
+!!$    PRINT *, 'IC_par_proc_tree=',IC_par_proc_tree
+!!$       print *, size(par_proc_tree), size(IC_par_proc_tree)
+!!$       PRINT *,tree_to_recv
+!!$    end IF
+!!$    !STOP 5 ; CALL parallel_finalize
+
 
     ! --- WARNING ---
     ! we may want to sort tree_to_recv() directions
@@ -5197,7 +5194,8 @@ CONTAINS
        tree_to_recv_sorted(2*ii-1) = tree_to_recv(i)
        tree_to_recv_sorted(2*ii)   = tree_to_recv(i+1)
     END DO
-!!$    PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted, &
+!!$    IF (par_rank.EQ.1) &
+!!$         PRINT *,'tree_to_recv_sorted=',tree_to_recv_sorted, &
 !!$         'number_of_trees_to_request=',number_of_trees_to_request, &
 !!$         'prbuff=',prbuff
     
