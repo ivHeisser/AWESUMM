@@ -1939,6 +1939,7 @@ CONTAINS
     IMPLICIT NONE
 
     CALL compressible_post_process() 
+    IF (sgsmodel > sgsmodel_max) CALL URANS_compressible_post_process()
 
     !variable thresholding
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 

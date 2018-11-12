@@ -96,7 +96,7 @@ CONTAINS
 
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim, nwlt, dim) :: du, d2u
-    REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2) :: S0_ij
+    REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2) :: S_ij, S0_ij
     REAL (pr), DIMENSION(nwlt) :: temp, props, chi, fv1, Smod
     INTEGER :: i
     INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
@@ -120,8 +120,18 @@ CONTAINS
           v(:,i) = u(:,n_mom(i)) / u(:,n_den)       ! u_i
        END DO
        CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )  
-       CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+       CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S_ij, Smod, .FALSE.)
        nS = dim*(dim+1)/2               ! velocity gradient
+
+       S0_ij = S_ij
+       Smod = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+       DO idim = 1, dim	
+          S0_ij(:,idim) = S0_ij(:,idim) - Smod 
+       END DO
+
+       Smod =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+                     4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
+
        ! Reynolds stresses (rho*tau_ij)
        DO idim = 1, nS
           u(:,n_stress_mdl(idim)) = 2.0_pr*u(:,n_var_MTB)*S0_ij(:,idim)
@@ -515,7 +525,15 @@ CONTAINS
     CALL c_diff_fast( v(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )  
 
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij,  Smod, .FALSE.)      ! strain-rate         
-    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+
+    S0_ij = S_ij
+    Smod = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,idim) = S0_ij(:,idim) - Smod 
+    END DO
+
+    Smod =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+                  4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
 
     CALL cal_magvort_velgrad( du(1:dim,:,1:dim), Wmod, ng )            ! magnitude of rotation-rate or vorticity
 
@@ -709,7 +727,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne) :: inc_Drhs                        ! incremental Drhs
     REAL (pr), DIMENSION (2*ne*dim,ng,dim) :: du, d2u               ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation
     REAL (pr), DIMENSION (ng,2*ne*dim) :: F                         ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation                                                
-    REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, tau_ij !, S_ij, ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
+    REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, tau_ij, S_ij    ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng,2*(dim+3)) :: v                        ! 1...dim+3)       - previous, dim+3+1...2(dim+3)          - perturbation
 
     REAL (pr), DIMENSION (ng,2) :: Smod, Wmod, cross1, cross2, chi, mu_t, ft2, psiSqr          ! 1                - previous, 2                           - perturbation
@@ -795,11 +813,24 @@ CONTAINS
     CALL c_diff_fast(v(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  ! du(i,:,j)=dv_i/dx_j
 
     ! strain rate
-!    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS), Smod(:,1), .FALSE.)    !S_ij
-    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij(:,1:nS), Smod(:,1), .TRUE.)    !S0_ij
+    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS), Smod(:,1), .FALSE.)    !S_ij
 
-!    CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S_ij(:,nS+1:2*nS), Smod(:,2), .FALSE.)    !S'_ij
-    CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S0_ij(:,nS+1:2*nS), Smod(:,2), .TRUE.)    !S0'_ij
+    S0_ij(:,1:nS) = S_ij(:,1:nS)
+    Smod(:,1) = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,idim) = S0_ij(:,idim) - Smod(:,1)
+    END DO
+
+    Smod(:,1) =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+                  4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
+
+    CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S_ij(:,nS+1:2*nS), Smod(:,2), .FALSE.)    !S'_ij
+
+    S0_ij(:,nS+1:2*nS) = S_ij(:,nS+1:2*nS)
+    Smod(:,2) = SUM( S0_ij(:,nS+1:nS+dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,nS+idim) = S0_ij(:,nS+idim) - Smod(:,2)
+    END DO
 
 !    Smod(:,2) = 2.0_pr*(SUM(S0_ij(:,1:dim)*S0_ij(:,nS+1:nS+dim), DIM=2) + 2.0_pr*SUM(S0_ij(:,dim+1:nS)*S0_ij(:,nS+dim+1:2*nS), DIM=2))/Smod(:,1) ! |S0|' = 2*S0_ij*S0'_ij/sqrt(2*S0_ij*S0_ij)
 
@@ -1094,7 +1125,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
     REAL (pr), DIMENSION (dim+3,ng,dim) :: du, d2u   
-    REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij !, S_ij,   ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
+    !REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, S_ij   ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng, dim+3) :: v_prev
     !REAL (pr), DIMENSION (ng,2) :: mu_t        ! mu_t(:,1) previous time; mu_t(:,2)= d mu_t/d (rho k) or mu_t(:,2)= d (omega mu_t/k) /d (rho omega)
     REAL (pr), DIMENSION (ng) :: Wmod, mu_t        ! mu_t(:,1) previous time; 
@@ -1300,7 +1331,8 @@ CONTAINS
     DO i = 1, dim
        shift=(n_mom(i)-1)*ng
        int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
-                                       + mu_t(:)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/REAL(dim,pr)*d2u_diag(:,i))     
+                                       !+ mu_t(:)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/REAL(dim,pr)*d2u_diag(:,i))     
+                                       + mu_t(:)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/3.0_pr*d2u_diag(:,i))     
     END DO
 
     ! energy

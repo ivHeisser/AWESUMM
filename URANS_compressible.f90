@@ -364,6 +364,14 @@ CONTAINS
 
   END SUBROUTINE URANS_compressible_stats
 
+  SUBROUTINE URANS_compressible_post_process
+    USE variable_mapping
+    IMPLICIT NONE
+
+    IF( sgsmodel == compressible_KOME ) THEN
+       CALL KOME_compressible_post_process
+    END IF
+  END SUBROUTINE URANS_compressible_post_process
 
   !
   ! Intialize sgs model

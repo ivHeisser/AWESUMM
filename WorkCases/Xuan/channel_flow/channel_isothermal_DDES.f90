@@ -1877,9 +1877,10 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_sound_speed
 
-  SUBROUTINE  user_pre_process
+  SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
     IMPLICIT NONE
+    INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
     INTEGER (pr) :: i
 
@@ -1887,15 +1888,15 @@ END SUBROUTINE user_initial_conditions
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
+    CALL nearest_wall_dist(nwlt, distance_t)
+    IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
+    ALLOCATE( distw_t(1:nwlt) )
+    distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+
+    CALL get_local_h_phys (nwlt)
+
     IF (sgsmodel == compressible_SA ) THEN
  
-      CALL nearest_wall_dist(nwlt, distance_t)
-      IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
-      ALLOCATE( distw_t(1:nwlt) )
-      distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
-
-      CALL get_local_h_phys (nwlt)
-
       IF (user_DDES) THEN
         CALL determine_h_phys_max(nwlt, h_phys_max)
         IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
@@ -1934,6 +1935,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
 
     CALL compressible_post_process() 
+    IF (sgsmodel > sgsmodel_max) CALL URANS_compressible_post_process
 
     !variable thresholding
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 
