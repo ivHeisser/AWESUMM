@@ -153,7 +153,7 @@ IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart 
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
 IC_restart_station  = 1918     # it_start, restart file number to use (NOT iteration!)
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
-IC_filename = 'results/test_7_blasius_TS_test.2273.p0.res'
+IC_filename = 'results/test_7_blasius_TS_test.2309.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.2006.p0.res'
 
 IC_single_loop       = F
@@ -415,7 +415,7 @@ adaptspc_flt = 0
 adaptprs_flt = 1
 
 mom_flt_vary = 1
-mom_flt_ScaleU = 0.001
+mom_flt_ScaleU = 0.0015
 mom_flt_ScaleV = 0.002
 mom_flt_ScaleW = 1.0
 
