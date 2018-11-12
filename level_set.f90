@@ -19,7 +19,7 @@ MODULE Level_Set
   REAL (pr), PUBLIC :: LS_gamma, LS_CFL, LS_alpha, LS_beta,LS_hom_diff_scl
   INTEGER, PUBLIC :: N_corr_steps, N_corr_steps_init  !Number of correction steps
   LOGICAL, PUBLIC :: LS_precond_diag,LS_conv_upwind,LS_filter_phi, LS_visc_sensor
-  REAL (pr) :: CFL_diff
+  REAL (pr) :: CFL_diff, CFL_precond = 1.0_pr
   PUBLIC :: level_set_correction, level_set_input, level_set_correction_rhs
 
 
@@ -50,7 +50,9 @@ CONTAINS
 
     LS_hom_diff_scl = 1.0_pr
     call input_real ('LS_hom_diff_scl',LS_hom_diff_scl,'default','LS_hom_diff_scl')
-    
+
+    CFL_precond = 1.0_pr
+    call input_real ('CFL_precond',CFL_precond,'default','CFL_precond to control the precondition')
  
     call input_integer ('N_corr_steps',N_corr_steps,'stop',' N_corr_steps: Number of correction steps')
 
@@ -111,24 +113,17 @@ CONTAINS
     
     CALL c_diff_fast(u_level_set, du, d2u, j_lev, nwlt, meth_central, 10, 1, 1, 1)
 
-
     scl_fact(:) = SQRT(LS_delta**2*SUM(du(:,1:dim)**2,DIM=2)+LS_alpha**2*EXP(-LS_beta*LS_delta**2*SUM(du(:,1:dim)**2,DIM=2)))
 
     DO idim=1,dim
        normal_vec(:,idim)= LS_delta*du(:,idim) / scl_fact(:)
        
-       !DO i=1,1
-       !   CALL local_lowpass_filt (normal_vec(:,idim), j_lev, nwlt, 1, 1, 1, 2, 0, .FALSE. )
-       !END DO
-
        !! save normal vector in an array
        u_normals(:,idim) = normal_vec(:,idim)
     END DO
 
     !! USE of a variable
     scl_fact(:) = 1.0_pr - SUM(normal_vec(:,1:dim)**2,DIM=2)
-
-    !u_tar(:) = 0.5_pr*(1.0_pr + SIGN(1.0_pr, u_level_set(:) - 0.5_pr))
 
     !! The following can probably be more rigurous?
     dtau = LS_CFL*LS_delta
@@ -385,7 +380,7 @@ CONTAINS
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
        
        DO i=1,dim
-          vTemp(1:nwlt,i) = visc_sens !+ REAL(LS_A_local,pr)*(LS_hom_diff_scl*scl_fact(:) - 1.0_pr)
+          vTemp(1:nwlt,i) = visc_sens + REAL(LS_A_local,pr)*(LS_hom_diff_scl*scl_fact(:) - 1.0_pr)
        END DO
 
        CALL shift_by_LS(vTemp, v_for, nwlt, 1)

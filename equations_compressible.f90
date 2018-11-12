@@ -1958,7 +1958,7 @@ CONTAINS
     CALL get_all_local_h (h_arr)
 
     ! Calculate contravarient of momentum vector to align with local computational coordinates
-    CALL calc_mesh_stretching( v, stretch, ulocal(:,n_mom(1:dim)), MESH_STRETCHING_PHYS )
+    !CALL calc_mesh_stretching( v, stretch, ulocal(:,n_mom(1:dim)), MESH_STRETCHING_PHYS )
     ! Calculating speed of sound ! ERIC: wrap this in a helper function 
     !gam(:) = cp_in(Nspec)
     !sos(:) = R_in(Nspec)
@@ -2005,44 +2005,44 @@ CONTAINS
    ! Please add these lines before calculate CFLnonl 
 
    !hybridcfl with wall damping and directional anisotropy
-    IF (hybridcfl) THEN
+   ! IF (hybridcfl) THEN
 
-      IF (.NOT. ALLOCATED(distw_t)) THEN
+   !   IF (.NOT. ALLOCATED(distw_t)) THEN
 
-        CALL error('Current hybridcfl is not valid unless the wall distance function (distw_t) is defined')
+   !     CALL error('Current hybridcfl is not valid unless the wall distance function (distw_t) is defined')
 
-      ELSE
+   !   ELSE
 
-        CALL c_diff_fast (distw_t(1:nwlt), dun(1,1:nwlt,1:dim), du_dummy, j_lev, nwlt, HIGH_ORDER, 10, 1, 1, 1)
+   !     CALL c_diff_fast (distw_t(1:nwlt), dun(1,1:nwlt,1:dim), du_dummy, j_lev, nwlt, HIGH_ORDER, 10, 1, 1, 1)
 
-        DO jdim = 1, dim
+   !     DO jdim = 1, dim
 
           !NOTE that curvilinear_coordgrad is well-defined for both w/ and w/o curviliear mapping
-          DO i = 1, nwlt
-            v(i, jdim) = SUM( ulocal(i,n_mom(1:dim))*curvilinear_coordgrad(1:dim,i,jdim) )
-          END DO
+   !       DO i = 1, nwlt
+   !         v(i, jdim) = SUM( ulocal(i,n_mom(1:dim))*curvilinear_coordgrad(1:dim,i,jdim) )
+   !       END DO
 
-          tmpArray2(:) = 0.0_pr
-          DO iidim = 1, dim
-            tmpArray(:) = 0.0_pr
-            DO kdim = 1, dim
-              IF (kdim == iidim) THEN
-                tmpArray(:) = tmpArray(:) + (1.0_pr - dun(1,:,iidim)*dun(1,:,kdim))*curvilinear_coordgrad(kdim,:,jdim)
-              ELSE
-                tmpArray(:) = tmpArray(:) - dun(1,:,iidim)*dun(1,:,kdim)*curvilinear_coordgrad(kdim,:,jdim)
-              END IF
-            END DO
-            tmpArray2(:) = tmpArray2(:) + tmpArray(:)**2
-          END DO
+   !       tmpArray2(:) = 0.0_pr
+   !       DO iidim = 1, dim
+   !         tmpArray(:) = 0.0_pr
+   !         DO kdim = 1, dim
+   !           IF (kdim == iidim) THEN
+   !             tmpArray(:) = tmpArray(:) + (1.0_pr - dun(1,:,iidim)*dun(1,:,kdim))*curvilinear_coordgrad(kdim,:,jdim)
+   !           ELSE
+   !             tmpArray(:) = tmpArray(:) - dun(1,:,iidim)*dun(1,:,kdim)*curvilinear_coordgrad(kdim,:,jdim)
+   !           END IF
+   !         END DO
+   !         tmpArray2(:) = tmpArray2(:) + tmpArray(:)**2
+   !       END DO
 
           !cfl1(:,jdim) = ( ABS(v(:,jdim)/ulocal(:,n_den)) + (1.0_pr - EXP(-(distw_t(:)/L_distw)**3))*sos(:)*SQRT(SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1)) + &
           !                EXP(-(distw_t(:)/L_distw)**3)*sos(:)*SQRT(tmpArray2(:)) ) / SUM(curvilinear_coordgrad(1:dim,:,jdim)**2,DIM=1) * dt / h_arr(jdim,:)
 
-        END DO
+   !     END DO
 
-      END IF !.NOT. ALLOCATED(distw_t)
+    !  END IF !.NOT. ALLOCATED(distw_t)
 
-    END IF !hybridcfl
+    !END IF !hybridcfl
 
     !! Replace hybrid cfl with nonlinear one
     !IF (hybridcfl) THEN

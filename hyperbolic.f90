@@ -481,7 +481,7 @@ CONTAINS
           visc = visc*vMask_loc
        END IF
        
-       !visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
+       visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
        
        ! Scale the viscosity function
        visc = visc_scale * visc
