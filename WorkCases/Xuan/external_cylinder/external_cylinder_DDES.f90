@@ -399,6 +399,10 @@ CONTAINS
                        IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
                        u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
                        IF (sgsmodel == compressible_SA) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       IF (sgsmodel == compressible_KOME) THEN 
+                         u(i,n_var_K)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                         u(i,n_var_W)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),6) 
+                       END IF
                        CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                        c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -409,6 +413,10 @@ CONTAINS
                        IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
                        u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
                        IF (sgsmodel == compressible_SA) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       IF (sgsmodel == compressible_KOME) THEN 
+                         u(i,n_var_K)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                         u(i,n_var_W)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),6) 
+                       END IF
                        CALL DB_get_next_type_level_node (c_pointer)
 #endif
                     END DO
@@ -1650,12 +1658,12 @@ CONTAINS
 
        IF (tmp1_old == tmp1) THEN
          i = MINLOC( temp(:), DIM=1)
-         PRINT *, 'temp min ', tmp1, ' at', u(i, n_map(1:dim))
+         WRITE(*,'(A, E16.6, A, 3(E16.6))'), 'temp min ', tmp1, ' at', u(i, n_map(1:dim)), x(i,dim)
        END IF
 
        IF (tmp2_old == tmp2) THEN
          i = MAXLOC( temp(:), DIM=1)
-         PRINT *, 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
+         WRITE(*,'(A, E16.6, A, 3(E16.6))'), 'temp max ', tmp2, ' at', u(i, n_map(1:2)), x(i,dim)
        END IF
 
        tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
@@ -1665,12 +1673,12 @@ CONTAINS
 
        IF (tmp1_old == tmp1) THEN
          i = MINLOC( u(:,n_den), DIM=1)
-         PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:2)), x(i,dim)
+         WRITE(*,'(A, I6, A, 3(E16.6))'), 'par_rank', par_rank, 'rho min at', u(i, n_map(1:2)), x(i,dim)
        END IF
 
        IF (tmp2_old == tmp2) THEN
          i = MAXLOC( u(:,n_den), DIM=1)
-         PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:2)), x(i,dim)
+         WRITE(*,'(A, I6, A, 3(E16.6))'), 'par_rank', par_rank, 'rho max at', u(i, n_map(1:2)), x(i,dim)
        END IF
 
        IF(par_rank == 0) THEN 

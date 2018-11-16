@@ -52,6 +52,7 @@ MODULE URANS_compressible_KOME
   REAL (pr) :: KsgsScale
   
   LOGICAL :: stagnationBound
+  LOGICAL :: KOME_debug
 
   REAL (pr) :: floor
 
@@ -395,6 +396,9 @@ CONTAINS
 
      stagnationBound = .FALSE.
      call input_logical ('stagnationBound',stagnationBound,'default',         'stagnationBound: if T, then use stagnation point bound for eddy viscosity for the k-omega model')
+
+     KOME_debug = .FALSE.
+     call input_logical ('KOME_debug',KOME_debug,'default',         'KOME_debug: if T, then print debug info in the KOME module.')
      
    END SUBROUTINE  KOME_compressible_read_input
 
@@ -453,6 +457,7 @@ CONTAINS
 
     u_integrated(:,n_var_K) = MAX(floor,u_integrated(:,n_var_K))
 
+      IF (KOME_debug) THEN
          tmp1 = MINVAL(u_integrated(:,n_var_W)/u_integrated(:,n_den)); tmp1_old = tmp1
          tmp2 = MAXVAL(u_integrated(:,n_var_W)/u_integrated(:,n_den)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -460,13 +465,14 @@ CONTAINS
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u_integrated(:,n_var_W)/u_integrated(:,n_den), DIM=1)
-           WRITE(*,'(A, E16.6, A, 3(E16.6))'), 'W min ', u_integrated(i,n_var_W)/u_integrated(i,n_den), ' at', u(i, n_map(1:dim))
+           WRITE(*,'(A, E16.6, A, 3(E16.6))'), 'W min ', u_integrated(i,n_var_W)/u_integrated(i,n_den), ' at', u(i, n_map(1:2)), x(i,dim)
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u_integrated(:,n_var_W)/u_integrated(:,n_den), DIM=1)
-           WRITE(*,'(A, E16.6, A, 3(E16.6))'), 'W max ', u_integrated(i,n_var_W)/u_integrated(i,n_den), ' at', u(i, n_map(1:dim))
+           WRITE(*,'(A, E16.6, A, 3(E16.6))'), 'W max ', u_integrated(i,n_var_W)/u_integrated(i,n_den), ' at', u(i, n_map(1:2)), x(i,dim)
          END IF
+      END IF
 
     IF (external_flow) THEN
       u_integrated(:,n_var_W) = MAX(u(:,n_den)*Kdiss_init,u_integrated(:,n_var_W))
@@ -1291,6 +1297,8 @@ CONTAINS
     ELSE
       u(:,n_var_W) = MAX(u(:,n_den)*Kdiss_min,u(:,n_var_W))
     END IF
+
+    IF (KOME_debug) call print_extrema(u(:,n_var_W)/u(:,n_den),nwlt,'W in postpro')
   END SUBROUTINE KOME_compressible_post_process
 
 END MODULE URANS_compressible_KOME
