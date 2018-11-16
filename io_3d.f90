@@ -4816,7 +4816,7 @@ CONTAINS
     ! .res file versions are 6 and 7
     IF ( (dot_res_file_version.EQ.4).OR.(dot_res_file_version.EQ.5) ) &
          dot_res_file_version = dot_res_file_version + 2
-    
+
   END SUBROUTINE read_input
   
   

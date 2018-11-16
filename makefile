@@ -10,7 +10,7 @@
 # Example call:
 #   gmake DB=db_wrk CASE=TestCases/EllipticTest1/case_elliptic_poisson wlt_3d
 #   gmake DB=db_lines CASE=WorkCases/NASA/dns_module wlt_3d
-#   gmake DB=db_trqee CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array MP=yes wlt_3d
+#   gmake DB=db_tree CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array MP=yes wlt_3d
 
 
 # With Debuging turned on:
