@@ -332,6 +332,8 @@ extern "C"
 				    const int*const marker);
   
 
-
+#ifdef timer_db_funcs
+  void DB_FUNCS_TIMER ();
+#endif
 }
 #endif /* DATABASE_INTERFACE_H */

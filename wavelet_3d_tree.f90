@@ -423,6 +423,15 @@ CONTAINS
  
     REAL (pr), DIMENSION(1:ie, 1:dim) :: d_tmp  
 
+#ifdef timer_aux_db
+    LOGICAL, SAVE :: first_call = .TRUE.
+
+    IF (first_call) THEN
+      first_call = .FALSE.
+      count_aux_DB(5) = 0
+    END IF
+#endif
+
     IF( ANY(transform_dir(1:dim) .EQ. 1) .AND. (MOD(id,10) .NE. 0)) THEN
        !OLEG:  WARNING perhaps we have to put biasing to avoid ODD-EVEN decoupling
        CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, 10, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
@@ -441,6 +450,9 @@ CONTAINS
       CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
    END IF
 
+#ifdef timer_aux_db
+    count_aux_DB(5) = count_aux_DB(5) + 1
+#endif
   END SUBROUTINE c_diff_fast
 
   SUBROUTINE c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
@@ -945,6 +957,8 @@ CONTAINS
     REAL (pr) , INTENT (IN)   :: scl(1:n_var)
     
     REAL(pr) :: tmp1, tmp2               ! for min/max value parallel synchronization
+    REAL(pr) :: tmp0
+    REAL(pr), SAVE :: tmp0_old
     LOGICAL :: mask(1:n_var), &
                domain_change                   ! T if domain is repartitioned or initialy partitioned
 
@@ -1780,6 +1794,18 @@ CONTAINS
     !CALL count_DB (MAXLIST=list_gho, FILE=6); PAUSE
     
     !CALL count_DB_InternalBoundary( OUTPUT=.TRUE., FILE=666, VERB=.TRUE. )
+
+#ifdef timer_db_funcs
+    CALL DB_funcs_timer()
+#endif
+
+#ifdef timer_aux_db
+    CALL aux_db_timer()
+#endif
+
+    CALL CPU_TIME(tmp0) 
+    IF (par_rank.EQ.0) PRINT *, 'CPU time per iteration at #0 :', tmp0 - tmp0_old
+    tmp0_old = tmp0
     
   END SUBROUTINE adapt_grid
 

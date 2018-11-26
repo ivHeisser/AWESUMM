@@ -21,6 +21,10 @@
 #include "interface.h"
 #include "amr.h"
 
+#ifdef timer_db_funcs
+#include "mpi.h"
+#endif
+
 #ifdef xgraphics  
 #include "xx.h"
 Xgraphics * XG;
@@ -31,6 +35,10 @@ Global_variables *g;
 Forest *f;
 Memory_management *m;
 AMR *amr;
+#ifdef timer_db_funcs
+int count [20];
+float timer [20];
+#endif
 // ---------------------------- static members
 Forest* Tree::f = 0;
 Global_variables* Tree::g = 0;
@@ -668,12 +676,31 @@ void DB_MOVE_ZERO_SIG_TO_GHO ()
 void DB_GET_INITIAL_TYPE_LEVEL_NODE (const int*const proc, const int*const type, const int*const level, const int*const facetype,
 				     int* num, P_SIZE* ptr, const int*const marker)
 {
+#ifdef timer_db_funcs
+//  clock_t time1;
+  static bool initialized;
+  if (!initialized) {
+     initialized = true;
+     //timer[4] = 0.0;
+     count[4] = 0;
+  }
+//  time1 = clock();
+#endif
   Node* first_node =
     f->get_initial_type_level_node (*proc, *type, *level, *facetype, num, *marker);
   *ptr = (P_SIZE) first_node;
+#ifdef repeat_db_funcs
+  first_node =
+    f->get_initial_type_level_node (*proc, *type, *level, *facetype, num, *marker);
+  *ptr = (P_SIZE) first_node;
+#endif
 
 #ifdef monitor
   access (first_node);
+#endif
+#ifdef timer_db_funcs
+//  timer[4] = timer[4] + ((float)(clock() - time1));
+  count[4] = count[4] + 1;
 #endif
 }
 
@@ -689,14 +716,33 @@ void DB_GET_NEXT_TYPE_LEVEL_NODE (const int*const proc, const int*const type, co
 				  const P_SIZE* previous_element, P_SIZE* next_element,
 				  const int*const marker)
 {
+#ifdef timer_db_funcs
+//  clock_t time1;
+  static bool initialized;
+  if (!initialized) {
+     initialized = true;
+     //timer[5] = 0.0;
+     count[5] = 0;
+  }
+//  time1 = clock();
+#endif
   Node *previous_node, *next_node;
   previous_node = (Node*) *previous_element;
   next_node = f->get_next_type_level_node (*proc, *type, *level, *facetype, previous_node, *marker);
   *next_element = (P_SIZE) next_node;
+#ifdef repeat_db_funcs
+  previous_node = (Node*) *previous_element;
+  next_node = f->get_next_type_level_node (*proc, *type, *level, *facetype, previous_node, *marker);
+  *next_element = (P_SIZE) next_node;
+#endif
 
 
 #ifdef monitor
   access (next_node);
+#endif
+#ifdef timer_db_funcs
+//  timer[5] = timer[5] + ((float)(clock() - time1));
+  count[5] = count[5] + 1;
 #endif
 }
 
@@ -711,28 +757,63 @@ void DB_SET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 				 const int*const i_low, const int*const i_high,
 				 const Value*const f_in)
 {
+#ifdef timer_db_funcs
+//  clock_t time1;
+  static bool initialized;
+  if (!initialized) {
+     initialized = true;
+//     timer[1] = 0.0;
+     count[1] = 0;
+  }
+//  time1 = clock();
+#endif
   Node* node = (Node*) *p_in;
   for (int i=*i_low-1; i<*i_high; i++) {
     ((Node*) *p_in)->set_element_of_value_vector(i,*(f_in + i - *i_low + 1));
     //printf ("%e ",*(f_in + i - *i_low + 1));
   }
+#ifdef repeat_db_funcs
+  node = (Node*) *p_in;
+  for (int i=*i_low-1; i<*i_high; i++) {
+    ((Node*) *p_in)->set_element_of_value_vector(i,*(f_in + i - *i_low + 1));
+    //printf ("%e ",*(f_in + i - *i_low + 1));
+  }
+#endif
   //printf ("\n");
 
 
 #ifdef monitor
   access (node);
 #endif
+#ifdef timer_db_funcs
+//  timer[1] = timer[1] + ((float)(clock() - time1));
+  count[1] = count[1] + 1;
+#endif
 }
 void DB_SET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
 				  const int*const i_low, const int*const i_high,
 				  const int*const f_in)
 {
+#ifdef timer_db_funcs
+//  clock_t time1;
+  static bool initialized;
+  if (!initialized) {
+     initialized = true;
+     //timer[2] = 0.0;
+     count[2] = 0;
+  }
+//  time1 = clock();
+#endif
   for (int i=*i_low-1; i<*i_high; i++)
     ((Node*) *p_in)->set_element_of_ivalue_vector (i,*(f_in + i - *i_low + 1));
   
 
 #ifdef monitor
   access ((Node*) *p_in);
+#endif
+#ifdef timer_db_funcs
+//  timer[2] = timer[2] + ((float)(clock() - time1));
+  count[2] = count[2] + 1;
 #endif
 }
 
@@ -759,6 +840,17 @@ void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 //	printf ("DB_get_function_by_pointer()   PTR_LONGLONG  NOT  Defined   \n");
 //#endif
 
+#ifdef timer_db_funcs
+//  clock_t time1;
+  static bool initialized;
+  if (!initialized) {
+     initialized = true;
+//     timer[6] = 0.0;
+     count[6] = 0;
+  }
+//  time1 = clock();
+#endif
+
 #ifdef EBUG_SAFE
   if (*p_in == 0) {                                                 // return 0 vector if input pointer is 0
     for (int pos=*i_low-1; pos < *i_high; pos++)
@@ -771,6 +863,12 @@ void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
     Value* vals = ((Node*) *p_in)->get_values();
     for (int pos=*i_low-1; pos < *i_high; pos++)
       *(f_out + pos - *i_low + 1) = vals [pos];
+#ifdef repeat_db_funcs
+    // ----- normal operational mode ------
+    vals = ((Node*) *p_in)->get_values();
+    for (int pos=*i_low-1; pos < *i_high; pos++)
+      *(f_out + pos - *i_low + 1) = vals [pos];
+#endif
 #ifdef EBUG_SAFE
   }
 #endif
@@ -779,18 +877,49 @@ void DB_GET_FUNCTION_BY_POINTER (const P_SIZE*const p_in,
 #ifdef monitor
   access ((Node*) *p_in);
 #endif
+#ifdef timer_db_funcs
+//  timer[6] = timer[6] + ((float)(clock() - time1));
+  count[6] = count[6] + 1;
+#endif
 }
 void DB_GET_FUNCTION_BY_JMAX_COORDINATES (const int*const x,
 					  const int*const i_low, const int*const i_high,
 					  Value* f_out)
 {
+#ifdef timer_db_funcs
+//  clock_t time1;
+  static bool initialized;
+  if (!initialized) {
+     initialized = true;
+//     timer[7] = 0.0;
+     count[7] = 0;
+  }
+//  time1 = clock();
+#endif
   f->get_function_by_jmax_coordinates (x, i_low, i_high, f_out);
+#ifdef repeat_db_funcs
+  f->get_function_by_jmax_coordinates (x, i_low, i_high, f_out);
+#endif
+#ifdef timer_db_funcs
+//  timer[7] = timer[7] + ((float)(clock() - time1));
+  count[7] = count[7] + 1;
+#endif
 }
 
 void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
 				  const int*const i_low, const int*const i_high,
 				  int* f_out)
 {
+#ifdef timer_db_funcs
+//  clock_t time1;
+  static bool initialized;
+  if (!initialized) {
+     initialized = true;
+//     timer[8] = 0.0;
+     count[8] = 0;
+  }
+//  time1 = clock();
+#endif
   if (*p_in == 0) {
     for (int pos=*i_low-1; pos < *i_high; pos++) {
       *(f_out + pos - *i_low + 1) = 0;
@@ -809,6 +938,10 @@ void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
 #ifdef monitor
   access ((Node*) *p_in);
 #endif
+#ifdef timer_db_funcs
+//  timer[8] = timer[8] + ((float)(clock() - time1));
+  count[8] = count[8] + 1;
+#endif
 }
 
 /*------------------------------------------------------------------------
@@ -820,6 +953,16 @@ void DB_GET_IFUNCTION_BY_POINTER (const P_SIZE*const p_in,
   ------------------------------------------------------------------------*/
 void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in)
 {
+#ifdef timer_db_funcs
+//  clock_t time1;
+  static bool initialized;
+  if (!initialized) {
+     initialized = true;
+//     timer[3] = 0.0;
+     count[3] = 0;
+  }
+//  time1 = clock();
+#endif
   Node* node = (Node*) *p_in;
   int id = *id_in;
 
@@ -852,6 +995,10 @@ void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in)
 #ifdef monitor
   access (node);
 #endif
+#ifdef timer_db_funcs
+//  timer[3] = timer[3] + ((float)(clock() - time1));
+  count[3] = count[3] + 1;
+#endif
 }
 
 /*--------------------------------------------------------------------------
@@ -863,11 +1010,25 @@ void DB_SET_ID_BY_POINTER (const P_SIZE*const p_in, const int*const id_in)
   --------------------------------------------------------------------------*/
 void DB_GET_ID_BY_POINTER (const P_SIZE*const p_in, int* id_out)
 {
+#ifdef timer_db_funcs
+//  clock_t time1;
+  static bool initialized;
+  if (!initialized) {
+     initialized = true;
+//     timer[9] = 0.0;
+     count[9]= 0;
+  }
+//  time1 = clock();
+#endif
   *id_out = ((Node*) *p_in)->id;
 
 
 #ifdef monitor
   access ((Node*) *p_in);
+#endif
+#ifdef timer_db_funcs
+//  timer[9] = timer[9] + ((float)(clock() - time1));
+  count[9] = count[9] + 1;
 #endif
 }
 
@@ -902,8 +1063,22 @@ void DB_GET_ID_BY_JMAX_COORD_OR_ZERO (const int*const x, int* id_out)
   --------------------------------------------------------------------------*/
 void DB_GET_COORDINATES_BY_POINTER (const P_SIZE*const p_in, int *x)
 {
+#ifdef timer_db_funcs
+//  clock_t time1;
+  static bool initialized;
+  if (!initialized) {
+     initialized = true;
+//     timer[0] = 0.0;
+     count[0] = 0;
+  }
+//  time1 = clock();
+#endif
   for (int i=0; i<g->DIM_NUM; ++i)
     *(x+i) = ((Node*) *p_in)->ii [i];
+#ifdef repeat_db_funcs
+  for (int i=0; i<g->DIM_NUM; ++i)
+    *(x+i) = ((Node*) *p_in)->ii [i];
+#endif
   
 //   memcpy( x ,(((Node*) *p_in)->ii), sizeof(int)*g->DIM_NUM );
   
@@ -911,7 +1086,53 @@ void DB_GET_COORDINATES_BY_POINTER (const P_SIZE*const p_in, int *x)
 #ifdef monitor
   access ((Node*) *p_in);
 #endif
+#ifdef timer_db_funcs
+//  timer[0] = timer[0] + ((float)(clock() - time1));
+  count[0] = count[0] + 1;
+#endif
 }
+#ifdef timer_db_funcs
+void DB_FUNCS_TIMER ()
+{
+  int myRank;
+
+  MPI_Comm_rank(MPI_COMM_WORLD, &myRank);
+/* 
+  if (myRank == 0) {
+    printf(" CPU time DB_set_function_by_pointer          per interation, %10.6f \n", (timer[1])/CLOCKS_PER_SEC);
+    printf(" CPU time DB_set_ifunction_by_pointer         per interation, %10.6f \n", (timer[2])/CLOCKS_PER_SEC);
+    printf(" CPU time DB_set_id_by_pointer                per interation, %10.6f \n", (timer[3])/CLOCKS_PER_SEC);
+    printf(" CPU time DB_get_initial_type_level_node      per interation, %10.6f \n", (timer[4])/CLOCKS_PER_SEC);
+    printf(" CPU time DB_get_next_type_level_node         per interation, %10.6f \n", (timer[5])/CLOCKS_PER_SEC);
+    printf(" CPU time DB_get_function_by_pointer          per interation, %10.6f \n", (timer[6])/CLOCKS_PER_SEC);
+    printf(" CPU time DB_get_function_by_jmax_coordinates per interation, %10.6f \n", (timer[7])/CLOCKS_PER_SEC);
+    printf(" CPU time DB_get_ifunction_by_pointer         per interation, %10.6f \n", (timer[8])/CLOCKS_PER_SEC);
+    printf(" CPU time DB_get_id_by_pointer                per interation, %10.6f \n", (timer[9])/CLOCKS_PER_SEC);
+    printf(" CPU time DB_get_coordinates_by_pointer       per interation, %10.6f \n", (timer[0])/CLOCKS_PER_SEC);
+  }
+  for (int i=0 ; i<10 ; i++ ) {
+    timer [i] = 0.0;
+  }
+*/
+
+  if (myRank == 0) {
+    printf(" Count DB_set_function_by_pointer          per interation, %d \n", count[1]);
+    printf(" Count DB_set_ifunction_by_pointer         per interation, %d \n", count[2]);
+    printf(" Count DB_set_id_by_pointer                per interation, %d \n", count[3]);
+    printf(" Count DB_get_initial_type_level_node      per interation, %d \n", count[4]);
+    printf(" Count DB_get_next_type_level_node         per interation, %d \n", count[5]);
+    printf(" Count DB_get_function_by_pointer          per interation, %d \n", count[6]);
+    printf(" Count DB_get_function_by_jmax_coordinates per interation, %d \n", count[7]);
+    printf(" Count DB_get_ifunction_by_pointer         per interation, %d \n", count[8]);
+    printf(" Count DB_get_id_by_pointer                per interation, %d \n", count[9]);
+    printf(" Count DB_get_coordinates_by_pointer       per interation, %d \n", count[0]);
+  }
+  for (int i=0 ; i<10 ; i++ ) {
+    count [i] = 0.0;
+  }
+
+}
+#endif
 
 /*----------------------------------------------------------------------
   Test the presence of a node

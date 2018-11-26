@@ -61,6 +61,9 @@
 #define RES_READ res_read_
 #define RES_CLOSE res_close_
 #define ZOLTAN_DOMAIN_PARTITIONING zoltan_domain_partitioning_
+#ifdef timer_db_funcs
+#define DB_FUNCS_TIMER db_funcs_timer_
+#endif
 
 #else
 /*                                       lowercase, without underscore */
@@ -107,6 +110,9 @@
 #define RES_READ res_read
 #define RES_CLOSE res_close
 #define ZOLTAN_DOMAIN_PARTITIONING zoltan_domain_partitioning
+#ifdef timer_db_funcs
+#define DB_FUNCS_TIMER db_funcs_timer
+#endif
 
 #endif /* DATABASE_APPEND_UNDERSCORE */
 #endif /* DATABASE_INTERFACE_LOWERCASE */

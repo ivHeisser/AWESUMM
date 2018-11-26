@@ -720,8 +720,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
-    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du, du_comp
-    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: d2u
+    !REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du, du_comp
+    !REAL (pr), DIMENSION (ne_local, nlocal, dim) :: d2u
 
     INTEGER :: ie, i, ii, shift, denshift,eshift
     INTEGER, DIMENSION (dim) :: velshift 
@@ -739,7 +739,7 @@ END SUBROUTINE user_initial_conditions
     !CALL determine_deltamin(nlocal,delta_min)
 
     !if Neuman BC are used, need to call 
-    CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
+    !CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
     !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
 
     !'Hard' profiles at the inflow
@@ -854,32 +854,32 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !Adiabatic boundary conditions - using Neumann BC approximation
-    DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
-                   IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
-                   ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
+    !!Adiabatic boundary conditions - using Neumann BC approximation
+    !DO ie = 1, ne_local
+    !   shift = nlocal*(ie-1)
+    !   !--Go through all Boundary points that are specified
+    !   i_p_face(0) = 1
+    !   DO i=1,dim
+    !      i_p_face(i) = i_p_face(i-1)*3
+    !   END DO
+    !   DO face_type = 0, 3**dim - 1
+    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+    !      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+    !         CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+    !         IF(nloc > 0 ) THEN 
+    !            IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
+    !               IF(ie == n_den) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
+    !               ELSE IF(ie == n_eng) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
+    !               END IF
+    !            END IF
+    !         END IF
+    !      END IF
+    !   END DO
+    !END DO
 
   END SUBROUTINE user_algebraic_BC
 
@@ -890,7 +890,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
-    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u, du_comp
+    !REAL (pr), DIMENSION (nlocal,dim) :: du, d2u, du_comp
 
     INTEGER :: ie, i, ii, shift, denshift,eshift
     INTEGER, DIMENSION (dim) :: velshift 
@@ -907,7 +907,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: lowvar, highvar
 
     !if Neuman BC are used, need to call 
-    CALL c_diff_diag ( du_comp, d2u, jlev, nlocal, meth, meth, 10, FORCE_RECTILINEAR=.TRUE.)
+    !CALL c_diff_diag ( du_comp, d2u, jlev, nlocal, meth, meth, 10, FORCE_RECTILINEAR=.TRUE.)
     !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
 
     denshift = nlocal*(n_den-1)
@@ -1023,32 +1023,32 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !Adiabatic boundary conditions - using Neumann BC approximation
-    DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
-                   IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
-                   ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
+    !!Adiabatic boundary conditions - using Neumann BC approximation
+    !DO ie = 1, ne_local
+    !   shift = nlocal*(ie-1)
+    !   !--Go through all Boundary points that are specified
+    !   i_p_face(0) = 1
+    !   DO i=1,dim
+    !      i_p_face(i) = i_p_face(i-1)*3
+    !   END DO
+    !   DO face_type = 0, 3**dim - 1
+    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+    !      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+    !         CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+    !         IF(nloc > 0 ) THEN 
+    !            IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
+    !               IF(ie == n_den) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
+    !               ELSE IF(ie == n_eng) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
+    !               END IF
+    !            END IF
+    !         END IF
+    !      END IF
+    !   END DO
+    !END DO
 
   END SUBROUTINE user_algebraic_BC_diag
 
@@ -1618,6 +1618,9 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_mapping
 
   FUNCTION user_rhs (u_integrated,scalar)
+#ifdef timer_aux_db
+    USE db_tree
+#endif
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -1627,10 +1630,22 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: meth0
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of compressible_rhs'
+    CALL aux_db_timer()
+#endif
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of URANS_compressible_rhs'
+    CALL aux_db_timer()
+#endif
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of freund rhs'
+    CALL aux_db_timer()
+#endif
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -1643,6 +1658,9 @@ END SUBROUTINE user_initial_conditions
 
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+#ifdef timer_aux_db
+    USE db_tree
+#endif
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
@@ -1650,10 +1668,22 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: meth0
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of compressible_Drhs'
+    CALL aux_db_timer()
+#endif
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of URANS_compressible_Drhs'
+    CALL aux_db_timer()
+#endif
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of freund Drhs'
+    CALL aux_db_timer()
+#endif
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -2455,6 +2485,9 @@ END SUBROUTINE user_initial_conditions
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag)
+#ifdef timer_aux_db
+    USE db_tree
+#endif
     USE penalization
     USE variable_mapping 
     USE curvilinear
@@ -2533,11 +2566,11 @@ END SUBROUTINE user_initial_conditions
     CALL cpu_time(tmp1)
     IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
-    DO i = 1,dim
-       v(:,i) = u(:,n_mom(i))/u(:,n_den)
-    END DO
-    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
-    s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
+    !DO i = 1,dim
+    !   v(:,i) = u(:,n_mom(i))/u(:,n_den)
+    !END DO
+    !CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+    !s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
 
     !IF(MOD(it,21)==0   ) THEN
     IF(.TRUE.   ) THEN
@@ -2694,13 +2727,29 @@ END SUBROUTINE user_initial_conditions
          CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
       END IF
     END IF
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of u_tau_y_plus_sfield'
+    CALL aux_db_timer()
+#endif
 
     CALL compressible_additional_vars( t_local, flag )
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of compressible_add'
+    CALL aux_db_timer()
+#endif
     CALL compressible_cal_mean( t_local, flag )
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of compressible_cal_mean'
+    CALL aux_db_timer()
+#endif
     ! Reynolds-averaged variables
     IF ( sgsmodel > sgsmodel_max ) THEN 
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of URANS_compressible_add'
+    CALL aux_db_timer()
+#endif
 
 
     !IF(flag .EQ. 1) THEN
