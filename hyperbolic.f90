@@ -71,7 +71,7 @@ CONTAINS
     n_var_den_hyper = 0
 
     ! TODO: are all saved variables required for restart?
-    CALL register_var( 'visc            ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=savevisc, req_restart=.FALSE. )
+    CALL register_var( 'visc', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=savevisc, req_restart=.FALSE. )
 
   END SUBROUTINE hyper_setup
 
@@ -490,13 +490,6 @@ CONTAINS
        END IF
 
     END IF
-
-
-!!!!!!!! ADDED TO MASK DIFFUSION INSIDE THE INFLOW/OUTFLOW REGION
-    WHERE (x(:,1) .GT. 0.0_pr .AND. x(:,1) .LT. 100.0_pr) 
-       	  visc(:) = 0.0_pr
-    END WHERE
-!!!!!!!!!!! ***************************************
 
     DO i=1,dim
        vMask(1:nlocal,i) = visc(1:nlocal)

@@ -385,6 +385,10 @@ CONTAINS
        IF( dim .GE. 2 )THEN
           n_TKE_derv(2)  = get_index('KdervY_AVG') 
        END IF
+       IF( dim .GT. 3 )THEN
+          n_TKE_derv(3)  = get_index('KdervZ_AVG') 
+       END IF
+
     END IF
 
   END SUBROUTINE compressible_finalize_setup_mean

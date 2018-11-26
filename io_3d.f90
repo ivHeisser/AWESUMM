@@ -221,13 +221,13 @@ CONTAINS
        IF (io_status.NE.0) CALL error_opening (file_name_log)
        ! columns  1 : 4+dim
        WRITE (UNIT=UNIT_LOG,ADVANCE='NO', &
-            FMT='(es11.4,1x, es10.4,1x, i2,1x, i10,1x)') &
+            FMT='(es11.4,1x, es11.4,1x, i2,1x, i10,1x)') &
             t_loc, dt_loc, j_loc, nwlt_tot
        DO i=1,dim_local
           WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(i6,1x)') nxyz_loc(i)
        END DO
        ! columns  5+dim : 5+dim+j_mx
-       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es10.4,1x)') epsilon
+       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es11.4,1x)') epsilon
     END IF
     DO i=1,j_loc
        tmp(i) = Nwlt_lev_local(i)

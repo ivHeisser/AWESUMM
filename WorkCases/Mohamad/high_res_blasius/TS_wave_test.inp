@@ -434,7 +434,7 @@ saveReyAvgFlt = T          #saveReyAvgFlt: if T adds and saves Reynolds Fluctuat
 saveReyAvgPrs = T          #saveReyAvgPrs: if T adds and saves Reynolds averaged pressure
 saveReyAvgTmp = T          #saveReyAvgTmp: if T adds and saves Reynolds averaged temperat
 saveReyStrRsv = F          #saveReyStrRsv: if T adds and saves resolved Reynolds stresses
-saveUrms = F
+saveUrms = T
 avg_timestart_rms = 2000.0
 
 exp_avg = T                # exp_avg: if T uses exponential moving average (Reynolds Avg)
