@@ -287,7 +287,7 @@ CONTAINS
     REAL (pr), DIMENSION(1:nlocal,1:dim), INTENT(IN) :: x_comp
     REAL (pr), DIMENSION(1:nlocal,1:dim)             :: x_phys, x_aux
     INTEGER :: idim, i, j, k
-    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_aux, du_dummy
     REAL (pr), DIMENSION(1:nlocal)             :: jacobian_det 
     INTEGER :: flag
     INTERFACE
@@ -303,6 +303,7 @@ CONTAINS
     END INTERFACE
    
     x_phys = mapping_function( x_comp, nlocal, t_local )
+
     IF(periodized) THEN
        curvilinear_coordgrad = form_linear_coordgrad( x_comp, nlocal, t_local, mapping_function ) ! cordinate gradient for periodic correction
        DO j = 1, dim
@@ -318,25 +319,28 @@ CONTAINS
 
     DO j = 1, dim
        IF( ( prd(j) .EQ. 1 ) .AND. periodized ) THEN! account for non-transformed periodic corrections
-          DO i = 1, dim
-             curvilinear_coordgrad(i,j,:) = curvilinear_coordgrad(i,j,:) + du(i,:,j)
-          END DO
           !coorection for nonlinear mapping in non-periodic direction
           DO i = 1, dim
              x_aux(:,i)   = curvilinear_coordgrad(i,j,:)
           END DO
           
-          CALL c_diff_fast (x_aux(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
- 
+          CALL c_diff_fast (x_aux(1:nlocal, 1:dim), du_aux(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+
           DO k = 1, dim
              IF(k .NE. j) THEN
                 DO i = 1, dim
-                   curvilinear_coordgrad(i,k,:) = curvilinear_coordgrad(i,k,:) + du(i,:,k) * ( x_comp(:,j) - xyzlimits(1,j) )
+                   du(i,:,k) = du(i,:,k) + du_aux(i,:,k) * ( x_comp(:,j) - xyzlimits(1,j) )
                 END DO
              END IF
           END DO
        END IF
     END DO
+    DO j = 1, dim
+       DO i = 1, dim
+          curvilinear_coordgrad(i,j,:) = curvilinear_coordgrad(i,j,:) + du(i,:,j)
+       END DO
+    END DO
+    
     ! overriding non-transfromed directions
     DO j = 1, dim
        IF( transform_dir(j) .EQ. 0 ) THEN  ! account for non-transformed directions, regardless of periodicity
@@ -593,7 +597,8 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
     REAL (pr), INTENT(IN) :: mesh_cluster_param
     REAL (pr), DIMENSION(1:nlocal,1:dim) :: channel_tanh         ! Mapped coordinates output
     REAL (pr) :: R1, R2, length
-
+    INTEGER :: i
+    
     ! Set up to normalize against 
     R1 = MINVAL( x_comp(:,stretch_dir) )
     R2 = MAXVAL( x_comp(:,stretch_dir) )

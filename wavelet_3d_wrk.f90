@@ -269,7 +269,7 @@ CONTAINS
   !                            nwlt_out, j_in, j_out, j_lev_in, j_lev_out, i_coef,do_update_db_from_u_mask, do_update_u_from_db_mask)
   SUBROUTINE c_wlt_trns_mask(u_in, u_out, ie, mask, mask2, use_second_mask, old2new, &
        nwlt_in, nwlt_out, j_lev_in, j_lev_out, wlt_fmly, i_coef, &
-       do_update_db_from_u_mask, do_update_u_from_db_mask)
+       do_update_db_from_u_mask, do_update_u_from_db_mask, SKIP_TRANSFORM)
     USE precision
     USE sizes
     USE pde
@@ -279,29 +279,36 @@ CONTAINS
     LOGICAL, INTENT(IN) :: mask(1:ie) , mask2(1:ie)! transform elements in u whose position in mask is .TRUE.
     LOGICAL, INTENT(IN) :: use_second_mask, old2new
     LOGICAL, INTENT(IN) :: do_update_db_from_u_mask, do_update_u_from_db_mask
+    LOGICAL, INTENT(IN), OPTIONAL :: SKIP_TRANSFORM
     REAL (pr), DIMENSION (1:nwlt_in,ie), INTENT (INOUT) :: u_in
     REAL (pr), DIMENSION (1:nwlt_out,ie), INTENT (INOUT) :: u_out
     INTEGER :: i
-
+    LOGICAL :: do_skip_transform
     !
     ! wrk version of c_wlt_trns_mask()
     ! defaults to 
     ! do_update_db_from_u_mask = .true. , do_update_u_from_db_mask = .true.
+    do_skip_transform = .FALSE.
+    IF (PRESENT(SKIP_TRANSFORM)) do_skip_transform = SKIP_TRANSFORM
 
-    DO i = 1,ie
-       IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
-          !PRINT *, MAXVAL(ABS(u_in(:,n_var_index(i))))
-          IF(old2new) THEN
-             CALL c_wlt_trns_wrk(u_in(1:nwlt_in,n_var_index(i)), u_out(1:nwlt_out,n_var_index(i)),&
-                  indx_old, indx, nwlt_in, nwlt_out,&
-                  j_lev_in, j_lev_out, j_lev_in, j_lev_out, wlt_fmly, i_coef)
-          ELSE
-             CALL c_wlt_trns_wrk(u_in(1:nwlt_in,n_var_index(i)), u_out(1:nwlt_out,n_var_index(i)),&
-                  indx, indx, nwlt_in, nwlt_out,&
-                  j_lev_in, j_lev_out, j_lev_in, j_lev_out, wlt_fmly, i_coef)
+    IF (.NOT.do_skip_transform) THEN
+       DO i = 1,ie
+          IF( mask(i) .OR. (use_second_mask .AND. mask2(i)) ) THEN
+             !PRINT *, MAXVAL(ABS(u_in(:,n_var_index(i))))
+             IF(old2new) THEN
+                CALL c_wlt_trns_wrk(u_in(1:nwlt_in,n_var_index(i)), u_out(1:nwlt_out,n_var_index(i)),&
+                     indx_old, indx, nwlt_in, nwlt_out,&
+                     j_lev_in, j_lev_out, j_lev_in, j_lev_out, wlt_fmly, i_coef)
+             ELSE
+                CALL c_wlt_trns_wrk(u_in(1:nwlt_in,n_var_index(i)), u_out(1:nwlt_out,n_var_index(i)),&
+                     indx, indx, nwlt_in, nwlt_out,&
+                     j_lev_in, j_lev_out, j_lev_in, j_lev_out, wlt_fmly, i_coef)
+             END IF
           END IF
-        END IF
-    END DO
+       END DO
+    ELSE
+       u_out = u_in
+    END IF
 
   END SUBROUTINE c_wlt_trns_mask
 

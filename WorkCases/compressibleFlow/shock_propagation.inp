@@ -16,7 +16,7 @@
 #  F i l e      I n f o r m a t i o n
 #
 file_gen = 'shock_propagation.'
-results_dir = './results_shock_propagation/'
+results_dir = './results/'
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -45,7 +45,7 @@ M_vector = 4,4,4	#  Mx, etc
 #M_vector = 512,256,0	#  Mx, etc
 #M_vector = 1024,256,0	#  Mx, etc
 #M_vector = 1536,256,0	#  Mx, etc
-periodic = 0,0,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
+periodic = 0,1,0	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform = 0,0,0		#  grid(:) (0/1) 0: uniform; 1: non-uniform
 transform_dir = 0,0,0
 
@@ -83,7 +83,7 @@ RKtype = 3
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 1.50000e+01	#  tend  
 #dt = 1.666666e-04      #  dt
-dt = 1.00000e-02      #  dt
+dt = 4.00000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
 dtwrite = 5.0000000e-02	#  dtwrite 1.0000000e-02 

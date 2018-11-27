@@ -30,8 +30,9 @@ dimension = 2		#  dim (2,3), # of dimensions
 coord_min = 0,0, 0.0            #  XMIN, YMIN, ZMIN, etc
 coord_max = 1.0, 1.0   		#  XMAX, YMAX, ZMAX, etc
 
-coord_zone_min = -5e+02, -5e+02		# XMINzone, etc
+coord_zone_min =-5e+02, -5e+02		# XMINzone, etc
 coord_zone_max = 5e+02, 5e+02		# XMAXzone, etc
+j_zn = 3
 
 eps_init = 1.0000000e-3  	#  EPS used to adapt initial grid
 eps_run = 1.0000000e-3  	#  EPS used in run

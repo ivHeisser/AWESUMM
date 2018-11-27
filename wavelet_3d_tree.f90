@@ -133,7 +133,7 @@ CONTAINS
     ! do_update_db_from_u_mask = .true. , do_update_u_from_db_mask = .true.
     do_skip_transform = .FALSE.
     IF (PRESENT(SKIP_TRANSFORM)) do_skip_transform = SKIP_TRANSFORM
-    
+
     IF(.NOT.ALLOCATED(i_var_trns_mask)) ALLOCATE(i_var_trns_mask(n_var))
     n_var_trns_mask = 0
     DO i = 1,ie
@@ -143,27 +143,25 @@ CONTAINS
        END IF
     END DO
     IF (do_update_db_from_u_mask) CALL  write_DB (u_in(:,i_var_trns_mask(1:n_var_trns_mask)), nwlt_in, 1, n_var_trns_mask, j_lev_in)
-    
-    
-    IF (.NOT.do_skip_transform) THEN
+
+
 #ifdef MULTIPROC
-       !var_mask = .FALSE. ! only n_var_trns_mask entries are used in request_known_list() anyway
-       var_mask(1:n_var_trns_mask) = .TRUE.
-       ! request the required nodes from lists already created in init_DB or adapt_grid
-       ! (provide the mask which variables are required)
-       CALL request_known_list (var_mask, n_var_trns_mask, list_sig, j_mx)
-!!$    CALL make_list_and_request (var_mask, ie, list_sig, j_mx)
+    !var_mask = .FALSE. ! only n_var_trns_mask entries are used in request_known_list() anyway
+    var_mask(1:n_var_trns_mask) = .TRUE.
+    ! request the required nodes from lists already created in init_DB or adapt_grid
+    ! (provide the mask which variables are required)
+    CALL request_known_list (var_mask, n_var_trns_mask, list_sig, j_mx)
 #endif
-       
-       
-       ! make the transform inside the DB, using type-level list of DB,
-       ! then copy the transform result into U_TMP from the DB
-       CALL wlt_trns_DB (u_tmp(:,1:n_var_trns_mask), nwlt_out, 1, n_var_trns_mask, j_lev_out, wlt_fmly, NORMAL, flag)
-       
-       DO i=1,n_var_trns_mask
-          u_out(:,i_var_trns_mask(i)) = u_tmp(:,i)
-       END DO
-    END IF ! (.NOT.do_skip_transform)
+
+
+    ! make the transform inside the DB, using type-level list of DB,
+    ! then copy the transform result into U_TMP from the DB
+    CALL wlt_trns_DB (u_tmp(:,1:n_var_trns_mask), nwlt_out, 1, n_var_trns_mask, j_lev_out, wlt_fmly, NORMAL, &
+         flag, SKIP_TRANSFORM = do_skip_transform)
+
+    DO i=1,n_var_trns_mask
+       u_out(:,i_var_trns_mask(i)) = u_tmp(:,i)
+    END DO
 
 
   END SUBROUTINE c_wlt_trns_mask
@@ -1861,13 +1859,13 @@ CONTAINS
     INTEGER :: ixyz(dim), nwlt_tmp, &
          n_prdct_inp(0:n_wlt_fmly), &                 ! temporal storage for resetting
          n_updt_inp(0:n_wlt_fmly)                     ! n_prdct and n_updt
+    LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.        !06.20.2011!O+AR!
 
 #ifdef INIT_DBDEBUG
     INTEGER, PARAMETER :: DU = 553
     OPEN (UNIT=DU, FILE='debug.init_db'//par_rank_str)
 #endif
 
-    LOGICAL, PARAMETER :: tmp_void(1) = .TRUE.        !06.20.2011!O+AR!
 
     ! To ensure that set_max_assymetry is properly set up for visualization from restart file
     is_post_process = .FALSE.
@@ -2030,6 +2028,8 @@ CONTAINS
     END IF
 #endif
 
+
+
     !
     ! make inverse transform in case of restart
     IF (IC_from_restart_file) THEN
@@ -2055,10 +2055,12 @@ CONTAINS
           CALL make_list_and_request (n_var_interpolate(1,flag), n_var, list_sig, j_mx)
 #endif
        END IF
+       
 
 
-
-       IF (.NOT.is_second_call) THEN
+       ! recompute wavelet coefficients if the coefficients are stored in .res file
+       ! and wavelet transform update/predict order in .inp differs from that one in .res
+       IF ( (.NOT.is_second_call) )  THEN
           IF ( BTEST(debug_level,2) ) THEN
              IF (par_rank.EQ.0) PRINT *, 'init_DB: before transform: j_lev=',j_lev,'mask', n_var_interpolate(:,flag)
              DO i=1,n_var
@@ -2079,7 +2081,8 @@ CONTAINS
           !!! OLEG: 07.07.2013  not very efficient way of calucaling, wlt_trns_DB is called multiple times
           DO i = 1,n_var !modify later with flag write_DB ....
              IF( mask(i) ) THEN
-                CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV)
+                CALL wlt_trns_DB (u(:,n_var_index(i)), nwlt_local, i, i, j_lev, HIGH_ORDER, NORMAL, WLT_TRNS_INV, &
+                     SKIP_TRANSFORM = .NOT.res_save_coeff_IC )
              END IF
           END DO
           !************ Inverse Wavelet Transform ****************
@@ -2259,7 +2262,7 @@ CONTAINS
     LOGICAL, INTENT (INOUT) :: new_grid
     LOGICAL, INTENT(IN), OPTIONAL :: COMPUTE_new_grid             ! do set output new_grid value
     LOGICAL :: lchk
-    INTEGER :: i,ii,ih,j,k,l,meth,nD,wlt_fmly,trnsf_type                                                    
+    INTEGER :: i,ii,ih,j,k,l,meth,nD,wlt_fmly,trnsf_type
     INTEGER :: ix,ix_l,ix_h,ixpm,ix_even,ix_odd
     INTEGER :: iy,iy_l,iy_h
     INTEGER :: iz,iz_l,iz_h
@@ -2323,7 +2326,7 @@ CONTAINS
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i             ! nwlt index of the node
-                      ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))                             
+                      ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p(1:dim))/i_p(0:dim-1))
                       CALL DB_get_proc_by_coordinates (ixyz, j_lev, cproc)
                       IF (cproc.EQ.par_rank) THEN
                          count = count + 1

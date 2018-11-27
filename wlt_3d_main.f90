@@ -5,18 +5,16 @@
 !*                                                Ver. on 10/19/2001   *
 !*                                                                     *
 !*                                                                     *
-!*  Authors:  OLEG V. VASILYEV (University of Colorado-Boulder )       *
-!*            Oleg.Vasilyev@coloraro.edu                               *
-!*            http://multiscalemodeling.colorado.edu/                  *
+!*  Authors:  OLEG V. VASILYEV ( Adaptive Wavelet Technologies, LLC )  *
+!*            Oleg.V.Vasilyev@AdaptiveWaveletTechnologies.com          *
 !*            NICHOLAS KEVLAHAN (McMaster University)                  *
 !*            kevlahan@mcmaster.ca                                     *
 !*            http://icarus.math.mcmaster.ca/kevla/                    *
-!*            DAN GOLDSTEIN     (University of Colorado-Boulder )      *
-!*            dan@cora.nwra.com (current e-mail)                       *
-!*            ALEXEI VEZOLAINEN  (University of Colorado-Boulder )     *
-!*            Alexei.Vezolainen@colorado.edu                           *
+!*            DAN GOLDSTEIN                                            *
+!*            ALEXEI VEZOLAINEN                                        *
+!*            a_vez@mail.ru                                            *
 !*                                                                     *
-!*  $Revision: 1.11 $  $Date: 2008/09/05 14:00:00                      *
+!*  $Revision: 1.11 $  $Date: 2018/09/19 14:00:00                      *
 !***********************************************************************
 
 PROGRAM wavelet_transform
@@ -288,6 +286,7 @@ PROGRAM wavelet_transform
      !--Set weights for area/volume associated with each wlt collocation point
      CALL set_weights()
 
+     
 
      IF (BTEST(verb_level,3)) THEN
         PRINT *, 'main: after init_DB and set_weights'

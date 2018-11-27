@@ -186,7 +186,7 @@ END MODULE CMA_input
 
 MODULE user_case
   !
-  ! Case sphere
+  ! Case Incompresible External Flow
   USE precision
   USE elliptic_vars
   USE elliptic_mod
@@ -213,21 +213,23 @@ MODULE user_case
   !
   ! case specific variables
   !
+  INTEGER, DIMENSION(:), PUBLIC, ALLOCATABLE :: n_var_vel
   INTEGER n_var_vorticity ! start of vorticity in u array (Must exist)
   INTEGER n_var_pressure  ! start of pressure in u array  (Must exist)
 
   INTEGER n_var_modvort   ! location of modulus of vorticity
   INTEGER n_var_modSij    ! location of modulus of Sij
   INTEGER n_var_modVel    ! location of velocity magnitude
+  INTEGER n_var_Delta     ! location of Delta (giuliano jan 2014)
+  INTEGER n_var_NormGradVort   ! location of modulus of vorticity gradient
   INTEGER :: n_var_mask   ! variable for penalization mask 
-
-
   LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel
-  LOGICAL :: saveVort     ! added by Giuliano on 23 october 2010
+  LOGICAL :: saveDelta, saveNormGradVort    
+  LOGICAL :: saveVort     
   LOGICAL :: saveMagVort, saveNormS, initialize_SGS
 
-  REAL(pr) :: Re, R_eta, eta_min, eta_max, Ksgs_inflow
-  REAL(pr) :: length, height, angle
+  REAL(pr) :: Re, R_eta, eta_min, eta_max, Ksgs_inflow, Kdiss_inflow
+  REAL(pr) :: length, height, angle, stretch
   REAL (pr) :: t_av, tau_av, t_decision, drag_max
   REAL (pr) :: eta_sponge
   REAL (pr), ALLOCATABLE :: sponge_zone(:,:), del_sponge(:,:)
@@ -270,156 +272,66 @@ CONTAINS
       PRINT *, '*****************************************************'
     END IF
 
-    !------------ setting up default values 
+        !------------ registering variables 
 
-    n_integrated = dim ! uvw - # of equations to solve without SGS model
- 
-    ! Spatial Adaptive Epsilon   Evolution
-    IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-        n_var_EpsilonEvol  = n_integrated  +  1
-        n_integrated       = n_integrated  +  1
-    END IF
+    !register_var( var_name, integrated, adapt, interpolate, exact, saved, req_restart, FRONT_LOAD )
+    CALL register_var( ' U ', integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+    IF( dim >= 2 ) &
+    CALL register_var( ' V ', integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+    IF( dim >= 3 ) &
+    CALL register_var( ' W ', integrated=.TRUE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+    CALL register_var( ' P ', integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    IF( imask_obstacle ) CALL register_var( ' Mask ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
 
-    n_integrated = n_integrated + n_var_SGS ! adds additional equations for SGS model
-    
-    n_var_additional = 2 !--1 pressure at one time level, 1 mask function
-
-    n_var_exact = 0 !--No exact solution 
-
-    n_var_pressure  = n_integrated + 1 !pressure
-    n_var_mask      = n_integrated + 2 !mask
-
-    IF( adaptMagVort .or. saveMagVort ) THEN
-       n_var_additional = n_var_additional +1
-       n_var_modvort    = n_integrated + n_var_additional ! (wi.wi)^0.5vorticity magnitude
-    END IF
-    IF( adaptNormS .OR. saveNormS) THEN
-       n_var_additional = n_var_additional +1
-       n_var_modSij     = n_integrated + n_var_additional ! (SijSij)^0.5
-    END IF
-    IF( adaptMagVel ) THEN
-       n_var_additional = n_var_additional +1
-       n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
-    END IF
-    IF( saveVort ) THEN       ! added by Giuliano
-       n_var_additional = n_var_additional + 3 - MOD(dim,3)
-       n_var_vorticity    = n_integrated  + n_var_additional - (3 - MOD(dim,3)) + 1 ! vorticity components 
-    END IF
-
-
-    ! Spatial Adaptive Epsilon
-    IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-        n_var_additional = n_var_additional + 2  ! n_var_SGSD  &  n_var_RD      But they will be set in    SUBROUTINE SGS_setup
-    END IF
-
-
-    n_var = n_integrated + n_var_additional !--Total number of variables
-
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    CALL alloc_variable_mappings
-    !
-    ! Fill in variable names for default variables for integration meth 2
-    ! These may be changed in the call to the user specified routine
-    !  user_setup_pde()
-    !
-    ! In integrated variables (3D)
-
-                   WRITE (u_variable_names(1), u_variable_names_fmt) 'U    '
-    IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'V    '
-    IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'W    '
-    WRITE (u_variable_names(n_var_pressure), u_variable_names_fmt)   'P    '
-    IF( n_var_mask /= 0 ) WRITE (u_variable_names(n_var_mask), u_variable_names_fmt) 'Mask  '
-    IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij'
-    IF( adaptNormS .OR. saveNormS)   WRITE (u_variable_names(n_var_modSij), u_variable_names_fmt)  'modSij'
-    IF( saveVort) THEN     ! by Giuliano
+    IF( adaptMagVort .OR. saveMagVort) CALL register_var( ' modWij ',       integrated=.FALSE.,  adapt=(/.FALSE.,adaptMagVort/),   interpolate=(/saveMagVort,saveMagVort/),   exact=(/.FALSE.,.FALSE./),   saved= saveMagVort, req_restart=.FALSE. )
+    IF( adaptNormS .OR. saveNormS) CALL register_var( ' modSij ',       integrated=.FALSE.,  adapt=(/.FALSE.,adaptNormS/),   interpolate=(/saveNormS,saveNormS/),   exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
+    IF( adaptMagVel ) CALL register_var( ' modVel ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.FALSE.,.FALSE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    IF( saveVort) THEN     
        IF(dim == 2) THEN
-          WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_z'
+          CALL register_var( ' Vort_z ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
        ELSE IF(dim == 3) THEN
-          WRITE (u_variable_names(n_var_vorticity    ), u_variable_names_fmt)  'Vort_x'
-          WRITE (u_variable_names(n_var_vorticity + 1), u_variable_names_fmt)  'Vort_y'
-          WRITE (u_variable_names(n_var_vorticity + 2), u_variable_names_fmt)  'Vort_z' 
+          CALL register_var( ' Vort_x ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          CALL register_var( ' Vort_y ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          CALL register_var( ' Vort_z ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
        END IF
     END IF
-
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
-
-    !
-    ! setup which components we will base grid adaptation on.
-    ! Adapt on the 3 velocity components
-    !
-    n_var_adapt = .FALSE. !--Initially adapt on integrated variables at first time level
-    n_var_adapt(n_var_mask,0) = .TRUE.
-
-    !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
-
-    n_var_adapt(1:dim,1) = .TRUE. !--After first time step adapt on  velocity
-    n_var_adapt(n_var_mask,1) = .TRUE. !--Adapt on mask
-
-    IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
-    IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
+    IF( saveDelta) CALL register_var( ' Delta ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+    IF( saveNormGradVort) CALL register_var( ' NormGradVort ',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
     
+    CALL setup_VT
 
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    n_var_interpolate(1:n_integrated,0) = .TRUE. 
+    !------------ indexing variables 
+    CALL setup_mapping()
+    CALL finalize_setup_VT
+    CALL print_variable_registery( FULL=.TRUE.)
 
-    !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_var_pressure,0) = .TRUE. 
-    n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
+    ALLOCATE(n_var_vel(1:dim))
+    n_var_vel(1)  = get_index('U ')  
+    if(dim >= 2) n_var_vel(2)  = get_index('V ')  
+    if(dim >= 3) n_var_vel(3)  = get_index('W ')  
+    n_var_pressure  = get_index('P ')  
+    IF(imask_obstacle) n_var_mask      = get_index('Mask    ')  
+    IF( adaptMagVort .or. saveMagVort ) n_var_modvort = get_index('modWij    ')  
+    IF( adaptNormS .OR. saveNormS) n_var_modSij = get_index('modSij    ')  
+    IF( adaptMagVel ) n_var_modVel = get_index('modVel    ') 
+    IF( saveVort) THEN     
+       IF(dim == 2) THEN
+          n_var_vorticity = get_index('Vort_z    ') 
+       ELSE IF(dim == 3) THEN
+          n_var_vorticity = get_index('Vort_x    ') 
+       END IF
+    END IF 
+    IF( saveDelta ) n_var_Delta = get_index('Delta    ')
+    IF( saveNormGradVort ) n_var_NormGradVort = get_index('NormGradVort    ')
 
-    IF( saveMagVort ) n_var_interpolate(n_var_modvort,:) = .TRUE. 
-    IF( saveNormS )   n_var_interpolate(n_var_modSij,:) = .TRUE.
-    IF( saveVort )    n_var_interpolate(n_var_vorticity:n_var_vorticity+2-MOD(dim,3),:) = .TRUE.      !by Giuliano
- 
-    !
-    ! setup which components we have an exact solution for
+    ! change if modificatin of realtive importance of variables is important, see example below
+    ! scaleCoeff(n_var_Mask) = 10.0_pr 
 
-    n_var_exact_soln(:,0:1) = .FALSE.
-
-    !
-    ! variables required for restart
-    !
-    n_var_req_restart = .FALSE.
-    n_var_req_restart(1:dim)	        = .TRUE. !restart with velocities and pressure to begin with!
-    n_var_req_restart(n_var_pressure)	= .TRUE. !
-
-    ! no pressure for restart from initial file
-    !n_var_req_restart(n_var_pressure ) = .TRUE.
-
-    !
-    ! setup which variables we will save the solution
-    !
-    n_var_save(1:n_var_mask) = .TRUE. ! save all for restarting code
-
-    IF( saveMagVort ) n_var_save(n_var_modvort)  = .TRUE.
-    IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
-    IF( saveVort )    n_var_save(n_var_vorticity:n_var_vorticity+2-MOD(dim,3))  = .TRUE.     !by Giuliano
-    
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
-
-
-    !
-    ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
-    !
-    ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
-    scaleCoeff = 1.0_pr
-!    scaleCoeff(n_var_Mask) = 1.0e-1_pr     ! Giuliano Nov 2011 (it was 10)
-
+    ALLOCATE ( Umn(1:n_var) )
     Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
     Umn(1) = 1.0_pr !--Uniform mean velocity in x-direction
 
-    IF (par_rank.EQ.0) THEN
+    IF (verb_level.GT.0 .AND. par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
@@ -429,7 +341,6 @@ CONTAINS
        END DO
        PRINT *, '****************************************************'
     END IF
-
 
     IF (doassym) THEN
        !**************** Predefine maximum assymetry allowed ***********************************
@@ -457,9 +368,6 @@ CONTAINS
           n_assym_updt_bnd(:,i)  = 3 !  N_assym_updt_bnd for regualr wavelet transform    %
        END DO
     END IF    
-
-    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    CALL user_setup_pde__VT
 
   END SUBROUTINE  user_setup_pde
 
@@ -510,10 +418,14 @@ END SUBROUTINE user_read_command_line_input
    call input_logical ('saveNormS',saveNormS,'default', &
        '  if .TRUE. adds and saves magnitude of strain rate')
 
-   saveVort = .FALSE.                                              !by Giuliano
+   saveVort = .FALSE.
    call input_logical ('saveVort',saveVort,'default', &
        '  if .TRUE. adds and saves three components of vorticity vector')
 
+   saveDelta = .FALSE.
+   call input_logical ('saveDelta',saveDelta,'default', &
+        '  if .TRUE. adds and saves WTF width')
+   
 !================= Joint-flat plate parameters =================
 
   call input_real ('length',length,'stop',' lenght of the rectangular box')
@@ -612,6 +524,13 @@ END SUBROUTINE user_read_command_line_input
         Ksgs_inflow = 0.0_pr
         call input_real ('Ksgs_inflow',Ksgs_inflow,'default', &
           ' Ksgs_inflow: inflow conditions for Ksgs')
+     ELSE IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME ) THEN
+        Ksgs_inflow = 0.0_pr
+        call input_real ('Ksgs_inflow',Ksgs_inflow,'default', &
+          ' Ksgs_inflow: inflow conditions for Ksgs')
+        Kdiss_inflow = 0.0_pr            ! KOME: Komeg_inflow
+        call input_real ('Kdiss_inflow',Kdiss_inflow,'default', &
+          ' Kdiss_inflow: inflow conditions for Kdiss/Komeg')
      END IF
 
   END IF
@@ -630,6 +549,7 @@ END SUBROUTINE user_read_command_line_input
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
   SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -643,6 +563,7 @@ END SUBROUTINE user_read_command_line_input
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
+    USE variable_mapping
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
@@ -671,9 +592,14 @@ END SUBROUTINE user_read_command_line_input
 !                      n_var_Imm       = n_integrated
                   ELSE IF( sgsmodel_DSM <= sgsmodel  .AND. sgsmodel <= sgsmodel_LDKMG ) THEN
 !                      n_var_K = n_integrated
-                       u(:,n_var_K) = Ksgs_init
+                     u(:,n_var_K) = Ksgs_init
+                     IF(par_rank.EQ.0) PRINT *,'Ksgs parameters:', Ksgs_init, Ksgs_inflow
+                  ELSE IF( sgsmodel == sgsmodel_KEPS .OR. sgsmodel == sgsmodel_KOME ) THEN
+                     u(:,n_var_K) = Ksgs_init
+                     u(:,n_var_KD) = Kdiss_init           ! KOME: Komeg_init
+                     IF(par_rank.EQ.0) PRINT *,'Ksgs parameters:', Ksgs_init, Ksgs_inflow
+                     IF(par_rank.EQ.0) PRINT *,'Kdiss/Komeg parameters:', Kdiss_init, Kdiss_inflow
                   END IF
-                  IF(par_rank.EQ.0) PRINT *,'Ksgs parameters:', Ksgs_init, Ksgs_inflow
                END IF
 
     ELSE !initialization from random field
@@ -1784,6 +1710,30 @@ END SUBROUTINE user_read_command_line_input
 
   END FUNCTION user_chi
 
+  FUNCTION user_mapping ( xlocal, nlocal, t_local )
+    USE curvilinear
+    USE curvilinear_mesh
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: t_local
+    REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
+    REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
+
+    REAL (pr), DIMENSION (dim)  :: box_half_width
+
+    ! Tensorial stretching variables
+    REAL (pr), DIMENSION (dim)  :: stretch_factor, central_stretch_factor
+!    REAL (pr), DIMENSION (dim)  :: homogeneous_stretch_factor
+    REAL (pr), DIMENSION (dim)  :: in_A, in_B
+    REAL (pr), DIMENSION (dim)  :: out_A, out_B, out_C, out_D 
+    REAL (pr), DIMENSION (dim)  :: limit, trans_width, tmp
+    REAL (pr) :: ilimit, idim 
+
+    user_mapping(:,1:dim) = xlocal(:,1:dim)
+
+  END FUNCTION user_mapping
+
+  
   !
   ! Calculate any statitics
   !

@@ -11,7 +11,7 @@
 !                  by using a pseudo-krylov method.
 !
 !        A multilevel adaptive wavelet method for nonlinear boundary value problems by
-!        Jahrul Alam, Nicholas Kevlahan, and Oleg Vasilyev
+!        Jahrul Alam, Nicholas Kevlahan, and Oleg V. Vasilyev
 !        (un-published work)!
 !--------------------
 !

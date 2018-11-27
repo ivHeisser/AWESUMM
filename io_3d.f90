@@ -43,7 +43,7 @@ MODULE io_3D
        rearrange_indx_DB_iu,          &  ! set correct iwlt index in indx_DB and u for multiple .res files
        io_verb_flag,                  &  ! transfer verb_flag into 0,1,2 for I/O subroutines
        directory_create                  ! create directory (may be system dependent)
-  
+
   LOGICAL, PRIVATE, PARAMETER :: ok_to_pause = .FALSE.   ! turn on/off pauses inside io_3D module
 
   CHARACTER (LEN=u_variable_name_len), PRIVATE ::  tmp_name_str  ! Temporary storage for variables
@@ -117,9 +117,9 @@ CONTAINS
           CALL DATE_AND_TIME( DATE_TIME_ZONE(1), DATE_TIME_ZONE(2), DATE_TIME_ZONE(3), DATE_TIME )
           WRITE (UNIT_LOG, FMT='(A, I6, 2A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') &
                                                     '% Run on ', par_size, ' CPUs', &
-                                                    '     on ',DATE_TIME(2),slash,DATE_TIME(3),slash,DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
-                                                    '     at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
-          
+                                                    '     on ',DATE_TIME(2),slash,DATE_TIME(3),slash,DATE_TIME(1),' (UTC:',DATE_TIME(4),')', &
+                                                    '     at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8)
+
           ! new log file for a (0) new run
           ! or for a (3) restart with initial conditions
           IF ( (IC_restart_mode .EQ. 0) .OR. (IC_restart_mode .EQ. 3) ) THEN
@@ -462,9 +462,9 @@ CONTAINS
        CALL clean_write (nlocal*ieq, u(1:nlocal,1:ieq), 1.0e-12_pr)
     END IF
     !============== GENERAL SECTION END ===========================================================
-    
-    
-    
+
+
+
     IF (( (dot_res_file_version.EQ.5).OR.(dot_res_file_version.EQ.7) ) .AND. ( par_size.GT.1 )) THEN
        !------------------------
        ! v7 - 05/20/2018
@@ -573,7 +573,7 @@ CONTAINS
     ! set integer and real types for RES_WRITE
     CALL set_default_types( it_2, rt_2 )
 
-    version_string = 'VERSION=6 @'                                                                                !AR 3/30/2011! added by AR   
+    version_string = 'VERSION=6 @'                                                                                !AR 3/30/2011! added by AR
 
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
     version_len_4 = num_4                                                                                         !AR 3/30/2011! added by AR
@@ -654,19 +654,19 @@ CONTAINS
        PRINT *, 't =',t
        PRINT *, 'dt=',dt
     END IF
-    
-    
-    ! res_save_coef=T - save wavelet coefficients in .res file
+
+
+    ! res_save_coeff=T - save wavelet coefficients in .res file
     num_4 = 0; IF (res_save_coeff) num_4 = 1
     CALL RES_WRITE( it_2, num_4, 1_4 )
-    
-    
-    
+
+
+
     DO i = 1,dim
        num_4 = nxyz(i) + 1                            ! xx(0:nxyz(i),1:dim)
        CALL RES_WRITE( rt_2, xx(0,i), num_4 )         ! ...
     END DO
-    
+
     DO j = 1, j_lev
        DO wlt_type = MIN(j-1,1),2**dim-1
           DO face_type = 0, 3**dim - 1
@@ -838,7 +838,7 @@ CONTAINS
     !              for old parallel run and .p*.res              are saved for each station   but
     ! VERSION=5 is for parallel run     and  .com.res & .p*.res  are saved for each station
     !
-    version_string = 'VERSION=7 @'                                                                            
+    version_string = 'VERSION=7 @'
 
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
     version_len_4 = num_4
@@ -921,11 +921,11 @@ CONTAINS
     END IF
 
 
-    ! res_save_coef=T - save wavelet coefficients in .res file
+    ! res_save_coeff=T - save wavelet coefficients in .res file
     num_4 = 0; IF (res_save_coeff) num_4 = 1
     CALL RES_WRITE( it_2, num_4, 1_4 )
-    
-    
+
+
 
     CALL close_res_file( res_file_out )
 
@@ -1026,7 +1026,7 @@ CONTAINS
     !              for old parallel run and .p*.res              are saved for each station   but
     ! VERSION=5 is for parallel run     and  .com.res & .p*.res  are saved for each station
     !
-    version_string = 'VERSION=7 @'                                                                          
+    version_string = 'VERSION=7 @'
 
     num_4 = LEN(TRIM(version_string))                 !  saving the string itself
     version_len_4 = num_4
@@ -1255,6 +1255,11 @@ CONTAINS
     len_uvars = 0; IF (ALLOCATED(u_variable_names)) len_uvars = SIZE(u_variable_names(:))
 
 
+    ! set default for old .res file versions
+    ! wavelet coefficients are stored in .res file
+    res_save_coeff_IC = .TRUE.
+
+
     !============== GENERAL SECTION END ===========================================================
 
 
@@ -1266,7 +1271,7 @@ CONTAINS
 
 
     ierr = 0
-       
+
     IF ((IC_RES_VERSION .EQ. 5).OR.(IC_RES_VERSION .EQ. 7)) THEN
        !
        ! read common .res file v5 or v7 with PART_READ=2 (read all the file, similar to PART_READ=0)
@@ -1380,7 +1385,7 @@ CONTAINS
                   TRIM( &
                   IC_filename( 1:INDEX(IC_filename(1:LEN_TRIM(IC_filename)-4),'.',BACK=.TRUE.)-1 )//TRIM(IC_par_rank_str)//'.res' &
                   )
-             
+
              IF (( IC_RES_VERSION .EQ. 5 ).OR.( IC_RES_VERSION .EQ. 7 )) THEN
              !!!!IF ( IC_COMMONFILE ) THEN
                 CALL read_solution_aux_2( scl, &
@@ -1943,18 +1948,20 @@ CONTAINS
        END IF
     END IF
     dt = MIN(dt, dt_original)
-    
-    
+
+
     !
-    ! res_save_coef=T - save wavelet coefficients in .res file
+    ! res_save_coeff=T - save wavelet coefficients in .res file (given in .inp file)
+    ! res_save_coeff_IC - (given in .res file)
     !
-    res_save_coeff = .FALSE.
+    res_save_coeff_IC = .TRUE.  ! all previous versions have coefficients in .res file
+    num_4 = 1
     IF (version_string(1:version_len_4) .EQ. 'VERSION=6 @') &
          CALL RES_READ( it_2, num_4, 1_4 )
-    IF ( num_4.EQ.1 ) res_save_coeff = .TRUE.
-    
-    
-    
+    IF ( num_4.EQ.0 ) res_save_coeff_IC = .FALSE.
+
+
+
     ! mimic read_solution_aux_2common behaviour
     ! Make  n_var_rst_file, card_n_var_save, save_vort  global  in order to use them in  SUBROUTINE read_solution_aux_2(...)
     len_uvars__aux_2__global        = len_uvars
@@ -2403,8 +2410,8 @@ CONTAINS
     CHARACTER (LEN=2)                     :: it_2, rt_2                             ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string                         ! I/O version in .res file
 
-    INTEGER*8 :: i_INTEGER8                                     
-    INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)            
+    INTEGER*8 :: i_INTEGER8
+    INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)
 
     INTEGER   :: n_wlt_fmly_tmp, j_mn_read, j_mx_read,    &
                  n_var_rst_file, n_integrated_tmp,  &
@@ -2504,7 +2511,7 @@ CONTAINS
     ! read number of processors
     IF ( (version_string(1:version_len_4) .EQ. 'VERSION=5 @') .OR. &
          (version_string(1:version_len_4) .EQ. 'VERSION=7 @') ) THEN
-       ! 
+       !
        ! VERSION=5 is the first parallel version which saves the common information in a separate file called .com.res
        ! VERSION=4 and VERSION=5 are the same in terms of the information which are saved; however,
        ! VERSION=4 is for serial run       and only one .res file    is saved for each station   or
@@ -2877,20 +2884,22 @@ CONTAINS
           END IF
        END IF
     END IF
-    dt = MIN(dt, dt_original)      
-    
-    
+    dt = MIN(dt, dt_original)
+
+
     !
-    ! res_save_coef=T - save wavelet coefficients in .res file
+    ! res_save_coeff=T - save wavelet coefficients in .res file (given in .inp file)
+    ! res_save_coeff_IC - (given in .res file)
     !
-    res_save_coeff = .FALSE.
+    res_save_coeff_IC = .TRUE.  ! all previous versions have coefficients in .res file
+    num_4 = 1
     IF ( (par_rank.EQ.0) .AND. (version_string(1:version_len_4) .EQ. 'VERSION=7 @') ) &
          CALL RES_READ( it_2, num_4, 1_4 )
     CALL parallel_broadcast_int (num_4)
-    IF ( num_4.EQ.1 ) res_save_coeff = .TRUE.
-    
-    
-    
+    IF ( num_4.EQ.0 ) res_save_coeff = .FALSE.
+
+
+
     ! Make  n_var_rst_file, card_n_var_save, save_vort  global  in order to use them in  SUBROUTINE read_solution_aux_2(...)
     len_uvars__aux_2__global        = len_uvars
     n_var_rst_file__aux_2__global   = n_var_rst_file
@@ -2975,8 +2984,8 @@ CONTAINS
     CHARACTER (LEN=2)                     :: it_2, rt_2                             ! default types for RES_READ
     CHARACTER (LEN=VERSION_STRING_LENGTH) :: version_string                         ! I/O version in .res file
 
-    INTEGER*8 :: i_INTEGER8                                      
-    INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)            
+    INTEGER*8 :: i_INTEGER8
+    INTEGER*8, ALLOCATABLE :: ixyz_INTEGER8(:)
 
     INTEGER   :: n_wlt_fmly_tmp, j_mn_read, j_mx_read,    &
                  n_var_rst_file, n_integrated_tmp,  &
@@ -3475,11 +3484,11 @@ CONTAINS
                 IC_RES_VERSION = 3
              CASE ('VERSION=4 @')
                 IC_RES_VERSION = 4
-             CASE ('VERSION=5 @')    
-                IC_RES_VERSION = 5 
-             CASE ('VERSION=6 @')      
+             CASE ('VERSION=5 @')
+                IC_RES_VERSION = 5
+             CASE ('VERSION=6 @')
                 IC_RES_VERSION = 6
-             CASE ('VERSION=7 @')    
+             CASE ('VERSION=7 @')
                 IC_RES_VERSION = 7
              CASE DEFAULT        ! something else
                 ierr = 2
@@ -3779,26 +3788,26 @@ CONTAINS
     call input_string ('results_dir',res_path,'default')
     res_path = TRIM(ADJUSTL(res_path))
     IF (res_path(LEN_TRIM(res_path):LEN_TRIM(res_path)) .NE. slash) res_path = TRIM(ADJUSTL(res_path))//slash
-    
-    
+
+
     ! create the directory to write results into
     ! (system dependent, use with caution)
     !  we may need to use preprocessor here if Fortran's SYSTEM is not supported
     allow_dir_creation = .FALSE.
     call input_logical ('results_dir_create',allow_dir_creation,'default')
     IF (allow_dir_creation) CALL directory_create( TRIM(res_path), RANK_ZERO_ONLY=.TRUE. )
-    
-    
-    
+
+
+
     ! allow creation of subdirectories for each timestep .res files
     ! (system dependent, use with caution)
     allow_subdir_timestep = .FALSE.
     call input_logical ('results_dir_timestep',allow_subdir_timestep,'default')
-    
+
     ! set the directory to write each timestep into (default - the same)
     res_path_timestep = TRIM(ADJUSTL(res_path))
-    
-    
+
+
     call input_integer ('dimension',dim,'stop', &
          '  dim (2,3), # of dimensions')
 
@@ -3897,10 +3906,10 @@ CONTAINS
           tmp_str =    char(ichar('0') + mod(tmp_int/1000,10)) &
                     // char(ichar('0') + mod(tmp_int/100,10))  &
                     // char(ichar('0') + mod(tmp_int/10,10))   &
-                    // char(ichar('0') + mod(tmp_int,10)) 
-          
+                    // char(ichar('0') + mod(tmp_int,10))
+
           IF ( allow_subdir_timestep ) res_path_timestep =  TRIM(res_path)//slash//TRIM(ADJUSTL(tmp_str))//slash
-          
+
           IF (par_size.GT.1) THEN
              IC_filename = TRIM(res_path_timestep)//TRIM(file_gen)//TRIM(ADJUSTL(tmp_str))//'.p0.res'
           ELSE
@@ -3987,6 +3996,8 @@ CONTAINS
     j_zn = j_mn
     call input_integer ('j_zn',j_zn,'default', &
          ' j_zn, set level of resoluiton outised the zone to j_zn')
+    j_zn = MIN(j_zn, j_mx_loc)  !sanity check
+
     xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
     call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
@@ -4797,8 +4808,8 @@ CONTAINS
     dot_res_file_version = 5
     call input_integer ( 'dot_res_file_version',dot_res_file_version,'default')
     IF ( (dot_res_file_version.NE.4).AND.(dot_res_file_version.NE.5) ) dot_res_file_version = 5
-    
-    
+
+
     ! Function or wavelet coefficient (TRUE - default) are stored in .res file
     res_save_coeff = .TRUE.
     call input_logical ('res_save_coeff', res_save_coeff, 'default')
@@ -4806,12 +4817,10 @@ CONTAINS
     ! .res file versions are 6 and 7
     IF ( (dot_res_file_version.EQ.4).OR.(dot_res_file_version.EQ.5) ) &
          dot_res_file_version = dot_res_file_version + 2
-    
-    
-    
+
   END SUBROUTINE read_input
-  
-  
+
+
   !--------------------------------------------------------------------------------------------
   !
   ! After reading in any user or special module inputs.
@@ -5144,7 +5153,7 @@ CONTAINS
 
     do_subdir = .FALSE.
     IF(PRESENT(SUBDIR)) do_subdir = SUBDIR
-    
+
     ! default behavior if called open_file('something', ...)
     file_out = filename
 
@@ -5154,7 +5163,7 @@ CONTAINS
          .LE. LEN(filename) ) THEN
        file_out = TRIM(ADJUSTL(filename))//it_string_local//TRIM(par_rank_str)//'.res'
     END IF
-    
+
     ! create subdirectory XXXX for a timestep
     ! and adjust the subdirectory name in filename ####
     IF (do_subdir) THEN
@@ -5163,7 +5172,7 @@ CONTAINS
        tmp_str = file_out
        file_out = TRIM( tmp_str(1:pos-1) //it_string_local// tmp_str(pos+IT_STRING_LEN:LEN(tmp_str)) )
     END IF
-    
+
   END SUBROUTINE open_file_aux
 
 
@@ -5186,7 +5195,7 @@ CONTAINS
 
     do_subdir = .FALSE.
     IF(PRESENT(SUBDIR)) do_subdir = SUBDIR
-    
+
     ! default behavior if called open_file('something', ...)
     file_out = filename
 
@@ -5196,7 +5205,7 @@ CONTAINS
          .LE. LEN(filename) ) THEN
        file_out = TRIM(ADJUSTL(filename))//it_string_local//'.com.res'
     END IF
-    
+
     ! create subdirectory XXXX for a timestep
     ! and adjust the subdirectory name in filename ####
     IF (do_subdir) THEN
@@ -5205,7 +5214,7 @@ CONTAINS
        tmp_str = file_out
        file_out = TRIM( tmp_str(1:pos-1) //it_string_local// tmp_str(pos+IT_STRING_LEN:LEN(tmp_str)) )
     END IF
-    
+
   END SUBROUTINE open_file_aux_common
 
   !--------------------------------------------------------------------------------------------
@@ -6033,8 +6042,8 @@ CONTAINS
     IF ( ASSOCIATED( IC_prd_global ) ) DEALLOCATE( IC_prd_global )
 
   END SUBROUTINE read_solution_free
-  
-  
+
+
   !--------------------------------------------------------------------------------------------
   ! create directory (may be system and/or compiler dependent)
   SUBROUTINE directory_create ( dirname, RANK_ZERO_ONLY )
@@ -6046,10 +6055,10 @@ CONTAINS
     LOGICAL, INTENT(IN), OPTIONAL :: RANK_ZERO_ONLY     ! run on 0 proc only
     LOGICAL                       :: do_rank_zero_only
     INTEGER                       :: ierr               ! SYSTEM call status / sync flag
-    
+
     do_rank_zero_only = .FALSE.
     IF (PRESENT(RANK_ZERO_ONLY)) do_rank_zero_only = RANK_ZERO_ONLY
-    
+
     ierr = 0
     IF (do_rank_zero_only) THEN
        IF (par_rank .EQ. 0) THEN
@@ -6063,16 +6072,16 @@ CONTAINS
        CALL parallel_broadcast_int( ierr )
 
     ELSE
-       
+
 #ifdef IFORT
        ierr =  SYSTEM('mkdir -p '//TRIM(dirname))  ! Intel fortran
 #else
        CALL SYSTEM('mkdir -p '//TRIM(dirname))     ! PGI fortran
-#endif 
-       
+#endif
+
     END IF
-    
+
   END SUBROUTINE directory_create
-  
-  
+
+
 END MODULE io_3D

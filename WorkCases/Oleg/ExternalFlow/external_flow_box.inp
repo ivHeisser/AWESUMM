@@ -13,15 +13,22 @@
 # order of lines is not important                                  #
 #------------------------------------------------------------------#
 
-file_gen   = 'rectangle.'
+
+file_gen		= 'rectangle.'
+results_dir          	= 'results'               # save .res files into this directory instead of results
+results_dir_create   	= T            # create that directory if not exists
+results_dir_timestep 	= F          # save each timestep into a separate subdirectory
+res_save_coeff	     	= T
+
 #***************************************************************************************
-IC_filename 		= 'results/start.res'
-IC_restart 		= F    #  ICrestart
-IC_restart_station 	= 0    #  it_start, restart file number to use (NOT iteration!)
-IC_from_file 		= F    # Do a new run with IC from a restart file
+IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_filename 		= 'results/rectangle.0072.res'
+IC_restart_station 	= 72    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
-IC_adapt_grid 		= F    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_adapt_grid 		= T    # parameter defaulted to .TRUE. If is set to .FALSE. no grid adaptation is done after the data are read.
+IC_SINGLE_LOOP          = T    # if T grid is adapted on ICs just once 
+do_Sequential_run       = F
 #***************************************************************************************
 
 dimension  	= 2		#  dimensions
@@ -44,8 +51,8 @@ coord_min  = -4.0, -4.0, -2.0	#  XMIN, YMIN, ZMIN, etc
 coord_max  = 6.0,  4.0,  2.0 	#  XMAX, YMAX, ZMAX, etc
 
 # ZONE parameters: outsied of the zone the mesh is uniform at level J_mn
-coord_zone_min =  -3.0e+00, -3.0e+00, -1.0e+02  # XMINzone, etc
-coord_zone_max =   5.0e+00,  3.0e+00,  1.0e+02  # XMAXzone, etc
+coord_zone_min =  -3.5e+00, -3.5e+00, -1.0e+02  # XMINzone, etc
+coord_zone_max =   5.5e+00,  3.5e+00,  1.0e+02  # XMAXzone, etc
 
 
 M_vector 	 = 10, 8, 8	#  Mx, My, Mz 
@@ -59,7 +66,7 @@ j_zn       = 5
 periodic 	 = 0,0,1	#  prd(:) (0/1) 0: non-periodic; 1: periodic
 uniform 	 = 0,0,0	#  grid(:) (0/1) 0: uniform; 1: non-uniform
 
-tol1 			 = 5.00e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
+tol1 			 = 1.00e-05 	#  tol1 used to set tolerence for non-solenoidal half-step
 tol2 			 = 5.00e-04	#  tol2 used to set tolerence for solenoidal half-step
 tol3 			 = 1.00e-02     #  used to set tolerence for time step
 
@@ -97,30 +104,32 @@ debug_force_wrk_wlt_order = F
 debug_level = 0                #  debug
 debug_c_diff_fast = 0           # 0- nothing,1- derivative MIN/MAXVALS,2- low level, are printed in c_diff_fast
 diagnostics_elliptic =  F       #  diagnostics_elliptic: If T print full diagnostic for elliptic solver
-GMRESflag = F              	#  GMRESflag
+display_Vcycle = F
+GMRESflag = T              	#  GMRESflag
 BiCGSTABflag = F              	#  BiCGSTABflag
+elliptic_project = F            #  if T, perform additional zero-mean projection every iteration on every level
+wlog = T                   	#  wlog
+verb_level = 0                  # bitwise flag to control screen output
 
 Jacoby_correction = T           # Jacoby_correction
 multigrid_correction = T        # multigrid_correction
 GMRES_correction  = F           # GMRES_correction 
-kry_p = 3			#  kry_p
-kry_perturb = 3			#  kry_perturb
+kry_p = 2			#  kry_p
+kry_perturb = 0			#  kry_perturb
 kry_p_coarse = 100           	#  kry_p_coarse
-len_bicgstab = 6             	#  len_bicgstab
-len_bicgstab_coarse = 100	#  len_bicgstab_coarse
+len_bicgstab = 100             	#  len_bicgstab
+len_bicgstab_coarse = 2		#  len_bicgstab_coarse
 len_iter = 5            	#  len_iter
 
 W0 = 1.0000000e+00 	#  W0 underrelaxation factor for inner V-cycle
 W1 = 1.0000000e+00 	#  W1 underrelaxation factor on the finest level
 W2 = 0.6000000e+00 	#  W2 underrelaxation factor for weighted Jacoby (inner points)
-W3 = 1.0000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
-W_min = 1.00000e-02	#  W_min correcton factor 
+W3 = 0.6000000e-00 	#  W3 underrelaxation factor for weighted Jacoby (boundary points)
+W_min = 1.00000e-03	#  W_min correcton factor 
 W_max = 1.00000e-00 	#  W_max correction factor 
 
-tol_gmres =  1.0e-4
+tol_gmres =  1.0e-5
 tol_gmres_stop_if_larger = F   # If true stop iterating in gmres solver if error of last iteration was smaller
-
-wlog = T              	#  wlog
 
 dtforce = 0.0           	#  dtforce ! time interval for calculating the lift force
 Pressure_force = 0,0,0		#  Pressure forcing term in x-dr
@@ -227,7 +236,7 @@ obstacle = T              	# imask !TRUE  - there is an obstacle defined
 eta_chi 	 = 1.00e-03					#  eta_chi
 
 #-------------- Parameters related to joint-flat plate settings:
-Re      = 1.0e+03    	#  Reynolds number
+Re      = 1.0e+02    	#  Reynolds number
 height  = 0.2			#  height of rectangular box
 length = 1.0		#  length of rectangular box
 angle  = 15                     #  angle of rectangular box in DEG         
