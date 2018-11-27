@@ -2719,7 +2719,6 @@ CONTAINS
     USE threedobject 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: readwrite ! readwrite: -1 - reads from DB_tree inot i_in, 0 initilizes i_in to .FALSE.,  1 - writes from i_in into DB_tree, 
-    INTEGER, DIMENSION(3) :: ixyz
     INTEGER :: i, inum, idenom, ie, id, id1 
     INTEGER :: j, wlt_type, face_type, j_df, k
     LOGICAL,  DIMENSION(:,:,:,:), ALLOCATABLE :: i_in_tmp ! 1 - in/out, 2 - old/new
@@ -3677,7 +3676,7 @@ CONTAINS
                    CALL DB_get_id_by_pointer( c_pointer, id )
                    IF(BTEST(id,pos_msk)) THEN
                       i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
-                      i_h(:) = MIN(i_l(:)+2*step,nxyz(:)) 
+                      i_h(:) = MIN(i_l(:)+2*step,nxyz(1:dim)) 
                       i_l(:) = MAX(i_h(:)-2*step,ZERO(:,1))
                       i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
                       i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )

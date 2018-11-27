@@ -2023,7 +2023,7 @@ CONTAINS
 
     !---------- include all points  j <= j_zone ------------------
     step = MAX(1,2**(j_out - j_zone))
-    i_p(1:dim) = INT((nxyz(:)-prd_DB(:))/step) + 1
+    i_p(1:dim) = INT((nxyz(1:dim)-prd_DB(1:dim))/step) + 1
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
