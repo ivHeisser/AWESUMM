@@ -20,14 +20,16 @@ MODULE equations_compressible_vars
     n_mvel  = 0, &  ! Magnitude of velocity
     n_mods  = 0, &  ! Modulus of strain rate
     n_qcrit = 0, &  ! Q-criterion (vortex visualizatin)
-    n_divu  = 0     ! Divergence of velocity
+    n_divu  = 0, &  ! Divergence of velocity
+    n_DivDivOmega =0! Div Div of cappillary tensor
   INTEGER, ALLOCATABLE  :: &
     n_mom(:),  &     ! Momentum vector
     n_spc(:),  &     ! Species mass fraction array
     n_son(:),  &     ! Species fraction array ( rho * phi / rho )
     n_vel(:),  &     ! Velocity
     n_cvort(:),&     ! Components of vorticity
-    n_gdy(:)         ! Gradient of species fraction
+    n_gdy(:),  &     ! Gradient of species fraction
+    n_Omega(:,:)     ! Omega = g(I-n*n), registered only upper triangular of the matrix
   INTEGER :: Nspec! Nspec - number of species,
   ! COMMON /Nspec_dim/Nspec
 
@@ -95,13 +97,13 @@ MODULE equations_compressible_vars
   ! Variables control
   INTEGER :: adaptMagVort = 0, adaptComVort = 0, adaptMagVel = 0, adaptNormS = 0, adaptGradY = 0, adaptbuoy = 0
   INTEGER :: adaptden = 0, adaptmom = 0, adapteng = 0, adaptspc = 0, adaptprs = 0, adapttmp = 0
-  INTEGER :: adaptDivU = 0
+  INTEGER :: adaptDivU = 0, adaptOmega = 0, adaptDivDivOmega = 0
   LOGICAL :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE., adaptdpdxonly = .FALSE.
   REAL (pr) :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
   REAL (pr) :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, specYScale=1.0_pr, prsScale=1.0_pr, dpdxScale=1.0_pr, tempScale=1.0_pr
-  REAL (pr) :: divUScale=1.0_pr
+  REAL (pr) :: divUScale=1.0_pr, OmegaScale=1.0_pr, DivDivOmegaScale=1.0_pr
   LOGICAL :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
-  LOGICAL :: saveQCrit = .FALSE., saveDivU = .FALSE.
+  LOGICAL :: saveQCrit = .FALSE., saveDivU = .FALSE., saveOmega = .FALSE., saveDivDivOmega = .FALSE.
   LOGICAL :: saveReyAvgInt = .FALSE.   ! Save Reynolds averaged integrated variables
   INTEGER :: vel_vect_scale = 0        ! Scale for the velocity vector, defaults to the main scale selection
 

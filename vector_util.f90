@@ -23,7 +23,7 @@ FUNCTION div ( f, nlocal, jlev, meth)
   REAL (pr), DIMENSION (dim,nlocal,dim) :: df, d2f
 
   CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal, meth, 10, dim, 1, dim)
-  
+
   div = 0.0_pr
   DO idim = 1, dim
      div = div + df(idim,:,idim)
@@ -52,9 +52,9 @@ END FUNCTION grad
 SUBROUTINE cal_vort (u, w, nlocal)
   USE precision
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: nlocal  
+  INTEGER, INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (nlocal,dim) :: u
-  REAL (pr), DIMENSION (nlocal,3-MOD(dim,3)), INTENT (OUT) :: w 
+  REAL (pr), DIMENSION (nlocal,3-MOD(dim,3)), INTENT (OUT) :: w
   INTEGER, PARAMETER :: meth=1
 
   w = curl ( u , nlocal, j_lev, meth)
@@ -65,9 +65,9 @@ END SUBROUTINE cal_vort
 SUBROUTINE cal_vort_velgrad (grad_u, w, nlocal)
   USE precision
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: nlocal  
+  INTEGER, INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (dim,nlocal,dim) :: grad_u
-  REAL (pr), DIMENSION (nlocal,3-MOD(dim,3)), INTENT (OUT) :: w 
+  REAL (pr), DIMENSION (nlocal,3-MOD(dim,3)), INTENT (OUT) :: w
   INTEGER, PARAMETER :: meth=1
 
   IF(dim==1) THEN
@@ -76,7 +76,7 @@ SUBROUTINE cal_vort_velgrad (grad_u, w, nlocal)
   ELSE IF(dim==2) THEN
      w(:,1) = grad_u(2,:,1) - grad_u(1,:,2)
   ELSE IF(dim==3) THEN
-     w(:,1) =  grad_u(3,:,2) - grad_u(2,:,3)   
+     w(:,1) =  grad_u(3,:,2) - grad_u(2,:,3)
      w(:,2) =  grad_u(1,:,3) - grad_u(3,:,1)
      w(:,3) =  grad_u(2,:,1) - grad_u(1,:,2)
   END IF
@@ -87,9 +87,9 @@ END SUBROUTINE cal_vort_velgrad
 SUBROUTINE cal_magvort_velgrad (grad_u, wmod, nlocal)
   USE precision
   IMPLICIT NONE
-  INTEGER, INTENT (IN) :: nlocal  
+  INTEGER, INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (dim,nlocal,dim) :: grad_u
-  REAL (pr), DIMENSION (nlocal), INTENT (OUT) :: wmod 
+  REAL (pr), DIMENSION (nlocal), INTENT (OUT) :: wmod
   INTEGER, PARAMETER :: meth=1
 
   IF(dim==1) THEN
@@ -100,7 +100,7 @@ SUBROUTINE cal_magvort_velgrad (grad_u, wmod, nlocal)
   ELSE IF(dim==3) THEN
      wmod(:) = SQRT( ( grad_u(3,:,2) - grad_u(2,:,3) ) * ( grad_u(3,:,2) - grad_u(2,:,3) ) &
                 + ( grad_u(1,:,3) - grad_u(3,:,1) ) * ( grad_u(1,:,3) - grad_u(3,:,1) ) &
-                + ( grad_u(2,:,1) - grad_u(1,:,2) ) * ( grad_u(2,:,1) - grad_u(1,:,2) ) ) 
+                + ( grad_u(2,:,1) - grad_u(1,:,2) ) * ( grad_u(2,:,1) - grad_u(1,:,2) ) )
   END IF
 
 END SUBROUTINE cal_magvort_velgrad
@@ -137,7 +137,7 @@ FUNCTION curl ( f, nlocal, jlev, meth)
      !
      CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal,meth, 10, dim, 1, dim)
 
-     curl(:,1) =  df(3,:,2) - df(2,:,3)   
+     curl(:,1) =  df(3,:,2) - df(2,:,3)
      curl(:,2) =  df(1,:,3) - df(3,:,1)
      curl(:,3) =  df(2,:,1) - df(1,:,2)
   END IF
@@ -197,7 +197,7 @@ END FUNCTION cross_prod_single
 ! s(:,6) = s_23
 !
 ! smon(:) == ||S||
-SUBROUTINE Sij( u, nlocal, s, smod, traceless) 
+SUBROUTINE Sij( u, nlocal, s, smod, traceless)
   USE precision
   USE parallel
   IMPLICIT NONE
@@ -210,21 +210,92 @@ SUBROUTINE Sij( u, nlocal, s, smod, traceless)
   REAL (pr), DIMENSION (dim,1:nlocal,dim) ::du, d2u
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
-  
+
   IF( BTEST(debug_level,1) ) THEN
      IF (par_rank.EQ.0) THEN
         WRITE(*,'(A)') "  "
-        WRITE(*,'(A)') "Debug In Sij()" 
+        WRITE(*,'(A)') "Debug In Sij()"
      END IF
   END IF
-  
+
   ! dui/dxj
-  CALL c_diff_fast (u, du, d2u, j_lev, nlocal ,meth, 10, dim, 1, dim)  
+  CALL c_diff_fast (u, du, d2u, j_lev, nlocal ,meth, 10, dim, 1, dim)
 
   ! Compute the strain rate tensor from the gradient of u
   CALL Sij_velgrad( du, nlocal, s, smod, traceless)
-  
+
 END SUBROUTINE Sij
+
+!
+! Calculate scalar d2Arr_ij/dx_idx_j = div div Arr_ij
+!
+! order of temporal array is next
+! s(:,1) = s_11
+! s(:,2) = s_22
+! s(:,3) = s_33
+! s(:,4) = s_12
+! s(:,5) = s_13
+! s(:,6) = s_23
+!
+SUBROUTINE div_div_Sij( Arr, nlocal, divdivArr)
+  USE precision
+  USE parallel
+  IMPLICIT NONE
+  INTEGER,                               INTENT (IN)  :: nlocal
+  REAL (pr), DIMENSION (nlocal,dim,dim), INTENT (IN)  :: Arr
+  REAL (pr), DIMENSION (nlocal) ,        INTENT (OUT) :: divdivArr
+  REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: Arr_tmp, dArr_tmp
+  REAL (pr), DIMENSION (dim*(dim+1)/2,nlocal,dim) ::du, d2u
+  ! REAL (pr), DIMENSION (1,1:nlocal,dim) ::du, d2u, d3u
+  INTEGER, PARAMETER :: meth=1
+  INTEGER            :: i, j, l, dim_tmp
+
+  dim_tmp = dim*(dim + 1)/2
+! first diagonal values of Arr
+  DO i=1,dim
+    Arr_tmp (:,i) = Arr(:,i,i) ! putting vars in next order: O_xx, O_yy, O_zz
+  END DO
+  l = dim
+! then non-diagonal values of Arr
+  DO i=1,dim
+    DO j=i+1,dim
+      l = l+1
+      Arr_tmp (:,l) = Arr(:,i,j) ! putting vars in next order: O_xy, O_xz, O_yz
+    END DO
+  END DO
+  ! dArr_ij/dxj
+  CALL c_diff_fast (Arr_tmp, du, d2u, j_lev, nlocal ,meth, 10, dim_tmp, 1, dim_tmp)
+! It needs to remove useless elements to optimize
+  ! first diagonal values
+  DO i=1,dim
+    dArr_tmp (:,i) = du(i,:,i) ! putting vars in next order: dxO_xx, dyO_yy, dzO_zz
+  END DO
+  l = dim
+! then non-diagonal values
+  DO i=1,dim
+    DO j=i+1,dim
+      l = l+1
+      dArr_tmp (:,l) = du(l,:,i) ! putting vars in next order: dxO_xy, dxO_xz, dyO_yz
+    END DO
+  END DO
+
+  CALL c_diff_fast (dArr_tmp, du, d2u, j_lev, nlocal ,meth, 10, dim_tmp, 1, dim_tmp)
+
+! Calculating of sum of Arr_ij/dx_idx_js
+  divdivArr = du(1,:,1)
+  DO i=2,dim
+    divdivArr = divdivArr + du(i,:,i) ! putting vars in next order: dxxO_xx, dyyO_yy, dzzO_zz
+  END DO
+  l = dim
+! then non-diagonal values
+  DO i=1,dim
+    DO j=i+1,dim
+        l = l + 1
+        divdivArr = divdivArr + 2.0_pr*du(l,:,j) ! putting vars in next order: dxyO_xy, dxzO_xz, dyzO_yz
+    END DO
+  END DO
+
+END SUBROUTINE div_div_Sij
 
 
 !
@@ -240,7 +311,7 @@ END SUBROUTINE Sij
 ! s(:,6) = s_23
 !
 ! smon(:) == ||S||
-SUBROUTINE Sij_velgrad( grad_u, nlocal, s, smod, traceless) 
+SUBROUTINE Sij_velgrad( grad_u, nlocal, s, smod, traceless)
   USE precision
   USE parallel
   IMPLICIT NONE
@@ -252,14 +323,14 @@ SUBROUTINE Sij_velgrad( grad_u, nlocal, s, smod, traceless)
 
   INTEGER :: i,j,k, idim, nS
   REAL(pr) :: tmp1, tmp2
-  
+
   IF( BTEST(debug_level,1) ) THEN
      IF (par_rank.EQ.0) THEN
         WRITE(*,'(A)') "  "
-        WRITE(*,'(A)') "Debug In Sij_velgrad()" 
+        WRITE(*,'(A)') "Debug In Sij_velgrad()"
      END IF
   END IF
-  
+
   nS = dim*(dim+1)/2
 
   k = 0
@@ -270,21 +341,21 @@ SUBROUTINE Sij_velgrad( grad_u, nlocal, s, smod, traceless)
         s(:,dim+k) = 0.5_pr * ( grad_u(i,:,j) + grad_u(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
      END DO
   END DO
-  
+
   !
-  ! Subtract trace 
+  ! Subtract trace
   ! only makes sense in dim=3 case
   !
   IF(traceless) THEN
      Smod = SUM( s(:,1:dim), DIM=2 ) / REAL(dim,pr) ! trace
-     DO idim = 1, dim	
+     DO idim = 1, dim
         s(:,idim) = s(:,idim) - Smod ! makes it traceless
      END DO
   END IF
 
   Smod =  SQRT( 2.0_pr*SUM( s(:,1:dim)**2, DIM=2) + &
                 4.0_pr*SUM( s(:,dim+1:nS)**2, DIM=2) )
-  
+
   !debug
   IF( BTEST(debug_level,1) ) THEN
      DO i=1,nS
@@ -302,7 +373,7 @@ SUBROUTINE Sij_velgrad( grad_u, nlocal, s, smod, traceless)
         WRITE(*,'(A)') "  "
      END IF
   END IF
-  
+
 END SUBROUTINE Sij_velgrad
 
 !
@@ -310,7 +381,7 @@ END SUBROUTINE Sij_velgrad
 ! combine multiple computations without repeated derivatives
 !
 ! smod(:) == ||S||
-SUBROUTINE modSij_velgrad( grad_u, nlocal, smod, traceless) 
+SUBROUTINE modSij_velgrad( grad_u, nlocal, smod, traceless)
   USE precision
   USE parallel
   IMPLICIT NONE
@@ -326,13 +397,13 @@ SUBROUTINE modSij_velgrad( grad_u, nlocal, smod, traceless)
   Smod_trace = 0.0_pr
   IF(traceless) THEN
      DO i = 1, dim
-        Smod_trace(:) = Smod_trace(:) + grad_u(i,:,i) / REAL( dim, pr ) 
+        Smod_trace(:) = Smod_trace(:) + grad_u(i,:,i) / REAL( dim, pr )
      END DO
-  END IF 
+  END IF
   DO i = 1, dim
      Smod(:) = Smod(:) + 2.0_pr * ( grad_u(i,:,i) - Smod_trace(:) ) * ( grad_u(i,:,i) - Smod_trace(:) )  ! Diagonal terms
      DO j = i+1, dim
-        Smod(:) = Smod(:) + 1.0_pr * ( grad_u(i,:,j) + grad_u(j,:,i) ) * ( grad_u(i,:,j) + grad_u(j,:,i) ) 
+        Smod(:) = Smod(:) + 1.0_pr * ( grad_u(i,:,j) + grad_u(j,:,i) ) * ( grad_u(i,:,j) + grad_u(j,:,i) )
      END DO
   END DO
   Smod(:) = SQRT( Smod(:) )
@@ -348,32 +419,32 @@ END SUBROUTINE modSij_velgrad
 ! w(:,3) = W12=-0.5*curl(u)_3
 !
 ! Wmod(:) == ||W||
-SUBROUTINE Wij( u, nlocal, W, Wmod) 
+SUBROUTINE Wij( u, nlocal, W, Wmod)
   USE precision
   USE parallel
   IMPLICIT NONE
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: u
-  REAL (pr), DIMENSION (1:nlocal,3-MOD(dim,3)) , INTENT (OUT):: W  
+  REAL (pr), DIMENSION (1:nlocal,3-MOD(dim,3)) , INTENT (OUT):: W
   REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: Wmod
 
   INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
   INTEGER :: i
   REAL(pr) :: tmp1, tmp2
-  
+
 
   w = curl ( u , nlocal, j_lev, meth)
 
   w= -0.5_pr*w
 
 
-  Wmod =  2.0_pr * SQRT( SUM( w(:,1:3-MOD(dim,3))**2, DIM=2) ) 
- 
+  Wmod =  2.0_pr * SQRT( SUM( w(:,1:3-MOD(dim,3))**2, DIM=2) )
+
   !debug
   IF( BTEST(debug_level,1) ) THEN
      IF (par_rank.EQ.0) THEN
         WRITE(*,'(A)') "  "
-        WRITE(*,'(A)') "Debug In Wij()" 
+        WRITE(*,'(A)') "Debug In Wij()"
      END IF
      DO i=1,dim
         tmp1 = MINVAL(W(:,i)); tmp2 = MAXVAL(W(:,i))
@@ -387,7 +458,7 @@ SUBROUTINE Wij( u, nlocal, W, Wmod)
         WRITE(*,'(A)') "  "
      END IF
   END IF
-  
+
 END SUBROUTINE Wij
 
 END MODULE vector_util_mod

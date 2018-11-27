@@ -270,10 +270,11 @@ OBJ     =  ${SHARED_OBJ} \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o curvilinear_mesh.o distance.o \
 		freundBC.o print_array.o equations_compressible_vars.o  equations_compressible_utils.o  \
 		equations_compressible_thrm_func.o \
-		equations_compressible_st.o \
-		surface_tension.o \
-		equations_compressible.o \
+		equations_compressible_inject.o \
 		sgs_util.o sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
+		surface_tension.o \
+		equation_compressible_IC.o \
+		equations_compressible.o \
 		lagrangian.o nonlinear_solver.o\
 		Check_Drhs_and_Drhs_diag.o \
 		$(DATA_STRUCT_SPECIFIC_VT) \

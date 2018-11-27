@@ -34,16 +34,20 @@ CONTAINS
     REAL (pr), DIMENSION (INT(nrows/nwlt))                          :: MinA, MaxA
     CHARACTER(LEN=*), INTENT(IN) :: S
     INTEGER,          INTENT(IN) :: nrows
-    INTEGER :: ie, shift
-
-    IF (par_rank.EQ.0) PRINT*, '    ',S
-    DO ie = 1, INT(nrows/nwlt)
-      shift = (ie-1)*nwlt
-      CALL MIN_MAX_ARR(A(shift+1:shift+nwlt), nwlt, MinA(ie), MaxA(ie))
+    INTEGER :: ie, shift, nlocal
+    nlocal = MIN(nwlt,nrows)
+    IF (par_rank.EQ.0) PRINT*, '    ',S, ' nlocal=', nlocal
+    DO ie = 1, INT(nrows/nlocal)
+      shift = (ie-1)*nlocal
+      CALL MIN_MAX_ARR(A(shift+1:shift+nlocal), nlocal, MinA(ie), MaxA(ie))
       IF (PRESENT(MinA_opt)) MinA_opt=MinA
       IF (PRESENT(MaxA_opt)) MaxA_opt=MaxA
-      IF (par_rank.EQ.0) WRITE(*,"(4x,i2,2x,A17,A6,E12.5,A6,E12.5)") ie, u_variable_names(ie), 'Min=', MinA(ie), 'Max=', MaxA(ie)
-      CALL CHECK_NAN_ARR(A(shift+1:shift+nwlt))
+      IF (par_rank.EQ.0 .AND. ie.GE.n_integrated) THEN
+        WRITE(*,"(4x,i2,2x,A17,A6,E12.5,A6,E12.5)") ie, u_variable_names(ie), 'Min=', MinA(ie), 'Max=', MaxA(ie)
+      ELSE
+        WRITE(*,"(4x,i2,2x,A6,E12.5,A6,E12.5)") ie,  'Min=', MinA(ie), 'Max=', MaxA(ie)
+      END IF
+      CALL CHECK_NAN_ARR(A(shift+1:shift+nlocal))
     END DO
   END SUBROUTINE PRINT_MINMAX_ARRAY_1D_ANY
 
@@ -159,7 +163,7 @@ CONTAINS
     REAL (pr), INTENT(IN) :: A(:)
     INTEGER :: i
     DO i = 1,SIZE(A)
-      IF (A(i).EQ.A(i)+1) THEN
+      IF (ISNAN(A(i)) .OR. A(i).EQ.A(i)+1) THEN
         PRINT*,'NAN i=', i, A(i)
         STOP
       END IF
@@ -179,7 +183,7 @@ CONTAINS
       MinA = MINVAL(A(:))
       MaxA = MAXVAL(A(:))
     END IF
-
+    ! print*,'A in minmax nlocal=', nlocal,A(:)
     CALL parallel_global_sum( REALMINVAL=MinA )
     CALL parallel_global_sum( REALMAXVAL=MaxA )
   END SUBROUTINE MIN_MAX_ARR

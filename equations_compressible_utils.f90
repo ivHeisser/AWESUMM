@@ -30,7 +30,6 @@ MODULE equations_compressible_utils
     Print_properties, &
     MIN_ARR, &
     renormalize_Array, &
-    L2_norm, &
     Dyadic_product, &
     Random_center
 CONTAINS
@@ -434,7 +433,7 @@ CONTAINS
         cp_0      = cp_in(i)      !
         cv_0      = cv_in(i)
         R_0       = R_in(i)
-
+        
         v0        = Ma*C_sound_0
         Eu        = p0/(rho_0*v0**2)
         Ec_cp     = v0**2/(cp_0*T0)
@@ -575,24 +574,18 @@ CONTAINS
   END SUBROUTINE renormalize_Array
 
 
-  PURE FUNCTION L2_norm(A, idim) RESULT(L2)
-    IMPLICIT NONE
-    INTEGER,   INTENT(IN) :: idim
-    REAL (pr), INTENT(IN) :: A (:,:)
-    REAL (pr)             :: L2(MAXVAL(SHAPE(A)))
-    L2 = SQRT(SUM(A(:,:)**2,DIM=idim))
-  END FUNCTION L2_norm
+
 
 !--*****************************************************************************
 ! Dyadic product of vectors with length plocal for each point (nlocal) individually
 !--*****************************************************************************
-  PURE FUNCTION Dyadic_product(A, B, nlocal, plocal) RESULT(AB)
+   PURE FUNCTION Dyadic_product(A, B, nlocal, plocal) RESULT(AB)
     IMPLICIT NONE
     INTEGER               :: i, j, k
     INTEGER,   INTENT(IN) :: nlocal, plocal
     REAL (pr), INTENT(IN) :: A (nlocal,plocal), B(nlocal,plocal)
     REAL (pr)             :: AB(nlocal,plocal,plocal)
-    FORALL(i = 1:dim, j = 1:dim) AB(:,i,j) = A(:,i)*B(:,j)
+    FORALL(i = 1:plocal, j = 1:plocal) AB(:,i,j) = A(:,i)*B(:,j)
   END FUNCTION Dyadic_product
 !--*****************************************************************************
 ! Random_center generates spheres with number_of_centers
@@ -610,10 +603,10 @@ CONTAINS
     REAL (pr), DIMENSION (2,dim) :: x_phys_limits
     INTEGER,   DIMENSION (number_of_centers)  :: seed
     INTEGER :: i, j, iter
+
     CALL RANDOM_SEED(size = dim)
     seed = 1
     CALL RANDOM_SEED(PUT = seed)
-    CALL RANDOM_NUMBER(coord(:,1)) !between 0 and 1
 
     coord_expand = ABS(coord_max-coord_min)
     normalized_min_length = min_length/SQRT(SUM(coord_expand**2))
@@ -635,7 +628,7 @@ CONTAINS
       i=i+1
     END DO
     coord = SPREAD(coord_expand, DIM=2, NCOPIES=number_of_centers)*coord + SPREAD(coord_min, DIM=2, NCOPIES=number_of_centers)
-
+    IF (number_of_centers<=1) coord = 0.0_pr
   END FUNCTION
 
 END MODULE equations_compressible_utils

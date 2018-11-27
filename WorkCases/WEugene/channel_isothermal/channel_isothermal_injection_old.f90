@@ -1090,7 +1090,7 @@ END SUBROUTINE user_initial_conditions
     IF (number_of_centers>0) call input_real_vector ('coor_min',coor_min, dim, 'stop',' coor_min: Min coord where bubble can be')
     IF (number_of_centers>0) call input_real_vector ('coor_max',coor_max, dim, 'stop',' coor_max: Max coord where bubble can be')
     IF (number_of_centers>0) call input_real ('min_length',min_length,'stop','min_length: minimum distance between bubbles centers')
-    CALL input_source_terms()
+    CALL inject_read_input()
     ! CALL set_Eu( 1.0_pr/Ma**2 / gamm(1) ) !
     ! ! Set properties
     ! DO i = 1, Nspec

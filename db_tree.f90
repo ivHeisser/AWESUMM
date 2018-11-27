@@ -604,26 +604,29 @@ CONTAINS
                       ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h > 0)        ! the right boundary
                       !swapping the backward_bias <-> forward_bias 
-                      ii_l = MIN(MAX(ii_l,-ii_h-nd_assym,-ONE*i/step_jj),ii_h-ONE)           
+                      ii_l = MIN(MAX(ii_l,-ii_h-nd_assym,-ONE*i/step_jj),ii_h-ONE)
 !OLD                      ii_l = ii_l+backward_bias !swapping the rigth boundary only
 !OLD                      ii_h = ii_h-forward_bias
-!!$                      ii_l = ii_l+forward_bias !swapping the rigth boundary only
+                      ii_l = ii_l+forward_bias 
 !!$                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h == 0)                         ! right on the right boundary
                       ii_l = MIN(MAX(ii_l,-nd_assym_bnd,-ONE*i/step_jj),ii_h-ONE)
+                      ii_l = ii_l+forward_bias                      
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l < 0 )       !  the left boundary
                       ii_h = MAX(MIN(ii_h,-ii_l+nd_assym,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
 !!$                      ii_l = ii_l+forward_bias
-!!$                      ii_h = ii_h-backward_bias
+                      ii_h = ii_h-backward_bias
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
                       ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
+                      ii_h = ii_h-backward_bias
                    END WHERE
-                   IF(ANY(ii_l >= ii_h)) THEN
-                      PRINT *, 'ii_l >= ii_h'
-                   END IF
                    WHERE ( ii_l >= ii_h )  ! recover unbiased case 
                       ii_l = ii_l-forward_bias
                       ii_h = ii_h+backward_bias
+                   END WHERE
+                   WHERE ( ii_l == ii_h )  ! recover unbiased case 
+                      ii_l = ii_l-backward_bias
+                      ii_h = ii_h+forward_bias        
                    END WHERE
                    
                    lh_diff(0:n_df,1,low_limit ,jj,i,idim) = ii_l(0:n_df)
@@ -1485,6 +1488,7 @@ CONTAINS
 #endif
 
     j_lev = MAX( j_mn, MIN (j_lev+1, j_mx, j_mx_adj) )
+
     IF (j_lev <= j_lev_old .AND. j_lev < j_additional_nodes) THEN
        j_lev = MAX(j_mn, MIN( j_lev_old+1, j_additional_nodes, j_mx, j_mx_adj))
     END IF
@@ -1504,9 +1508,11 @@ CONTAINS
        END IF
     END IF
 
+    !OLEG (09.14.2019): if zone is active, j_lev should be no lower than j_zn
+    IF( .NOT.(ALL(xyzzone(1,1:dim) .LE. xyzlimits(1,1:dim)) .AND. ALL( xyzlimits(2,1:dim) .LE. xyzzone(2,1:dim) ) ) ) j_lev = MIN(j_mx, MAX(j_lev,j_zn))
+        
     IF ( BTEST(debug_level,3) ) &
          PRINT *,'finish significant_DB: ',inum,inum1,inum2
-
 
     IF (j_lev /= j_lev_old) THEN
        nxyz(1:dim)=mxyz(1:dim)*2**(j_lev-1)
@@ -1961,7 +1967,6 @@ CONTAINS
          PRINT *, 'starting zone_wlt_DB'
 
     !---------- exclude points outside of the zone ------------------
-
 !!$    PRINT *, 'in zone_wlt_DB: j_out=',j_out, 'j_zone=',j_zone
 !!$    PRINT *, 'xx=',xx, 'length(xx)=',SIZE(xx(:,1))
 !!$    PRINT *, 'xyzzone=',xyzzone
@@ -1987,6 +1992,7 @@ CONTAINS
                          DO idim = 1, dim
                             check = check .AND. xyzzone(1,idim)<=xx(ixyz(idim),idim) .AND. xx(ixyz(idim),idim) <= xyzzone(2,idim)  !ERIC: if this is false, set to 0
                          END DO
+                         IF(check .OR. j .LE. j_zone) check = .TRUE.
                          IF (check) THEN
                             num1p = num1p + 1
                             !PRINT *, 'i_mask==true',ixyz
@@ -2016,15 +2022,14 @@ CONTAINS
     END DO
 
     !---------- include all points  j <= j_zone ------------------
-    step = MAX(1,2**(j_mx - j_zone))
-    i_p(1:dim) = INT((nxyz_DB(:)-prd_DB(:))/step) + 1
+    step = MAX(1,2**(j_out - j_zone))
+    i_p(1:dim) = INT((nxyz(:)-prd_DB(:))/step) + 1
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
     DO i_INTEGER8 = 1,i_p(dim)
        ixyz = INT(MOD(i_INTEGER8-1,i_p(1:dim))/i_p(0:dim-1))*step
-        CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
-       ixyz = ixyz / 2**(j_mx-j_out)
+       CALL DB_get_proc_by_coordinates (ixyz, j_out, proc)
        IF (proc.EQ.par_rank) THEN
           check=.TRUE.
           DO idim = 1, dim
@@ -2037,7 +2042,7 @@ CONTAINS
        END IF
     END DO
     
-    !CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
+   CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
     
     IF ( BTEST(debug_level,3) ) THEN
        PRINT *, 'ajacent points set            =', num1p
@@ -3345,7 +3350,7 @@ CONTAINS
   !*          SUBROUTINES for wavelet transform                      *
   !*******************************************************************
 
-  SUBROUTINE wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, trnsf_type, flag) !, update_db_from_u)
+  SUBROUTINE wlt_trns_DB (ulocal, nlocal, ilow, ihigh, j_in, wlt_fmly, trnsf_type, flag, SKIP_TRANSFORM)
     USE precision
     USE wlt_vars
     USE parallel
@@ -3353,9 +3358,17 @@ CONTAINS
     INTEGER, INTENT (IN) :: nlocal, ilow, ihigh, j_in, wlt_fmly, &
          trnsf_type, &       ! NORMAL/INTERNAL transform, internal does not include boundary points
          flag
-    !    LOGICAL, INTENT (IN) :: update_db_from_u
     REAL (pr), DIMENSION (1:nlocal,1:ihigh-ilow+1), INTENT (INOUT) :: ulocal
+
+    LOGICAL, INTENT(IN), OPTIONAL :: SKIP_TRANSFORM
+    LOGICAL                       :: do_skip_transform
     INTEGER  :: j
+    
+    ! default
+    do_skip_transform = .FALSE.
+    IF (PRESENT(SKIP_TRANSFORM)) do_skip_transform = SKIP_TRANSFORM
+    
+    
 !!$    !!INTEGER :: step_in
 !!$    INTEGER, DIMENSION(2*dim)::  ibch
 
@@ -3367,19 +3380,23 @@ CONTAINS
 
     !    IF( update_db_from_u ) CALL  write_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
 
-    IF (flag > 0) THEN       ! forward transform
-       DO j = j_in,2,-1
-          CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
-       END DO
-    ELSE IF (flag < 0) THEN  ! inverse transform
-       DO j = 2,j_in
-          CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
-       END DO
+    IF (.NOT.do_skip_transform) THEN
+       
+       IF (flag > 0) THEN       ! forward transform
+          DO j = j_in,2,-1
+             CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
+          END DO
+       ELSE IF (flag < 0) THEN  ! inverse transform
+          DO j = 2,j_in
+             CALL wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list_sig, flag)
+          END DO
+       END IF
+       
     END IF
-
+    
     ! read data from the database
     CALL  read_DB (ulocal(1:nlocal,1:ihigh-ilow+1), nlocal, ilow, ihigh, j_in)
-
+    
   END SUBROUTINE wlt_trns_DB
 
   SUBROUTINE wlt_trns_aux_DB (j, ilow, ihigh, wlt_fmly, trnsf_type, list, flag, proc_l, proc_h)

@@ -8,7 +8,7 @@ MODULE util_mod
   USE share_consts
   USE wlt_trns_util_mod
   IMPLICIT NONE
-
+  INTEGER :: dir (3,3) =  RESHAPE((/0,1,1,1,0,2,2,2,0/), (/3,3/))
 CONTAINS
 
 
@@ -341,6 +341,27 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
 !       PRINT *,'diffsmooth: finish',tstp,diffdt,curt,difft
   END SUBROUTINE diffsmooth
 
+!--*****************************************************************************
+! along direction idim L2 norm will be found
+!--*****************************************************************************
+  PURE FUNCTION L2_norm_1D(A, idim) RESULT(L2)
+    IMPLICIT NONE
+    INTEGER,   INTENT(IN) :: idim
+    REAL (pr), INTENT(IN) :: A (:,:)
+    REAL (pr)             :: L2(MAXVAL(SHAPE(A)))
+    L2 = SQRT(SUM(A(:,:)**2,DIM=idim))
+  END FUNCTION L2_norm_1D
+!--*****************************************************************************
+! u(:,n_Omega)= sum_{i} sqrt{sum_{j} Omega_ij^2} is calculated
+!--*****************************************************************************
+  PURE FUNCTION L2_norm_2D(A, idim, jdim) RESULT(L2)
+    IMPLICIT NONE
+    INTEGER,   INTENT(IN) :: idim, jdim
+    REAL (pr), INTENT(IN) :: A (:,:,:)
+    REAL (pr)             :: L2(MAXVAL(SHAPE(A)))
+    L2  =  SUM(SQRT(SUM(A(:,:,:)**2,DIM=idim)),DIM=dir(idim,jdim))
+  END FUNCTION L2_norm_2D
+
 !--*****************************************************
 ! This feature is designed to find boundary number_points
 ! if 0 is internal point, if 1 is boundary point
@@ -437,6 +458,18 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
     END IF
   END SUBROUTINE reallocate_vector
 
+  SUBROUTINE reallocate_matrix (arr, length, width, thickness)
+    IMPLICIT NONE
+    INTEGER,                               INTENT(IN)    :: length, width, thickness
+    REAL(pr), DIMENSION(:,:,:), ALLOCATABLE, INTENT(INOUT) :: arr
+    IF (.NOT.ALLOCATED (arr)) THEN
+      ALLOCATE (arr(length, width, thickness))
+    END IF
+    IF (SIZE(arr).NE.length*width*thickness) THEN
+      DEALLOCATE(arr)
+      ALLOCATE(arr(length, width,thickness))
+    END IF
+  END SUBROUTINE reallocate_matrix
 !===============================================================================
 ! Fun(X_arg, is_D) contains both function and its derivative,
 ! The flag is_D switches, if TRUE Fun returns derivative value, if FALSE or nothing - function value

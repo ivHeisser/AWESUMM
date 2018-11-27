@@ -7,25 +7,25 @@
 !        PhD thesis by Jahrul Alam (2006)
 !        McMaster University, Canada.
 !
-! NONLINEAR_FAS:   The above algorithm was modified 
+! NONLINEAR_FAS:   The above algorithm was modified
 !                  by using a pseudo-krylov method.
 !
 !        A multilevel adaptive wavelet method for nonlinear boundary value problems by
 !        Jahrul Alam, Nicholas Kevlahan, and Oleg Vasilyev
-!        (un-published work)! 
+!        (un-published work)!
 !--------------------
 !
-! 
+!
 ! J. Alam (alamj@mun.ca): Notes
-!         
-!        1. There are some boundary condition issues, 
+!
+!        1. There are some boundary condition issues,
 !           particularly with non-homogeneous case.
 !           Neumann BC converges for some test cases.
 !
 #define LINSOLVE_TEST
 !
 MODULE nonlinear
-  USE debug_vars  
+  USE debug_vars
   USE wlt_trns_mod
   USE wlt_vars
   USE elliptic_vars
@@ -34,16 +34,16 @@ MODULE nonlinear
   use input_file_reader
   use parallel
   implicit none
-  
-  ! UPDATE 
-  ! is a smoother that implements local Newton's method 
+
+  ! UPDATE
+  ! is a smoother that implements local Newton's method
   ! in such a way that if the problem is linear then
   ! UPDATE becomes JACOBI iteration.
-  
-  ! NONLINEAR_JACOBI 
-  !        is the FAS solver that uses UPDATE for smoothing and 
+
+  ! NONLINEAR_JACOBI
+  !        is the FAS solver that uses UPDATE for smoothing and
   !        coarse grid solution
-  ! 
+  !
   ! JFNK_SMOOTHER
   !        This is a PSEUDO-KRYLOV relaxation method,
   !        and is the core to the latest nolinear FAS solver.
@@ -53,35 +53,35 @@ MODULE nonlinear
        NONLINEAR_FASJ,& ! outer FAS solver with local Newton's method
        NJACOBI_FAS,&    ! inner FAS solver with local Newton's method
        UPDATE,&         ! local Newton's method => Jacobi smoother for linear case
-       
+
        PEYRET,&         ! An iterative method in space-time domain
-                        ! e.g. Ch.6 Computational Methods for 
+                        ! e.g. Ch.6 Computational Methods for
                         ! Fluid Flows by R. Peyret and T. Taylor.
-                        ! Currently, PEYRET is the core for the 
+                        ! Currently, PEYRET is the core for the
                         ! space-time (2D+t and 3D+t) solver.
-                        ! However, the FAS-PERYRET is not 
-                        ! included in this distribution 
+                        ! However, the FAS-PERYRET is not
+                        ! included in this distribution
                         ! (as of Jun, 2011).
        NONLINEAR_FAS,&  ! outer FAS solver with JFNK_SMOOTHER
        FAS,&            ! inner FAS solver with JFNK_SMOOTHER
        JFNK_SMOOTHER,&  ! pseudo-krylov smoother
        GMRES_SMOOTHER,& ! gmres-krylov smoother
-       
+
        JACOBIAN,&       ! Frechet derivative
        FU,&             ! F(u):= f-L(u)
-       
+
        ! These line search algorithms worked with older version of the nonlinear solver.
        ! These routines may be used in the future, if necessary for convergence
        ! The current version of the solver aims not to use
        ! the line-search method, unless can't be avoided.
        FAS_LINE_SEARCH_CORRECTION,&
        LINE_SEARCH_CORRECTION,&
-       
-       ! old function: may also be defined else where. 
+
+       ! old function: may also be defined else where.
        ! If i_clip is globally available, this should be removed from this module.
        I_CLIP
 
-  ! 
+  !
   !  Note by J. Alam (alamj@mun.ca)
   !   -- In most GFD applications, I_CLIP is not necessary.
   !      So, this may be removed, soon.
@@ -89,8 +89,8 @@ MODULE nonlinear
   !      is re-implemented in the future.
   !
   integer, private :: nsearch ! number of line-search steps
-  
-  !   -- Main input parameters for the nonlinear solver. 
+
+  !   -- Main input parameters for the nonlinear solver.
   !   -- to be read by nonlinear_solver_input
   !   -- this rquires a call from the main program.
   !
@@ -107,11 +107,11 @@ CONTAINS
   !
   subroutine nonlinear_solver_input()
     implicit none
-
-    WRITE(6,FMT='(A)') '********************************************************************'
-    WRITE(6,FMT='(A)') '*  Inputs read by Nonlinear Solver                                 *'
-    WRITE(6,FMT='(A)') '********************************************************************'
-
+    if(par_rank == 0) then
+      write(6,FMT='(A)') '********************************************************************'
+      write(6,FMT='(A)') '*  Inputs read by Nonlinear Solver                                 *'
+      write(6,FMT='(A)') '********************************************************************'
+    end if
 
     kryp = 2
     call input_integer ('kryp',kryp,'default', &
@@ -142,9 +142,9 @@ CONTAINS
 
   end subroutine nonlinear_solver_input
   !
-  ! This is the main solver that will be called 
+  ! This is the main solver that will be called
   ! for both linear and nonlinear problems.
-  ! For linear problems, this uses extra storage for FAS and 
+  ! For linear problems, this uses extra storage for FAS and
   ! exctra calculation for Frechet derivative
   !
 
@@ -223,8 +223,8 @@ CONTAINS
     end do
     scl_local = max(scl_u,scl_f)
     if( present(SCL) ) scl_local = SCL
-    where( scl_local < floor_rhs ) scl_local = 1.0_pr ! 
-    tolh = tol * scl_local 
+    where( scl_local < floor_rhs ) scl_local = 1.0_pr !
+    tolh = tol * scl_local
 
     if(par_rank == 0) then
        write(6,'("NONLINEAR SOLVER: for L(u) = f on levels: ",i2," to ", i2)') min_level, j_lev
@@ -343,7 +343,7 @@ CONTAINS
     integer,   dimension (jmax)                 :: iclip
     real (pr) :: tmp1, tmp2, u_clip
 
-    if( present(SCL) ) then 
+    if( present(SCL) ) then
        scl_local = SCL
     else
        scl_local = 1.0_pr
@@ -368,7 +368,7 @@ CONTAINS
     end do
 
     reduction0=0.0_pr
-    do 
+    do
        k=k+1
        call FAS (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=0)
 
@@ -385,7 +385,7 @@ CONTAINS
        END DO
        do ie=1,neq
           !Apr 10, 2009
-          !Neumann BC issue: 
+          !Neumann BC issue:
           !check convergence on internal points only
           tmp1=SUM(res(1:Nwlt_lev(jmax,1),ie)**2*dA)/sumdA_global
           tmp2=SUM(res(1:Nwlt_lev(jmax,0),ie)**2*dA)/sumdA_global
@@ -485,7 +485,7 @@ CONTAINS
 
        v = uio
        j=jmax-1
-       ! HIGH_ORDER interpolate works too, 
+       ! HIGH_ORDER interpolate works too,
        !            but more tests are needed
        call wlt_interpolate(res(1:nlocal,1:neq), neq, 1, neq, jmax, j, nlocal, LOW_ORDER, internal)
        call wlt_interpolate(v(1:nlocal,1:neq), neq, 1, neq, jmax, j, nlocal, LOW_ORDER, internal)
@@ -545,7 +545,7 @@ CONTAINS
 
     INTEGER :: i, j, info, kryh, ntotal, ie, shift
     REAL (pr), DIMENSION (nlocal*neq) :: w, res
-    REAL (pr), DIMENSION (nlocal*neq, kryp+1) :: v 
+    REAL (pr), DIMENSION (nlocal*neq, kryp+1) :: v
     REAL (pr), DIMENSION (nlocal*neq) :: sk, bb
     REAL (pr), DIMENSION (kryp+1, kryp) :: hess
     REAL (pr)                         :: hess_last
@@ -560,7 +560,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal*neq) :: JAC
     real (pr) :: err0, ak
 
-    INTERFACE 
+    INTERFACE
        FUNCTION Lulocal (jlev, u_local, nlocal, neq, meth)
          USE precision
          USE sizes
@@ -591,7 +591,7 @@ CONTAINS
     ! Solve J(uk)v=f-L(uk)
     ! Let bb := b-L(u)
     ii=0
-    
+
     ! how does one calculate bb in parallel?
     bb = Fu (Lulocal, jlev, uio, fio, nlocal, neq, meth)
 
@@ -602,7 +602,7 @@ CONTAINS
     err0=bmax
 
     ! while(maxval(abs(bb))/maxval(abs(fio)) > tol)
-    do 
+    do
        ii=ii+1
        ! Solve linear model: J*s_k = bb
        ! Newton error
@@ -616,7 +616,7 @@ CONTAINS
           ! Note by J. Alam (alamj@mun.ca)
           ! This clipping is up-to-date as of Jan, 31st, 2008.
           ! Want: no cliping here.
-          ! There are some test cases that require 
+          ! There are some test cases that require
           ! to turn this cliping on.
           IF(clip(ie) == 1) then
              u_clip = bb(shift+iclip)
@@ -691,7 +691,7 @@ CONTAINS
 
        ntotal = nlocal*neq
        kryh = kryp !(=2)
-       hess_last = HUGE(hess_last) 
+       hess_last = HUGE(hess_last)
        !
        ! Want to solve: Jac(u)*sk = bb, and
        ! correction:    u <- u + sk.
@@ -718,10 +718,10 @@ CONTAINS
        hess = 0.0_pr
        w    = 0.0_pr
        v    = 0.0_pr
-       v(:,1) = res / MAX(beta_loc,1.0e-24_pr) 
-       j = 1 
+       v(:,1) = res / MAX(beta_loc,1.0e-24_pr)
+       j = 1
        !
-       DO WHILE( j <= kryh ) 
+       DO WHILE( j <= kryh )
           !
           w = Jacobian (Lulocal, jlev, uio, v(:,j), nlocal, neq, meth) / JAC_diag
           !
@@ -731,8 +731,8 @@ CONTAINS
 !!!#ifdef MULTIPROC
              CALL parallel_global_sum( REAL=hess (i,j) )
 !!!#endif
-             !             
-             w = w - v(:,i) * hess(i,j) 
+             !
+             w = w - v(:,i) * hess(i,j)
           END DO
 
           tmp1 = DOT_PRODUCT (w, w)
@@ -789,24 +789,24 @@ CONTAINS
        ak=1.0_pr
        ! ak must be calculated from a line search algorithm.
        ! e.g. the wolfe condition or the goldstein condition
-       ! the following call is incosistent 
+       ! the following call is incosistent
        ! with the previous version.
        !call LINE_SEARCH_CORRECTION(uio, fio, sk, nlocal, neq, Lulocal)
        DO ie=1, neq
           shift=(ie-1)*nlocal
           uio(shift+1:shift+Nwlt_lev(jlev,1)) = uio(shift+1:shift+Nwlt_lev(jlev,1)) + ak*sk(shift+1:shift+Nwlt_lev(jlev,1))
        END DO
-       ! J. Alam: Aug 2010. BC has been checked. 
-       !          Mathematical analysis indicates that correct BC 
-       !          should be the result of above algorithm. 
-       !          This does not happen for all test cases, 
-       !          which "may" be a bug, 
+       ! J. Alam: Aug 2010. BC has been checked.
+       !          Mathematical analysis indicates that correct BC
+       !          should be the result of above algorithm.
+       !          This does not happen for all test cases,
+       !          which "may" be a bug,
        !          though there is a little chance that BC is broken
-       !          by the Krylov method. 
+       !          by the Krylov method.
        !          Should retain the following code.
        ! A temporary solution: J. Alam Dec 2009
-       ! Use one step of inexact local Newton's method. 
-       ! This should result in right boundary values 
+       ! Use one step of inexact local Newton's method.
+       ! This should result in right boundary values
        ! in the case of Dirichlet BC.
        !uio = uio + (fio - Lulocal (jlev, uio, nlocal, neq, meth))/Lulocal_diag(jlev, uio, nlocal, neq, meth)
 
@@ -816,7 +816,7 @@ CONTAINS
        DO ie=1, neq
           shift=(ie-1)*nlocal
           !clipping the solution for ie variable
-          IF(clip(ie) == 1) uio(shift+1:ie*nlocal)= uio(shift+1:ie*nlocal)-uio(shift+iclip) 
+          IF(clip(ie) == 1) uio(shift+1:ie*nlocal)= uio(shift+1:ie*nlocal)-uio(shift+iclip)
        END DO
        ! J Alam (alamj@mun.ca) Jul 5, 2011
        ! More tests are required to find out BC issues, and
@@ -828,9 +828,9 @@ CONTAINS
   !
   ! Nonlinear solver: (2011 May 30) --J.Alam
   !     FAS is implemented using a krylov type approach
-  !     for smoothing with re-started GMRES, 
+  !     for smoothing with re-started GMRES,
   !     GMRES_SMOOTHER (next routine).
-  !    
+  !
   !     This is a work in progress:
   !     Mathematical analysis is required to justify the convergence
   !     of the "nonlinear krylov method" tested below.
@@ -884,7 +884,7 @@ CONTAINS
     integer,   dimension (jmax)                 :: iclip
     real (pr) :: tmp1, tmp2, u_clip
 
-    if( present(SCL) ) then 
+    if( present(SCL) ) then
        scl_local = SCL
     else
        scl_local = 1.0_pr
@@ -909,7 +909,7 @@ CONTAINS
     end do
 
     reduction0=0.0_pr
-    do 
+    do
        k=k+1
        call FASK (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=0)
 
@@ -926,7 +926,7 @@ CONTAINS
        END DO
        do ie=1,neq
           !Apr 10, 2009
-          !Neumann BC issue: 
+          !Neumann BC issue:
           !converges on internal points only
           tmp1=SUM(res(1:Nwlt_lev(jmax,1),ie)**2*dA)/sumdA_global
           tmp2=SUM(res(1:Nwlt_lev(jmax,0),ie)**2*dA)/sumdA_global
@@ -1078,7 +1078,7 @@ CONTAINS
     INTEGER :: nlocal_global
     REAL(pr) :: tmp1, tmp2, tmp3
 
-    INTERFACE 
+    INTERFACE
        FUNCTION Lulocal (jlev, u_local, nlocal, neq, meth)
          USE precision
          USE sizes
@@ -1110,7 +1110,7 @@ CONTAINS
           uio(shift+1:ie*nlocal)= uio(shift+1:ie*nlocal)- u_clip
        END IF
     END DO
-    
+
 
     nlocal_global = nlocal
     tmp1 = SUM(uio(:)**2)
@@ -1119,14 +1119,14 @@ CONTAINS
     CALL parallel_global_sum( REAL=tmp1 )
     CALL parallel_global_sum( REAL=tmp2 )
     scl_local =  MAX(SQRT(tmp1/REAL(nlocal_global*neq,pr)),SQRT(tmp2/REAL(nlocal_global*neq,pr)),1.e-12_pr)
-    
+
 
     kryh = kry
 !!$    hess_last = HUGE(hess_last) !set hass_last to max possile value
-    
-    
+
+
     !
-    ! Call Lulocal_diag once and store result 
+    ! Call Lulocal_diag once and store result
     !
     diag_save = Lulocal_diag(jlev, uio, nlocal, neq, meth)
 
@@ -1137,11 +1137,11 @@ CONTAINS
           write(6,'(7x,"Iteration",5x,"Residual",8x,"Relative Res.",3x,"reduction factor")')
        end if
     end if
- 
 
-    res = fio - Lulocal (jlev, uio, nlocal, neq, meth) 
-    !tmp3 = sqrt(dot_product(res,res)) 
-    tmp3 = maxval(abs(res)) 
+
+    res = fio - Lulocal (jlev, uio, nlocal, neq, meth)
+    !tmp3 = sqrt(dot_product(res,res))
+    tmp3 = maxval(abs(res))
 #ifdef MULTIPROC
     CALL parallel_global_sum( REAL=tmp1 )
 #endif
@@ -1149,7 +1149,7 @@ CONTAINS
     if(present(VERB) .and. VERB==11) then
        kryh=kry
     end if
-    do 
+    do
 
        if(jlev > j_mn) then
           if(kry == presmooth .and. presmooth > 0) then
@@ -1167,16 +1167,16 @@ CONTAINS
           if (tmp2 < tol) exit
        else
           !  level = j_mn
-          if(kryh > kry) exit  
+          if(kryh > kry) exit
 
        end if
 
 
        kryh=kryh+1
-       
+
        call GMRES_RESTART (jlev, kryh, nlocal, neq, meth, clip, uio, fio, Lulocal, diag_save)
-       
-       
+
+
        DO ie=1, neq
           shift=(ie-1)*nlocal
           !clipping the solution for ie variable
@@ -1187,9 +1187,9 @@ CONTAINS
           END IF
        END DO
 
-       res = fio - Lulocal (jlev, uio, nlocal, neq, meth) 
-       !tmp2 = sqrt(dot_product(res,res)) 
-       tmp2 = maxval(abs(res)) 
+       res = fio - Lulocal (jlev, uio, nlocal, neq, meth)
+       !tmp2 = sqrt(dot_product(res,res))
+       tmp2 = maxval(abs(res))
 
 
        if(present(VERB) .and. VERB==1) then
@@ -1203,7 +1203,7 @@ CONTAINS
        if(tmp2<tol) exit
     end do
   END SUBROUTINE GMRES_SMOOTHER
-  
+
   SUBROUTINE GMRES_RESTART (jlev, kryh, nlocal, neq, meth, clip, uio, fio, Lulocal, Lulocal_diag)
     USE precision
     USE elliptic_vars
@@ -1219,13 +1219,13 @@ CONTAINS
 
     REAL (pr), DIMENSION (nlocal*neq) :: w, res
     real(pr) :: tmp1, beta_loc, scl_local
-    REAL (pr), DIMENSION (nlocal*neq, kryh+1) :: v 
+    REAL (pr), DIMENSION (nlocal*neq, kryh+1) :: v
     REAL (pr), DIMENSION (kryh+1, kryh) :: hess
     REAL (pr)                         :: hess_last
     REAL (pr), DIMENSION (kryh+1) :: e1
     integer :: i, j, info
     REAL (pr), DIMENSION (kryh+(kryh+1)*32) :: work
-    INTERFACE 
+    INTERFACE
        FUNCTION Lulocal (jlev, u_local, nlocal, neq, meth)
          USE precision
          USE sizes
@@ -1246,14 +1246,14 @@ CONTAINS
     CALL parallel_global_sum( REAL=tmp1 )
 #endif
     beta_loc = SQRT ( tmp1 )
-    
+
     hess = 0.0_pr
     w    = 0.0_pr
     v    = 0.0_pr
-    v(:,1) = res / MAX(beta_loc,1.0e-24_pr) 
-    j = 1 
+    v(:,1) = res / MAX(beta_loc,1.0e-24_pr)
+    j = 1
 
-    DO WHILE( j <= kryh ) 
+    DO WHILE( j <= kryh )
 
 
        w = Lulocal(jlev, v(:,j), nlocal, neq, meth) / Lulocal_diag
@@ -1266,9 +1266,9 @@ CONTAINS
           CALL parallel_global_sum( REAL=hess (i,j) )
 #endif
 
-          w = w - v(:,i) * hess(i,j) 
+          w = w - v(:,i) * hess(i,j)
        END DO
-       
+
        tmp1 = DOT_PRODUCT (w, w)
 #ifdef MULTIPROC
        CALL parallel_global_sum( REAL=tmp1 )
@@ -1280,10 +1280,10 @@ CONTAINS
 
     END DO
     e1 = 0.0_pr ; e1(1) = beta_loc
-    
+
     CALL DGELS ('N', kryh+1, kryh, 1, hess, kryh+1, e1, kryh+1, work, kryh+(kryh+1)*32, info)
 
-    
+
     IF (info /=0) WRITE (6,'(i3)') info
 
 
@@ -1370,32 +1370,32 @@ CONTAINS
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
+             IF(nloc > 0 ) THEN
                 IF( ALL( face == (/-1,0,0/) ) ) THEN
-                   ! Ymin face (entire face) 
+                   ! Ymin face (entire face)
                    !Dirichlet conditions
-                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc)) 
+                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc))
                 ELSE IF( ALL( face == (/1,0,0/) ) ) THEN
 
-                   ! Ymax face (entire face) 
+                   ! Ymax face (entire face)
                    !Dirichlet conditions
-                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc)) 
+                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc))
                 ELSE IF( ALL( face(2:dim) == (/-1,0/) ) ) THEN
                    ! ?Xmin face, edges || to X only, no corners
                    !Dirichlet conditions
-                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc)) 
+                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc))
                 ELSE IF( ALL( face(2:dim) == (/1,0/) ) ) THEN
                    ! ?Xmax face, edges || to X only, no corners
                    !Dirichlet conditions
-                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc)) 
-                ELSE IF( face(3) == -1 ) THEN  
+                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc))
+                ELSE IF( face(3) == -1 ) THEN
                    ! Zmin face, no edges, no corners
                    !Dirichlet conditions
-                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc)) 
-                ELSE IF( face(3) == 1 ) THEN  
+                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc))
+                ELSE IF( face(3) == 1 ) THEN
                    ! Zmax face, no edges, no corners
                    !Dirichlet conditions
-                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc)) 
+                   Jacobian(shift(ie)+iloc(1:nloc)) = Luloc(shift(ie)+iloc(1:nloc))
                 END IF
              END IF
           END IF
@@ -1458,13 +1458,13 @@ CONTAINS
 !!$          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
 !!$          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
 !!$             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-!!$             IF(nloc > 0 ) THEN 
+!!$             IF(nloc > 0 ) THEN
 !!$                IF( face(1) == -1  ) THEN
-!!$                   ! Ymin face (entire face) 
+!!$                   ! Ymin face (entire face)
 !!$                   !Dirichlet conditions
 !!$                   Fu(shift(ie)+iloc(1:nloc)) = 0.0_pr
 !!$                ELSE IF( face(1) == 1 ) THEN
-!!$                   ! Ymax face (entire face) 
+!!$                   ! Ymax face (entire face)
 !!$                   !Dirichlet conditions
 !!$                   Fu(shift(ie)+iloc(1:nloc)) = 0.0_pr
 !!$                ELSE IF( ALL( face(1:2) == (/0,-1/) ) ) THEN
@@ -1495,7 +1495,7 @@ CONTAINS
   ! Nonlinear solver: (2009 March 17) --JA
   !   FAS is implemented using a local Newton method
   !       for smoothing with higher order stencil
-  !                 
+  !
   subroutine NONLINEAR_FASJ (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL,verb)
     implicit none
     integer,                          intent (IN)    :: nlocal, neq
@@ -1556,7 +1556,7 @@ CONTAINS
     end do
 
     reduction0=0.0_pr
-    do 
+    do
        k=k+1
        call NJACOBI_FAS (uio, fio, tolh, jmax, jmin, nlocal, neq, clip, Lulocal, Lulocal_diag,SCL=scl_local,verb=0)
 
@@ -1727,7 +1727,7 @@ CONTAINS
     DO ie=1, neq
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
-       IF(clip(ie) == 1) then 
+       IF(clip(ie) == 1) then
           u_clip = uio(shift+iclip)
 #ifdef MULTIPROC
           call parallel_broadcast(REAL=u_clip)
@@ -1762,7 +1762,7 @@ CONTAINS
           DO ie=1, neq
              shift=(ie-1)*nlocal
              !clipping the solution for ie variable
-             IF(clip(ie) == 1) uio(shift+1:ie*nlocal)= uio(shift+1:ie*nlocal)-uio(shift+iclip) 
+             IF(clip(ie) == 1) uio(shift+1:ie*nlocal)= uio(shift+1:ie*nlocal)-uio(shift+iclip)
           END DO
 
 
@@ -1782,7 +1782,7 @@ CONTAINS
        DO ie=1, neq
           shift=(ie-1)*nlocal
           !clipping the solution for ie variable
-          IF(clip(ie) == 1) then 
+          IF(clip(ie) == 1) then
              u_clip = uio(shift+iclip)
 #ifdef MULTIPROC
              call parallel_broadcast(REAL=u_clip)
@@ -1791,7 +1791,7 @@ CONTAINS
           end IF
        END DO
 
-       res = ( fio - Lulocal (jlev, uio, nlocal, neq, meth) ) 
+       res = ( fio - Lulocal (jlev, uio, nlocal, neq, meth) )
 !!$       error = SQRT(dot_product(res,res)/nlocal/neq)
        error = SQRT(dot_product(res,res)/neq)
 !!$       error = maxval(abs(res))
@@ -1871,7 +1871,7 @@ CONTAINS
     DO ie=1, neq
        shift=(ie-1)*nlocal
        !clipping the solution for ie variable
-       IF(clip(ie) == 1) then 
+       IF(clip(ie) == 1) then
           u_clip = uio(shift+iclip)
 #ifdef MULTIPROC
           call parallel_broadcast(REAL=u_clip)
@@ -1917,7 +1917,7 @@ CONTAINS
           DO ie=1, neq
              shift=(ie-1)*nlocal
              !clipping the solution for ie variable
-             IF(clip(ie) == 1) uio(shift+1:ie*nlocal)= uio(shift+1:ie*nlocal)-uio(shift+iclip) 
+             IF(clip(ie) == 1) uio(shift+1:ie*nlocal)= uio(shift+1:ie*nlocal)-uio(shift+iclip)
           END DO
 
 
@@ -1926,7 +1926,7 @@ CONTAINS
        DO ie=1, neq
           shift=(ie-1)*nlocal
           !clipping the solution for ie variable
-          IF(clip(ie) == 1) then 
+          IF(clip(ie) == 1) then
              u_clip = uio(shift+iclip)
 #ifdef MULTIPROC
              call parallel_broadcast(REAL=u_clip)
@@ -1935,7 +1935,7 @@ CONTAINS
           end IF
        END DO
 
-       res = ( fio - Lulocal (jlev, uio, nlocal, neq, meth) ) 
+       res = ( fio - Lulocal (jlev, uio, nlocal, neq, meth) )
 !!$       error = SQRT(dot_product(res,res)/nlocal/neq)
        error = maxval(abs(res))!/nlocal/neq
        if (SQRT(DOT_PRODUCT(res,res)/nlocal) <= tol) then
@@ -2035,12 +2035,12 @@ CONTAINS
   !
   !
   !
-  PURE FUNCTION i_clip (j) 
-    IMPLICIT NONE 
+  PURE FUNCTION i_clip (j)
+    IMPLICIT NONE
     INTEGER, INTENT (IN):: j
     INTEGER :: i_clip
 
-    IF (MINVAL(prd) == 1) THEN  ! all directions periodic 
+    IF (MINVAL(prd) == 1) THEN  ! all directions periodic
        i_clip = 1
     ELSE ! atleast one direction is non-periodic
        i_clip = Nwlt_lev(j,0) + 1 + mxyz(2)/2
@@ -2050,4 +2050,3 @@ CONTAINS
   END FUNCTION i_clip
 
 END MODULE nonlinear
-

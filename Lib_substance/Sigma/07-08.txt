@@ -1,1 +1,1 @@
-0.07197e-2 ! water - air [N/m]
+0.07197 ! water - air [N/m]

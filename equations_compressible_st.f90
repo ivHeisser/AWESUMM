@@ -10,6 +10,7 @@ MODULE equations_compressible_st
   USE equations_compressible_thrm_func
   USE equations_compressible_utils
   REAL (pr) :: tau_inject, Time_inject
+  LOGICAL   :: adaptInjectSource
   PUBLIC :: &
     input_source_terms,&
     generation_ic_rhs, &
@@ -24,11 +25,39 @@ CONTAINS
     IF (inject_source_term.EQ..TRUE.) THEN
       CALL input_real    ('tau_inject',tau_inject,'stop',       '   tau_inject: characteristic injection time')
       CALL input_real    ('Time_inject',Time_inject,'stop',       '   Time_inject: Duration of injection time')
-      IF (time_integration_method .NE. TIME_INT_RK) CALL error('choose Runge-Kutta time integration')
+      CALL input_integer ('adaptInjectSource',adaptInjectSource,'stop', 'adaptInjectSource: adaptation on source term')
+      IF (time_integration_method .NE. TIME_INT_RK) CALL error('choose Runge-Kutta time integration to use Injection module')
     END IF
 
 
   END SUBROUTINE input_source_terms
+  
+  SUBROUTINE  source_terms_setup_pde ()
+      USE variable_mapping
+      IMPLICIT NONE
+      INTEGER :: i, j, l   !4extra
+      CHARACTER(LEN=8) :: specnum  !4extra
+      CHARACTER (LEN=u_variable_name_len) :: specname, char_name
+      LOGICAL :: tmp_adapt, tmp_save
+      LOGICAL, DIMENSION(2), PARAMETER :: &
+      ff = (/.FALSE.,.FALSE./), ft = (/.FALSE.,.TRUE./), tf = (/.TRUE.,.FALSE./), tt = (/.TRUE.,.TRUE./)
+      IF (par_rank.EQ.0) THEN
+        PRINT * ,''
+        PRINT *, '******************* Setting up source terms *********'
+        PRINT * ,'            USING INJECTION MODULE                   '
+        PRINT *, '*****************************************************'
+      END IF
+
+      IF (Nspec>1) THEN
+        DO l=1,Nspecm
+            WRITE (specnum,'(I8)') l
+            WRITE (specname, u_variable_names_fmt) TRIM('fi_'//ADJUSTL(TRIM(specnum)))//'  '
+            CALL register_var( specname,  integrated=.FALSE.,  adapt=(/adaptInjectSource,adaptInjectSource/),   interpolate=tt, &
+                exact=ff,   saved=.FALSE., req_restart=.FALSE.)
+        END DO
+      END IF
+
+   END SUBROUTINE  source_terms_setup_pde
 
   SUBROUTINE generation_ic_rhs(user_rhs, ulocal, fi_inj)
     IMPLICIT NONE
