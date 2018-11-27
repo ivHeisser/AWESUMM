@@ -104,7 +104,7 @@ MODULE wlt_vars
   INTEGER, PARAMETER :: INTERNAL = 1, NORMAL = 0     ! wavelet transfer type
   !------------------- need to be moved out to wavelet_3d_wrk, but fft does not work
   INTEGER, PUBLIC ::  jd
-  INTEGER, DIMENSION(3), PUBLIC :: nxyz
+  INTEGER, DIMENSION(3), PUBLIC :: nxyz ! Oleg: dimensionality should not be hardwired
   ! ----------- variables common to all DBs ------------------------------------
   INTEGER, DIMENSION (:,:), ALLOCATABLE, PUBLIC :: Nwlt_lev ! used in all DBs
                                                        ! Nwlt_lev(j,0) - # of internal points on level j and below  

@@ -181,7 +181,6 @@ PROGRAM wavelet_interpolation
      !
      CALL c_wlt_trns_interp_setup(j_out, nxyz_out, MAXVAL(nxyz_out), xx_out )
 
-
 !!$PRINT *,' MIN/MAX VAL u(:,1) : ', &
 !!$     MINVAL( u(:,1)), &
 !!$     MAXVAL( u(:,1))

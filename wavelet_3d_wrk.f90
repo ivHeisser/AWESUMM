@@ -5318,7 +5318,7 @@ CONTAINS
 
                       IF(dA(i) <= 0.0_pr) PRINT *, i,'after dA=',dA(i)
                       i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
-                      i_h(:) = MIN(i_l(:)+step2,nxyz(:)) 
+                      i_h(:) = MIN(i_l(:)+step2,nxyz(1:dim)) 
                       i_l(:) = MAX(i_h(:)-step2,ZERO(:,1))
                       i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
                       i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )
@@ -5566,7 +5566,7 @@ CONTAINS
                    ixyz(1:dim) = INT(MOD(ii-1,i_p(1:dim))/i_p(0:dim-1))
                    IF( i_d(ixyz(1),ixyz(2),ixyz(3)) ) THEN
                       i_l(:) = MAX(ixyz(:)-step,ZERO(:,1))
-                      i_h(:) = MIN(i_l(:)+2*step,nxyz(:)) 
+                      i_h(:) = MIN(i_l(:)+2*step,nxyz(1:dim)) 
                       i_l(:) = MAX(i_h(:)-2*step,ZERO(:,1))
                       i_l(:) = (1-prd(:))*i_l(:) + prd(:)*( ixyz - step )
                       i_h(:) = (1-prd(:))*i_h(:) + prd(:)*( ixyz + step )
