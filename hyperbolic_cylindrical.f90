@@ -758,8 +758,8 @@ CONTAINS
        u_tmp =  u
        ! Filter wavelets on j<jj levels of resolution
        DO j = 1,jj-1
-          DO wlt_type = MIN(j-1,1),2**dim-1
-             DO face_type = 0, 3**dim - 1
+          DO face_type = 0, 3**dim - 1
+             DO wlt_type = MIN(j-1,1),2**dim-1
                 DO j_df = j, j_in
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       u_tmp(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i)=0.0_pr
@@ -770,8 +770,8 @@ CONTAINS
        END DO
        step = 2**(j_in-jj)
        DO j = jj, 1, -1
-          DO wlt_type = MIN(j-1,1),2**dim-1
-             DO face_type = 0, 3**dim - 1
+          DO face_type = 0, 3**dim - 1
+             DO wlt_type = MIN(j-1,1),2**dim-1
                 DO j_df = j, j_in
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i

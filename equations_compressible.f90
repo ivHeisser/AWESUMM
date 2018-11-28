@@ -99,6 +99,8 @@ MODULE equations_compressible
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
   REAL (pr), PRIVATE :: L_distw !length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.
 
+  REAL (pr), DIMENSION(:,:,:), ALLOCATABLE, PRIVATE :: gradV !du_i/dx_j & dT/dx_j (& dY_l/dx_j). It is allocated in compressible_pre_process, evaluated in internal_rhs and used elsewhere so that no redundant calculations are repeated. 
+
 
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
@@ -846,6 +848,7 @@ CONTAINS
   IF (IMEXswitch .GE. 0) THEN
     IF(NS) THEN 
        CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+       !gradV(1:dim+Nspec,:,:) = du(1:dim+Nspec,:,:)
        p(:)=1.0_pr
        IF (Nspec>1) p(:)=(1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))
        props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec = Re^(-1)
@@ -1145,6 +1148,8 @@ CONTAINS
     IF(NS .AND. IMEXswitch .GE. 0) THEN
        tempintd = 2*vshift
        CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
+       !CALL c_diff_fast(v_prev(:,vshift+1:tempintd), du(vshift+1:tempintd,:,:), d2u(vshift+1:tempintd,:,:), j_lev, ng, meth, 10, vshift, 1, vshift) ! du'_i/dx_j & dT'/dx_j
+       !du(1:vshift,:,:) = gradV(1:vshift,:,:)
        p_prev(:) = 1.0_pr
        p(:) = 0.0_pr
        IF (Nspec>1) p_prev(:) = (1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))  !Y0_Nspec
@@ -1568,7 +1573,12 @@ CONTAINS
        !   END DO
        !END IF
 
-       CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
+       IF (Nspec > 1) THEN
+         CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
+       ELSE
+         du(1:Nspec,:,:) = 0.0_pr
+       END IF
+
        IF (dervFlux==1) THEN
           CALL flxfunc (d2u(1:dim,:,1:dim), ng, j_lev)
        ELSE
@@ -2292,6 +2302,9 @@ CONTAINS
           END DO
        END DO
     END IF
+
+    IF( ALLOCATED(gradV) )       DEALLOCATE( gradV )
+    ALLOCATE( gradV(1:dim+Nspec,1:nwlt,1:dim) )
   
   END SUBROUTINE compressible_pre_process
 

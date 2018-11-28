@@ -518,8 +518,8 @@ CONTAINS
 
      DO proc = par_rank, par_rank !0, par_size-1
         DO j = 1, j_mx
-           DO face_type = 0, 3**dim - 1
-              DO wlt_type = MIN(j-1,1),2**dim-1
+           DO wlt_type = MIN(j-1,1),2**dim-1
+              DO face_type = 0, 3**dim - 1
                  CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
                  IF(ii > 0) THEN
 
@@ -757,8 +757,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
-    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du, du_comp
-    REAL (pr), DIMENSION (ne_local, nlocal, dim) :: d2u
+    !REAL (pr), DIMENSION (ne_local, nlocal, dim) :: du, du_comp
+    !REAL (pr), DIMENSION (ne_local, nlocal, dim) :: d2u
 
     INTEGER :: ie, i, ii, shift, denshift,eshift
     INTEGER, DIMENSION (dim) :: velshift 
@@ -776,7 +776,7 @@ END SUBROUTINE user_initial_conditions
     !CALL determine_deltamin(nlocal,delta_min)
 
     !if Neuman BC are used, need to call 
-    CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
+    !CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
     !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
 
     !'Hard' profiles at the inflow
@@ -891,32 +891,32 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !Adiabatic boundary conditions - using Neumann BC approximation
-    DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
-                   IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
-                   ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
+    !!Adiabatic boundary conditions - using Neumann BC approximation
+    !DO ie = 1, ne_local
+    !   shift = nlocal*(ie-1)
+    !   !--Go through all Boundary points that are specified
+    !   i_p_face(0) = 1
+    !   DO i=1,dim
+    !      i_p_face(i) = i_p_face(i-1)*3
+    !   END DO
+    !   DO face_type = 0, 3**dim - 1
+    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+    !      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+    !         CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+    !         IF(nloc > 0 ) THEN 
+    !            IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
+    !               IF(ie == n_den) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
+    !               ELSE IF(ie == n_eng) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)
+    !               END IF
+    !            END IF
+    !         END IF
+    !      END IF
+    !   END DO
+    !END DO
 
   END SUBROUTINE user_algebraic_BC
 
@@ -927,7 +927,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
-    REAL (pr), DIMENSION (nlocal,dim) :: du, d2u, du_comp
+    !REAL (pr), DIMENSION (nlocal,dim) :: du, d2u, du_comp
 
     INTEGER :: ie, i, ii, shift, denshift,eshift
     INTEGER, DIMENSION (dim) :: velshift 
@@ -944,7 +944,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: lowvar, highvar
 
     !if Neuman BC are used, need to call 
-    CALL c_diff_diag ( du_comp, d2u, jlev, nlocal, meth, meth, 10, FORCE_RECTILINEAR=.TRUE.)
+    !CALL c_diff_diag ( du_comp, d2u, jlev, nlocal, meth, meth, 10, FORCE_RECTILINEAR=.TRUE.)
     !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
 
     denshift = nlocal*(n_den-1)
@@ -1060,32 +1060,32 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !Adiabatic boundary conditions - using Neumann BC approximation
-    DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
-                   IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
-                   ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
+    !!Adiabatic boundary conditions - using Neumann BC approximation
+    !DO ie = 1, ne_local
+    !   shift = nlocal*(ie-1)
+    !   !--Go through all Boundary points that are specified
+    !   i_p_face(0) = 1
+    !   DO i=1,dim
+    !      i_p_face(i) = i_p_face(i-1)*3
+    !   END DO
+    !   DO face_type = 0, 3**dim - 1
+    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+    !      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+    !         CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+    !         IF(nloc > 0 ) THEN 
+    !            IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
+    !               IF(ie == n_den) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
+    !               ELSE IF(ie == n_eng) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)
+    !               END IF
+    !            END IF
+    !         END IF
+    !      END IF
+    !   END DO
+    !END DO
 
   END SUBROUTINE user_algebraic_BC_diag
 
@@ -1466,32 +1466,32 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !Adiabatic boundary conditions - using Neumann BC approximation
-    DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
-                   IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
+    !!Adiabatic boundary conditions - using Neumann BC approximation
+    !DO ie = 1, ne_local
+    !   shift = nlocal*(ie-1)
+    !   !--Go through all Boundary points that are specified
+    !   i_p_face(0) = 1
+    !   DO i=1,dim
+    !      i_p_face(i) = i_p_face(i-1)*3
+    !   END DO
+    !   DO face_type = 0, 3**dim - 1
+    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+    !      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+    !         CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+    !         IF(nloc > 0 ) THEN 
+    !            IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
+    !               IF(ie == n_den) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    rhs(shift+iloc(1:nloc)) = 0.0_pr
+    !               ELSE IF(ie == n_eng) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    rhs(shift+iloc(1:nloc)) = 0.0_pr
+    !               END IF
+    !            END IF
+    !         END IF
+    !      END IF
+    !   END DO
+    !END DO
 
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -2687,8 +2687,8 @@ END SUBROUTINE user_initial_conditions
       !distance for two-boundary mesh generation mechanism in 2D gemotery cases.
       nnw = 0
       DO j = 1, j_lev
-         DO wlt_type = MIN(j-1,1),2**dim-1
-            DO face_type_ = 0, 3**dim - 1
+         DO face_type_ = 0, 3**dim - 1
+            DO wlt_type = MIN(j-1,1),2**dim-1
                DO j_df = j, j_lev
                   DO k = 1, indx_DB(j_df,wlt_type,face_type_,j)%length
                      i_field = indx_DB(j_df,wlt_type,face_type_,j)%p(k)%i
@@ -3629,8 +3629,8 @@ END SUBROUTINE user_initial_conditions
       IF (dim .GE. 2) THEN
        IF (prd(1) .EQ. 0) THEN
           DO j = 1, jlev
-             DO wlt_type = MIN(j-1,1),2**dim-1
-                DO face_type = 0, 3**dim - 1
+             DO face_type = 0, 3**dim - 1
+                DO wlt_type = MIN(j-1,1),2**dim-1
                    DO j_df = j, jlev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i

@@ -29,6 +29,7 @@ MODULE URANS_compressible_KOME
        KOME_compressible_Drhs, &
        KOME_compressible_Drhs_diag, &
        KOME_compressible_stats, &
+       KOME_compressible_pre_process, &
        KOME_compressible_post_process
   
   REAL (pr), PROTECTED, PUBLIC :: Ksgs_init, Kdiss_init, delta_n, C_delta_n
@@ -1286,6 +1287,12 @@ CONTAINS
     END IF
 
   END SUBROUTINE KOME_compressible_stats
+
+  SUBROUTINE KOME_compressible_pre_process
+    USE variable_mapping
+    IMPLICIT NONE
+
+  END SUBROUTINE KOME_compressible_pre_process
 
   SUBROUTINE KOME_compressible_post_process
     USE variable_mapping

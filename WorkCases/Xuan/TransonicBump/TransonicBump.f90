@@ -521,8 +521,8 @@ CONTAINS
 
      DO proc = par_rank, par_rank !0, par_size-1
         DO j = 1, j_mx
-           DO face_type = 0, 3**dim - 1
-              DO wlt_type = MIN(j-1,1),2**dim-1
+           DO wlt_type = MIN(j-1,1),2**dim-1
+              DO face_type = 0, 3**dim - 1
                  CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
                  IF(ii > 0) THEN
 
@@ -1414,32 +1414,32 @@ END SUBROUTINE user_initial_conditions
        END DO
     END DO
 
-    !Adiabatic boundary conditions - using Neumann BC approximation
-    DO ie = 1, ne_local
-       shift = nlocal*(ie-1)
-       !--Go through all Boundary points that are specified
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-             IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
-                   IF(ie == n_den) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   ELSE IF(ie == n_eng) THEN
-                      IF (.NOT. adiabaticBtm .AND. adiabatic) &
-                        rhs(shift+iloc(1:nloc)) = 0.0_pr
-                   END IF
-                END IF
-             END IF
-          END IF
-       END DO
-    END DO
+    !!Adiabatic boundary conditions - using Neumann BC approximation
+    !DO ie = 1, ne_local
+    !   shift = nlocal*(ie-1)
+    !   !--Go through all Boundary points that are specified
+    !   i_p_face(0) = 1
+    !   DO i=1,dim
+    !      i_p_face(i) = i_p_face(i-1)*3
+    !   END DO
+    !   DO face_type = 0, 3**dim - 1
+    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+    !      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+    !         CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+    !         IF(nloc > 0 ) THEN 
+    !            IF( face(2) == -1 .AND. face(1) /= -1 ) THEN  ! lower wall excluding the inlet corner point
+    !               IF(ie == n_den) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    rhs(shift+iloc(1:nloc)) = 0.0_pr
+    !               ELSE IF(ie == n_eng) THEN
+    !                  IF (.NOT. adiabaticBtm .AND. adiabatic) &
+    !                    rhs(shift+iloc(1:nloc)) = 0.0_pr
+    !               END IF
+    !            END IF
+    !         END IF
+    !      END IF
+    !   END DO
+    !END DO
 
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -1730,8 +1730,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
     REAL (pr), DIMENSION (nlocal) :: temp !, v_t, pres
     !REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
-    REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
-    REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
+    REAL (pr), DIMENSION(dim+1, nlocal, dim) :: du, d2u
     REAL (pr), DIMENSION (nlocal,dim) :: normal_vec
     REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
     REAL (pr), DIMENSION (dim, nlocal, dim) :: dux, dun
@@ -1761,7 +1760,7 @@ END SUBROUTINE user_initial_conditions
        !pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
        !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
 
-       !Calculate temperature gradient
+       !Calculate temperature gradients
        CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
@@ -2890,8 +2889,8 @@ END SUBROUTINE user_initial_conditions
       !distance for two-boundary mesh generation mechanism in 2D gemotery cases.
       nnw = 0
       DO j = 1, j_lev
-         DO wlt_type = MIN(j-1,1),2**dim-1
-            DO face_type_ = 0, 3**dim - 1
+         DO face_type_ = 0, 3**dim - 1
+            DO wlt_type = MIN(j-1,1),2**dim-1
                DO j_df = j, j_lev
                   DO k = 1, indx_DB(j_df,wlt_type,face_type_,j)%length
                      i_field = indx_DB(j_df,wlt_type,face_type_,j)%p(k)%i
@@ -3089,6 +3088,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
 
     CALL compressible_pre_process() 
+    IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
@@ -3184,6 +3184,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
 
     CALL compressible_post_process() 
+    IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_post_process()
 
     !variable thresholding
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 
@@ -3932,8 +3933,8 @@ END SUBROUTINE user_initial_conditions
       IF (dim .GE. 2) THEN
        IF (prd(1) .EQ. 0) THEN
           DO j = 1, jlev
-             DO wlt_type = MIN(j-1,1),2**dim-1
-                DO face_type = 0, 3**dim - 1
+             DO face_type = 0, 3**dim - 1
+                DO wlt_type = MIN(j-1,1),2**dim-1
                    DO j_df = j, jlev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i

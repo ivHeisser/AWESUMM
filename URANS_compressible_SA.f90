@@ -23,6 +23,8 @@ MODULE URANS_compressible_SA
 
   PUBLIC :: &
        SA_compressible_additional_vars, &
+       SA_compressible_pre_process, &
+       SA_compressible_post_process, &
        SA_compressible_setup, &
        SA_compressible_finalize_setup, &
        SA_compressible_read_input, &
@@ -80,6 +82,8 @@ MODULE URANS_compressible_SA
   REAL(pr):: Psgs_diss                 ! Percent SGS dissipation
 
   REAL (pr) :: floor
+
+  REAL (pr), DIMENSION(:,:,:), ALLOCATABLE, PRIVATE :: gradVdimp3 !du_i/dx_j, dT/dx_j, drho/dx_j & dmutil/dx_j. It is allocated in SA_compressible_pre_process, evaluated in rhs and used elsewhere so that no redundant calculations are repeated. 
 
 CONTAINS
 
@@ -523,6 +527,7 @@ CONTAINS
 
 
     CALL c_diff_fast( v(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )  
+    !gradVdimp3(1:dimp3,:,:) = du(1:dimp3,:,:)
 
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij,  Smod, .FALSE.)      ! strain-rate         
 
@@ -811,6 +816,8 @@ CONTAINS
     ! first spatial derivatives
     tempintd = 2*dimp3
     CALL c_diff_fast(v(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  ! du(i,:,j)=dv_i/dx_j
+    !CALL c_diff_fast(v(:,dimp3+1:tempintd), du(dimp3+1:tempintd,:,:), d2u(dimp3+1:tempintd,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3) ! du'_i/dx_j & dT'/dx_j
+    !du(1:dimp3,:,:) = gradVdimp3(1:dimp3,:,:)
 
     ! strain rate
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS), Smod(:,1), .FALSE.)    !S_ij
@@ -1202,6 +1209,7 @@ CONTAINS
 
     ! first spatial derivatives at previous time
     CALL c_diff_fast( v_prev(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )
+    !du(1:dimp3,:,:) = gradVdimp3(1:dimp3,:,:)
 
     ! strain rate
     !CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS),  Smod(:), .FALSE.)   ! S_ij at previous time 
@@ -1621,5 +1629,20 @@ CONTAINS
     END IF
       
   END SUBROUTINE IDDES_length_scale
+
+  SUBROUTINE SA_compressible_pre_process
+    USE variable_mapping
+    IMPLICIT NONE
+
+    IF( ALLOCATED(gradVdimp3) )       DEALLOCATE( gradVdimp3 )
+    ALLOCATE( gradVdimp3(1:dim+3,1:nwlt,1:dim) )
+  
+  END SUBROUTINE SA_compressible_pre_process
+
+  SUBROUTINE SA_compressible_post_process
+    USE variable_mapping
+    IMPLICIT NONE
+
+  END SUBROUTINE SA_compressible_post_process
 
 END MODULE URANS_compressible_SA

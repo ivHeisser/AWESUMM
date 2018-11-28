@@ -2769,6 +2769,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
 
     CALL compressible_pre_process() 
+    IF (sgsmodel > sgsmodelmax ) CALL URANS_compressible_pre_process()
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
@@ -2886,6 +2887,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
 
     CALL compressible_post_process() 
+    IF (sgsmodel > sgsmodelmax ) CALL URANS_compressible_post_process()
 
     !variable thresholding
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 

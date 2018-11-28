@@ -364,12 +364,25 @@ CONTAINS
 
   END SUBROUTINE URANS_compressible_stats
 
+  SUBROUTINE URANS_compressible_pre_process
+    USE variable_mapping
+    IMPLICIT NONE
+
+    IF( sgsmodel == compressible_KOME ) THEN
+       CALL KOME_compressible_pre_process
+    ELSEIF( sgsmodel == compressible_SA ) THEN
+       CALL SA_compressible_pre_process
+    END IF
+  END SUBROUTINE URANS_compressible_pre_process
+
   SUBROUTINE URANS_compressible_post_process
     USE variable_mapping
     IMPLICIT NONE
 
     IF( sgsmodel == compressible_KOME ) THEN
        CALL KOME_compressible_post_process
+    ELSEIF( sgsmodel == compressible_SA ) THEN
+       CALL SA_compressible_post_process
     END IF
   END SUBROUTINE URANS_compressible_post_process
 
