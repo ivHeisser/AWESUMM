@@ -1901,6 +1901,7 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
 
     CALL compressible_pre_process() 
+    IF (sgsmodel > sgsmodel_max) CALL URANS_compressible_pre_process()
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
