@@ -99,7 +99,10 @@ MODULE equations_compressible
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
   REAL (pr), PRIVATE :: L_distw !length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.
 
-  REAL (pr), DIMENSION(:,:,:), ALLOCATABLE, PRIVATE :: gradV !du_i/dx_j & dT/dx_j (& dY_l/dx_j). It is allocated in compressible_pre_process, evaluated in internal_rhs and used elsewhere so that no redundant calculations are repeated. 
+  !du_i/dx_j & dT/dx_j (& dY_l/dx_j for Nspec > 1) (& drho/dx_j & dnutil/dx_j for URANS SA) & dp/dx_j . It is allocated in (SA_)compressible_pre_process, used elsewhere so that no redundant calculations are repeated.
+  REAL (pr), DIMENSION(:,:,:), ALLOCATABLE, PUBLIC :: gradV  
+  !du_i/dx_j & dT/dx_j (& dY_l/dx_j). For no crank-nicholson schemes. It is allocated in compressible_pre_process, used elsewhere so that no redundant calculations are repeated.
+  REAL (pr), DIMENSION(:,:,:), ALLOCATABLE, PRIVATE :: gradV_l
 
 
   ! Function lists - All functions must be explicitly listed either public or
@@ -847,8 +850,12 @@ CONTAINS
     !
   IF (IMEXswitch .GE. 0) THEN
     IF(NS) THEN 
+       IF ( time_integration_method .NE. TIME_INT_Crank_Nicholson ) THEN
        CALL c_diff_fast(v, du(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
-       !gradV(1:dim+Nspec,:,:) = du(1:dim+Nspec,:,:)
+       gradV_l(1:dim+Nspec,:,:) = du(1:dim+Nspec,:,:)
+       ELSE
+       du(1:dim+Nspec,:,:) = gradV(1:dim+Nspec,:,:) 
+       END IF
        p(:)=1.0_pr
        IF (Nspec>1) p(:)=(1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))
        props(:,1)=p(:)*mu_in(Nspec)  !mu_Nspec = Re^(-1)
@@ -1147,9 +1154,13 @@ CONTAINS
     !
     IF(NS .AND. IMEXswitch .GE. 0) THEN
        tempintd = 2*vshift
-       CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
-       !CALL c_diff_fast(v_prev(:,vshift+1:tempintd), du(vshift+1:tempintd,:,:), d2u(vshift+1:tempintd,:,:), j_lev, ng, meth, 10, vshift, 1, vshift) ! du'_i/dx_j & dT'/dx_j
-       !du(1:vshift,:,:) = gradV(1:vshift,:,:)
+       !CALL c_diff_fast(v_prev(:,:), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd) ! du'_i/dx_j & dT'/dx_j
+       CALL c_diff_fast(v_prev(:,vshift+1:tempintd), du(vshift+1:tempintd,:,:), d2u(vshift+1:tempintd,:,:), j_lev, ng, meth, 10, vshift, 1, vshift) ! du'_i/dx_j & dT'/dx_j
+       IF ( time_integration_method .NE. TIME_INT_Crank_Nicholson ) THEN
+       du(1:vshift,:,:) = gradV_l(1:vshift,:,:)
+       ELSE
+       du(1:vshift,:,:) = gradV(1:vshift,:,:)
+       END IF
        p_prev(:) = 1.0_pr
        p(:) = 0.0_pr
        IF (Nspec>1) p_prev(:) = (1.0_pr-SUM(v_prev(:,dim+2:dim+Nspec),DIM=2))  !Y0_Nspec
@@ -2288,10 +2299,18 @@ CONTAINS
 
   SUBROUTINE  compressible_pre_process
     USE field
+    USE SGS_util ! sgsmodel, sgsmodel_max
     IMPLICIT NONE
     INTEGER :: i, l, ie, shift
     CHARACTER(LEN=8):: numstrng
     CHARACTER(LEN=100):: commandstrng
+
+    REAL (pr), DIMENSION (nwlt,dim+Nspec+1) :: v ! velocity components + temperature + Y + pressure
+    REAL (pr), DIMENSION (nwlt) :: p
+    REAL (pr), DIMENSION (nwlt,3) :: props
+    REAL (pr), DIMENSION (dim+Nspec+1,nwlt,dim) :: d2u
+    INTEGER, PARAMETER :: meth = HIGH_ORDER
+
     IF (boundY .AND. Nspec>1 ) THEN
        DO i=1,nwlt
           u(i,n_spc(1)) = MIN(MAX(u(i,n_spc(1)),0.0_pr),u(i,n_den))
@@ -2303,8 +2322,37 @@ CONTAINS
        END DO
     END IF
 
-    IF( ALLOCATED(gradV) )       DEALLOCATE( gradV )
-    ALLOCATE( gradV(1:dim+Nspec,1:nwlt,1:dim) )
+    IF (sgsmodel .LE. sgsmodel_max) THEN
+      IF( ALLOCATED(gradV) )       DEALLOCATE( gradV )
+      ALLOCATE( gradV(1:dim+Nspec+1,1:nwlt,1:dim) )
+
+      DO l = 1,Nspecm
+         v(:,dim+1+l) = u(:,n_spc(l))/u(:,n_den) !Y_l
+      END DO
+      p(:) = 1.0_pr
+      IF(Nspec>1)p(:) = (1.0_pr-SUM(v(:,dim+2:dim+Nspec),DIM=2))  !Y_Nspec
+      props(:,1) = p(:)*cp_in(Nspec) !cp_Nspec
+      !props(:,2) = p(:)/MW_in(Nspec) !R_Nspec
+      props(:,2) = p(:)*R_in(Nspec) !R_Nspec
+      DO l=1,Nspecm
+         props(:,1) = props(:,1) + v(:,dim+1+l)*cp_in(l) !cp
+         props(:,2) = props(:,2) + v(:,dim+1+l)*R_in(l) !R
+         !props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
+      END DO
+      p(:) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
+      v(:,dim+1) = p(:)/props(:,2)/u(:,n_den)  !Temperature
+      DO i = 1, dim
+         v(:,i) = u(:,n_mom(i)) / u(:,n_den) ! u_i
+      END DO
+      v(:,dim+Nspec+1) = p(:)
+
+      CALL c_diff_fast(v, gradV, d2u, j_lev, nwlt, meth, 10, dim+Nspec+1, 1,dim+Nspec+1) ! du_i/dx_j & dT/dx_j & dY_l/dx_j & dp/dx_j
+    END IF
+
+    IF ( time_integration_method .NE. TIME_INT_Crank_Nicholson ) THEN
+      IF( ALLOCATED(gradV_l) )       DEALLOCATE( gradV_l )
+      ALLOCATE( gradV_l(1:dim+Nspec+1,1:nwlt,1:dim) )
+    END IF
   
   END SUBROUTINE compressible_pre_process
 

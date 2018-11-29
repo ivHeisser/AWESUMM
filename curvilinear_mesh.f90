@@ -307,7 +307,8 @@ CONTAINS
     CALL c_diff_fast (x_phys(1:nlocal, 1:dim), du(1:dim,1:nlocal,1:dim), du_dummy, j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
 
     DO j = 1, dim
-       IF( ( prd(j) .EQ. 1 ) .AND. periodized ) THEN! account for non-transformed periodic corrections
+       !IF( ( prd(j) .EQ. 1 ) .AND. periodized ) THEN! account for non-transformed periodic corrections
+       IF( (transform_dir(j)*prd(j) .EQ. 1) .AND. periodized ) THEN
           DO i = 1, dim
              du(i,:,j) = du(i,:,j) + form_curvilinear_jacobian(i,j,:)
           END DO

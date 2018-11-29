@@ -4172,16 +4172,18 @@ CONTAINS
     REAL(pr) :: tmp0
     REAL(pr), SAVE :: tmp0_old
     IF (par_rank .EQ. 0) THEN
+       PRINT *, '******************************'
        PRINT *, 'CPU time wlt_trns_aux_DB', timer_aux_DB(1)
-       !PRINT *, 'CPU time wlt_diff_aux_DB', timer_aux_DB(2)
+       PRINT *, 'CPU time wlt_diff_aux_DB', timer_aux_DB(2)
        !PRINT *, 'CPU time diff_diag_aux_DB', timer_aux_DB(3)
        PRINT *, 'CPU time request_known_list', timer_aux_DB(4)
        !PRINT *, 'Count wlt_trns_aux_DB', count_aux_DB(1)
        !PRINT *, 'Count wlt_diff_aux_DB', count_aux_DB(2)
        !PRINT *, 'Count diff_diag_aux_DB', count_aux_DB(3)
        !PRINT *, 'Count request_known_list', count_aux_DB(4)
-       !PRINT *, 'Count c_diff_fast', count_aux_DB(5)
+       PRINT *, 'Count c_diff_fast', count_aux_DB(5)
        !PRINT *, 'Count wlt_diff_DB', count_aux_DB(6)
+       PRINT *, '******************************'
     END IF
     timer_aux_DB = 0.0_pr
     count_aux_DB = 0

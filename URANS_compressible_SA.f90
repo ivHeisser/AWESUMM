@@ -83,7 +83,8 @@ MODULE URANS_compressible_SA
 
   REAL (pr) :: floor
 
-  REAL (pr), DIMENSION(:,:,:), ALLOCATABLE, PRIVATE :: gradVdimp3 !du_i/dx_j, dT/dx_j, drho/dx_j & dmutil/dx_j. It is allocated in SA_compressible_pre_process, evaluated in rhs and used elsewhere so that no redundant calculations are repeated. 
+  !du_i/dx_j, dT/dx_j, drho/dx_j & dnutil/dx_j. It is allocated in SA_compressible_pre_process, evaluated in rhs and used elsewhere so that no redundant calculations are repeated. 
+  REAL (pr), DIMENSION(:,:,:), ALLOCATABLE, PRIVATE :: gradV_l 
 
 CONTAINS
 
@@ -526,8 +527,12 @@ CONTAINS
     END IF
 
 
+    IF ( time_integration_method .NE. TIME_INT_Crank_Nicholson ) THEN
     CALL c_diff_fast( v(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )  
-    !gradVdimp3(1:dimp3,:,:) = du(1:dimp3,:,:)
+    gradV_l(1:dimp3,:,:) = du(1:dimp3,:,:)
+    ELSE
+    du(1:dimp3,:,:) = gradV(1:dimp3,:,:)
+    END IF
 
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij,  Smod, .FALSE.)      ! strain-rate         
 
@@ -815,9 +820,13 @@ CONTAINS
 
     ! first spatial derivatives
     tempintd = 2*dimp3
-    CALL c_diff_fast(v(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  ! du(i,:,j)=dv_i/dx_j
-    !CALL c_diff_fast(v(:,dimp3+1:tempintd), du(dimp3+1:tempintd,:,:), d2u(dimp3+1:tempintd,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3) ! du'_i/dx_j & dT'/dx_j
-    !du(1:dimp3,:,:) = gradVdimp3(1:dimp3,:,:)
+    !CALL c_diff_fast(v(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  ! du(i,:,j)=dv_i/dx_j
+    CALL c_diff_fast(v(:,dimp3+1:tempintd), du(dimp3+1:tempintd,:,:), d2u(dimp3+1:tempintd,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3) ! du'_i/dx_j & dT'/dx_j
+    IF ( time_integration_method .NE. TIME_INT_Crank_Nicholson ) THEN
+    du(1:dimp3,:,:) = gradV_l(1:dimp3,:,:)
+    ELSE
+    du(1:dimp3,:,:) = gradV(1:dimp3,:,:)
+    END IF
 
     ! strain rate
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS), Smod(:,1), .FALSE.)    !S_ij
@@ -1063,20 +1072,20 @@ CONTAINS
     tempintd=2*ne*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
-    inc_Drhs(:) = 0
-    DO j = 1, dim
-       jshift=ne*(j-1)
-       DO i = 1, ne
-          shift=(i-1)*ng
-          inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(i+jshift,:,j)        ! dF_ij/dx_j previous
-       END DO
-    END DO
+    !!$inc_Drhs(:) = 0
+    !!$DO j = 1, dim
+    !!$   jshift=ne*(j-1)
+    !!$   DO i = 1, ne
+    !!$      shift=(i-1)*ng
+    !!$      inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(i+jshift,:,j)        ! dF_ij/dx_j previous
+    !!$   END DO
+    !!$END DO
 
-    !jshift=(n_eng-1)*ng
-    !DO i = 1, dim
-    !   shift=(n_mom(i)-1)*ng
-    !   int_Drhs(jshift+1:jshift+ng) = int_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,vshift+i)    ! u'_i d(rho tau_ij)/dx_j 
-    !END DO
+    !!$jshift=(n_eng-1)*ng
+    !!$DO i = 1, dim
+    !!$   shift=(n_mom(i)-1)*ng
+    !!$   int_Drhs(jshift+1:jshift+ng) = int_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,vshift+i)    ! u'_i d(rho tau_ij)/dx_j 
+    !!$END DO
 
     ! adding the divergence of fluxes perturbation
     inc_Drhs(:) = 0
@@ -1208,8 +1217,12 @@ CONTAINS
     END IF
 
     ! first spatial derivatives at previous time
-    CALL c_diff_fast( v_prev(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )
-    !du(1:dimp3,:,:) = gradVdimp3(1:dimp3,:,:)
+    !CALL c_diff_fast( v_prev(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )
+    IF ( time_integration_method .NE. TIME_INT_Crank_Nicholson ) THEN
+    du(1:dimp3,:,:) = gradV_l(1:dimp3,:,:)
+    ELSE
+    du(1:dimp3,:,:) = gradV(1:dimp3,:,:)
+    END IF
 
     ! strain rate
     !CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS),  Smod(:), .FALSE.)   ! S_ij at previous time 
@@ -1404,7 +1417,8 @@ CONTAINS
        props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
     END IF
 
-    CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
+    !CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
+    du(1:dim,:,:) = gradV(1:dim,:,:)
     gradUsqr = 0.0_pr
     DO idim = 1, dim
       DO i = 1,dim
@@ -1633,9 +1647,28 @@ CONTAINS
   SUBROUTINE SA_compressible_pre_process
     USE variable_mapping
     IMPLICIT NONE
+    REAL (pr), DIMENSION (nwlt,dim+4) :: v ! velocity components + temperature + density + nu_til + pressure
+    REAL (pr), DIMENSION (dim+4,nwlt,dim) :: d2u
+    INTEGER, PARAMETER :: meth = HIGH_ORDER
+    INTEGER :: i
 
-    IF( ALLOCATED(gradVdimp3) )       DEALLOCATE( gradVdimp3 )
-    ALLOCATE( gradVdimp3(1:dim+3,1:nwlt,1:dim) )
+    IF( ALLOCATED(gradV) )       DEALLOCATE( gradV )
+    ALLOCATE( gradV(1:dim+4,1:nwlt,1:dim) )
+
+    DO i = 1, dim
+       v(:,i) = u(:,n_mom(i)) / u(:,n_den) ! u_i
+    END DO
+    v(:,dim+4) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(cp_in(Nspec)/R_in(Nspec)-1.0_pr) / F_compress  !pressure
+    v(:,dim+1) = v(:,dim+4)/R_in(Nspec)/u(:,n_den)  !Temperature
+    v(:,dim+2) = u(:,n_den) !Density
+    v(:,dim+3) = MAX(0.0_pr,u(:,n_var_MT))/u(:,n_den) ! clipping negative nu_til
+
+    CALL c_diff_fast(v, gradV, d2u, j_lev, nwlt, meth, 10, dim+4, 1,dim+4) ! du_i/dx_j & dT/dx_j & dY_l/dx_j & dp/dx_j
+
+    IF ( time_integration_method .NE. TIME_INT_Crank_Nicholson ) THEN
+      IF( ALLOCATED(gradV_l) )       DEALLOCATE( gradV_l )
+      ALLOCATE( gradV_l(1:dim+3,1:nwlt,1:dim) )
+    END IF
   
   END SUBROUTINE SA_compressible_pre_process
 
