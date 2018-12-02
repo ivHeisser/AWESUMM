@@ -235,7 +235,7 @@ CONTAINS
        !n_var_hyper(n_den) = .TRUE.
        n_var_hyper(n_mom(1:dim)) = .TRUE.
        n_var_hyper(n_eng) = .TRUE.
-       IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
+       !IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
        !n_var_hyper = .TRUE.
 
 
@@ -244,12 +244,12 @@ CONTAINS
        n_var_hyper_active = .FALSE.
       ! n_var_hyper_active(n_den) = .TRUE.
 !       n_var_hyper_active(n_eng) = .TRUE.
-       n_var_hyper_active = .TRUE.
+      ! n_var_hyper_active = .TRUE.
        
        ! URANS variables (does not work for now)
 !       IF(sgsmodel > sgsmodel_max) THEN
         IF(sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) THEN
-          n_var_hyper = .FALSE.
+!!$          n_var_hyper = .FALSE.
 !!$          IF( n_mvort > 0 ) THEN
 !!$             n_var_hyper(n_mvort) = .TRUE.
 !!$          ELSE
@@ -258,13 +258,13 @@ CONTAINS
 !!$          END IF
           n_var_hyper(n_var_K) = .TRUE.
           n_var_hyper(n_var_W) = .TRUE.
-          n_var_hyper_active = .FALSE.
-          n_var_hyper_active(n_var_K) = .TRUE.
+!!$          n_var_hyper_active = .FALSE.
+          !n_var_hyper_active(n_var_K) = .TRUE.
           n_var_hyper_active(n_var_W) = .TRUE.
        ELSEIF(sgsmodel == compressible_SA) THEN
-          n_var_hyper(n_var_MT) = .TRUE.
-          n_var_hyper_active = .FALSE.
-          n_var_hyper_active(n_var_MT) = .TRUE.
+          !n_var_hyper(n_var_MT) = .TRUE.
+!!$          n_var_hyper_active = .FALSE.
+          !n_var_hyper_active(n_var_MT) = .TRUE.
        END IF
 
     END IF
