@@ -28,7 +28,8 @@ MODULE URANS_compressible_KOME
        KOME_compressible_rhs, &
        KOME_compressible_Drhs, &
        KOME_compressible_Drhs_diag, &
-       KOME_compressible_stats
+       KOME_compressible_stats, &
+       KOME_compressible_post_process
   
   REAL (pr), PROTECTED, PUBLIC :: Ksgs_init, Kdiss_init, delta_n, C_delta_n
 
@@ -48,6 +49,10 @@ MODULE URANS_compressible_KOME
 
   REAL (pr) :: Ksgs_min, Kdiss_min
   REAL (pr) :: C0_RANS, C1_RANS, C2_RANS, C3_RANS, C4_RANS, C5_RANS, C6_RANS, C7_RANS     ! constant parameters
+  REAL (pr) :: KsgsScale
+  
+  LOGICAL :: stagnationBound
+  LOGICAL :: KOME_debug
 
   REAL (pr) :: floor
 
@@ -66,7 +71,7 @@ CONTAINS
 
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim, nwlt, dim) :: du, d2u
-    REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2) :: S0_ij
+    REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2) :: S_ij, S0_ij
     REAL (pr), DIMENSION(nwlt) :: temp, props, chi, fv1, Smod
     INTEGER :: i
     INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
@@ -77,18 +82,33 @@ CONTAINS
        v(:,i) = u(:,n_mom(i)) / u(:,n_den)       ! u_i
     END DO
     CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )  
-    CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+    CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S_ij, Smod, .FALSE.)
+    nS = dim*(dim+1)/2               ! velocity gradient
+
+    S0_ij = S_ij
+    Smod = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,idim) = S0_ij(:,idim) - Smod 
+    END DO
+
+    Smod =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+                  4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
+
     !u(:, n_var_MTB) = u(:, n_var_K)/(u(:, n_var_W)/u(:, n_den))
-    u(:, n_var_MTB) = MAX(0.0_pr,u(:,n_var_K))/MAX(u(:,n_var_W)/u(:,n_den),C7_RANS*Smod) 
+    IF (external_flow) THEN
+      u(:, n_var_MTB) = MAX(0.0_pr,u(:,n_var_K))/MAX(MAX(Kdiss_init,u(:,n_var_W)/u(:,n_den)),C7_RANS*Smod) 
+    ELSE
+      u(:, n_var_MTB) = MAX(0.0_pr,u(:,n_var_K))/MAX(MAX(Kdiss_min,u(:,n_var_W)/u(:,n_den)),C7_RANS*Smod) 
+    END IF
 
     IF ( saveReyStrMdl ) THEN
-       nS = dim*(dim+1)/2               ! velocity gradient
        ! Reynolds stresses (rho*tau_ij)
        DO idim = 1, nS
           u(:,n_stress_mdl(idim)) = 2.0_pr*u(:,n_var_MTB)*S0_ij(:,idim)
        END DO
        DO idim = 1, dim
-          u(:,n_stress_mdl(idim)) = u(:,n_stress_mdl(idim)) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u(:,n_var_K))
+          !u(:,n_stress_mdl(idim)) = u(:,n_stress_mdl(idim)) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u(:,n_var_K))
+          u(:,n_stress_mdl(idim)) = u(:,n_stress_mdl(idim)) - 2.0_pr/3.0_pr*MAX(0.0_pr,u(:,n_var_K))
        END DO
     END IF !saveReyStrMdl
 
@@ -275,7 +295,7 @@ CONTAINS
        n_var_MTB_avg = get_index('mut_AVG')
     END IF
 
-    scaleCoeff(n_var_K)  = 1.0_pr
+    scaleCoeff(n_var_K)  = KsgsScale !1.0_pr
     scaleCoeff(n_var_W)  = 1.0_pr
     scaleCoeff(n_var_MTB)  = 1.0_pr
 
@@ -370,6 +390,15 @@ CONTAINS
      C7_RANS = 2.916666667_pr
      call input_real ('C7_RANS_KOME',C7_RANS,'default', &
           'C7_RANS, constant parameter for stress-limiter (Wilcox 2008)')
+
+     KsgsScale = 1.0_pr
+     call input_real    ('KsgsScale',KsgsScale,'default',         '   KsgsScale: scale/coefficient for TKE')
+
+     stagnationBound = .FALSE.
+     call input_logical ('stagnationBound',stagnationBound,'default',         'stagnationBound: if T, then use stagnation point bound for eddy viscosity for the k-omega model')
+
+     KOME_debug = .FALSE.
+     call input_logical ('KOME_debug',KOME_debug,'default',         'KOME_debug: if T, then print debug info in the KOME module.')
      
    END SUBROUTINE  KOME_compressible_read_input
 
@@ -388,12 +417,12 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne)            :: inc_rhs          ! incremental rhs
     REAL (pr), DIMENSION (ne*dim,ng,dim)    :: du, d2u
     REAL (pr), DIMENSION (ng,ne*dim)        :: F
-    REAL (pr), DIMENSION (ng)               :: Smod, cross, prod, mu_t
-    REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S_ij, S0_ij, tau_ij
+    REAL (pr), DIMENSION (ng)               :: Smod, cross, prod, mu_t, mu_t_tmp
+    REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S_ij, S0_ij, tau_ij, tau_ij_tmp
     REAL (pr), DIMENSION (ng,dim+3)         :: v               ! velocity components + k + omega
     REAL (pr), DIMENSION (ng)               :: props           ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
-    REAL (pr)                               :: tmp1, tmp2      ! print
+    REAL (pr)                               :: tmp1, tmp2, tmp1_old, tmp2_old      ! print
 
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -427,6 +456,29 @@ CONTAINS
     nS = dim*(dim+1)/2               ! velocity gradient
 
     u_integrated(:,n_var_K) = MAX(floor,u_integrated(:,n_var_K))
+
+      IF (KOME_debug) THEN
+         tmp1 = MINVAL(u_integrated(:,n_var_W)/u_integrated(:,n_den)); tmp1_old = tmp1
+         tmp2 = MAXVAL(u_integrated(:,n_var_W)/u_integrated(:,n_den)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( u_integrated(:,n_var_W)/u_integrated(:,n_den), DIM=1)
+           WRITE(*,'(A, E16.6, A, 3(E16.6))'), 'W min ', u_integrated(i,n_var_W)/u_integrated(i,n_den), ' at', u(i, n_map(1:2)), x(i,dim)
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( u_integrated(:,n_var_W)/u_integrated(:,n_den), DIM=1)
+           WRITE(*,'(A, E16.6, A, 3(E16.6))'), 'W max ', u_integrated(i,n_var_W)/u_integrated(i,n_den), ' at', u(i, n_map(1:2)), x(i,dim)
+         END IF
+      END IF
+
+    IF (external_flow) THEN
+      u_integrated(:,n_var_W) = MAX(u(:,n_den)*Kdiss_init,u_integrated(:,n_var_W))
+    ELSE                                       
+      u_integrated(:,n_var_W) = MAX(u(:,n_den)*Kdiss_min,u_integrated(:,n_var_W))
+    END IF
 
     DO i = 1, dim
         v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den)       ! u_i
@@ -476,7 +528,15 @@ CONTAINS
     CALL c_diff_fast( v(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )  
 
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij,  Smod, .FALSE.)      ! strain-rate         
-    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+
+    S0_ij = S_ij
+    Smod = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,idim) = S0_ij(:,idim) - Smod 
+    END DO
+
+    Smod =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+                  4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
 
     !cliping omega 
     !v(:,dimp3) = MAX(C7_RANS*Smod,v(:,dimp3)) !Xuan - should not overtwrite original omega, which will be used below !?
@@ -557,11 +617,33 @@ CONTAINS
     END DO
     DO idim = 1, dim
 !       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*u_integrated(:,n_var_K)
-       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_integrated(:,n_var_K))
+       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/3.0_pr*MAX(0.0_pr,u_integrated(:,n_var_K))
     END DO
 
     ! turbulence production (rho*tau_ij*S_ij)
-    prod(:) = SUM( tau_ij(:,1:dim)*S_ij(:,1:dim), DIM=2 ) + 2.0_pr*SUM( tau_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 ) ! tau_ij*djdu_i = tau_ij*0.5*djdu_i+tau_ji*0.5didu_j = tau_ij*0.5*(djdu_j+didu_j) = tau_ij*S_ij (invoking tau_ij = tau_ji for the secend equation)
+    IF (stagnationBound) THEN
+      IF (dim .EQ. 2) THEN
+        tmp1 = 1.5_pr
+      ELSE IF (dim .EQ. 3) THEN
+        tmp1 = sqrt(3.0_pr)
+      END IF
+      
+      DO i=1,ng
+        mu_t_tmp(i) = MIN(mu_t(i), u_integrated(i,n_var_K)/MAX(floor,Smod(i))/tmp1)
+      END DO
+
+      DO idim = 1, nS
+         tau_ij_tmp(:,idim) = 2.0_pr*mu_t_tmp(:)*S0_ij(:,idim)
+      END DO
+      DO idim = 1, dim
+         tau_ij_tmp(:,idim) = tau_ij_tmp(:,idim) - 2.0_pr/3.0_pr*MAX(0.0_pr,u_integrated(:,n_var_K))
+      END DO
+
+      prod(:) = SUM( tau_ij_tmp(:,1:dim)*S_ij(:,1:dim), DIM=2 ) + 2.0_pr*SUM( tau_ij_tmp(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 ) ! tau_ij*djdu_i = tau_ij*0.5*djdu_i+tau_ji*0.5didu_j = tau_ij*0.5*(djdu_j+didu_j) = tau_ij*S_ij (invoking tau_ij = tau_ji for the secend equation)
+    ELSE
+      prod(:) = SUM( tau_ij(:,1:dim)*S_ij(:,1:dim), DIM=2 ) + 2.0_pr*SUM( tau_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 ) ! tau_ij*djdu_i = tau_ij*0.5*djdu_i+tau_ji*0.5didu_j = tau_ij*0.5*(djdu_j+didu_j) = tau_ij*S_ij (invoking tau_ij = tau_ji for the secend equation)
+    END IF
+
           
     ! mapping from (i,j) to 1:nS
     k = dim
@@ -616,9 +698,9 @@ CONTAINS
     shift=(n_var_K-1)*ng
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*u_integrated(:,n_var_K)*v(:,dimp3)                                                             
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + prod(:) - C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*v(:,dimp3))                                                             
-    ! controlled decay for external flows (Menter)    ambient mass density = 1 
+    ! controlled decay for external flows (Menter)    !!$ambient mass density = 1 
     IF(external_flow) THEN
-       inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C0_RANS*Ksgs_init*Kdiss_init !Xuan
+       inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C0_RANS*u_integrated(1:ng,n_den)*Ksgs_init*Kdiss_init !Xuan
     END IF
 
     shift=(n_var_W-1)*ng
@@ -626,9 +708,9 @@ CONTAINS
 !    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*MAX(0.0_pr,v(:,dimp3)/v(:,dimp2)) &
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + cross(:) + C1_RANS*prod(:)*v(:,dimp3)/MAX(v(:,dimp2),floor) &
                                                                      - C2_RANS*MAX(0.0_pr,u_integrated(:,n_den)*v(:,dimp3))*v(:,dimp3)
-    ! controlled decay for external flows (Menter)    ambient mass density = 1 
+    ! controlled decay for external flows (Menter)    !!$ambient mass density = 1 
     IF(external_flow) THEN
-    inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C2_RANS*Kdiss_init**2 !Xuan
+       inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + C2_RANS*u_integrated(1:ng,n_den)*Kdiss_init**2 !Xuan
     END IF
  
     ! finalizing int_rhs
@@ -644,14 +726,17 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev         ! u_prev           - previous, u_p                         - perturbation                            
+    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_prev           ! u_prev           - previous                            
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p                 ! u_p              - perturbation                            
 
     REAL (pr), DIMENSION (ng*ne) :: inc_Drhs                        ! incremental Drhs
     REAL (pr), DIMENSION (2*ne*dim,ng,dim) :: du, d2u               ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation
     REAL (pr), DIMENSION (ng,2*ne*dim) :: F                         ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation                                                
     REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S_ij, S0_ij, tau_ij    ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
+    REAL (pr), DIMENSION (ng,dim*(dim+1)) :: tau_ij_tmp             ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng,2*(dim+3)) :: v                        ! 1...dim+3)       - previous, dim+3+1...2(dim+3)          - perturbation
     REAL (pr), DIMENSION (ng,2) :: Smod, cross, prod, mu_t          ! 1                - previous, 2                           - perturbation
+    REAL (pr), DIMENSION (ng,2) :: mu_t_tmp                         ! 1                - previous, 2                           - perturbation
     REAL (pr), DIMENSION (ng) :: props, props_prev                  ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
     INTEGER :: i, j, k, idim, shift, tempintd, jshift, vshift, Fshift
@@ -673,6 +758,8 @@ CONTAINS
     REAL (pr), DIMENSION (dim, ng, dim) :: dux
     REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
 
+    REAL (pr)                               :: tmp1
+
      ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multple species, requires modification'
@@ -688,6 +775,13 @@ CONTAINS
     dimp2 = dim + 2                  ! k 
     dimp3 = dim + 3                  ! omega
     nS = dim*(dim+1)/2               ! velocity gradient
+
+    u_prev(:,n_var_K) = MAX(floor,u_prev(:,n_var_K))
+    IF (external_flow) THEN
+      u_prev(:,n_var_W) = MAX(u(:,n_den)*Kdiss_init,u_prev(:,n_var_W))
+    ELSE                                 
+      u_prev(:,n_var_W) = MAX(u(:,n_den)*Kdiss_min,u_prev(:,n_var_W))
+    END IF
 
     vshift = dimp3
     Fshift = ne*dim
@@ -726,10 +820,23 @@ CONTAINS
 
     ! strain rate
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS), Smod(:,1), .FALSE.)    !S_ij
-    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij(:,1:nS), Smod(:,1), .TRUE.)    !S0_ij
+
+    S0_ij(:,1:nS) = S_ij(:,1:nS)
+    Smod(:,1) = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,idim) = S0_ij(:,idim) - Smod(:,1)
+    END DO
+
+    Smod(:,1) =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+                  4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
 
     CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S_ij(:,nS+1:2*nS), Smod(:,2), .FALSE.)    !S'_ij
-    CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S0_ij(:,nS+1:2*nS), Smod(:,2), .TRUE.)    !S0'_ij
+
+    S0_ij(:,nS+1:2*nS) = S_ij(:,nS+1:2*nS)
+    Smod(:,2) = SUM( S0_ij(:,nS+1:nS+dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,nS+idim) = S0_ij(:,nS+idim) - Smod(:,2)
+    END DO
 
     Smod(:,2) = 2.0_pr*(SUM(S0_ij(:,1:dim)*S0_ij(:,nS+1:nS+dim), DIM=2) + 2.0_pr*SUM(S0_ij(:,dim+1:nS)*S0_ij(:,nS+dim+1:2*nS), DIM=2))/Smod(:,1) ! |S0|' = 2*S0_ij*S0'_ij/sqrt(2*S0_ij*S0_ij)
 
@@ -826,14 +933,43 @@ CONTAINS
        tau_ij(:,nS+idim) = 2.0_pr*(mu_t(:,2)*S0_ij(:,idim)+mu_t(:,1)*S0_ij(:,nS+idim))
     END DO
     DO idim = 1, dim
-       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_prev(:,n_var_K))                                           !tau_ij
-       tau_ij(:,nS+idim) = tau_ij(:,nS+idim) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))*u_p(:,n_var_K)         !tau_ij'
+       !tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,u_prev(:,n_var_K))                                           !tau_ij
+       !tau_ij(:,nS+idim) = tau_ij(:,nS+idim) - 2.0_pr/REAL(dim,pr)*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))*u_p(:,n_var_K)         !tau_ij'
+       tau_ij(:,idim) = tau_ij(:,idim) - 2.0_pr/3.0_pr*MAX(0.0_pr,u_prev(:,n_var_K))                                           !tau_ij
+       tau_ij(:,nS+idim) = tau_ij(:,nS+idim) - 2.0_pr/3.0_pr*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))*u_p(:,n_var_K)         !tau_ij'
     END DO
 
-    prod(:,1) = SUM( tau_ij(:,1:dim)*S_ij(:,1:dim), DIM=2 ) + 2.0_pr*SUM( tau_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 )               !prod
-    prod(:,2) = SUM( tau_ij(:,nS+1:nS+dim)*S_ij(:,1:dim) + tau_ij(:,1:dim)*S_ij(:,nS+1:nS+dim), DIM=2) &
-       + 2.0_pr*SUM( tau_ij(:,nS+dim+1:2*nS)*S_ij(:,dim+1:nS) + tau_ij(:,dim+1:nS)*S_ij(:,nS+dim+1:2*nS), DIM=2)                     !prod'
-          
+    IF (stagnationBound) THEN
+      IF (dim .EQ. 2) THEN
+        tmp1 = 1.5_pr
+      ELSE IF (dim .EQ. 3) THEN
+        tmp1 = sqrt(3.0_pr)
+      END IF
+      DO i=1,ng
+        mu_t_tmp(i,1) = MIN(mu_t(i,1), u_prev(i,n_var_K)/MAX(floor,Smod(i,1))/tmp1)
+        IF (mu_t(i,1) .GT. u_prev(i,n_var_K)/MAX(floor,Smod(i,1))/tmp1 ) THEN
+          mu_t_tmp(i,2) = u_p(i,n_var_K)/MAX(floor,Smod(i,1))/tmp1 - u_prev(i,n_var_K)*Smod(i,2)/MAX(floor,Smod(i,1)**2)/tmp1
+        ELSE
+          mu_t_tmp(i,2) = mu_t(i,2)
+        END IF
+      END DO
+      DO idim = 1, nS
+         tau_ij_tmp(:,idim) = 2.0_pr*mu_t_tmp(:,1)*S0_ij(:,idim)
+         tau_ij_tmp(:,nS+idim) = 2.0_pr*(mu_t_tmp(:,2)*S0_ij(:,idim)+mu_t_tmp(:,1)*S0_ij(:,nS+idim))
+      END DO
+      DO idim = 1, dim
+         tau_ij_tmp(:,idim) = tau_ij_tmp(:,idim) - 2.0_pr/3.0_pr*MAX(0.0_pr,u_prev(:,n_var_K))                                           !tau_ij
+         tau_ij_tmp(:,nS+idim) = tau_ij_tmp(:,nS+idim) - 2.0_pr/3.0_pr*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))*u_p(:,n_var_K)         !tau_ij'
+      END DO
+      prod(:,1) = SUM( tau_ij_tmp(:,1:dim)*S_ij(:,1:dim), DIM=2 ) + 2.0_pr*SUM( tau_ij_tmp(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 )               !prod
+      prod(:,2) = SUM( tau_ij_tmp(:,nS+1:nS+dim)*S_ij(:,1:dim) + tau_ij_tmp(:,1:dim)*S_ij(:,nS+1:nS+dim), DIM=2) &
+         + 2.0_pr*SUM( tau_ij_tmp(:,nS+dim+1:2*nS)*S_ij(:,dim+1:nS) + tau_ij_tmp(:,dim+1:nS)*S_ij(:,nS+dim+1:2*nS), DIM=2)                     !prod'
+    ELSE
+      prod(:,1) = SUM( tau_ij(:,1:dim)*S_ij(:,1:dim), DIM=2 ) + 2.0_pr*SUM( tau_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 )               !prod
+      prod(:,2) = SUM( tau_ij(:,nS+1:nS+dim)*S_ij(:,1:dim) + tau_ij(:,1:dim)*S_ij(:,nS+1:nS+dim), DIM=2) &
+         + 2.0_pr*SUM( tau_ij(:,nS+dim+1:2*nS)*S_ij(:,dim+1:nS) + tau_ij(:,dim+1:nS)*S_ij(:,nS+dim+1:2*nS), DIM=2)                     !prod'
+    END IF
+
     k = dim
     DO i = 1, dim
        ij2k(i,i) = i 
@@ -917,6 +1053,11 @@ CONTAINS
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + prod(:,2) - C0_RANS*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)*v(:,dimp3))) &
                                * (u_p(:,n_var_K)*v(:,dimp3)+u_prev(:,n_var_K)*v(:,vshift+dimp3)) ! prod'-beta*((rho*k)'*omega+(rho*k)*omega')
 
+    ! controlled decay for external flows (Menter)    !!$ambient mass density = 1 
+    IF(external_flow) THEN
+       inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + C0_RANS*u_p(1:ng,n_den)*Ksgs_init*Kdiss_init !Xuan
+    END IF
+
     ! turbulence specific dissipation
     shift=(n_var_W-1)*ng
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) &
@@ -924,6 +1065,12 @@ CONTAINS
                                + C1_RANS*(prod(:,2)*v(:,dimp3)/MAX(v(:,dimp2),floor) +prod(:,1)*MAX(0.0_pr,SIGN(1.0_pr,v(:,dimp3)/v(:,dimp2))) &
                                * (u_p(:,n_var_W)/u_prev(:,n_var_K)-u_prev(:,n_den)*v(:,dimp3)*u_p(:,n_var_K)/u_prev(:,n_var_K)**2)) &
                                - C2_RANS*(2.0_pr*v(:,dimp3)*u_p(:,n_var_W)-v(:,dimp3)**2*u_p(:,n_den)) + cross(:,2) 
+
+    ! controlled decay for external flows (Menter)    !!$ambient mass density = 1 
+    IF(external_flow) THEN
+       inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + C2_RANS*u_p(1:ng,n_den)*Kdiss_init**2 !Xuan
+    END IF
+
     ! finalizing int_Drhs
     int_Drhs = int_Drhs + inc_Drhs
 
@@ -938,15 +1085,15 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: int_Drhs_diag
-    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_prev
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
     REAL (pr), DIMENSION (dim+3,ng,dim) :: du, d2u   
     REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S_ij, S0_ij  ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng, dim+3) :: v_prev
-    REAL (pr), DIMENSION (ng,2) :: mu_t        ! mu_t(:,1) previous time; mu_t(:,2)= d mu_t/d (rho k) or mu_t(:,2)= d (omega mu_t/k) /d (rho omega)
+    REAL (pr), DIMENSION (ng,2) :: mu_t, mu_t_tmp        ! mu_t(:,1) previous time; mu_t(:,2)= d mu_t/d (rho k) or mu_t(:,2)= d (omega mu_t/k) /d (rho omega)
     REAL (pr), DIMENSION (ng) :: Smod, cross, tmp        
     REAL (pr), DIMENSION (ng) :: props_prev     !, props
-    INTEGER :: i, shift
+    INTEGER :: i, shift, idim
     INTEGER :: dimp1, dimp2, dimp3, nS
 
     INTEGER :: face_type, nloc
@@ -954,6 +1101,8 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
     INTEGER :: wlt_type, j, k, j_df, imin, i_bnd
+
+    REAL (pr)                               :: tmp1
 
      ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -970,6 +1119,13 @@ CONTAINS
     dimp2 = dim + 2                  ! k 
     dimp3 = dim + 3                  ! omega
     nS = dim*(dim+1)/2               ! velocity gradient
+
+    u_prev(:,n_var_K) = MAX(floor,u_prev(:,n_var_K))
+    IF (external_flow) THEN
+      u_prev(:,n_var_W) = MAX(u(:,n_den)*Kdiss_init,u_prev(:,n_var_W))
+    ELSE                                 
+      u_prev(:,n_var_W) = MAX(u(:,n_den)*Kdiss_min,u_prev(:,n_var_W))
+    END IF
 
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
 
@@ -1001,7 +1157,15 @@ CONTAINS
 
     ! strain rate
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS),  Smod(:), .FALSE.)   ! S_ij at previous time 
-    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij(:,1:nS), Smod(:), .TRUE.)    ! S0_ij at previous time
+
+    S0_ij = S_ij
+    Smod = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,idim) = S0_ij(:,idim) - Smod 
+    END DO
+
+    Smod =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+                  4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
 
     ! clipping omega 
 !    v_prev(:,dimp3) = MAX(C7_RANS*Smod,v_prev(:,dimp3)) 
@@ -1013,6 +1177,24 @@ CONTAINS
     ! turbulent viscosity with stress limiter (Wilcox)
     mu_t(:,1) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))*u_prev(:,n_var_K)/MAX(v_prev(:,dimp3),C7_RANS*Smod(:))   ! mu_t
     mu_t(:,2) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)))/MAX(v_prev(:,dimp3),C7_RANS*Smod(:))   ! d(mu_t)/d(rho k)
+
+    IF (stagnationBound) THEN
+      IF (dim .EQ. 2) THEN
+        tmp1 = 1.5_pr
+      ELSE IF (dim .EQ. 3) THEN
+        tmp1 = sqrt(3.0_pr)
+      END IF
+      DO i=1,ng
+        mu_t_tmp(i,1) = MIN(mu_t(i,1), u_prev(i,n_var_K)/MAX(floor,Smod(i))/tmp1)
+        IF (mu_t(i,1) .GT. u_prev(i,n_var_K)/MAX(floor,Smod(i))/tmp1 ) THEN
+          mu_t_tmp(i,2) = 1.0_pr/MAX(floor,Smod(i))/tmp1 
+        ELSE
+          mu_t_tmp(i,2) = mu_t(i,2)
+        END IF
+      END DO
+    ELSE
+      mu_t_tmp(i,2) = mu_t(i,2)
+    END IF
 
 !------------------- Begin special treatments for inviscid top, not a generalized implementation. Needs improvement!------------------
        IF (inviscidTop) THEN
@@ -1041,7 +1223,8 @@ CONTAINS
        shift=(n_mom(i)-1)*ng
        int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
 !                                       + mu_t(:,1)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) - 1.0_pr/REAL(dim,pr)*d2u_diag(:,i))     
-                                       + mu_t(:,1)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/REAL(dim,pr)*d2u_diag(:,i))     
+                                       !+ mu_t(:,1)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/REAL(dim,pr)*d2u_diag(:,i))     
+                                       + mu_t(:,1)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/3.0_pr*d2u_diag(:,i))     
     END DO
 
     ! energy
@@ -1054,8 +1237,10 @@ CONTAINS
     shift=(n_var_K-1)*ng
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
                                     - SUM(v_prev(:,1:dim)*du_diag(:,1:dim),DIM=2) &
-                                    + 2.0_pr*mu_t(:,2)*(SUM( S0_ij(:,1:dim)*S_ij(:,1:dim),DIM=2)+2.0_pr*SUM( S0_ij(:,dim+1:nS)*S_ij(:,dim+1:nS),DIM=2)) &
-                                    - 2.0_pr/REAL(dim,pr)*SUM(S_ij(:,1:dim), DIM=2) &
+                                    !+ 2.0_pr*mu_t(:,2)*(SUM( S0_ij(:,1:dim)*S_ij(:,1:dim),DIM=2)+2.0_pr*SUM( S0_ij(:,dim+1:nS)*S_ij(:,dim+1:nS),DIM=2)) &
+                                    + 2.0_pr*mu_t_tmp(:,2)*(SUM( S0_ij(:,1:dim)*S_ij(:,1:dim),DIM=2)+2.0_pr*SUM( S0_ij(:,dim+1:nS)*S_ij(:,dim+1:nS),DIM=2)) &
+                                    !- 2.0_pr/REAL(dim,pr)*SUM(S_ij(:,1:dim), DIM=2) &
+                                    - 2.0_pr/3.0_pr*SUM(S_ij(:,1:dim), DIM=2) &
                                     - C0_RANS*MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_K)*v_prev(:,dimp3)))*v_prev(:,dimp3) &
                                     + (props_prev(:) + C3_RANS*u_prev(:,n_var_K)/v_prev(:,dimp3) )/u_prev(:,n_den) * SUM(d2u_diag(:,:),DIM=2)  &    
                                     + C3_RANS/u_prev(:,n_den)/v_prev(:,dimp3)*SUM(du(dimp2,:,1:dim)*du_diag(:,1:dim),DIM=2)
@@ -1073,7 +1258,8 @@ CONTAINS
                                     - SUM(v_prev(:,1:dim)*du_diag(:,1:dim),DIM=2) &
                                     + 2.0_pr*C1_RANS*MAX(0.0_pr,SIGN(1.0_pr,v_prev(:,dimp3)/v_prev(:,dimp2))) &
                                     * (mu_t(:,2)*(SUM( S0_ij(:,1:dim)*S_ij(:,1:dim), DIM=2) + 2.0_pr*SUM( S0_ij(:,dim+1:nS)*S_ij(:,dim+1:nS), DIM=2 )) &
-                                    - 1.0_pr/REAL(dim,pr)*SUM(S_ij(:,1:dim), DIM=2) )  &
+                                    !- 1.0_pr/REAL(dim,pr)*SUM(S_ij(:,1:dim), DIM=2) )  &
+                                    - 1.0_pr/3.0_pr*SUM(S_ij(:,1:dim), DIM=2) )  &
                                     - 2.0_pr*C2_RANS*MAX(0.0_pr,SIGN(1.0_pr,v_prev(:,dimp3)))*v_prev(:,dimp3) + cross(:) &
                                     + (props_prev(:) + C4_RANS*u_prev(:,n_var_K)/v_prev(:,dimp3) )/u_prev(:,n_den) * SUM(d2u_diag(:,:),DIM=2)  &    
                                     - C4_RANS*u_prev(:,n_var_K)/u_prev(:,n_den)/v_prev(:,dimp3)**2*SUM(du(dimp3,:,1:dim)*du_diag(:,1:dim),DIM=2)
@@ -1100,5 +1286,19 @@ CONTAINS
     END IF
 
   END SUBROUTINE KOME_compressible_stats
+
+  SUBROUTINE KOME_compressible_post_process
+    USE variable_mapping
+    IMPLICIT NONE
+
+    u(:,n_var_K) = MAX(floor,u(:,n_var_K))
+    IF (external_flow) THEN
+      u(:,n_var_W) = MAX(u(:,n_den)*Kdiss_init,u(:,n_var_W))
+    ELSE
+      u(:,n_var_W) = MAX(u(:,n_den)*Kdiss_min,u(:,n_var_W))
+    END IF
+
+    IF (KOME_debug) call print_extrema(u(:,n_var_W)/u(:,n_den),nwlt,'W in postpro')
+  END SUBROUTINE KOME_compressible_post_process
 
 END MODULE URANS_compressible_KOME

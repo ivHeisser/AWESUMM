@@ -139,6 +139,7 @@ MODULE user_case
   
   INTEGER :: freund_inflow_type
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
+  INTEGER :: n_gradprs, n_gradden
   INTEGER, ALLOCATABLE :: n_mom_init(:)
   !REAL (pr) :: init_thickness
 
@@ -146,10 +147,11 @@ MODULE user_case
   LOGICAL :: user_debug
   LOGICAL :: NeumannOut
 
-  REAL (pr) :: GP1 = 7.0_pr, & ! Geometry parameter: distance from inflow to ramp corner
+  REAL (pr) :: GP0 = 5.169_pr, &  ! Geometry parameter: distance from inflow to reference profiles where Re_theta = 2400, delta99 = 1, and 7*delta99 upstream the ramp corner
+               GP1 = 12.169_pr, & ! Geometry parameter: distance from inflow to the ramp corner
                GP2 = 6.0_pr, & ! Geometry parameter: length of the ramp
                GP3 = 4.5_pr, & ! Geometry parameter: height
-               Rcl = 0.012_pr,& ! curvature radius at ramp corner (xcl) of the bottom boundary ! too small Rcl cause floating exception for cosh
+               Rcl = 0.020_pr,& ! curvature radius at ramp corner (xcl) of the bottom boundary ! too small Rcl cause floating exception for cosh
                Rcu = 5.0_pr, & ! curvature radius at corner (xcu) of the top boundary
                angle = 24.0_pr/180.0_pr*pi ! Geometry parameter: ramp angle
 
@@ -257,6 +259,9 @@ CONTAINS
         IF (sgsmodel == compressible_SA) CALL register_var( 'mutil_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
+    CALL register_var( 'MagGradPrs',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    CALL register_var( 'MagGradDen',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+
     !Use variable thresholding
     CALL setup_VT
 
@@ -278,6 +283,9 @@ CONTAINS
     nmsk = get_index('Mask') 
     n_util = get_index('Utility') 
 
+    n_gradprs = get_index('MagGradPrs') 
+    n_gradden = get_index('MagGradDen') 
+
     n_den_init = get_index('Density_rho_init')
     IF (ALLOCATED(n_mom_init)) DEALLOCATE(n_mom_init)
     ALLOCATE( n_mom_init(dim) )
@@ -297,7 +305,7 @@ CONTAINS
        !n_var_hyper(n_den) = .TRUE.
        n_var_hyper(n_mom(1:dim)) = .TRUE.
        n_var_hyper(n_eng) = .TRUE.
-       IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
+       !IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
        !n_var_hyper = .TRUE.
 
 
@@ -1494,7 +1502,7 @@ END SUBROUTINE user_initial_conditions
     ! Increasing c1 or decreasing c3 makes physical mesh more clustered at xi = c2
     c1  = 0.50_pr !0.5_pr  ! clustering param for s(xi)
     c3  = 0.50_pr !0.5_pr  ! clustering param for s(xi)
-    c2  = 0.5445633627244569_pr ! obtained by solving xl(s(c2)) = xcl
+    c2  = 0.641246442172825_pr ! obtained by solving xl(s(c2)) = xcl
     ! Increasing e1 or decreasing e3 makes physical mesh more clustered at eta = e2
     e1  = 0.54_pr  ! clustering param for r(eta)
     e3  = 0.49_pr  ! clustering param for r(eta)
@@ -1505,7 +1513,7 @@ END SUBROUTINE user_initial_conditions
     d1l = (1.0_pr+d2l**2)**1.5_pr/Rcl
     d3l = -1.0_pr/d1l*log(cosh(d1l*xcl))
 
-    d2u = 0.2162940334904676_pr !obtained by solving yu(1) = y1 + yeu, depending on xcu and choice of Rcu
+    d2u = 0.209529816436152_pr !obtained by solving yu(1) = y1 + yeu, depending on xcu and choice of Rcu
     d1u = (1.0_pr+d2u**2)**1.5_pr/Rcu;
     d3u = -1.0_pr/d1u*log(cosh(d1u*xcu));
 
@@ -1545,7 +1553,7 @@ END SUBROUTINE user_initial_conditions
       yu_s(:) = y1 + d2u*xu_s(:) + d2u/d1u*log(cosh(d1u*(xu_s(:)-xcu))) + d2u*d3u
 
       !interior coords by linear interpolation with respect to r between upper and lower boundaries
-      user_mapping(:,1) = (1.0_pr - r(:))*xl_s(:) + r(:)*xu_s(:)
+      user_mapping(:,1) = (1.0_pr - r(:))*xl_s(:) + r(:)*xu_s(:) - GP0
       user_mapping(:,2) = (1.0_pr - r(:))*yl_s(:) + r(:)*yu_s(:)
 
       !CALL print_extrema(r(:), nlocal, 'r')
@@ -1856,6 +1864,10 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_out                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
 
+    LOGICAL :: test_forcewrite
+    INTEGER :: ne_extract
+    INTEGER, ALLOCATABLE, DIMENSION(:) :: n_var_extract
+
     IF( additional_lines_active ) THEN
 
     x_phys(:,:) = user_mapping(x, nwlt, t )
@@ -1960,6 +1972,26 @@ END SUBROUTINE user_initial_conditions
          CLOSE(536, STATUS='KEEP')
          CLOSE(537, STATUS='KEEP')
 
+      END IF
+
+      !
+      !check control file <run name>.forcewrite in working directory,
+      !
+      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+      IF ( n_additional_lines .GE. 2 ) THEN
+      ! extract profiles at around x_phs(1) = 0.0
+        ne_extract = 3
+        ALLOCATE( n_var_extract(ne_extract) )
+        n_var_extract(1) = n_den_avg
+        n_var_extract(2) = n_mom_avg(1)
+        n_var_extract(3) = n_temp_avg
+
+        CALL extract_additional_line( u(:,:), n_var_extract, 2, nwlt, ne_extract, iwrite ) 
+        
+        DEALLOCATE( n_var_extract )
+      END IF
       END IF
 
     END IF !dim .EQ. 2 
@@ -2139,10 +2171,10 @@ END SUBROUTINE user_initial_conditions
      xyzlimits(2,dim) =  0.375_pr*pi/12.0_pr
      END IF
 
-     !IF ( dim .EQ. 3 .AND. coordzone_inside ) THEN
-     !xyzzone(1,1) = -2.0_pr*pi 
-     !xyzzone(2,1) = -2.0_pr*pi + 0.1_pr
-     !END IF
+     IF ( dim .EQ. 3 .AND. coordzone_inside ) THEN
+     xyzzone(1,1) = -2.0_pr*pi 
+     xyzzone(2,1) = -2.0_pr*pi + 0.1_pr
+     END IF
 
      !Other constant domain geometry parameters, used in user_mapping later.
      y1  = GP3
@@ -2211,7 +2243,6 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER :: ne_extract
     INTEGER, ALLOCATABLE, DIMENSION(:) :: n_var_extract
-    CHARACTER (LEN=15), ALLOCATABLE, DIMENSION(:) :: var_string
     !REAL (pr), DIMENSION(nwlt, 1:dim) :: x_phys
 
     REAL (pr), DIMENSION (nwlt,dim) :: normal_vec
@@ -2338,11 +2369,6 @@ END SUBROUTINE user_initial_conditions
        !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
        !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
 
-       !
-       !check control file <run name>.forcewrite in working directory,
-       !
-       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
-
          tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
          tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -2420,6 +2446,9 @@ END SUBROUTINE user_initial_conditions
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF
 
+    u(:,n_gradprs) = SQRT(SUM(grad(u(:,n_prs),nwlt,j_lev, meth)**2, DIM=2))
+    u(:,n_gradden) = SQRT(SUM(grad(u(:,n_den),nwlt,j_lev, meth)**2, DIM=2))
+
 
     !IF(flag .EQ. 1) THEN
        IF (t  >= twrite .OR. test_forcewrite ) THEN
@@ -2427,16 +2456,16 @@ END SUBROUTINE user_initial_conditions
            ! save friction coefficient Cf
            !
            IF ( sgsmodel > sgsmodel_max .AND. additional_lines_active) THEN 
-              ne_extract = 2
-              ALLOCATE( n_var_extract(ne_extract), var_string(ne_extract) )
+              ne_extract = 4
+              ALLOCATE( n_var_extract(ne_extract) )
               n_var_extract(1) = n_var_cf
               n_var_extract(2) = n_var_cf_avg
-              var_string (1)   = 'Cf'
-              var_string (2)   = 'Cf_AVG'
+              n_var_extract(3) = n_prs
+              n_var_extract(4) = n_prs_avg
 
-              CALL extract_additional_line( u(:,:), n_var_extract, var_string, 1, nwlt, ne_extract, iwrite ) 
+              CALL extract_additional_line( u(:,:), n_var_extract, 1, nwlt, ne_extract, iwrite ) 
               
-              DEALLOCATE( n_var_extract, var_string )
+              DEALLOCATE( n_var_extract)
            END IF
 
        END IF
@@ -2730,11 +2759,12 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_sound_speed
 
-  SUBROUTINE  user_pre_process
+  SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
     IMPLICIT NONE
+    INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
-    INTEGER :: i
+    INTEGER :: i, flag_tmp
 
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
 
@@ -2830,10 +2860,23 @@ END SUBROUTINE user_initial_conditions
                                                   + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
     END IF
 
+    IF (PRESENT(flag)) THEN
+      flag_tmp = flag
+    ELSE
+      flag_tmp = 0
+    END IF
+
     !Zero out visc at the wall and the upstream of the leading edge of the ramp
-    !This should be done after hyper_pre_process. 
+    !This should be done after hyper_pre_process. However, in initializing
+    !stage,
+    !user_pre_process is called before hyper_pre_process. While in time
+    !iteration
+    !loop, user_pre_process is indeed called after hyper_pre_process.
+
+    IF(flag_tmp .EQ. 1) THEN
     IF(hypermodel .NE. 0 ) THEN
       visc(:) = (1.0_pr - EXP(-(distw_t(:)/0.2_pr)**3))*(0.5_pr - 0.5_pr*TANH(10.0_pr*(xcl-1.0_pr-u(:,n_map(1)))/0.01_pr))*visc(:)
+    END IF
     END IF
 
   END SUBROUTINE user_pre_process
@@ -3034,7 +3077,7 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE integrate_additional_line
 
   ! Extract data from additional line
-  SUBROUTINE extract_additional_line( ulocal, n_var_fields, var_string, i_line, nlocal, ne_local, it_local ) 
+  SUBROUTINE extract_additional_line( ulocal, n_var_fields, i_line, nlocal, ne_local, it_local ) 
     USE parallel
     USE variable_mapping
     USE curvilinear
@@ -3043,7 +3086,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER,                               INTENT(IN)  :: i_line, it_local
     REAL (pr), DIMENSION(nlocal,n_var),  INTENT(IN)  :: ulocal         
     INTEGER, DIMENSION(ne_local), INTENT(IN) :: n_var_fields !Locations of extracted fields in ulocal array
-    CHARACTER (LEN=15), DIMENSION(ne_local), INTENT(IN) :: var_string !Name strings of extracted fields
     REAL (pr), DIMENSION(dim+ne_local) :: variables_tmp
 
     INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_line(1:dim), ii
@@ -3052,7 +3094,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
 !    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
 
-    CHARACTER (LEN=4) :: it_string
+    CHARACTER (LEN=4) :: it_string, i_line_string
 
     ! Only valid in 2 or 3 dimensions
     IF( dim .GE. 2 .AND. additional_lines_active .AND. i_line .LE. n_additional_lines ) THEN
@@ -3060,8 +3102,9 @@ END SUBROUTINE user_initial_conditions
       IF (par_rank.EQ.0) THEN
 
          WRITE(it_string,'(I4.4)') it_local
+         WRITE(i_line_string,'(I4.4)') i_line
 
-         OPEN(UNIT=531, FILE = TRIM(res_path)//TRIM(file_gen)//it_string//'.extract.dat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
+         OPEN(UNIT=531, FILE = TRIM(res_path)//TRIM(file_gen)//it_string//'.extract_'//i_line_string//'.dat', STATUS = 'UNKNOWN', form="FORMATTED")
          IF (dim .EQ. 2) THEN
             WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
             'VARIABLES = "X", "Y"'
@@ -3071,7 +3114,7 @@ END SUBROUTINE user_initial_conditions
          END IF 
          DO ie = 1, ne_local
             WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
-               ', "'//TRIM(var_string(ie))//'"'
+             ', "'//TRIM(u_variable_names(n_var_fields(ie)))//'"'
          END DO 
          WRITE(531,  ADVANCE='YES', FMT='( a )' ) &
             'ZONE T = "'//TRIM(file_gen)//'"'
@@ -3501,8 +3544,8 @@ END SUBROUTINE user_initial_conditions
                              !For curved mesh (dy/dx /= 0), rotate vector compoments with original x component alinged with the grid
                              !tangential direction. This is only for initialization. When this subroutine is used for inflow freund
                              !zone target field, the inflow stream should be aligned with the Cartesian x direction.
-                             tang_dir(1) = curvilinear_coordgrad(1,i_field,1)/sqrt(curvilinear_coordgrad(1,i_field,1)**2+curvilinear_coordgrad(2,i_field,1)**2) !normalized dx/dxi
-                             tang_dir(2) = curvilinear_coordgrad(2,i_field,1)/sqrt(curvilinear_coordgrad(1,i_field,1)**2+curvilinear_coordgrad(2,i_field,1)**2) !normalized dy/dxi
+                             tang_dir(1) = curvilinear_coordgrad(1,1,i_field)/sqrt(curvilinear_coordgrad(1,1,i_field)**2+curvilinear_coordgrad(2,1,i_field)**2) !normalized dx/dxi
+                             tang_dir(2) = curvilinear_coordgrad(2,1,i_field)/sqrt(curvilinear_coordgrad(1,1,i_field)**2+curvilinear_coordgrad(2,1,i_field)**2) !normalized dy/dxi
                              u_aux(i_field,n_mom(1)) = u_aux(i_field,n_den) * (V1*tang_dir(1) - V2*tang_dir(2))
                              u_aux(i_field,n_mom(2)) = u_aux(i_field,n_den) * (V1*tang_dir(2) + V2*tang_dir(1))
                              u_aux(i_field,n_eng)    = 0.5_pr*SUM(u_aux(i_field,n_mom(1:dim))**2.0_pr, DIM=1)/u_aux(i_field,n_den) &
