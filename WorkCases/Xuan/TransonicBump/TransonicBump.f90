@@ -1635,6 +1635,9 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth = HIGH_ORDER
     INTEGER :: meth0
 
+    CALL compressible_primitive(u_integrated, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
+
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
 #ifdef timer_aux_db
     IF (par_rank == 0) PRINT *, 'end of compressible_rhs'
@@ -1672,6 +1675,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     INTEGER :: meth0
+
+    CALL compressible_primitive_pert(u_p, u_prev, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 #ifdef timer_aux_db

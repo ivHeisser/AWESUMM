@@ -386,6 +386,30 @@ CONTAINS
     END IF
   END SUBROUTINE URANS_compressible_post_process
 
+  SUBROUTINE URANS_compressible_primitive ( u_integrated, meth )
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN)    :: u_integrated ! 1D flat version of integrated variables without BC 
+    REAL (pr), DIMENSION (ng,ne)                :: u_integrated_aux
+    INTEGER, INTENT(IN) :: meth 
+
+    IF( sgsmodel == compressible_SA ) THEN
+       u_integrated_aux = u_integrated
+       CALL SA_compressible_primitive ( u_integrated_aux, meth)
+    END IF
+  END SUBROUTINE URANS_compressible_primitive
+
+  SUBROUTINE URANS_compressible_primitive_pert ( u_p, u_prev, meth )
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
+    REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev         ! u_prev           - previous, u_p                         - perturbation                            
+    REAL (pr), DIMENSION (ng,ne)             :: u_prev_aux
+
+    IF( sgsmodel == compressible_SA ) THEN
+       u_prev_aux = u_prev
+       CALL SA_compressible_primitive_pert ( u_p, u_prev_aux, meth)
+    END IF
+  END SUBROUTINE URANS_compressible_primitive_pert
+
   !
   ! Intialize sgs model
   ! This routine is called once in the first

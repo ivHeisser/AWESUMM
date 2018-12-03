@@ -241,18 +241,16 @@ CONTAINS
        mymeth_backward = LOW_ORDER + BIASING_BACKWARD  ! Min inflow, and max outflow
        mymeth_forward  = LOW_ORDER + BIASING_FORWARD   ! Max outflow, and min inflow
 
+     IF (ANY(zone_thickness(1,1:dim) < -tol) .OR. ANY(zone_thickness(2,1:dim) > tol)) THEN ! Right pointing charactristics
+
       IF (.NOT. damping_target_varying) THEN
          CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
       ELSE
        IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
          CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
-         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
        ELSE ! at least one of the freund zones requires computational differentiation
          CALL c_diff_fast( u_int_loc, duB_c, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-         CALL c_diff_fast( u_int_loc, duF_c, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
          CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
-         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
        END IF !zone_difftype
        ! For a spatially varying inflow (e.g. boundary layer), d(u - u_mean)/d(x_i) should be used instead of du/d(x_i).
        DO idim = 1,dim
@@ -261,13 +259,31 @@ CONTAINS
             CALL c_diff_fast( u_int_pert, duB_p, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated) ! d(u - u_mean)/d(x_i)
           END IF
        END DO
+      END IF !damping_target_varying
+
+     END IF !zone_thickness
+
+     IF (ANY(zone_thickness(1,1:dim) > tol) .OR. ANY(zone_thickness(2,1:dim) < -tol)) THEN ! Left pointing charactristics
+
+      IF (.NOT. damping_target_varying) THEN
+         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+      ELSE
+       IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
+         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
+       ELSE ! at least one of the freund zones requires computational differentiation
+         CALL c_diff_fast( u_int_loc, duF_c, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
+       END IF !zone_difftype
+       ! For a spatially varying inflow (e.g. boundary layer), d(u - u_mean)/d(x_i) should be used instead of du/d(x_i).
        DO idim = 1,dim
           IF ( zone_thickness(2,idim)*REAL(zone_difftype(2,idim),pr) .LT. -tol ) THEN
             u_int_pert(1:nwlt,1:n_integrated) = u_int_loc(1:nwlt, 1:n_integrated) - freund_damping_target_varying(1:nwlt,2,idim,1:n_integrated)       ! u - u_mean
             CALL c_diff_fast( u_int_pert, duF_p, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated) ! d(u - u_mean)/d(x_i)
           END IF
        END DO
-      END IF
+      END IF !damping_target_varying
+
+     END IF !zone_thickness
 
       ! do all min boundary zones
       DO idim = 1,dim
@@ -344,20 +360,31 @@ CONTAINS
        mymeth_forward  = LOW_ORDER + BIASING_FORWARD   ! Max outflow, and min inflow
 
       ! ERIC: check convect mask (directional and by variable)? 
+     IF (ANY(zone_thickness(1,1:dim) < -tol) .OR. ANY(zone_thickness(2,1:dim) > tol)) THEN ! Right pointing charactristics
       IF (.NOT. damping_target_varying) THEN
         CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
       ELSE
        IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
         CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
-        CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
        ELSE ! at least one of the freund zones requires computational differentiation
         CALL c_diff_fast( u_p_loc, duB_c, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_fast( u_p_loc, duF_c, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
         CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
+       END IF !zone_difftype
+      END IF !damping_target_varying
+     END IF !zone_thickness
+
+     IF (ANY(zone_thickness(1,1:dim) > tol) .OR. ANY(zone_thickness(2,1:dim) < -tol)) THEN ! Left pointing charactristics
+      IF (.NOT. damping_target_varying) THEN
+        CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+      ELSE
+       IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
+        CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
+       ELSE ! at least one of the freund zones requires computational differentiation
+        CALL c_diff_fast( u_p_loc, duF_c, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
         CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
        END IF !zone_difftype
-      END IF
+      END IF !damping_target_varying
+     END IF !zone_thickness
 
       ! do all min boundary zones
       DO idim = 1,dim
@@ -430,20 +457,31 @@ CONTAINS
        mymeth_forward  = LOW_ORDER + BIASING_FORWARD   ! Max outflow, and min inflow
 
       ! ERIC: check convect mask (directional and by variable)? 
+     IF (ANY(zone_thickness(1,1:dim) < -tol) .OR. ANY(zone_thickness(2,1:dim) > tol)) THEN ! Right pointing charactristics
       IF (.NOT. damping_target_varying) THEN
         CALL c_diff_diag( duB, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10, FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10, FORCE_RECTILINEAR=.TRUE.)
       ELSE
        IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
         CALL c_diff_diag( duB, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10)
-        CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10)
        ELSE ! at least one of the freund zones requires computational differentiation
         CALL c_diff_diag( duB_c, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10, FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_diag( duF_c, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10, FORCE_RECTILINEAR=.TRUE.)
         CALL c_diff_diag( duB, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10)
+       END IF ! zone_difftype
+      END IF !damping_target_varying
+     END IF !zone_thickness
+
+     IF (ANY(zone_thickness(1,1:dim) > tol) .OR. ANY(zone_thickness(2,1:dim) < -tol)) THEN ! Left pointing charactristics
+      IF (.NOT. damping_target_varying) THEN
+        CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10, FORCE_RECTILINEAR=.TRUE.)
+      ELSE
+       IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
+        CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10)
+       ELSE ! at least one of the freund zones requires computational differentiation
+        CALL c_diff_diag( duF_c, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10, FORCE_RECTILINEAR=.TRUE.)
         CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10)
        END IF ! zone_difftype
-      END IF
+      END IF !damping_target_varying
+     END IF !zone_thickness
 
       ! do all min boundary zones
       DO idim = 1,dim
