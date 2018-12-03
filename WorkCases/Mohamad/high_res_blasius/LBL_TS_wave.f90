@@ -488,7 +488,7 @@ CONTAINS
           END DO
           CLOSE(20)
           !! Location Y need modification to comply with the current length scale:
-          Fpert(:,1) = Fpert(:,1)*0.000373322_pr/len_scl
+          Fpert(:,1) = Fpert(:,1)*0.00101097/len_scl !0.000373322_pr/len_scl
           !! Pressure need the F_compress to be normalized based on the current formulation.
           Fpert(:,2) = Fpert(:,2)/F_compress
           Ipert(:,2) = Ipert(:,2)/F_compress
@@ -2506,11 +2506,11 @@ END IF
            map_perturb_inflow(:) = map_perturb_inflow(:) + perturb_I(:)*perturb_amp*perturb_freq*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
            map_perturb_inflow(:) = map_perturb_inflow(:)*(0.5_pr + 0.5_pr*TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr))/(PI/perturb_freq/2.0_pr)))
            !! the control func. time derivative:
-           eta_temp(:) =               perturb_R(:)*perturb_amp*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
-           eta_temp(:) = eta_temp(:) - perturb_I(:)*perturb_amp*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
-           eta_temp(:) = eta_temp(:)*(0.5_pr*3.0_pr/(PI/perturb_freq/2.0_pr)*(1.0_pr - TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr)))**2))
+           !eta_temp(:) =               perturb_R(:)*perturb_amp*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
+           !eta_temp(:) = eta_temp(:) - perturb_I(:)*perturb_amp*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
+           !eta_temp(:) = eta_temp(:)*(0.5_pr*3.0_pr/(PI/perturb_freq/2.0_pr)*(1.0_pr - TANH(3.0_pr*(t - (t0_perturb + PI/perturb_freq/2.0_pr)))**2))
            !! Sum them up
-           map_perturb_inflow(:) = map_perturb_inflow(:) + eta_temp(:) 
+           !map_perturb_inflow(:) = map_perturb_inflow(:) + eta_temp(:) 
    ELSE
            map_perturb_inflow(:) =                         perturb_R(:)*perturb_amp*COS(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))
            map_perturb_inflow(:) = map_perturb_inflow(:) - perturb_I(:)*perturb_amp*SIN(r_wave_num*(x_phys(:,1) - pert_center) - perturb_freq*(t - t0_perturb))

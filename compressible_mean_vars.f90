@@ -45,7 +45,7 @@ MODULE compressible_mean_vars
   REAL (pr), PRIVATE :: mom_flt_ScaleU = 1.0_pr, mom_flt_ScaleV = 1.0_pr, mom_flt_ScaleW = 1.0_pr
 
   REAL (pr), PROTECTED :: avg_timestart = 0.0_pr, avg_timescale, avg_timestart_rms = 0.0_pr
-  LOGICAL, PROTECTED   :: restart_ReyAvg = .FALSE., exp_avg = .FALSE.
+  LOGICAL, PROTECTED   :: restart_ReyAvg = .FALSE., exp_avg = .FALSE., restart_rms = .FALSE.
 
   PUBLIC :: &
     compressible_mean_read_input, &
@@ -89,6 +89,8 @@ CONTAINS
     call input_real    ('avg_timestart_rms',avg_timestart_rms,'stop',       '   avg_timestart_rms: starting time for Velocity RMS') 
 
     call input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging') 
+    call input_logical ('restart_rms   ',restart_rms   ,'stop',       '   restart_rms: restart rms values')
+
     call input_logical ('exp_avg',exp_avg,'default',       '   exp_avg: if T uses exponential moving average (Reynolds Avg)')
     IF (exp_avg) call input_real    ('avg_timescale',avg_timescale,'stop',       '   avg_timescale: exponential moving average timescale (Reynolds Avg)')
 
@@ -275,11 +277,11 @@ CONTAINS
       !    exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
 
       CALL register_var( 'KdervX_AVG',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_rms )
 
       IF( dim .GE. 2 ) THEN
  	CALL register_var( 'KdervY_AVG',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
- 	         exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+ 	         exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_rms )
       END IF
     END IF
 
@@ -385,10 +387,6 @@ CONTAINS
        IF( dim .GE. 2 )THEN
           n_TKE_derv(2)  = get_index('KdervY_AVG') 
        END IF
-       IF( dim .GT. 3 )THEN
-          n_TKE_derv(3)  = get_index('KdervZ_AVG') 
-       END IF
-
     END IF
 
   END SUBROUTINE compressible_finalize_setup_mean
@@ -590,7 +588,7 @@ CONTAINS
 
     IF (saveUrms) THEN
 
-       IF(first_call ) THEN
+       IF(first_call .AND. restart_rms ) THEN
           u(:,n_TKE_derv(1)) = 0.0_pr
           u(:,n_TKE_derv(2)) = 0.0_pr
        ELSE
