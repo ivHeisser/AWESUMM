@@ -241,7 +241,7 @@ CONTAINS
     !-----------------------------------------------------------
     ! Initialize tree; compute the domain decomposition; initialize transform related things
     ! pre-init called from main in parallel
-    IF (do_pre_init_DB==.TRUE.) THEN
+    IF (do_pre_init_DB .EQV. .TRUE.) THEN
        CALL pre_init_DB
        RETURN
     END IF
@@ -356,10 +356,10 @@ CONTAINS
     INTEGER :: j, k, wlt_type, face_type, j_df, kk,     iwlt, &                                                        !AR 2/23/2011! added by AR
                                   i, xyz(1:dim), ierror, &                                                             !AR 2/23/2011! added by AR
          xyz_e(1:dim), j_max_to_consider, domain, proc, add_size, &
-         i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2), &
+         i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), &
          do_rdl, mxv                                                  ! max random multiplier for domain numbers
     INTEGER*8 :: ii, i_p(0:dim), i_p_db(0:dim), i_pm(0:dim)                                                            !AR 2/23/2011! added by AR
-         
+    INTEGER :: SEED(12)     
     REAL*8 :: f_in(1:n_var_local)                                           ! single node function values
     INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
     INTEGER, ALLOCATABLE :: dom_stat(:), &                            ! number of points at each domain
@@ -715,7 +715,7 @@ CONTAINS
          ii = j_lev
          kk = CEILING( LOG(REAL(MAXVAL(lev_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
   
-         WRITE(WRITE_NUM_FMT,'(I)') ii
+         WRITE(WRITE_NUM_FMT,'(I0)') ii
          WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
 
          WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
@@ -727,7 +727,7 @@ CONTAINS
          IF (PRESERVE_DECOMPOSITION) ii = IC_par_size                      ! ...
          kk = CEILING( LOG(REAL(MAXVAL(dom_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
 
-         WRITE(WRITE_NUM_FMT,'(I)') ii
+         WRITE(WRITE_NUM_FMT,'(I0)') ii
          WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
   
          WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &

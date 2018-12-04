@@ -20,17 +20,19 @@ CGNSINC    = /usr/include
 # MPI library (standard compilation)
 # MPIINC   =  -I/usr/local/lam-7.1.4/include/
 # MPILIB   =  -pthread -L/usr/local/lam-7.1.4/lib/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
-# MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
+ MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
-ZOLTANLIB= -L/opt/zoltan/lib -lzoltan #-lmpi_cxx
-ZOLTANINC= -I/opt/zoltan/include/
+ZOLTANLIB= -L/home/mohamad/software/Zoltan_v3.83/build/lib -lzoltan
+#-L/opt/zoltan/lib -lzoltan #-lmpi_cxx
+ZOLTANINC= -I/home/mohamad/software/Zoltan_v3.83/build/include
+#-I/opt/zoltan/include/
 
 ############################
-FC      =   gfortran #ifort 
-FC77    =   gfortran #$(FC)
-CC      =   gcc  #icc
+FC      = mpif90 #   gfortran #ifort 
+FC77    = mpif90 #  gfortran #$(FC)
+CC      = mpicc  #  gcc  #icc
 LINK    =   $(FC)
 LINKLIB = -lstdc++ #/usr/lib/libstdc++.so.5   #-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
@@ -46,9 +48,9 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized without debugging
-  FFLAGS   =    -O2  -cpp -DPTR_INTEGER8 -ffree-line-length-none -DGFORTRAN_COMPILE -fopenmp
-  F77FLAGS =    -O2 -fopenmp
-  CCFLAG   =    -O2  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -fopenmp
+  FFLAGS   =    -O2  -cpp -DPTR_INTEGER8 -ffree-line-length-none -DGFORTRAN_COMPILE
+  F77FLAGS =    -O2
+  CCFLAG   =    -O2  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
 
 ifeq ($(LOCAL_COMPILE_MODE),1)

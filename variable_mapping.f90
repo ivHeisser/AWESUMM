@@ -691,14 +691,14 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
 
   END SUBROUTINE print_variable_registery
 
- !! MOHAMAD: This function is not used anywhere in the code :
+ !! MOHAMAD: This function is changed slightly:
   ! Returns the total number of variables
-  !FUNCTION get_n_var
-  !  INTEGER get_n_var
+  FUNCTION get_n_var()
+
+      INTEGER :: get_n_var  
+      get_n_var = n_var
     
-  !  get_n_var = n_var
-    
-  !END FUNCTION get_n_var
+  END FUNCTION get_n_var
   
   
 END MODULE variable_mapping
