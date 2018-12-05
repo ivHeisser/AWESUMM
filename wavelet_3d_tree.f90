@@ -395,7 +395,7 @@ CONTAINS
   !  dimensions of u are u(1:nlocal,1:ie) 
   !  derivative is done on  u(1:nlocal,mn_var:mx_var)
   !PUBLIC
-  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
+  SUBROUTINE c_diff_fast(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT, DUAL_DIFF, du_, d2u_)
     USE precision
     USE sizes
     USE wlt_vars    ! dim
@@ -423,6 +423,9 @@ CONTAINS
  
     REAL (pr), DIMENSION(1:ie, 1:dim) :: d_tmp  
 
+    LOGICAL, INTENT (IN), OPTIONAL :: DUAL_DIFF                ! In the case where curvilinear mapping is specified, both curvilienar (du, d2u) and rectilinear dericatives (du_, d2u_) are returned
+    REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT), OPTIONAL :: du_,d2u_
+
 #ifdef timer_aux_db
     LOGICAL, SAVE :: first_call = .TRUE.
 
@@ -434,20 +437,20 @@ CONTAINS
 
     IF( ANY(transform_dir(1:dim) .EQ. 1) .AND. (MOD(id,10) .NE. 0)) THEN
        !OLEG:  WARNING perhaps we have to put biasing to avoid ODD-EVEN decoupling
-       CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, 10, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
+       CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, 10, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT, DUAL_DIFF, du_, d2u_)
        DO i = 1,dim
           DO ii = 1, ie
              v(:,ie*(i-1)+ii) = du(ii,:,i)
           END DO
        END DO
-       CALL c_diff_fast_curv(v, du_dim, d2u_dim, j_in, nlocal, meth, 10, ie*dim, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
+       CALL c_diff_fast_curv(v, du_dim, d2u_dim, j_in, nlocal, meth, 10, ie*dim, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT, DUAL_DIFF, du_, d2u_)
        DO i = 1,dim
           DO ii = 1, ie
              d2u(ii,:,i) = du_dim(ie*(i-1)+ii,:,i)
           END DO
        END DO
    ELSE
-      CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
+      CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT, DUAL_DIFF, du_, d2u_)
    END IF
 
 #ifdef timer_aux_db
@@ -455,7 +458,7 @@ CONTAINS
 #endif
   END SUBROUTINE c_diff_fast
 
-  SUBROUTINE c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT)
+  SUBROUTINE c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT, DUAL_DIFF, du_, d2u_)
     USE precision
     USE sizes
     USE wlt_vars    ! dim
@@ -476,11 +479,15 @@ CONTAINS
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT) :: du,d2u
     LOGICAL :: var_mask(ie)
     INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: METH_VECT
+    INTEGER :: imeth, nmeth, nlocal_t, shiftmeth
 
     LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
     LOGICAL :: skip_transform  
  
     REAL (pr), DIMENSION(1:ie, 1:dim) :: d_tmp  
+
+    LOGICAL, INTENT (IN), OPTIONAL :: DUAL_DIFF                ! In the case where curvilinear mapping is specified, both curvilienar (du, d2u) and rectilinear dericatives (du_, d2u_) are returned
+    REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT), OPTIONAL :: du_,d2u_
  
     IF( debug_c_diff_fast>=1) THEN
        PRINT *,'    c_diff_fast() enter ===' !debug
@@ -488,6 +495,13 @@ CONTAINS
           WRITE(*,'( "     minmax u(:,",i2.2,") ", 2(G20.12,1X) )') &
                i, MINVAL(u(:,i)),MAXVAL(u(:,i)) !debug 
        END DO
+    END IF
+
+    IF(PRESENT(METH_VECT)) THEN
+      nmeth = size(METH_VECT)
+      nlocal_t = nlocal/nmeth
+    ELSE
+      nlocal_t = nlocal
     END IF
 
     !Oleg 05.02.2011: if ie > n_var_db, cycle through derivative calcualtions)
@@ -502,7 +516,7 @@ CONTAINS
       diff_l = (diff_cycle-1)*n_var_db+1
       diff_h = (diff_cycle-1)*n_var_db+diff_size
       
-      CALL  write_DB (u(:,diff_l:diff_h), nlocal, 1, diff_size, j_in)
+      CALL  write_DB (u(1:nlocal_t,diff_l:diff_h), nlocal_t, 1, diff_size, j_in)
       
       IF( debug_c_diff_fast>=2) THEN
          PRINT *, 'in c_diff_fast before wlt_diff_DB'
@@ -521,6 +535,16 @@ CONTAINS
          CALL wlt_diff_DB (u(:,diff_l:diff_h), du(diff_l:diff_h,:,:), d2u(diff_l:diff_h,:,:), j_in, nlocal, 1, diff_size, meth, id)
       END IF
    END DO DERIVATIVE_LOOP
+
+   IF( PRESENT(DUAL_DIFF) ) THEN
+     IF ( PRESENT(du_) .AND. PRESENT(d2u_) ) THEN
+       du_ = du
+       d2u_ = d2u
+     ELSE 
+       IF (par_rank .EQ. 0) PRINT *, 'DUAL_DIFF argument should be co-existent with du_ and d2u_. Check wavelet_3d_tree.f90 about these optional arguments.'
+       CALL parallel_finalize; STOP
+     END IF
+   END IF
    
    skip_transform = .FALSE.
    IF( PRESENT(FORCE_RECTILINEAR) ) skip_transform = FORCE_RECTILINEAR
@@ -529,7 +553,19 @@ CONTAINS
 !!$         PRINT *, 'CANNOT DO DIRECT SECOND DERIVATIVE WITH CURVILINEAR TRANSFORM.  EXITING...'; STOP
 !!$      END IF
       IF(j_in == j_lev) THEN
-         DO i = 1,nlocal
+         DO i = 1,nlocal_t
+          IF(PRESENT(METH_VECT)) THEN 
+            DO imeth = 1,nmeth
+            shiftmeth = nlocal_t*(imeth-1)
+            d_tmp(1:ie,1:dim)=0.0_pr 
+            DO i_phys = 1,dim
+               DO i_map = 1, dim
+                  d_tmp(1:ie,i_phys) =   d_tmp(1:ie,i_phys) + curvilinear_jacobian(i_map,i_phys,i) * du(1:ie,i+shiftmeth,i_map)
+               END DO
+            END DO !i_phys
+            du(1:ie,i+shiftmeth,1:dim) = d_tmp(1:ie,1:dim)
+            END DO !imeth
+          ELSE !PRESENT(METH_VECT)
             d_tmp(1:ie,1:dim)=0.0_pr 
             DO i_phys = 1,dim
                DO i_map = 1, dim
@@ -537,6 +573,7 @@ CONTAINS
                END DO
             END DO
             du(1:ie,i,1:dim) = d_tmp(1:ie,1:dim)
+          END IF !PRESENT(METH_VECT)
          END DO
       ELSE
          DO j = 1,j_in
@@ -544,8 +581,20 @@ CONTAINS
                DO face_type = 0, 3**dim - 1
                   DO j_df = j, j_lev
                      DO ii = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                        i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
-                        iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                      i = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i
+                      iloc = indx_DB(j_df,wlt_type,face_type,j)%p(ii)%i + indx_DB(j_in,wlt_type,face_type,j)%shift
+                      IF(PRESENT(METH_VECT)) THEN 
+                        DO imeth = 1,nmeth
+                        shiftmeth = nlocal_t*(imeth-1)
+                        d_tmp(1:ie,1:dim)=0.0_pr 
+                        DO i_phys = 1,dim
+                           DO i_map = 1, dim
+                              d_tmp(1:ie,i_phys) =   d_tmp(1:ie,i_phys) + curvilinear_jacobian(i_map,i_phys,i) * du(1:ie,iloc+shiftmeth,i_map)
+                           END DO
+                        END DO !i_phys
+                        du(1:ie,iloc+shiftmeth,1:dim) = d_tmp(1:ie,1:dim)
+                        END DO !imeth
+                      ELSE !PRESENT(METH_VECT)
                         d_tmp(1:ie,1:dim)=0.0_pr 
                         DO i_phys = 1,dim
                            DO i_map = 1, dim
@@ -553,6 +602,7 @@ CONTAINS
                            END DO
                         END DO
                         du(1:ie,iloc,1:dim) = d_tmp(1:ie,1:dim)
+                      END IF !PRESENT(METH_VECT)
                      END DO
                   END DO
                END DO
@@ -615,7 +665,7 @@ CONTAINS
   !  derivative is done on  u(1:nlocal,mn_var:mx_var)
   !  
   !PUBLIC
-  SUBROUTINE c_diff_fast_vector(u, du, d2u, j_in, nlocal, nmeth, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR )
+  SUBROUTINE c_diff_fast_vector(u, du, d2u, j_in, nlocal, nmeth, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, DUAL_DIFF, du_, d2u_ )
     !ERIC: which modules to use?
     USE precision
     USE sizes
@@ -624,6 +674,7 @@ CONTAINS
     USE db_tree 
     USE debug_vars
     USE curvilinear 
+    USE parallel
     !USE parallel
     !ERIC: remove unused integers for memory efficiency
     IMPLICIT NONE
@@ -641,6 +692,10 @@ CONTAINS
     LOGICAL, INTENT (IN), OPTIONAL :: FORCE_RECTILINEAR        ! In the case where curvilinear mapping is specified, force a rectilinear derivative (skip transform)
 
     INTEGER, DIMENSION(nmeth) :: order_check
+
+    LOGICAL, INTENT (IN), OPTIONAL :: DUAL_DIFF                ! In the case where curvilinear mapping is specified, both curvilienar (du, d2u) and rectilinear dericatives (du_, d2u_) are returned
+    REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT), OPTIONAL :: du_,d2u_
+ 
     DO i =1,nmeth
        order_check(i) = MOD(meth(i),2)
     END DO
@@ -648,11 +703,20 @@ CONTAINS
        PRINT *, 'c_diff_fast_vector methods not of the same order'
        STOP
     END IF
-    
-    IF( PRESENT(FORCE_RECTILINEAR) ) THEN
-       CALL c_diff_fast(u, du, d2u, j_in, nlocal, order_check(1), id, ie, mn_var, mx_var, FORCE_RECTILINEAR = FORCE_RECTILINEAR, METH_VECT=meth )  
+
+    IF ( PRESENT(DUAL_DIFF) ) THEN
+     IF ( PRESENT(du_) .AND. PRESENT(d2u_) ) THEN
+      CALL c_diff_fast(u, du, d2u, j_in, nlocal, order_check(1), id, ie, mn_var, mx_var, METH_VECT=meth, DUAL_DIFF=DUAL_DIFF, du_=du_, d2u_=d2u_ )  
+     ELSE 
+      IF (par_rank .EQ. 0) PRINT *, 'DUAL_DIFF argument should be co-existent with du_ and d2u_. Check wavelet_3d_tree.f90 about these optional arguments.'
+      CALL parallel_finalize; STOP
+     END IF
     ELSE
+     IF( PRESENT(FORCE_RECTILINEAR) ) THEN
+        CALL c_diff_fast(u, du, d2u, j_in, nlocal, order_check(1), id, ie, mn_var, mx_var, FORCE_RECTILINEAR = FORCE_RECTILINEAR, METH_VECT=meth )  
+     ELSE
        CALL c_diff_fast(u, du, d2u, j_in, nlocal, order_check(1), id, ie, mn_var, mx_var, METH_VECT=meth )  
+     END IF
     END IF
 
   END SUBROUTINE c_diff_fast_vector

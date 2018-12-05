@@ -1623,7 +1623,9 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_mapping
 
+
   FUNCTION user_rhs (u_integrated,scalar)
+    USE shared_gradU
 #ifdef timer_aux_db
     USE db_tree
 #endif
@@ -1649,6 +1651,8 @@ END SUBROUTINE user_initial_conditions
     CALL aux_db_timer()
 #endif
 
+    CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .FALSE.)
+
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
 #ifdef timer_aux_db
@@ -1667,6 +1671,7 @@ END SUBROUTINE user_initial_conditions
 
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE shared_gradU
 #ifdef timer_aux_db
     USE db_tree
 #endif
@@ -1689,6 +1694,8 @@ END SUBROUTINE user_initial_conditions
     IF (par_rank == 0) PRINT *, 'end of URANS_compressible_Drhs'
     CALL aux_db_timer()
 #endif
+
+    CALL compressible_gradConserv(u_p, ng, ne, 0, .FALSE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 

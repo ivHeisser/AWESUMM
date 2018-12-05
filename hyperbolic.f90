@@ -213,7 +213,7 @@ CONTAINS
     REAL (pr), DIMENSION(n) :: c, one
     REAL (pr), DIMENSION (dim,n) :: h_arr
     !REAL (pr), DIMENSION (dim) :: hh
-    REAL (pr), DIMENSION (n,dim) :: phiTemp
+    REAL (pr), DIMENSION (n*2,dim) :: phiTemp
     LOGICAL :: tmpl
     REAL (pr), DIMENSION (n,dim) :: r_back, r_for, phi, phi_tmp
     REAL (pr), DIMENSION (n) :: phiMin, vMax
@@ -291,10 +291,14 @@ CONTAINS
 
 
     ! Must take maximum viscosity for i+1/2, i-1/2 locations
-    CALL shift_by(vMask, phiTemp, n, 1)
-    v_for(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
-    CALL shift_by(vMask, phiTemp, n, -1)
-    v_back(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
+    !CALL shift_by(vMask, phiTemp, n, 1)
+    !v_for(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
+    !CALL shift_by(vMask, phiTemp, n, -1)
+    !v_back(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
+
+    CALL shift_by(vMask, phiTemp, n)
+    v_for(1:n,1:dim)  = MAX(vMask(1:n,1:dim), phiTemp(1:n,1:dim))
+    v_back(1:n,1:dim) = MAX(vMask(1:n,1:dim), phiTemp(n+1:n*2,1:dim))
 
 !!$    ! Take average viscosity for i+1/2, i-1/2 locations
 !!$    CALL shift_by(vMask, phiTemp, n, 1)
@@ -405,7 +409,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: c_comp
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
     !REAL (pr), DIMENSION (dim) :: hh
-    REAL (pr), DIMENSION (nlocal,dim) :: phiTemp
+    REAL (pr), DIMENSION (nlocal*2,dim) :: phiTemp
     LOGICAL :: tmpl
     ! Get coefficients for maxima locations
 
@@ -514,10 +518,14 @@ CONTAINS
        vMask(1:nlocal,i) = visc(1:nlocal)
     END DO
 
-    CALL shift_by(vMask, phiTemp, nlocal, 1)
-    v_for(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
-    CALL shift_by(vMask, phiTemp, nlocal, -1)
-    v_back(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
+    !CALL shift_by(vMask, phiTemp, nlocal, 1)
+    !v_for(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
+    !CALL shift_by(vMask, phiTemp, nlocal, -1)
+    !v_back(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
+
+    CALL shift_by(vMask, phiTemp, nlocal)
+    v_for(1:nlocal,1:dim)  = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
+    v_back(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(nlocal+1:nlocal*2,1:dim))
 
 !08.15.2012, Oleg: I commented this, because it is non-conservative
 !!$    ! Non-conservative formulation
@@ -640,31 +648,45 @@ CONTAINS
 
   END SUBROUTINE hyper_post_process
 
-  SUBROUTINE shift_by (phiFlux, newPhi, n, dir) !--Maintain Monotonicity
+  SUBROUTINE shift_by (phiFlux, newPhi, n) !--Maintain Monotonicity
     IMPLICIT NONE
-    INTEGER, INTENT (IN)  :: n, dir
+    INTEGER, INTENT (IN)  :: n !, dir
     REAL (pr), DIMENSION (n, dim), INTENT (IN) :: phiFlux
-    REAL (pr), DIMENSION (n, dim), INTENT (OUT) :: newPhi
-    REAL (pr), DIMENSION (n,dim) :: du, d2u
-    INTEGER :: i
+    REAL (pr), DIMENSION (n*2, dim), INTENT (OUT) :: newPhi
+    REAL (pr), DIMENSION (n*2, dim) :: phiFlux_v
+    !REAL (pr), DIMENSION (n,dim) :: du, d2u
+    REAL (pr), DIMENSION (dim,n*2,dim) :: du, d2u
+    INTEGER :: i, n_v
+    INTEGER, DIMENSION(2) :: meth
     REAL (pr), DIMENSION(dim,n) :: h_arr
 
     CALL get_all_local_h (h_arr)
 
+    n_v = n*2
+    meth(1:2) = (/4, 2/)
+    phiFlux_v(1:n,:) = phiFlux(1:n,:)
+    phiFlux_v(n+1:n_v,:) = 0.0_pr
+    CALL c_diff_fast_vector(phiFlux_v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, n_v, 2, meth, 10, dim, 1, dim, FORCE_RECTILINEAR=.TRUE. ) 
+
     ! Shift in positive direction
-    IF ( dir == 1) THEN
-       DO i=1,dim
-          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
-          newPhi(:,i) = phiFlux(:,i) + h_arr(i,:)*du(:,i)
-       END DO
-    ELSE IF ( dir == -1 ) THEN
-       DO i=1,dim
-          CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
-          newPhi(:,i) = phiFlux(:,i) - h_arr(i,:)*du(:,i)
-       END DO
-    ELSE
-       newPhi = phiFlux
-    END IF
+    !IF ( dir == 1) THEN
+    !   DO i=1,dim
+    !      CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 4, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
+    !      newPhi(:,i) = phiFlux(:,i) + h_arr(i,:)*du(:,i)
+    !   END DO
+    !ELSE IF ( dir == -1 ) THEN
+    !   DO i=1,dim
+    !      CALL c_diff_fast(phiFlux(:,i), du(:,:), d2u(:,:), j_lev, n, 2, 10, 1, 1, 1, FORCE_RECTILINEAR=.TRUE. ) 
+    !      newPhi(:,i) = phiFlux(:,i) - h_arr(i,:)*du(:,i)
+    !   END DO
+    !ELSE
+    !   newPhi = phiFlux
+    !END IF
+
+    DO i=1,dim
+      newPhi(1:n,i)     = phiFlux(:,i) + h_arr(i,:)*du(i,1:n,i) ! Forward scheme
+      newPhi(n+1:n_v,i) = phiFlux(:,i) - h_arr(i,:)*du(i,n+1:n_v,i) !Backward scheme
+    END DO
 
   END SUBROUTINE shift_by
 
@@ -800,6 +822,7 @@ CONTAINS
 
   SUBROUTINE hyperbolic(uh, ng, rhs)
     USE parallel
+    USE shared_gradU
     IMPLICIT NONE
     INTEGER :: ng, ieq,idim
     REAL (pr), DIMENSION (ng,n_integrated) :: uh
@@ -827,9 +850,9 @@ CONTAINS
     !END DO
 
     IF (hyper_mode == 1) THEN
-       F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
-       CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
-       CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
+       !F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
+       !CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 2, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
+       !CALL c_diff_fast(F(1:ng,1:n_integrated),du_for(1:n_integrated,1:ng,1:dim),d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 4, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
 
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
@@ -840,8 +863,8 @@ CONTAINS
                    shift=(ieq-1)*ng
                    DO idim=1,dim
                       rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
-                                            ( - 0.5_pr*v_back(iloc(1:nloc),idim)*du_back(ieq,iloc(1:nloc),idim) &
-                                              + 0.5_pr*v_for(iloc(1:nloc),idim)*du_for(ieq,iloc(1:nloc),idim) )
+                                            ( - 0.5_pr*v_back(iloc(1:nloc),idim)*gradUB_c(ieq,iloc(1:nloc),idim) &
+                                              + 0.5_pr*v_for(iloc(1:nloc),idim)*gradUF_c(ieq,iloc(1:nloc),idim) )
                    END DO
                 END IF
              END DO

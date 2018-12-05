@@ -765,6 +765,7 @@ CONTAINS
   END SUBROUTINE buffkine 
 
   !calculate primitive variables and their gradients
+  !This subroutine is to be called in user_rhs
   SUBROUTINE compressible_primitive (u_integrated, meth )
     USE curvilinear 
     USE curvilinear_mesh 
@@ -1067,6 +1068,8 @@ CONTAINS
     !END IF
   END SUBROUTINE internal_rhs
 
+  !calculate primitive perburbation variables and their gradients
+  !This subroutine is to be called in user_rhs
   SUBROUTINE compressible_primitive_pert (u_p, u_prev, meth )
     USE curvilinear 
     USE curvilinear_mesh 

@@ -4182,7 +4182,7 @@ CONTAINS
        !PRINT *, 'Count diff_diag_aux_DB', count_aux_DB(3)
        !PRINT *, 'Count request_known_list', count_aux_DB(4)
        PRINT *, 'Count c_diff_fast', count_aux_DB(5)
-       !PRINT *, 'Count wlt_diff_DB', count_aux_DB(6)
+       PRINT *, 'Count wlt_diff_DB', count_aux_DB(6)
        PRINT *, '******************************'
     END IF
     timer_aux_DB = 0.0_pr
