@@ -1679,6 +1679,9 @@ END SUBROUTINE user_initial_conditions
 
   FUNCTION user_rhs (u_integrated,scalar)
     USE shared_gradU
+#ifdef timer_aux_db
+    USE db_tree
+#endif
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -1691,10 +1694,18 @@ END SUBROUTINE user_initial_conditions
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
 
     CALL compressible_rhs_cylindrical ( user_rhs, u_integrated, meth) 
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of compressible_rhs'
+    CALL aux_db_timer()
+#endif
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs_cylindrical( user_rhs, u_integrated, meth )
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of URANS_compressible_rhs'
+    CALL aux_db_timer()
+#endif
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
-    CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .FALSE.)
+    CALL compressible_gradConserv(u_integrated, ng, ne, 0, .TRUE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
@@ -1704,6 +1715,10 @@ END SUBROUTINE user_initial_conditions
        CALL hyperbolic(u_integrated,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of freund/hyperbolic rhs'
+    CALL aux_db_timer()
+#endif
 
   END FUNCTION user_rhs
 
@@ -1711,6 +1726,9 @@ END SUBROUTINE user_initial_conditions
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
     USE shared_gradU
+#ifdef timer_aux_db
+    USE db_tree
+#endif
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
@@ -1721,10 +1739,18 @@ END SUBROUTINE user_initial_conditions
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
 
     CALL compressible_Drhs_cylindrical ( user_Drhs, u_p, u_prev, meth ) 
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of compressible_Drhs'
+    CALL aux_db_timer()
+#endif
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_cylindrical( user_Drhs, u_p, u_prev, meth )
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of URANS_compressible_Drhs'
+    CALL aux_db_timer()
+#endif
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
-    CALL compressible_gradConserv(u_p, ng, ne, 0, .FALSE., .FALSE.)
+    CALL compressible_gradConserv(u_p, ng, ne, 0, .TRUE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -1733,6 +1759,10 @@ END SUBROUTINE user_initial_conditions
       !hyper_mask = set_hyper_mask(ng) 
       CALL hyperbolic(u_p,ng,user_Drhs)
     END IF
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of freund/hyperbolic Drhs'
+    CALL aux_db_timer()
+#endif
 
   END FUNCTION user_Drhs
 
@@ -2337,6 +2367,9 @@ END SUBROUTINE user_initial_conditions
   ! These additiona variables are calculated and left in real space.
   !
   SUBROUTINE user_additional_vars( t_local, flag)
+#ifdef timer_aux_db
+    USE db_tree
+#endif
     USE penalization
     USE variable_mapping 
     USE curvilinear
@@ -2584,6 +2617,10 @@ END SUBROUTINE user_initial_conditions
     IF ( sgsmodel > sgsmodel_max ) THEN 
        CALL URANS_compressible_additional_vars( t_local, flag )
     END IF
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of URANS_compressible_add'
+    CALL aux_db_timer()
+#endif
 
 
     IF(flag .EQ. 1) THEN
@@ -2911,7 +2948,7 @@ END SUBROUTINE user_initial_conditions
     IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
-    CALL compressible_gradU_pre_process(nwlt, n_integrated, .FALSE., .FALSE.)
+    CALL compressible_gradU_pre_process(nwlt, n_integrated, .TRUE., .FALSE.)
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
