@@ -758,7 +758,7 @@ CONTAINS
     nS = dim*(dim+1)/2               ! velocity gradient
 
     vshift = dimp3
-    Fshift = ne*dim
+    !Fshift = ne*dim
 
     ! velocity vector components
     DO i = 1, dim
@@ -877,7 +877,7 @@ CONTAINS
     nS = dim*(dim+1)/2               ! velocity gradient
 
     vshift = dimp3
-    Fshift = ne*dim
+    !Fshift = ne*dim
 
     ! constant viscosity
     props_prev(:) = mu_in(Nspec)  ! Nspec=1
@@ -1144,13 +1144,6 @@ CONTAINS
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
     INTEGER :: wlt_type, j, k, j_df, imin, i_bnd
-
-    LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
-    INTEGER, SAVE :: n_coords_btm = 0
-    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
-    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
-    !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
      ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -1516,7 +1509,8 @@ CONTAINS
        props(:) = mu_in(Nspec) * calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
     END IF
 
-    CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
+    !CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
+    du(1:dim,:,:) = gradV(1:dim,:,:)
     gradUsqr = 0.0_pr
     DO idim = 1, dim
       DO i = 1,dim

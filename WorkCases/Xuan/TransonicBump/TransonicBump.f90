@@ -1651,6 +1651,7 @@ END SUBROUTINE user_initial_conditions
     CALL aux_db_timer()
 #endif
 
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
     CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
@@ -1695,6 +1696,7 @@ END SUBROUTINE user_initial_conditions
     CALL aux_db_timer()
 #endif
 
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
     CALL compressible_gradConserv(u_p, ng, ne, 0, .FALSE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
@@ -3099,6 +3101,7 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
+    USE shared_gradU
     IMPLICIT NONE
     INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
@@ -3108,6 +3111,9 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_pre_process() 
     IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradU_pre_process(nwlt, n_integrated, .FALSE., .FALSE.)
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
