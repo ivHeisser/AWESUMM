@@ -1616,6 +1616,16 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     LOGICAL, SAVE :: header_flag = .TRUE.
  
     IF (saveUtil) u(:,n_util) = 0.0_pr  ! dummy field 
+
+
+    DO i = 1,dim
+       v(:,i) = u(:,n_mom(i))/u(:,n_den)
+    END DO
+
+    CALL c_diff_fast( v(:,1), dv(1,1:nwlt,1:dim), d2v(1,1:nwlt,1:dim), j_lev, nwlt, 1, 10, 1, 1, 1)
+
+    u(:,n_util) = dv(1,:,2)
+
     IF (imask_obstacle) u(:,nmsk) = penal
 
     CALL compressible_additional_vars( t_local, flag )
@@ -1838,7 +1848,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
             + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
 
        !! ADD R_H conditions:
-       WHERE (x_phys(:,1) .GE. -150.0_pr)
+       WHERE (x_phys(:,1) .GE. -142.5_pr)
           freund_damping_target_varying(:,2,2,n_den)    = 1.13035_pr
           freund_damping_target_varying(:,2,2,n_mom(1)) = 1.13035_pr*0.9687_pr*COS(PI/180.0_pr*3.108_pr)
           freund_damping_target_varying(:,2,2,n_mom(2)) = -1.13035_pr*0.9687_pr*SIN(PI/180.0_pr*3.108_pr)
@@ -1888,11 +1898,11 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 
     ut_corrected = u(1:nwlt,n_mom(1))/u(1:nwlt,n_den)
     IF(slip_wall) THEN
-       !To correct the mo-slip wall   
+       !To correct the no-slip wall   
        CALL c_diff_fast( ut_corrected, duF(1,1:nwlt,1:dim), d2u(1,1:nwlt,1:dim), j_lev, nwlt, 4, 10, 1, 1, 1)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nwlt, 4, 1, 10)
        ut_corrected(:) = ut_corrected(:) - 1.0_pr/du_diag(:,2)*duF(1,1:nwlt,2)
-       WHERE(x_phys(:,1) .GE. -60.0_pr)
+       WHERE(x_phys(:,1) .GE. -166.0_pr)
           ut_corrected(:) = 0.0_pr
        END WHERE
        !PRINT*, 'maximum value of temp: ', MAXVAL(T_corrected(:))
