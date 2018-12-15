@@ -18,14 +18,14 @@ CGNSLIBDIR		=	/usr/local/lib
 CGNSINC			=	/usr/local/include
 
 # MPI library (standard compilation)
-MPIINC		=	# -I/usr/include/openmpi-x86_64
+MPIINC		=       # -I/usr/include/openmpi-x86_64
 MPILIB		=	# -pthread -L/usr/lib64/openmpi/lib -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_f90 -lmpi_f77
 MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN	=	NO
-ZOLTANLIB		=	-L/usr/local/Zoltan/lib -lzoltan
-ZOLTANINC		=	-I/usr/local/Zoltan/include
+ZOLTANLIB	=	-L/usr/local/Zoltan/lib -lzoltan
+ZOLTANINC	=	-I/usr/local/Zoltan/include
 
 
 ############################
@@ -44,9 +44,9 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized
-	FFLAGS		=	-fpp -DPTR_INTEGER8 -warn nousage -O3  -Wl,-stack_size,0x80000000
-	F77FLAGS	=	-fpp -warn nousage -O3  -Wl,-stack_size,0x80000000
-	CCFLAG		=	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+	FFLAGS		=	-fpp -DPTR_INTEGER8 -warn nousage -O1  -Wl,-stack_size,0x80000000
+	F77FLAGS	=	-fpp -warn nousage -O1  -Wl,-stack_size,0x80000000
+	CCFLAG		=	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)
 	#optimized + Timers + -DCOP_1
