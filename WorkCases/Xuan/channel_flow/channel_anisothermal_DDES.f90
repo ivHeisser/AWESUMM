@@ -1886,9 +1886,10 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_sound_speed
 
-  SUBROUTINE  user_pre_process
+  SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
     IMPLICIT NONE
+    INTEGER, OPTIONAL, INTENT(IN) :: flag
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
     INTEGER (pr) :: i
 

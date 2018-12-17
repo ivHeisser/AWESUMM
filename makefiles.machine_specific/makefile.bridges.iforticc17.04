@@ -20,10 +20,10 @@ CGNSLIBDIR		=	/home/xgewlt/wlt_xge/cgnslib_2.5/cgns_build/lib
 CGNSINC			=	/home/xgewlt/wlt_xge/cgnslib_2.5/cgns_build/include
 
 # MPI library (standard compilation)
-MPIINC		=	-I/opt/intel/compilers_and_libraries_2017.4.196/linux/mpi/intel64/include
-#MPILIB		=	-reentrancy threaded -L/opt/hpc/gnu/openmpi/lib64 -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_mpifh # For Open MPI 1.8 and above #-pthread -lmpi_f90 -lmpi_f77 
-MPILIB		=	-reentrancy threaded -L/opt/intel/compilers_and_libraries_2017.4.196/linux/mpi/intel64/lib -lmpi -lmpifort #intel mpi #-lmpich -lmpichf90 
-# MPILIB      =  -pthread -L/usr/local/openmpi-1.4.5/intel11/lib -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
+#MPIINC		=	-I/opt/intel/compilers_and_libraries_2017.4.196/linux/mpi/intel64/include
+##MPILIB		=	-reentrancy threaded -L/opt/hpc/gnu/openmpi/lib64 -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_mpifh # For Open MPI 1.8 and above #-pthread -lmpi_f90 -lmpi_f77 
+#MPILIB		=	-reentrancy threaded -L/opt/intel/compilers_and_libraries_2017.4.196/linux/mpi/intel64/lib -lmpi -lmpifort #intel mpi #-lmpich -lmpichf90 
+## MPILIB      =  -pthread -L/usr/local/openmpi-1.4.5/intel11/lib -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
 MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
@@ -33,9 +33,9 @@ ZOLTANINC		=	-I/home/xgewlt/wlt_xge/Zoltan_v3.83/BUILD_DIR/include
 
 
 ############################
-FC	=	ifort
+FC	=	mpiifort #ifort #
 FC77	=	$(FC)
-CC      =	icc
+CC      =	mpiicc #icc #
 LINK    =	$(FC)
 # LINKLIB	=	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 LINKLIB	=	-lstdc++ -shared-intel # -limf -lm
@@ -65,9 +65,9 @@ ifeq ($(LOCAL_COMPILE_MODE),11)
 else
 ifeq ($(LOCAL_COMPILE_MODE),2)
   #optimized + debug 
-  FFLAGS   =  -O0 -g -fpp -DPTR_INTEGER8 -DDISTANCE_FUNCTION -warn nousage -warn errors -traceback -check all
-  F77FLAGS =	-O0 -g -fpp -warn nousage -warn errors -traceback -check all
-  CCFLAG   =	-O0 -g -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE  -traceback
+  FFLAGS   =  -O0 -g -debug -fpp -DPTR_INTEGER8 -warn nousage -traceback -check bounds -fp-stack-check -heap-arrays 4194304 #-warn errors -DDISTANCE_FUNCTION 
+  F77FLAGS =	-O0 -g -debug -fpp -warn nousage -traceback -check bounds #-warn errors 
+  CCFLAG   =	-O0 -g -debug -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE # -DEBUG_SAFE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),3)
