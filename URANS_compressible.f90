@@ -392,7 +392,10 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne)                :: u_integrated_aux
     INTEGER, INTENT(IN) :: meth 
 
-    IF( sgsmodel == compressible_SA ) THEN
+    IF( sgsmodel == compressible_KOME ) THEN
+       u_integrated_aux = u_integrated
+       CALL KOME_compressible_primitive ( u_integrated_aux, meth)
+    ELSE IF( sgsmodel == compressible_SA ) THEN
        u_integrated_aux = u_integrated
        CALL SA_compressible_primitive ( u_integrated_aux, meth)
     END IF

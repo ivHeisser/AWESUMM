@@ -984,12 +984,9 @@ CONTAINS
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
-    IF (par_rank .eq. 0) PRINT *, 'check point 1 in user_rhs'
     CALL compressible_primitive(u_integrated, meth)
-    IF (par_rank .eq. 0) PRINT *, 'check point 2 in user_rhs'
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
 
-    IF (par_rank .eq. 0) PRINT *, 'check point 3 in user_rhs'
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
 
     !
@@ -997,15 +994,12 @@ CONTAINS
     !
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
 
-    IF (par_rank .eq. 0) PRINT *, 'check point 4 in user_rhs'
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
     CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .TRUE.)
 
-    IF (par_rank .eq. 0) PRINT *, 'check point 5 in user_rhs'
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
 
-    IF (par_rank .eq. 0) PRINT *, 'check point 6 in user_rhs'
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
       !hyper_mask = set_hyper_mask(ng) 
        CALL hyperbolic(u_integrated,ng,user_rhs)
