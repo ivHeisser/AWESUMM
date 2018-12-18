@@ -695,6 +695,10 @@ CONTAINS
        F(:,n_var_W+jshift) = -u_integrated(:,n_var_W)*Vprim(:,j) + ( props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/Vprim(:,dimp3) )*gradVprim(dimp3,:,j)                        
     END DO
 
+     tmp1 = SUM(F(:,:))
+     CALL parallel_global_sum(tmp1)
+     IF(par_rank .EQ. 0) PRINT *, 'sum of inc F ', tmp1
+
     !Add public fluxes obtained from original N-S equations. Note that this public Flux was defined on LHS, so there is a negative sign here.
     F(:,:) = F(:,:) - Flux(:,:)
 

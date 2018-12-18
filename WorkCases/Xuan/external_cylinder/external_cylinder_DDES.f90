@@ -983,6 +983,7 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
+    REAL (pr) :: tmp
 
     CALL compressible_primitive(u_integrated, meth)
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
@@ -993,6 +994,10 @@ CONTAINS
     ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+
+     tmp = SUM(user_rhs(:))
+     CALL parallel_global_sum(tmp)
+     IF(par_rank .EQ. 0) PRINT *, 'sum of user_rhs ', tmp
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
     CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .TRUE.)
