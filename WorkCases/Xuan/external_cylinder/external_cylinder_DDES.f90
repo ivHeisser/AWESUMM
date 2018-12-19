@@ -995,9 +995,9 @@ CONTAINS
     !
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
 
-     tmp = SUM(user_rhs(:))
-     CALL parallel_global_sum(tmp)
-     IF(par_rank .EQ. 0) PRINT *, 'sum of user_rhs ', tmp
+     !tmp = SUM(user_rhs(:))
+     !CALL parallel_global_sum(tmp)
+     !IF(par_rank .EQ. 0) PRINT *, 'sum of user_rhs ', tmp
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
     CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .TRUE.)
@@ -1677,7 +1677,7 @@ CONTAINS
 
        IF (tmp1_old == tmp1) THEN
          i = MINLOC( temp(:), DIM=1)
-         WRITE(*,'(A, E16.6, A, 3(E16.6))'), 'temp min ', tmp1, ' at', u(i, n_map(1:dim)), x(i,dim)
+         WRITE(*,'(A, E16.6, A, 3(E16.6))'), 'temp min ', tmp1, ' at', u(i, n_map(1:2)), x(i,dim)
        END IF
 
        IF (tmp2_old == tmp2) THEN
@@ -1692,12 +1692,12 @@ CONTAINS
 
        IF (tmp1_old == tmp1) THEN
          i = MINLOC( u(:,n_den), DIM=1)
-         WRITE(*,'(A, I6, A, 3(E16.6))'), 'par_rank', par_rank, 'rho min at', u(i, n_map(1:2)), x(i,dim)
+         WRITE(*,'(A, I6, A, 3(E16.6))'), 'par_rank', par_rank, ' rho min at', u(i, n_map(1:2)), x(i,dim)
        END IF
 
        IF (tmp2_old == tmp2) THEN
          i = MAXLOC( u(:,n_den), DIM=1)
-         WRITE(*,'(A, I6, A, 3(E16.6))'), 'par_rank', par_rank, 'rho max at', u(i, n_map(1:2)), x(i,dim)
+         WRITE(*,'(A, I6, A, 3(E16.6))'), 'par_rank', par_rank, ' rho max at', u(i, n_map(1:2)), x(i,dim)
        END IF
 
        IF(par_rank == 0) THEN 

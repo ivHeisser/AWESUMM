@@ -538,12 +538,13 @@ CONTAINS
     INTEGER                                 :: dimp1, dimp2, dimp3, nS
     INTEGER, DIMENSION(dim,dim)             :: ij2k
     REAL (pr), DIMENSION (ng*ne)            :: inc_rhs          ! incremental rhs
-    REAL (pr), DIMENSION (ne*dim,ng,dim)    :: du, d2u
-    REAL (pr), DIMENSION (ng,ne*dim)        :: F
+    REAL (pr), DIMENSION ((ne+dim)*dim,ng,dim)    :: du, d2u
+    REAL (pr), DIMENSION (ng,(ne+dim)*dim)        :: F
     REAL (pr), DIMENSION (ng)               :: Smod, cross, prod, mu_t, mu_t_tmp
     REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S_ij, S0_ij, tau_ij, tau_ij_tmp
     !REAL (pr), DIMENSION (ng,dim+3)         :: v               ! velocity components + k + omega
     REAL (pr), DIMENSION (ng)               :: props           ! nondimensional dynamic viscosity (1/Re*Sutherland)
+    REAL (pr), DIMENSION (ng,dim)           :: tmp_array       ! d(rho tau_ij)/dx_j
 
     REAL (pr)                               :: tmp1, tmp2, tmp1_old, tmp2_old      ! print
 
@@ -695,16 +696,44 @@ CONTAINS
        F(:,n_var_W+jshift) = -u_integrated(:,n_var_W)*Vprim(:,j) + ( props(:) + C4_RANS*MAX(0.0_pr,u_integrated(:,n_var_K))/Vprim(:,dimp3) )*gradVprim(dimp3,:,j)                        
     END DO
 
-     tmp1 = SUM(F(:,:))
-     CALL parallel_global_sum(tmp1)
-     IF(par_rank .EQ. 0) PRINT *, 'sum of inc F ', tmp1
+    !Extending F starting from ne*dim+1 with momentum turbulent fluxes rho*tau_ij
+    !This is used to call c_diff_fast only once in this subroutine
+    tempintd = ne*dim
+    DO j = 1, dim
+       jshift = ne*(j-1)
+       DO i = 1, dim
+          F(:,tempintd+i+dim*(j-1)) = F(:,n_mom(i)+jshift)
+       END DO
+    END DO
+
+    !DO i = 1, ne
+    !  DO j = 1, dim
+    !    jshift = ne*(j-1)
+    !    tmp1 = tmp1 + SUM(Flux(:,i+jshift))
+    !    CALL parallel_global_sum(tmp1)
+
+    !    tmp2 = tmp2 + SUM(F(:,i+jshift))
+    !    CALL parallel_global_sum(tmp2)
+    !  END DO
+    !  IF(par_rank .EQ. 0) PRINT *, i, 'sum of int F ', tmp1
+    !  IF(par_rank .EQ. 0) PRINT *, i, 'sum of inc F ', tmp2
+    !END DO
 
     !Add public fluxes obtained from original N-S equations. Note that this public Flux was defined on LHS, so there is a negative sign here.
-    F(:,:) = F(:,:) - Flux(:,:)
+    F(:,1:tempintd) = F(:,1:tempintd) - Flux(:,1:tempintd)
 
     ! spatial derivatives of fluxes components
-    tempintd = ne*dim
+    tempintd = (ne+dim)*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  ! du(i,:,k)=dF_ij/dx_k
+
+    ! d(rho tau_ij)/dx_j
+    tmp_array(:,:) = 0.0_pr
+    DO j = 1, dim
+       jshift = ne*(j-1)
+       DO i = 1, dim
+          tmp_array(1:ng,i) = tmp_array(1:ng,i) + du(ne*dim+i+dim*(j-1),:,j)  ! d(rho tau_ij)/dx_j
+       END DO
+    END DO
 
     ! divergence of fluxes
     inc_rhs(:) = 0.0_pr
@@ -720,7 +749,8 @@ CONTAINS
     jshift = (n_eng-1)*ng
     DO i = 1, dim
        shift = (n_mom(i)-1)*ng
-       inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + inc_rhs(shift+1:shift+ng)*Vprim(:,i)  ! u_i d(rho tau_ij)/dx_j 
+       !inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + inc_rhs(shift+1:shift+ng)*Vprim(:,i)  ! u_i d(rho tau_ij)/dx_j 
+       inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + tmp_array(:,i)*Vprim(:,i)  ! u_i d(rho tau_ij)/dx_j 
     END DO
     inc_rhs(jshift+1:jshift+ng) = inc_rhs(jshift+1:jshift+ng) + C0_RANS*MAX(0.0_pr,u_integrated(:,n_var_K)*Vprim(:,dimp3))  ! beta*rho*k*omega
 
@@ -780,6 +810,9 @@ CONTAINS
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
     REAL (pr)                               :: tmp1
+
+    IF (par_rank .EQ. 0) PRINT *, 'ERROR: KOME Drhs has not been accommodated for reorganizated equations with fewer calls of c_diff_fast'
+    CALL parallel_finalize(); STOP
 
      ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
