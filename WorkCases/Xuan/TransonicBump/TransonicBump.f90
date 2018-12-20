@@ -1140,9 +1140,9 @@ END SUBROUTINE user_initial_conditions
 
     IF(STG_flag) THEN
       IF (dim .EQ. 3) THEN
-        DO i = 1, dim
-          v(:,i) = u(:,n_mom(i))/u(:,n_den)
-        END DO
+        !DO i = 1, dim
+        !  v(:,i) = u(:,n_mom(i))/u(:,n_den)
+        !END DO
 
         !IF (saveReyAvgInt) THEN
         !DO i = 1, dim
@@ -1150,8 +1150,9 @@ END SUBROUTINE user_initial_conditions
         !END DO
         !END IF
 
-        CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, meth, 10, dim, 1, dim )  
-        CALL Sij_velgrad( du(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+        !CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, meth, 10, dim, 1, dim )  
+        !CALL Sij_velgrad( du(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+        CALL Sij_velgrad( gradV(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
 
         CALL STG_aux_vec_fluc(nlocal, aux_vec_fluc, jlev)
       ELSE 
@@ -1162,7 +1163,12 @@ END SUBROUTINE user_initial_conditions
     !pressure
     pres(1:nlocal) = (u(1:nlocal,n_eng) - 0.5_pr*SUM(u(1:nlocal,n_mom(1:dim))**2,DIM=2)/u(1:nlocal,n_den))/cv_in(Nspec)/F_compress*R_in(Nspec)
     !Calculate pressure gradient
-    CALL c_diff_fast (pres(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+    !CALL c_diff_fast (pres(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+    IF(sgsmodel > sgsmodel_max) THEN
+      du(1,:,:) = gradV(dim+4,:,:)
+    ELSE
+      du(1,:,:) = gradV(dim+Nspec+1,:,:)
+    END IF
     CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
     vec_fluc = 0.0_pr
@@ -1617,7 +1623,9 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_mapping
 
+
   FUNCTION user_rhs (u_integrated,scalar)
+    USE shared_gradU
 #ifdef timer_aux_db
     USE db_tree
 #endif
@@ -1629,6 +1637,9 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth = HIGH_ORDER
     INTEGER :: meth0
 
+    CALL compressible_primitive(u_integrated, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
+
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
 #ifdef timer_aux_db
     IF (par_rank == 0) PRINT *, 'end of compressible_rhs'
@@ -1639,6 +1650,9 @@ END SUBROUTINE user_initial_conditions
     IF (par_rank == 0) PRINT *, 'end of URANS_compressible_rhs'
     CALL aux_db_timer()
 #endif
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
@@ -1658,6 +1672,7 @@ END SUBROUTINE user_initial_conditions
 
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE shared_gradU
 #ifdef timer_aux_db
     USE db_tree
 #endif
@@ -1666,6 +1681,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     INTEGER :: meth0
+
+    CALL compressible_primitive_pert(u_p, u_prev, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 #ifdef timer_aux_db
@@ -1677,6 +1695,9 @@ END SUBROUTINE user_initial_conditions
     IF (par_rank == 0) PRINT *, 'end of URANS_compressible_Drhs'
     CALL aux_db_timer()
 #endif
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradConserv(u_p, ng, ne, 0, .FALSE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -3080,6 +3101,7 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
+    USE shared_gradU
     IMPLICIT NONE
     INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
@@ -3089,6 +3111,9 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_pre_process() 
     IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradU_pre_process(nwlt, n_integrated, .FALSE., .FALSE.)
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 

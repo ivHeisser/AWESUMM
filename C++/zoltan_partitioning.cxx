@@ -99,7 +99,7 @@ void ZOLTAN_DOMAIN_PARTITIONING(
   char             verbosity[3] = "0";
   char             task[3][15] = { "PARTITION", "REPARTITION", "REFINE" };
 
-  //clock_t time1;
+  clock_t time1;
 
 
 
@@ -314,7 +314,7 @@ void ZOLTAN_DOMAIN_PARTITIONING(
    ** 
    ******************************************************************/
 
-  //time1 = clock();
+  time1 = clock();
 
   rc = Zoltan_LB_Partition(zz,                 /* input (all remaining fields are output) */
 			   &changes,              /* 1 if partitioning was changed, 0 otherwise */ 
@@ -331,10 +331,10 @@ void ZOLTAN_DOMAIN_PARTITIONING(
 			   &exportProcs,             /* Process    to which   I send each of the vertices */
 			   &exportToPart);           /* Partition  to which          each        vertex  will belong */
 
-  //time1 = clock() - time1;
-  //if (myRank == 0) {
-  //  cout << "CPU time for Zoltan_LB_Partition " << ((float)time1)/CLOCKS_PER_SEC << " seconds.\n";
-  //}
+  time1 = clock() - time1;
+  if (myRank == 0) {
+    cout << "CPU time for Zoltan_LB_Partition " << ((float)time1)/CLOCKS_PER_SEC << " seconds.\n";
+  }
 
   if (rc != ZOLTAN_OK){
     if (rc == ZOLTAN_WARN && Partitioning_Method == 4){    // Warning potentially with HSFC violating domain imbalance, not fatal

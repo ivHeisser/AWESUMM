@@ -130,21 +130,21 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: rhs_loc
     REAL (pr), DIMENSION (nwlt)  :: min_zone, max_zone
     INTEGER :: idim, ie, shift
-    REAL (pr) :: tol
+    REAL (pr) :: flor
 
     IF ( use_freund_damping ) THEN
-      tol = 1.0e-8  ! for determining inflow, outflow, off
+      flor = 1.0e-8  ! for determining inflow, outflow, off
       DO idim = 1,dim
          min_zone = calc_boundary_support( 1, idim )
          max_zone = calc_boundary_support( 2, idim )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF (.NOT. damping_target_varying) THEN
-              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_damping*( min_zone(:) * ( u_int_loc(:,ie) - freund_damping_target(1,idim,ie) ) ) 
-              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_damping*( max_zone(:) * ( u_int_loc(:,ie) - freund_damping_target(2,idim,ie) ) ) 
+              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. flor ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_damping*( min_zone(:) * ( u_int_loc(:,ie) - freund_damping_target(1,idim,ie) ) ) 
+              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. flor ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_damping*( max_zone(:) * ( u_int_loc(:,ie) - freund_damping_target(2,idim,ie) ) ) 
             ELSE
-              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_damping_vec(1)*( min_zone(:) * ( u_int_loc(:,ie) - freund_damping_target_varying(1:nwlt,1,idim,ie) ) ) 
-              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_damping_vec(2)*( max_zone(:) * ( u_int_loc(:,ie) - freund_damping_target_varying(1:nwlt,2,idim,ie) ) ) 
+              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. flor ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_damping_vec(1)*( min_zone(:) * ( u_int_loc(:,ie) - freund_damping_target_varying(1:nwlt,1,idim,ie) ) ) 
+              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. flor ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_damping_vec(2)*( max_zone(:) * ( u_int_loc(:,ie) - freund_damping_target_varying(1:nwlt,2,idim,ie) ) ) 
               !IF (idim == 1) THEN
               !  IF(par_rank == 0) PRINT *, 'ie = ', ie
               !  CALL print_extrema(freund_damping_target(1:nwlt,1,idim,ie), nwlt, 'freund target')
@@ -165,21 +165,21 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: drhs_loc
     REAL (pr), DIMENSION (nwlt)  :: min_zone, max_zone
     INTEGER :: idim, ie, shift
-    REAL (pr) :: tol
+    REAL (pr) :: flor
 
     IF ( use_freund_damping ) THEN
-      tol = 1.0e-8  ! for determining inflow, outflow, off
+      flor = 1.0e-8  ! for determining inflow, outflow, off
       DO idim = 1,dim
          min_zone = calc_boundary_support( 1, idim )
          max_zone = calc_boundary_support( 2, idim )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt
             IF (.NOT. damping_target_varying) THEN
-              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_damping*u_p_loc(:,ie) * min_zone(:) 
-              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_damping*u_p_loc(:,ie) * max_zone(:)
+              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. flor ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_damping*u_p_loc(:,ie) * min_zone(:) 
+              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. flor ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_damping*u_p_loc(:,ie) * max_zone(:)
             ELSE
-              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_damping_vec(1)*u_p_loc(:,ie) * min_zone(:) 
-              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_damping_vec(2)*u_p_loc(:,ie) * max_zone(:)
+              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. flor ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_damping_vec(1)*u_p_loc(:,ie) * min_zone(:) 
+              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. flor ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_damping_vec(2)*u_p_loc(:,ie) * max_zone(:)
             END IF
          END DO
       END DO
@@ -196,21 +196,21 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: drhs_diag_loc
     REAL (pr), DIMENSION (nwlt)  :: min_zone, max_zone
     INTEGER :: idim, ie, shift
-    REAL (pr) :: tol
+    REAL (pr) :: flor
   
     IF ( use_freund_damping ) THEN
-      tol = 1.0e-8  ! for determining inflow, outflow, off
+      flor = 1.0e-8  ! for determining inflow, outflow, off
       DO idim = 1,dim
          min_zone = calc_boundary_support( 1, idim )
          max_zone = calc_boundary_support( 2, idim )
          DO ie=1, n_integrated
             shift = (ie-1)*nwlt   
             IF (.NOT. damping_target_varying) THEN
-              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_damping * min_zone(:)
-              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_damping * max_zone(:) 
+              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. flor ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_damping * min_zone(:)
+              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. flor ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_damping * max_zone(:) 
             ELSE 
-              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_damping_vec(1) * min_zone(:)
-              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_damping_vec(2) * max_zone(:) 
+              IF( freund_damping_active(1,idim,ie) .AND. ABS(zone_thickness(1,idim)) .GT. flor ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_damping_vec(1) * min_zone(:)
+              IF( freund_damping_active(2,idim,ie) .AND. ABS(zone_thickness(2,idim)) .GT. flor ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_damping_vec(2) * max_zone(:) 
             END IF
          END DO
       END DO
@@ -222,6 +222,7 @@ CONTAINS
     USE variable_mapping
     USE wlt_trns_mod
     USE sizes 
+    USE shared_gradU
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(IN) :: u_int_loc
     REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: rhs_loc
@@ -229,45 +230,63 @@ CONTAINS
 
     REAL (pr), DIMENSION (nwlt)  :: zone
     REAL (pr), DIMENSION (nwlt,n_integrated) :: u_int_pert
-    REAL (pr), DIMENSION (n_integrated,nwlt,dim) :: duF, duB, d2u, duF_p, duB_p, duF_c, duB_c
+    REAL (pr), DIMENSION (n_integrated,nwlt,dim) :: duF_pert, duB_pert, d2u !duF, duB, duF_c, duB_c
     INTEGER :: mymeth_backward, mymeth_forward 
     INTEGER :: idim, ie, shift
-    REAL (pr) :: tol
+    REAL (pr) :: flor
 
     IF ( use_freund_convect ) THEN
-      tol = 1.0e-8  ! for determining inflow, outflow, off
+      flor = 1.0e-8  ! for determining inflow, outflow, off
 
       ! Take rectilinear derivative forward and backwards
        mymeth_backward = LOW_ORDER + BIASING_BACKWARD  ! Min inflow, and max outflow
-       mymeth_forward  = LOW_ORDER + BIASING_FORWARD   ! Max outflow, and min inflow
+       mymeth_forward  = LOW_ORDER + BIASING_FORWARD   ! Max inflow, and min outflow
 
-      IF (.NOT. damping_target_varying) THEN
-         CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-      ELSE
-       IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
-         CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
-         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
-       ELSE ! at least one of the freund zones requires computational differentiation
-         CALL c_diff_fast( u_int_loc, duB_c, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-         CALL c_diff_fast( u_int_loc, duF_c, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-         CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
-         CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
-       END IF !zone_difftype
+     IF (ANY(zone_thickness(1,1:dim) < -flor) .OR. ANY(zone_thickness(2,1:dim) > flor)) THEN ! Right pointing charactristics
+
+      !IF (.NOT. damping_target_varying) THEN
+      !   CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+      !ELSE
+      ! IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
+      !   CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
+      ! ELSE ! at least one of the freund zones requires computational differentiation
+      !   CALL c_diff_fast( u_int_loc, duB_c, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+      !   CALL c_diff_fast( u_int_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
+      ! END IF !zone_difftype
+      IF ( damping_target_varying ) THEN
        ! For a spatially varying inflow (e.g. boundary layer), d(u - u_mean)/d(x_i) should be used instead of du/d(x_i).
        DO idim = 1,dim
-          IF ( zone_thickness(1,idim)*REAL(zone_difftype(1,idim),pr) .LT. -tol ) THEN
+          IF ( zone_thickness(1,idim)*REAL(zone_difftype(1,idim),pr) .LT. -flor ) THEN
             u_int_pert(1:nwlt,1:n_integrated) = u_int_loc(1:nwlt, 1:n_integrated) - freund_damping_target_varying(1:nwlt,1,idim,1:n_integrated)       ! u - u_mean
-            CALL c_diff_fast( u_int_pert, duB_p, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated) ! d(u - u_mean)/d(x_i)
+            CALL c_diff_fast( u_int_pert, duB_pert, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated) ! d(u - u_mean)/d(x_i)
           END IF
        END DO
+      END IF !damping_target_varying
+
+     END IF !zone_thickness
+
+     IF (ANY(zone_thickness(1,1:dim) > flor) .OR. ANY(zone_thickness(2,1:dim) < -flor)) THEN ! Left pointing charactristics
+
+      !IF (.NOT. damping_target_varying) THEN
+      !   CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+      !ELSE
+      ! IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
+      !   CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
+      ! ELSE ! at least one of the freund zones requires computational differentiation
+      !   CALL c_diff_fast( u_int_loc, duF_c, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+      !   CALL c_diff_fast( u_int_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
+      ! END IF !zone_difftype
+      IF ( damping_target_varying) THEN
+       ! For a spatially varying inflow (e.g. boundary layer), d(u - u_mean)/d(x_i) should be used instead of du/d(x_i).
        DO idim = 1,dim
-          IF ( zone_thickness(2,idim)*REAL(zone_difftype(2,idim),pr) .LT. -tol ) THEN
+          IF ( zone_thickness(2,idim)*REAL(zone_difftype(2,idim),pr) .LT. -flor ) THEN
             u_int_pert(1:nwlt,1:n_integrated) = u_int_loc(1:nwlt, 1:n_integrated) - freund_damping_target_varying(1:nwlt,2,idim,1:n_integrated)       ! u - u_mean
-            CALL c_diff_fast( u_int_pert, duF_p, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated) ! d(u - u_mean)/d(x_i)
+            CALL c_diff_fast( u_int_pert, duF_pert, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated) ! d(u - u_mean)/d(x_i)
           END IF
        END DO
-      END IF
+      END IF !damping_target_varying
+
+     END IF !zone_thickness
 
       ! do all min boundary zones
       DO idim = 1,dim
@@ -276,17 +295,17 @@ CONTAINS
             shift = (ie-1)*nwlt
             IF( freund_convect_active(1,idim,ie) ) THEN 
               IF (.NOT. damping_target_varying) THEN
-                IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+                IF( zone_thickness(1, idim) .LT. -flor ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * gradUB_c(ie,:,idim) ! Right pointing characteristic, inflow
+                IF( zone_thickness(1, idim) .GT. flor )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * gradUF_c(ie,:,idim) ! Left pointing characteristic, outflow
               ELSE
                IF( zone_difftype(1, idim) == 1 ) THEN ! physical diff
-                IF( zone_thickness(1, idim) .LT. -tol ) THEN 
-                  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB_p(ie,:,idim) ! Right pointing characteristic, inflow
+                IF( zone_thickness(1, idim) .LT. -flor ) THEN 
+                  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB_pert(ie,:,idim) ! Right pointing characteristic, inflow
                 END IF
-                IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+                IF( zone_thickness(1, idim) .GT. flor )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * gradUF_p(ie,:,idim) ! Left pointing characteristic, outflow
                ELSE ! computational diff
-                IF( zone_thickness(1, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB_c(ie,:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF_c(ie,:,idim) ! Left pointing characteristic, outflow
+                IF( zone_thickness(1, idim) .LT. -flor ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * gradUB_c(ie,:,idim) ! Right pointing characteristic, inflow
+                IF( zone_thickness(1, idim) .GT. flor )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * gradUF_c(ie,:,idim) ! Left pointing characteristic, outflow
                END IF !zone_difftype
               END IF
             END IF
@@ -300,17 +319,17 @@ CONTAINS
             shift = (ie-1)*nwlt
             IF( freund_convect_active(2,idim,ie) ) THEN 
               IF (.NOT. damping_target_varying) THEN
-                IF( zone_thickness(2, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .GT. flor )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * gradUB_c(ie,:,idim) ! Right pointing characteristic, outflow
+                IF( zone_thickness(2, idim) .LT. -flor ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * gradUF_c(ie,:,idim) ! Left pointing characteristic, inflow
               ELSE 
                IF( zone_difftype(2, idim) == 1 ) THEN ! physical diff
-                IF( zone_thickness(2, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) THEN 
-                  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF_p(ie,:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .GT. flor )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * gradUB_p(ie,:,idim) ! Right pointing characteristic, outflow
+                IF( zone_thickness(2, idim) .LT. -flor ) THEN 
+                  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF_pert(ie,:,idim) ! Left pointing characteristic, inflow
                 END IF
                ELSE ! computational diff
-                IF( zone_thickness(2, idim) .GT. tol )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * duB_c(ie,:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF_c(ie,:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .GT. flor )  rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * gradUB_c(ie,:,idim) ! Right pointing characteristic, outflow
+                IF( zone_thickness(2, idim) .LT. -flor ) rhs_loc(shift+1:shift+nwlt) = rhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * gradUF_c(ie,:,idim) ! Left pointing characteristic, inflow
                END IF !zone_difftype
               END IF
             END IF
@@ -325,39 +344,51 @@ CONTAINS
     USE variable_mapping
     USE wlt_trns_mod
     USE sizes 
+    USE shared_gradU
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT(IN) :: u_p_loc, u_prev_loc
     REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: drhs_loc
     INTEGER, INTENT(IN) :: j_loc
 
     REAL (pr), DIMENSION (nwlt)  :: zone
-    REAL (pr), DIMENSION (n_integrated,nwlt,dim) :: duF, duB, d2u, duF_c, duB_c
+    !REAL (pr), DIMENSION (n_integrated,nwlt,dim) :: duF, duB, d2u, duF_c, duB_c
     INTEGER :: mymeth_backward, mymeth_forward 
     INTEGER :: idim, ie, shift
-    REAL (pr) :: tol
+    REAL (pr) :: flor
 
     IF ( use_freund_convect ) THEN
-      tol = 1.0e-8  ! for determining inflow, outflow, off
+      flor = 1.0e-8  ! for determining inflow, outflow, off
 
       ! Take rectilinear derivative forward and backwards
        mymeth_backward = LOW_ORDER + BIASING_BACKWARD  ! Min inflow, and max outflow
        mymeth_forward  = LOW_ORDER + BIASING_FORWARD   ! Max outflow, and min inflow
 
       ! ERIC: check convect mask (directional and by variable)? 
-      IF (.NOT. damping_target_varying) THEN
-        CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-      ELSE
-       IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
-        CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
-        CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
-       ELSE ! at least one of the freund zones requires computational differentiation
-        CALL c_diff_fast( u_p_loc, duB_c, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_fast( u_p_loc, duF_c, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
-        CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
-       END IF !zone_difftype
-      END IF
+     !IF (ANY(zone_thickness(1,1:dim) < -flor) .OR. ANY(zone_thickness(2,1:dim) > flor)) THEN ! Right pointing charactristics
+     ! IF (.NOT. damping_target_varying) THEN
+     !   CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+     ! ELSE
+     !  IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
+     !   CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
+     !  ELSE ! at least one of the freund zones requires computational differentiation
+     !   CALL c_diff_fast( u_p_loc, duB_c, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+     !   CALL c_diff_fast( u_p_loc, duB, d2u, j_loc, nwlt, mymeth_backward, 10, n_integrated, 1, n_integrated)
+     !  END IF !zone_difftype
+     ! END IF !damping_target_varying
+     !END IF !zone_thickness
+
+     !IF (ANY(zone_thickness(1,1:dim) > flor) .OR. ANY(zone_thickness(2,1:dim) < -flor)) THEN ! Left pointing charactristics
+     ! IF (.NOT. damping_target_varying) THEN
+     !   CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+     ! ELSE
+     !  IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
+     !   CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
+     !  ELSE ! at least one of the freund zones requires computational differentiation
+     !   CALL c_diff_fast( u_p_loc, duF_c, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE.)
+     !   CALL c_diff_fast( u_p_loc, duF, d2u, j_loc, nwlt, mymeth_forward, 10, n_integrated, 1, n_integrated)
+     !  END IF !zone_difftype
+     ! END IF !damping_target_varying
+     !END IF !zone_thickness
 
       ! do all min boundary zones
       DO idim = 1,dim
@@ -366,15 +397,15 @@ CONTAINS
             shift = (ie-1)*nwlt
             IF( freund_convect_active(1,idim,ie) ) THEN 
               IF (.NOT. damping_target_varying) THEN
-                IF( zone_thickness(1, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+                IF( zone_thickness(1, idim) .LT. -flor ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * gradUB_c(ie,:,idim) ! Right pointing characteristic, inflow
+                IF( zone_thickness(1, idim) .GT. flor )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * gradUF_c(ie,:,idim) ! Left pointing characteristic, outflow
               ELSE
                IF( zone_difftype(1, idim) == 1 ) THEN ! physical diff
-                IF( zone_thickness(1, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, outflow
+                IF( zone_thickness(1, idim) .LT. -flor ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * gradUB_p(ie,:,idim) ! Right pointing characteristic, inflow
+                IF( zone_thickness(1, idim) .GT. flor )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * gradUF_p(ie,:,idim) ! Left pointing characteristic, outflow
                ELSE ! computational diff
-                IF( zone_thickness(1, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB_c(ie,:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF_c(ie,:,idim) ! Left pointing characteristic, outflow
+                IF( zone_thickness(1, idim) .LT. -flor ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * gradUB_c(ie,:,idim) ! Right pointing characteristic, inflow
+                IF( zone_thickness(1, idim) .GT. flor )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * gradUF_c(ie,:,idim) ! Left pointing characteristic, outflow
                END IF ! zone_difftype
               END IF
             END IF
@@ -388,15 +419,15 @@ CONTAINS
             shift = (ie-1)*nwlt
             IF( freund_convect_active(2,idim,ie) ) THEN 
               IF (.NOT. damping_target_varying) THEN
-                IF( zone_thickness(2, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .GT. flor )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * gradUB_c(ie,:,idim) ! Right pointing characteristic, outflow
+                IF( zone_thickness(2, idim) .LT. -flor ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * gradUF_c(ie,:,idim) ! Left pointing characteristic, inflow
               ELSE
                IF( zone_difftype(2, idim) == 1 ) THEN ! physical diff
-                IF( zone_thickness(2, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * duB(ie,:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF(ie,:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .GT. flor )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * gradUB_p(ie,:,idim) ! Right pointing characteristic, outflow
+                IF( zone_thickness(2, idim) .LT. -flor ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * gradUF_p(ie,:,idim) ! Left pointing characteristic, inflow
                ELSE ! computational diff
-                IF( zone_thickness(2, idim) .GT. tol )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * duB_c(ie,:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF_c(ie,:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .GT. flor )  drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * gradUB_c(ie,:,idim) ! Right pointing characteristic, outflow
+                IF( zone_thickness(2, idim) .LT. -flor ) drhs_loc(shift+1:shift+nwlt) = drhs_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * gradUF_c(ie,:,idim) ! Left pointing characteristic, inflow
                END IF ! zone_difftype
               END IF
             END IF
@@ -420,30 +451,41 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,dim) :: duF, duB, d2u, duF_c, duB_c
     INTEGER :: mymeth_backward, mymeth_forward 
     INTEGER :: idim, ie, shift
-    REAL (pr) :: tol
+    REAL (pr) :: flor
 
     IF ( use_freund_convect ) THEN
-      tol = 1.0e-8  ! for determining inflow, outflow, off
+      flor = 1.0e-8  ! for determining inflow, outflow, off
 
       ! Take rectilinear derivative forward and backwards
        mymeth_backward = LOW_ORDER + BIASING_BACKWARD  ! Min inflow, and max outflow
        mymeth_forward  = LOW_ORDER + BIASING_FORWARD   ! Max outflow, and min inflow
 
       ! ERIC: check convect mask (directional and by variable)? 
+     IF (ANY(zone_thickness(1,1:dim) < -flor) .OR. ANY(zone_thickness(2,1:dim) > flor)) THEN ! Right pointing charactristics
       IF (.NOT. damping_target_varying) THEN
         CALL c_diff_diag( duB, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10, FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10, FORCE_RECTILINEAR=.TRUE.)
       ELSE
        IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
         CALL c_diff_diag( duB, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10)
-        CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10)
        ELSE ! at least one of the freund zones requires computational differentiation
         CALL c_diff_diag( duB_c, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10, FORCE_RECTILINEAR=.TRUE.)
-        CALL c_diff_diag( duF_c, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10, FORCE_RECTILINEAR=.TRUE.)
         CALL c_diff_diag( duB, d2u, j_loc, nwlt, mymeth_backward, mymeth_backward, 10)
+       END IF ! zone_difftype
+      END IF !damping_target_varying
+     END IF !zone_thickness
+
+     IF (ANY(zone_thickness(1,1:dim) > flor) .OR. ANY(zone_thickness(2,1:dim) < -flor)) THEN ! Left pointing charactristics
+      IF (.NOT. damping_target_varying) THEN
+        CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10, FORCE_RECTILINEAR=.TRUE.)
+      ELSE
+       IF (.NOT. ANY(zone_difftype(:,:)==0)) THEN
+        CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10)
+       ELSE ! at least one of the freund zones requires computational differentiation
+        CALL c_diff_diag( duF_c, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10, FORCE_RECTILINEAR=.TRUE.)
         CALL c_diff_diag( duF, d2u, j_loc, nwlt, mymeth_forward, mymeth_forward, 10)
        END IF ! zone_difftype
-      END IF
+      END IF !damping_target_varying
+     END IF !zone_thickness
 
       ! do all min boundary zones
       DO idim = 1,dim
@@ -452,15 +494,15 @@ CONTAINS
             shift = (ie-1)*nwlt
             IF( freund_convect_active(1,idim,ie) ) THEN 
               IF (.NOT. damping_target_varying) THEN
-                IF( zone_thickness(1, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(:,idim) ! Left pointing characteristic, outflow
+                IF( zone_thickness(1, idim) .LT. -flor ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(:,idim) ! Right pointing characteristic, inflow
+                IF( zone_thickness(1, idim) .GT. flor )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(:,idim) ! Left pointing characteristic, outflow
               ELSE
                IF( zone_difftype(1, idim) == 1 ) THEN ! physical diff
-                IF( zone_thickness(1, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(:,idim) ! Left pointing characteristic, outflow
+                IF( zone_thickness(1, idim) .LT. -flor ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB(:,idim) ! Right pointing characteristic, inflow
+                IF( zone_thickness(1, idim) .GT. flor )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF(:,idim) ! Left pointing characteristic, outflow
                ELSE ! computational diff
-                IF( zone_thickness(1, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB_c(:,idim) ! Right pointing characteristic, inflow
-                IF( zone_thickness(1, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF_c(:,idim) ! Left pointing characteristic, outflow
+                IF( zone_thickness(1, idim) .LT. -flor ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect_vec(1)*zone(:) * duB_c(:,idim) ! Right pointing characteristic, inflow
+                IF( zone_thickness(1, idim) .GT. flor )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect_vec(1)*zone(:) * duF_c(:,idim) ! Left pointing characteristic, outflow
                END IF ! zone_difftype
               END IF
             END IF
@@ -474,15 +516,15 @@ CONTAINS
             shift = (ie-1)*nwlt
             IF( freund_convect_active(2,idim,ie) ) THEN 
               IF (.NOT. damping_target_varying) THEN
-                IF( zone_thickness(2, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .GT. flor )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect*zone(:) * duB(:,idim) ! Right pointing characteristic, outflow
+                IF( zone_thickness(2, idim) .LT. -flor ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect*zone(:) * duF(:,idim) ! Left pointing characteristic, inflow
               ELSE
                IF( zone_difftype(2, idim) == 1 ) THEN ! physical diff
-                IF( zone_thickness(2, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * duB(:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF(:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .GT. flor )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * duB(:,idim) ! Right pointing characteristic, outflow
+                IF( zone_thickness(2, idim) .LT. -flor ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF(:,idim) ! Left pointing characteristic, inflow
                ELSE ! computational diff
-                IF( zone_thickness(2, idim) .GT. tol )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * duB_c(:,idim) ! Right pointing characteristic, outflow
-                IF( zone_thickness(2, idim) .LT. -tol ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF_c(:,idim) ! Left pointing characteristic, inflow
+                IF( zone_thickness(2, idim) .GT. flor )  drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) - coeff_convect_vec(2)*zone(:) * duB_c(:,idim) ! Right pointing characteristic, outflow
+                IF( zone_thickness(2, idim) .LT. -flor ) drhs_diag_loc(shift+1:shift+nwlt) = drhs_diag_loc(shift+1:shift+nwlt) + coeff_convect_vec(2)*zone(:) * duF_c(:,idim) ! Left pointing characteristic, inflow
                END IF ! zone_difftype
               END IF
             END IF
