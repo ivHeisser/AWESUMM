@@ -14,25 +14,27 @@ HDFINC		=	/usr/local/hdf.4.1r5-linux/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
 SUPPORT_CGNS	=	NO
-CGNSLIBDIR		=	/usr/local/lib
-CGNSINC			=	/usr/local/include
+CGNSLIBDIR	=	/usr/local/lib
+CGNSINC		=	/usr/local/include
 
 # MPI library (standard compilation)
-MPIINC		=       # -I/usr/include/openmpi-x86_64
-MPILIB		=	# -pthread -L/usr/lib64/openmpi/lib -lmpi -lopen-rte -lopen-pal -ldl -Wl,--export-dynamic -lnsl -lutil -lm -ldl -lmpi_f90 -lmpi_f77
-MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
+MPIINC		=       #-I/usr/local/openmpi-3.1.3/include
+MPILIB		= 	#-L/usr/local/openmpi-3.1.3/lib #-lmpi -lopen-rte -lopen-pal -lutil -ldl
+MPIFLAGS	=	-DMULTIPROC #-DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN	=	NO
-ZOLTANLIB		=	-L/usr/local/Zoltan/lib -lzoltan
-ZOLTANINC		=	-I/usr/local/Zoltan/include
+ZOLTANLIB	=	-L/usr/local/Zoltan/lib -lzoltan
+ZOLTANINC	=	-I/usr/local/Zoltan/include
 
 ############################
-FC	=	mpif90 
+FC	=	mpif90
 FC77	=	mpif77
 CC      =	mpicc
 LINK    =	$(FC)
-LINKLIB	=       /usr/lib/libc++.dylib    #-lstdc++  or /usr/lib/libstdc++.6.0.9 or /usr/lib/libstdc++.6
+LINKLIB	=       -lstdc++  #-lstdc++  or /usr/lib/libstdc++.6.0.9 or /usr/lib/libstdc++.6
+# in order to use -lstdc++ option for MAC OS 10.14 need to install:
+# sudo installer -pkg /Library/Developer/CommandLineTools/Packages/macOS_SDK_headers_for_macOS_10.14.pkg -target /
 
 LOCAL_COMPILE_MODE=0
 
@@ -46,7 +48,7 @@ ifeq ($(LOCAL_COMPILE_MODE),1)
 	#optimized + Timers + -DCOP_1
 	FFLAGS   =  -fpp -DPTR_INTEGER8 -warn nousage -O1 -DCOP_1 -DUSE_DEBUG_TIMERS
 	F77FLAGS =	-fpp -warn nousage -O1
-	CCFLAG	=	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+	CCFLAG	 =	-O1 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),11)

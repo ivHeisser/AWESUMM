@@ -12,7 +12,6 @@
 #   gmake DB=db_lines CASE=WorkCases/NASA/dns_module wlt_3d
 #   gmake DB=db_tree CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array MP=yes wlt_3d
 
-
 # With Debuging turned on:
 #   gmake DB=db_lines CASE=case_isoturb_Lagrangian_Mdl.DeltaMij DEBUG=YES wlt_3d
 #
