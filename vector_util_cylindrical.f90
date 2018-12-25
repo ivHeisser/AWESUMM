@@ -25,9 +25,16 @@ FUNCTION div_cylindrical ( f, nlocal, jlev, meth)
   INTEGER                            :: idim
   REAL (pr), DIMENSION (dim,nlocal,dim) :: df, d2f
 
-  IF(dim==1 .OR. dim==2) THEN
-      PRINT *, 'ERROR: cylindrical divergence is not defined in one/two dimension yet'
+  IF(dim==1 ) THEN
+      PRINT *, 'ERROR: cylindrical divergence is not defined in one dimension'
       STOP
+  ELSE IF(dim==2) THEN
+
+  CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal, meth, 10, dim, 1, dim)
+  
+  div_cylindrical = 0.0_pr
+  div_cylindrical = df(1,:,1) + df(2,:,2) + f(:,2)/u(:,n_map(2))
+
   ELSE IF(dim==3) THEN
 
   CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal, meth, 10, dim, 1, dim)
@@ -53,11 +60,10 @@ FUNCTION grad_cylindrical (f, nlocal, jlev, meth)
 !df unused variable !!
 
   IF(dim==1 .OR. dim==2) THEN
-      PRINT *, 'ERROR: cylindrical gradients are not defined in one/two dimension yet'
-      STOP
+  CALL c_diff_fast (f, grad_cylindrical, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !!$!--Forward difference
   ELSE IF(dim==3) THEN
 
-  CALL c_diff_fast (f, grad_cylindrical, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !--Forward difference
+  CALL c_diff_fast (f, grad_cylindrical, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !!$!--Forward difference
   grad_cylindrical(:,3) = grad_cylindrical(:,3)/u(:,n_map(2))
 
   END IF
@@ -74,8 +80,7 @@ FUNCTION grad_velgrad_cylindrical (grad, nlocal)
   REAL (pr), DIMENSION (nlocal,dim)          :: grad_velgrad_cylindrical
 
   IF(dim==1 .OR. dim==2) THEN
-      PRINT *, 'ERROR: cylindrical gradients are not defined in one/two dimension yet'
-      STOP
+  grad_velgrad_cylindrical(:,1:dim) = grad(:,1:dim)
   ELSE IF(dim==3) THEN
 
   grad_velgrad_cylindrical(:,1:2) = grad(:,1:2)
@@ -106,9 +111,11 @@ SUBROUTINE cal_vort_velgrad_cylindrical (grad_u, ulocal, w, nlocal)
   REAL (pr), DIMENSION (nlocal,3-MOD(dim,3)), INTENT (OUT) :: w 
   INTEGER, PARAMETER :: meth=1
 
-  IF(dim==1 .OR. dim==2) THEN
-      PRINT *, 'ERROR: cylindrical vorticity is not defined in one/two dimension yet'
+  IF(dim==1) THEN
+      PRINT *, 'ERROR: cylindrical vorticity is not defined in one dimension'
       STOP
+  ELSE IF(dim==2) THEN
+     w(:,1) =  grad_u(2,:,1) - grad_u(1,:,2)
   ELSE IF(dim==3) THEN
      w(:,1) =  grad_u(3,:,2) + ulocal(:,3)/u(:,n_map(2)) - grad_u(2,:,3)/u(:,n_map(2))
      w(:,2) =  grad_u(1,:,3)/u(:,n_map(2)) - grad_u(3,:,1)
@@ -127,9 +134,11 @@ SUBROUTINE cal_magvort_velgrad_cylindrical (ulocal, grad_u, wmod, nlocal)
   REAL (pr), DIMENSION (nlocal), INTENT (OUT) :: wmod 
   INTEGER, PARAMETER :: meth=1
 
-  IF(dim==1 .OR. dim==2) THEN
-      PRINT *, 'ERROR: cylindrical vorticity is not defined in one/two dimension yet'
+  IF(dim==1) THEN
+      PRINT *, 'ERROR: cylindrical vorticity is not defined in one dimension'
       STOP
+  ELSE IF(dim==2) THEN
+     wmod(:) = ABS( grad_u(2,:,1) - grad_u(1,:,2) )
   ELSE IF(dim==3) THEN
      wmod(:) = SQRT( ( grad_u(3,:,2) + ulocal(:,3)/u(:,n_map(2)) - grad_u(2,:,3)/u(:,n_map(2)) )**2 &
                 + ( grad_u(1,:,3)/u(:,n_map(2)) - grad_u(3,:,1) )**2 &
@@ -151,9 +160,17 @@ FUNCTION curl_cylindrical ( f, nlocal, jlev, meth)
                                                        ! if dim=2 then w(1), dim==3 then w(1:3)  REAL (pr), DIMENSION (dim,nlocal,dim) :: df , d2f
   REAL (pr), DIMENSION (dim,nlocal,dim) :: df, d2f
 
-  IF(dim==1 .OR. 2) THEN
-      PRINT *, 'ERROR: curl is not defined in one/two dimension yet'
+  IF(dim==1) THEN
+      PRINT *, 'ERROR: curl is not defined in one dimension'
       STOP
+  ELSE IF(dim==2) THEN
+     !
+     ! find first derivative
+     ! (second deriviative not done so pass df twice as a place filler for d2f)
+     !
+     CALL c_diff_fast (f(:,1:dim), df, d2f, jlev, nlocal,meth, 10, dim, 1, dim)
+
+     curl_cylindrical(:,1) =  df(2,:,1) - df(1,:,2)
   ELSE IF(dim==3) THEN
 
      !
@@ -187,7 +204,8 @@ SUBROUTINE Sij_cylindrical( ulocal, nlocal, s, smod, traceless)
   INTEGER,    INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: ulocal
   LOGICAL, INTENT(IN) :: traceless
-  REAL (pr), DIMENSION (1:nlocal,dim*(dim+1)/2) , INTENT (OUT):: s
+  !REAL (pr), DIMENSION (1:nlocal,dim*(dim+1)/2) , INTENT (OUT):: s
+  REAL (pr), DIMENSION (1:nlocal,3*(3+1)/2) , INTENT (OUT):: s
   REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
 
   REAL (pr), DIMENSION (dim,1:nlocal,dim) ::du, d2u
@@ -231,7 +249,8 @@ SUBROUTINE Sij_velgrad_cylindrical( ulocal, grad_u, nlocal, s, smod, traceless)
   REAL (pr), DIMENSION (1:nlocal,1:dim) , INTENT (IN) :: ulocal
   REAL (pr), DIMENSION (1:dim,1:nlocal,1:dim) , INTENT (IN) :: grad_u
   LOGICAL, INTENT(IN) :: traceless
-  REAL (pr), DIMENSION (1:nlocal,dim*(dim+1)/2) , INTENT (OUT):: s
+  !REAL (pr), DIMENSION (1:nlocal,dim*(dim+1)/2) , INTENT (OUT):: s
+  REAL (pr), DIMENSION (1:nlocal,3*(3+1)/2) , INTENT (OUT):: s
   REAL (pr), DIMENSION (1:nlocal) , INTENT (OUT):: smod
 
   INTEGER :: i,j,k, idim, nS
@@ -243,13 +262,17 @@ SUBROUTINE Sij_velgrad_cylindrical( ulocal, grad_u, nlocal, s, smod, traceless)
         WRITE(*,'(A)') "Debug In Sij_velgrad()" 
      END IF
   END IF
-  
-  IF(dim==1 .OR. dim==2) THEN
-      PRINT *, 'ERROR: cylindrical strain rate is not defined in one/two dimension yet'
-      STOP
-  ELSE IF(dim==3) THEN
 
-  nS = dim*(dim+1)/2
+  IF(dim==1) THEN
+      PRINT *, 'ERROR: cylindrical strain rate is not defined in one dimension'
+      STOP
+  END IF
+  !IF(dim==1 .OR. dim==2) THEN
+  !    PRINT *, 'ERROR: cylindrical strain rate is not defined in one/two dimension yet'
+  !    STOP
+  !ELSE IF(dim==3) THEN
+
+  nS = 3*(3+1)/2
 
   !k = 0
   !DO i = 1, dim
@@ -260,27 +283,37 @@ SUBROUTINE Sij_velgrad_cylindrical( ulocal, grad_u, nlocal, s, smod, traceless)
   !   END DO
   !END DO
 
+  IF (dim==3) THEN
   s(:,1) = grad_u(1,:,1)
   s(:,2) = grad_u(2,:,2)
   s(:,3) =(grad_u(3,:,3) + ulocal(:,2))/u(:,n_map(2))
   s(:,4) = 0.5_pr * ( grad_u(1,:,2) + grad_u(2,:,1) )
   s(:,5) = 0.5_pr * ( grad_u(3,:,1) + grad_u(1,:,3)/u(:,n_map(2)) )
   s(:,6) = 0.5_pr * ( (grad_u(2,:,3)-ulocal(:,3))/u(:,n_map(2)) + grad_u(3,:,2) )
+  ELSE IF (dim==2) THEN
+  s(:,1) = grad_u(1,:,1)
+  s(:,2) = grad_u(2,:,2)
+  s(:,3) = ulocal(:,2)/u(:,n_map(2))
+  s(:,4) = 0.5_pr * ( grad_u(1,:,2) + grad_u(2,:,1) )
+  s(:,5) = 0.0_pr
+  s(:,6) = 0.0_pr
+  END IF
   
   !
   ! Subtract trace 
   ! only makes sense in dim=3 case
   !
   IF(traceless) THEN
-     Smod = SUM( s(:,1:dim), DIM=2 ) / REAL(dim,pr) ! trace
-     DO idim = 1, dim
+     !Smod = SUM( s(:,1:dim), DIM=2 ) / REAL(dim,pr) ! trace
+     Smod = SUM( s(:,1:3), DIM=2 ) / 3.0_pr ! trace
+     DO idim = 1, 3 !dim
         s(:,idim) = s(:,idim) - Smod ! makes it traceless
      END DO
 
-  END IF ! dim
+  !END IF ! dim
 
-  Smod =  SQRT( 2.0_pr*SUM( s(:,1:dim)**2, DIM=2) + &
-                4.0_pr*SUM( s(:,dim+1:nS)**2, DIM=2) )
+  Smod =  SQRT( 2.0_pr*SUM( s(:,1:3)**2, DIM=2) + &
+                4.0_pr*SUM( s(:,3+1:nS)**2, DIM=2) )
   END IF
   
   !debug

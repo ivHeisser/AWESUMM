@@ -99,7 +99,8 @@ CONTAINS
 
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim, nwlt, dim) :: du, d2u
-    REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2) :: S0_ij
+    !REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2) :: S0_ij
+    REAL (pr), DIMENSION (nwlt,3*(3+1)/2) :: S0_ij
     REAL (pr), DIMENSION(nwlt) :: temp, props, chi, fv1, Smod
     INTEGER :: i
     INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
@@ -124,7 +125,8 @@ CONTAINS
        END DO
        CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )  
        CALL Sij_velgrad_cylindrical( v(:,1:dim), du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
-       nS = dim*(dim+1)/2               ! velocity gradient
+       !nS = dim*(dim+1)/2               ! velocity gradient
+       nS = 3*(3+1)/2               ! velocity gradient
        ! Reynolds stresses (rho*tau_ij)
        DO idim = 1, nS
           u(:,n_stress_mdl(idim)) = 2.0_pr*u(:,n_var_MTB)*S0_ij(:,idim)
@@ -284,17 +286,19 @@ CONTAINS
       ! Reynolds stresses modeled
       IF (ALLOCATED(n_stress_mdl)) DEALLOCATE(n_stress_mdl)
       IF (ALLOCATED(n_stress_avg_mdl)) DEALLOCATE(n_stress_avg_mdl)
-      ALLOCATE( n_stress_mdl(dim*(dim+1)/2) )
-      ALLOCATE( n_stress_avg_mdl(dim*(dim+1)/2) )
-      IF( dim .EQ. 2 )THEN
-          n_stress_mdl(1)  = get_index('XX_Stress_MDL') 
-          n_stress_mdl(2)  = get_index('YY_Stress_MDL') 
-          n_stress_mdl(3)  = get_index('XY_Stress_MDL') 
-          n_stress_avg_mdl(1)  = get_index('XX_Stress_AVG_MDL') 
-          n_stress_avg_mdl(2)  = get_index('YY_Stress_AVG_MDL') 
-          n_stress_avg_mdl(3)  = get_index('XY_Stress_AVG_MDL') 
-      END IF
-      IF( dim .EQ. 3 )THEN
+      !ALLOCATE( n_stress_mdl(dim*(dim+1)/2) )
+      !ALLOCATE( n_stress_avg_mdl(dim*(dim+1)/2) )
+      ALLOCATE( n_stress_mdl(3*(3+1)/2) )
+      ALLOCATE( n_stress_avg_mdl(3*(3+1)/2) )
+      !IF( dim .EQ. 2 )THEN
+      !    n_stress_mdl(1)  = get_index('XX_Stress_MDL') 
+      !    n_stress_mdl(2)  = get_index('YY_Stress_MDL') 
+      !    n_stress_mdl(3)  = get_index('XY_Stress_MDL') 
+      !    n_stress_avg_mdl(1)  = get_index('XX_Stress_AVG_MDL') 
+      !    n_stress_avg_mdl(2)  = get_index('YY_Stress_AVG_MDL') 
+      !    n_stress_avg_mdl(3)  = get_index('XY_Stress_AVG_MDL') 
+      !END IF
+      !IF( dim .EQ. 3 )THEN
           n_stress_mdl(1)  = get_index('XX_Stress_MDL') 
           n_stress_mdl(2)  = get_index('YY_Stress_MDL') 
           n_stress_mdl(3)  = get_index('ZZ_Stress_MDL') 
@@ -307,7 +311,7 @@ CONTAINS
           n_stress_avg_mdl(4)  = get_index('XY_Stress_AVG_MDL') 
           n_stress_avg_mdl(5)  = get_index('XZ_Stress_AVG_MDL') 
           n_stress_avg_mdl(6)  = get_index('YZ_Stress_AVG_MDL') 
-      END IF
+      !END IF
     END IF
 
     n_var_MT = get_index('mutil           ' )
@@ -444,10 +448,10 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multiple species, requires modification'
        CALL parallel_finalize; STOP
     END IF 
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
-       CALL parallel_finalize; STOP
-    END IF 
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+    !   CALL parallel_finalize; STOP
+    !END IF 
     !===================================================================
 
     dimp1 = dim + 1                  ! temperature
@@ -534,7 +538,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng)               :: Smod, Wmod, cross1, cross2, chi, mu_t, ft2
     REAL (pr), DIMENSION (ng)               :: S_hat, fv1, fv2
     REAL (pr), DIMENSION (ng)               :: fw, gfunc, rfunc
-    REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S0_ij, tau_ij !S_ij, 
+    !REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S0_ij, tau_ij !S_ij, 
+    REAL (pr), DIMENSION (ng,3*(3+1)/2) :: S0_ij, tau_ij !S_ij, 
     !REAL (pr), DIMENSION (ng,dim+3)         :: v               ! velocity components + T + rho + nu_til
     REAL (pr), DIMENSION (ng)               :: props           ! nondimensional dynamic viscosity (1/Re*Sutherland)
 
@@ -556,10 +561,10 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multiple species, requires modification'
        CALL parallel_finalize; STOP
     END IF 
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
-       CALL parallel_finalize; STOP
-    END IF 
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+    !   CALL parallel_finalize; STOP
+    !END IF 
     IF(MAXVAL(ABS(int_rhs(n_eng*ng+1:ne*ng))) > 0.0_pr) THEN
       IF(par_rank .EQ. 0) PRINT *,'ERROR URANS compressible rhs: int_rhs /= 0'
       CALL parallel_finalize; STOP
@@ -569,7 +574,8 @@ CONTAINS
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! density
     dimp3 = dim + 3                  ! nu_til
-    nS = dim*(dim+1)/2               ! velocity gradient
+    !nS = dim*(dim+1)/2               ! velocity gradient
+    nS = 3*(3+1)/2               ! velocity gradient
 
     u_integrated(:,n_var_MT) = MAX(0.0_pr,u_integrated(:,n_var_MT))
 
@@ -648,6 +654,7 @@ CONTAINS
     !END DO
 
     ! mapping from (i,j) to 1:nS
+    IF(dim==3) THEN
     k = dim
     DO i = 1, dim
        ij2k(i,i) = i 
@@ -657,6 +664,12 @@ CONTAINS
           ij2k(j,i) = k
        END DO
     END DO
+    ELSEIF(dim==2) THEN
+    ij2k(1,1) = 1
+    ij2k(2,2) = 2
+    ij2k(1,2) = 4
+    ij2k(2,1) = 4 !This is for consistency with the order of S0_ij from Sij_velgrad_cylindriacl because tau_ij(:,3)=tau_33 is needed and non-zero
+    END IF
 
     ! fluxes components
     F(:,:) = 0.0_pr
@@ -682,8 +695,10 @@ CONTAINS
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + tau_ij(:,4) !tau_12
     shift = (n_mom(2)-1)*ng   
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + (tau_ij(:,2) - tau_ij(:,3)) !(tau_22 - tau33)
+    IF(dim==3) THEN
     shift = (n_mom(3)-1)*ng   
     inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + 2.0_pr*tau_ij(:,6) !2*tau_23
+    END IF
     shift = (n_eng-1)*ng   
     DO i = 1, dim
       inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + Vprim(:,i) * tau_ij(:, ij2k(i,2))  !u_i*rho*tau_i2
@@ -714,10 +729,12 @@ CONTAINS
           inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(i+jshift,:,j)  ! dF_ij/dx_j
        END DO
     END DO
+    IF(dim==3) THEN
     DO i = 1, ne
        shift = (i-1)*ng
        inc_rhs(shift+1:shift+ng) = inc_rhs(shift+1:shift+ng) + du(i+ne*2,:,3)/u(:,n_map(2))  ! dF_i3/d(th)/r
     END DO
+    END IF
 
     ! source terms for the one model equation
     C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
@@ -767,10 +784,10 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multple species, requires modification'
        CALL parallel_finalize; STOP
     END IF 
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
-       CALL parallel_finalize; STOP
-    END IF 
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+    !   CALL parallel_finalize; STOP
+    !END IF 
     !===================================================================
 
     floor = 1.e-12_pr
@@ -855,7 +872,8 @@ CONTAINS
     REAL (pr), DIMENSION (2*ne*dim,ng,dim) :: du, d2u               ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation
     !REAL (pr), DIMENSION (ng,2*ne*dim) :: F                         ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation                                                
     REAL (pr), DIMENSION (ng,ne*dim) :: F                         ! 1...ne*dim         - perturbation                                                
-    REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, tau_ij !, S_ij, ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
+    !REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, tau_ij !, S_ij, ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
+    REAL (pr), DIMENSION (ng,3*(3+1)) :: S0_ij, tau_ij !, S_ij, ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     !REAL (pr), DIMENSION (ng,2*(dim+3)) :: v                        ! 1...dim+3)       - previous, dim+3+1...2(dim+3)          - perturbation
 
     REAL (pr), DIMENSION (ng,2) :: Smod, Wmod, cross1, cross2, chi, mu_t, ft2, psiSqr          ! 1                - previous, 2                           - perturbation
@@ -887,10 +905,10 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multple species, requires modification'
        CALL parallel_finalize; STOP
     END IF 
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
-       CALL parallel_finalize; STOP
-    END IF 
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+    !   CALL parallel_finalize; STOP
+    !END IF 
     IF(MAXVAL(ABS(int_Drhs(n_eng*ng+1:ne*ng))) > 0.0_pr) THEN
       IF(par_rank .EQ. 0) PRINT *,'ERROR URANS compressible Drhs: int_Drhs /= 0'
       CALL parallel_finalize; STOP
@@ -903,7 +921,8 @@ CONTAINS
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! density
     dimp3 = dim + 3                  ! nu_til
-    nS = dim*(dim+1)/2               ! velocity gradient
+    !nS = dim*(dim+1)/2               ! velocity gradient
+    nS = 3*(3+1)/2               ! velocity gradient
 
     vshift = dimp3
     !Fshift = ne*dim
@@ -1071,6 +1090,7 @@ CONTAINS
     !END DO
 
     
+    IF(dim==3) THEN
     k = dim
     DO i = 1, dim
        ij2k(i,i) = i 
@@ -1080,6 +1100,12 @@ CONTAINS
           ij2k(j,i) = k
        END DO
     END DO
+    ELSEIF(dim==2) THEN
+    ij2k(1,1) = 1
+    ij2k(2,2) = 2
+    ij2k(1,2) = 4
+    ij2k(2,1) = 4 !This is for consistency with the order of S0_ij from Sij_velgrad_cylindriacl because tau_ij(:,3)=tau_33 is needed and non-zero
+    END IF
 
     F(:,:) = 0.0_pr
     DO j = 1, dim
@@ -1105,8 +1131,10 @@ CONTAINS
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + tau_ij(:,nS+4) !tau_12
     shift = (n_mom(2)-1)*ng   
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + (tau_ij(:,nS+2) - tau_ij(:,nS+3)) !(tau_22 - tau33)
+    IF(dim==3) THEN
     shift = (n_mom(3)-1)*ng   
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + 2.0_pr*tau_ij(:,nS+6) !2*tau_23
+    END IF
     shift = (n_eng-1)*ng   
     DO i = 1, dim
       inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + Vprim_p(:,i) * tau_ij(:,ij2k(i,2)) + Vprim(:,i) * tau_ij(:,nS+ij2k(i,2))  !u_i*rho*tau_i2
@@ -1139,10 +1167,12 @@ CONTAINS
           inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(i+jshift,:,j)        ! dF_ij/dx_j preturbation
        END DO
     END DO
+    IF(dim==3) THEN
     DO i = 1, ne
        shift=(i-1)*ng
        inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) + du(i+2*ne,:,3)/u(:,n_map(2))        ! dF_ij/dx_j preturbation
     END DO
+    END IF
 
     ! mu_til
     shift=(n_var_MT-1)*ng
@@ -1206,10 +1236,10 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multple species, requires modification'
        CALL parallel_finalize; STOP
     END IF 
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
-       CALL parallel_finalize; STOP
-    END IF 
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+    !   CALL parallel_finalize; STOP
+    !END IF 
     IF(MAXVAL(ABS(int_Drhs_diag(n_eng*ng+1:ne*ng))) > 0.0_pr) THEN
       IF(par_rank .EQ. 0) PRINT *,'ERROR URANS compressible Drhs_diag: int_Drhs_diag /= 0'
       CALL parallel_finalize; STOP
@@ -1222,7 +1252,7 @@ CONTAINS
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! density
     dimp3 = dim + 3                  ! nu_til
-    nS = dim*(dim+1)/2               ! velocity gradient
+    !nS = dim*(dim+1)/2               ! velocity gradient
 
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
 
@@ -1380,6 +1410,7 @@ CONTAINS
     !int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
     !                                + cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag(:,:),DIM=2)
 
+    IF(dim==3) THEN
     shift=(n_mom(1)-1)*ng
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) + mu_t(:)/u_prev(:,n_den)*( 4.0_pr/3.0_pr*d2u_diag(:,1) + d2u_diag(:,2) + d2u_diag(:,3)/(u(:,n_map(2)))**2 + du_diag(:,2)/u(:,n_map(2)) )
     shift=(n_mom(2)-1)*ng
@@ -1402,6 +1433,28 @@ CONTAINS
                 - ( (C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/u(:,n_var_distw))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
                 * 2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT) - u_prev(:,n_var_MT)**2*2.0_pr*distw_p(:)/u(:,n_var_distw)**3 )/u_prev(:,n_den) &
                 + cross1(:,2) - cross2(:,2)
+    ELSEIF(dim==2) THEN
+    shift=(n_mom(1)-1)*ng
+    int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) + mu_t(:)/u_prev(:,n_den)*( 4.0_pr/3.0_pr*d2u_diag(:,1) + d2u_diag(:,2) + du_diag(:,2)/u(:,n_map(2)) )
+    shift=(n_mom(2)-1)*ng
+    int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) + mu_t(:)/u_prev(:,n_den)*( d2u_diag(:,1) + 4.0_pr/3.0_pr*d2u_diag(:,2) - 2.0_pr/3.0_pr*du_diag(:,2)/u(:,n_map(2)) &
+                                                              + (4.0_pr/3.0_pr*du_diag(:,2) - 2.0_pr/3.0_pr/u(:,n_map(2)))/u(:,n_map(2)) &
+                                                              - (4.0_pr/3.0_pr/u(:,n_map(2)) - 2.0_pr/3.0_pr*du_diag(:,2))/u(:,n_map(2)) ) 
+    shift=(n_eng-1)*ng
+    int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) + cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*( d2u_diag(:,1) + d2u_diag(:,2) + du_diag(:,2)/u(:,n_map(2)) )
+
+    ! mu_til
+    shift=(n_var_MT-1)*ng
+    int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
+                - ( du_diag(:,1)*Vprim(:,1) + du_diag(:,2)*Vprim(:,2) + Vprim(:,2)/u(:,n_map(2)) ) &
+                + 1.0_pr/C2_RANS*( du_diag(:,1)*gradNut(:,1) + du_diag(:,2)*gradNut(:,2) + gradNut(:,2)/u(:,n_map(2)) &
+                + (props_prev(:) + u_prev(:,n_var_MT))/u_prev(:,n_den)*( d2u_diag(:,1) + d2u_diag(:,2) + du_diag(:,2)/u(:,n_map(2)) ) ) &
+                + C0_RANS*((-ft2(:,2)*S_hat(:,1) + (1.0_pr-ft2(:,1))*S_hat(:,2))*u_prev(:,n_var_MT) + (1-ft2(:,1))*S_hat(:,1)) &
+                - ( (C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/u(:,n_var_distw))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
+                * 2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT) - u_prev(:,n_var_MT)**2*2.0_pr*distw_p(:)/u(:,n_var_distw)**3 )/u_prev(:,n_den) &
+                + cross1(:,2) - cross2(:,2)
+
+    END IF
 
     !tmp1 = SUM(int_Drhs_diag(shift+1:shift+ng))
     !IF(verb_level .GT. 0) PRINT *,'tmp1: int_Drhs_diag', tmp1

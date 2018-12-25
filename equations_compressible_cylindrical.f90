@@ -367,7 +367,7 @@ CONTAINS
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
       CALL register_var( 'R_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      CALL register_var( 'T_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+      IF( dim .GE. 3) CALL register_var( 'T_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Energy
@@ -407,7 +407,7 @@ CONTAINS
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
         CALL register_var( 'R_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),&
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
-        CALL register_var( 'T_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
+        IF( dim .GE. 3)CALL register_var( 'T_Velocity  ', integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
       END IF
 
@@ -526,7 +526,7 @@ CONTAINS
       n_den     = get_index('Density_rho') 
       n_mom(1)  = get_index('X_Momentum') 
       n_mom(2)  = get_index('R_Momentum') 
-      n_mom(3)  = get_index('T_Momentum') 
+      IF( dim .GE. 3)n_mom(3)  = get_index('T_Momentum') 
       n_eng = get_index('E_Total') 
       IF (Nspec>1) THEN
         DO i=1,Nspecm
@@ -554,7 +554,7 @@ CONTAINS
       ALLOCATE (n_vel(dim))
       n_vel(1) = get_index('X_Velocity') 
       n_vel(2) = get_index('R_Velocity') 
-      n_vel(3) = get_index('T_Velocity') 
+      IF( dim .GE. 3)n_vel(3) = get_index('T_Velocity') 
       IF ( adaptvelonly ) THEN
          scaleCoeff(n_mom(1):n_mom(dim))            = 1.0 
          scaleCoeff(n_vel(1):n_vel(dim))            = momScale 
@@ -828,10 +828,10 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is not set up for multiple species, requires modification'
        STOP
     END IF 
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
-       STOP
-    END IF 
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+    !   STOP
+    !END IF 
     !===================================================================
 
     !NOT RANS/DES calculations, otherwise these calculations below moves to RANS modules
@@ -851,7 +851,7 @@ CONTAINS
     IF(NS) THEN 
        !For C-N, user_rhs is called only once. The primitive derivatives are only calculated in pre_process functions.
        IF ( time_integration_method .NE. TIME_INT_Crank_Nicholson ) THEN
-       CALL c_diff_fast(Vprim(:,1+dim+Nspec), gradVprim(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
+       CALL c_diff_fast(Vprim(:,dim+Nspec), gradVprim(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
        ELSE
        gradVprim(1:dim+Nspec,:,:) = gradV(1:dim+Nspec,:,:) 
        END IF
@@ -909,7 +909,8 @@ CONTAINS
     REAL (pr) :: usej
     REAL (pr), DIMENSION (ng) :: p
     REAL (pr), DIMENSION (ng,3) :: props
-    REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S0_ij, tau_ij
+    !REAL (pr), DIMENSION (ng,dim*(dim+1)/2) :: S0_ij, tau_ij
+    REAL (pr), DIMENSION (ng,3*(3+1)/2) :: S0_ij, tau_ij
     REAL (pr), DIMENSION (ng,dim) :: gradT
     REAL (pr), DIMENSION (ng) :: Smod
     INTEGER, DIMENSION(dim,dim)             :: ij2k
@@ -931,13 +932,14 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is not set up for multiple species, requires modification'
        STOP
     END IF 
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
-       STOP
-    END IF 
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+    !   STOP
+    !END IF 
     !===================================================================
         
-    nStress = dim*(dim+1)/2
+    !nStress = dim*(dim+1)/2
+    nStress = 3*(3+1)/2
     floor = 1.0e-12_pr
 
     int_rhs = 0.0_pr
@@ -966,10 +968,15 @@ CONTAINS
       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,n_mom(2)) !rho*u_r
       shift = (n_mom(1)-1)*ng   
       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,n_mom(1))*Vprim(:,2) !rho*u_x*u_r
+      IF(dim==3) THEN
       shift = (n_mom(2)-1)*ng   
       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (u_integrated(:,n_mom(2))*Vprim(:,2) - u_integrated(:,n_mom(3))*Vprim(:,3)) !(rho*u_r*u_r - rho*u_th*u_th)
       shift = (n_mom(3)-1)*ng   
       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - 2.0_pr*u_integrated(:,n_mom(3))*Vprim(:,2) !2*rho*u_th*u_r
+      ELSE IF (dim==2) THEN
+      shift = (n_mom(2)-1)*ng   
+      int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (u_integrated(:,n_mom(2))*Vprim(:,2))  !(rho*u_r*u_r)
+      END IF
       shift = (n_eng-1)*ng   
       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - ( u_integrated(:,n_eng) + F_compress * p(:) )*Vprim(:,2) !(rho*e+p)*u_r
     END IF
@@ -1015,6 +1022,7 @@ CONTAINS
        END DO
 
        ! mapping from (i,j) to 1:nStress
+       IF(dim==3) THEN
        k = dim
        DO i = 1, dim
           ij2k(i,i) = i 
@@ -1024,6 +1032,12 @@ CONTAINS
              ij2k(j,i) = k
           END DO
        END DO
+       ELSEIF(dim==2) THEN
+       ij2k(1,1) = 1
+       ij2k(2,2) = 2
+       ij2k(1,2) = 4
+       ij2k(2,1) = 4 !This is for consistency with the order of S0_ij from Sij_velgrad_cylindriacl because tau_ij(:,3)=tau_33 is needed and non-zero
+       END IF
 
        gradT(1:ng, 1:dim)   = grad_velgrad_cylindrical(gradVprim(dim+1,:,1:dim),ng) 
        DO j = 1, dim
@@ -1041,9 +1055,11 @@ CONTAINS
        shift = (n_mom(1)-1)*ng   
        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + tau_ij(:,4) !tau_12
        shift = (n_mom(2)-1)*ng   
-       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + (tau_ij(:,2) - tau_ij(:,3)) !(tau_22 - tau33)
+       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + (tau_ij(:,2) - tau_ij(:,3)) !(tau_22 - tau_33)
+       IF(dim==3) THEN
        shift = (n_mom(3)-1)*ng   
        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + 2.0_pr*tau_ij(:,6) !2*tau_23
+       END IF
        shift = (n_eng-1)*ng   
        DO i = 1, dim
          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + tau_ij(:, ij2k(i,2))*Vprim(:,i)  !tau_i2 * u_i
@@ -1076,10 +1092,12 @@ CONTAINS
           int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
        END DO
     END DO
+    IF (dim==3) THEN
     DO i = 1, dim+1+Nspec
        shift=(i-1)*ng
        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+ne*2,:,3)/u(:,n_map(2))  ! -dF_i3/d(th)/r
     END DO
+    END IF
   ELSE
       Flux = F
   END IF !sgsmodel
@@ -1125,10 +1143,10 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is not set up for multiple species, requires modification'
        STOP
     END IF 
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
-       STOP
-    END IF 
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+    !   STOP
+    !END IF 
     !===================================================================
         
     floor = 1.0e-12_pr
@@ -1209,7 +1227,8 @@ CONTAINS
     !REAL (pr), DIMENSION (ng,(dim+Nspec)*2) :: v_prev      ! 1...dim+Nspec)   - previous, dim+Nspec+1...2(dim+Nspec)  - perturbation
     REAL (pr), DIMENSION (ng) :: p, p_prev
     REAL (pr), DIMENSION (ng,3) :: props, props_prev
-    REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, tau_ij ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
+    !REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, tau_ij ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
+    REAL (pr), DIMENSION (ng,3*(3+1)) :: S0_ij, tau_ij ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng,dim*2) :: gradT               ! 1...dim)   - previous, dim+1...2(dim)  - perturbation
     REAL (pr), DIMENSION (ng,2) :: Smod
     INTEGER, DIMENSION(dim,dim)             :: ij2k
@@ -1231,13 +1250,14 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is not set up for multiple species, requires modification'
        STOP
     END IF 
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
-       STOP
-    END IF 
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+    !   STOP
+    !END IF 
     !===================================================================
         
-    nStress = dim*(dim+1)/2
+    !nStress = dim*(dim+1)/2
+    nStress = 3*(3+1)/2
 
     int_Drhs = 0.0_pr
     vshift = dim+Nspec
@@ -1268,10 +1288,15 @@ CONTAINS
     int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - u_p(:,n_mom(2)) !(rho*u_r)'
     shift = (n_mom(1)-1)*ng   
     int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (u_prev(:,n_mom(1))*Vprim_p(:,2) + u_p(:,n_mom(1))*Vprim(:,2)) !(rho*u_x*u_r)'
+    IF(dim==3) THEN
     shift = (n_mom(2)-1)*ng   
     int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (u_prev(:,n_mom(2))*Vprim_p(:,2) + u_p(:,n_mom(2))*Vprim(:,2) - (u_prev(:,n_mom(3))*Vprim_p(:,3) + u_p(:,n_mom(3))*Vprim(:,3))) !(rho*u_r*u_r - rho*u_th*u_th)'
     shift = (n_mom(3)-1)*ng   
     int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - 2.0_pr*(u_prev(:,n_mom(3))*Vprim_p(:,2) + u_p(:,n_mom(3))*Vprim(:,2)) !2*(rho*u_th*u_r)'
+    ELSEIF(dim==2) THEN
+    shift = (n_mom(2)-1)*ng   
+    int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - (u_prev(:,n_mom(2))*Vprim_p(:,2) + u_p(:,n_mom(2))*Vprim(:,2)) !(rho*u_r*u_r - rho*u_th*u_th)'
+    END IF
     shift = (n_eng-1)*ng   
     int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - ((u_p(:,n_eng) + F_compress * p(:))*Vprim(:,2) + (u_prev(:,n_eng) + F_compress * p_prev(:))*Vprim_p(:,2)) !((rho*e+p)*u_r)'
   END IF
@@ -1335,6 +1360,7 @@ CONTAINS
        END DO
 
        ! mapping from (i,j) to 1:nStress
+       IF(dim==3) THEN
        k = dim
        DO i = 1, dim
           ij2k(i,i) = i 
@@ -1344,6 +1370,12 @@ CONTAINS
              ij2k(j,i) = k
           END DO
        END DO
+       ELSEIF(dim==2) THEN
+       ij2k(1,1) = 1
+       ij2k(2,2) = 2
+       ij2k(1,2) = 4
+       ij2k(2,1) = 4 !This is for consistency with the order of S0_ij from Sij_velgrad_cylindriacl because tau_ij(:,3)=tau_33 is needed and non-zero
+       END IF
 
        gradT(1:ng, 1:dim)   = grad_velgrad_cylindrical(gradVprim(dim+1,:,1:dim),ng) !gradT
        gradT(1:ng, dim+1:2*dim)   = grad_velgrad_cylindrical(gradVprim_p(dim+1,:,1:dim),ng) !gradT'
@@ -1361,11 +1393,13 @@ CONTAINS
 
        !source terms derived from the cylindrical system
        shift = (n_mom(1)-1)*ng   
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + tau_ij(:,nStress+ij2k(1,2)) !(tau_12)'
+       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + tau_ij(:,nStress+4) !(tau_12)'
        shift = (n_mom(2)-1)*ng   
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + (tau_ij(:,nStress+ij2k(2,2)) - tau_ij(:,nStress+ij2k(3,3))) !(tau_22 - tau_33)'
+       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + (tau_ij(:,nStress+2) - tau_ij(:,nStress+3)) !(tau_22 - tau_33)'
+       IF(dim==3) THEN
        shift = (n_mom(3)-1)*ng   
-       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + 2.0_pr*tau_ij(:,nStress+ij2k(3,2)) !2*(tau_32)'
+       int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + 2.0_pr*tau_ij(:,nStress+6) !2*(tau_32)'
+       END IF
        shift = (n_eng-1)*ng   
        DO i = 1, dim
           int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) + ( Vprim_p(:,i) * tau_ij(:,ij2k(i,2)) + Vprim(:,i) * tau_ij(:,nStress+ij2k(i,2)) )  !(u_i*tau_i2)'
@@ -1391,10 +1425,12 @@ CONTAINS
           int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
        END DO
     END DO
+    IF(dim==3) THEN
     DO i = 1, dim+1+Nspec
        shift=(i-1)*ng
        int_Drhs(shift+1:shift+ng) = int_Drhs(shift+1:shift+ng) - du(i+ne*2,:,3)/u(:,n_map(2))  ! -dF_i3/d(th)/r
     END DO
+    END IF
   ELSE
       Flux = F
   END IF !sgsmodel
@@ -1438,10 +1474,10 @@ CONTAINS
        IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is not set up for multiple species, requires modification'
        STOP
     END IF 
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
-       STOP
-    END IF 
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the equations_comp_cylindrical module is ONLY valid for dim = 3'
+    !   STOP
+    !END IF 
     !===================================================================
         
     floor = 1.0e-12_pr
@@ -1481,8 +1517,10 @@ CONTAINS
     int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - u_prev(:,n_mom(2))/u_prev(:,n_den)/u(:,n_map(2)) !(rho*u_x*u_r)' -> take term(s) (rho*u_x)'*u_r
     shift = (n_mom(2)-1)*ng   
     int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - 2.0_pr*u_prev(:,n_mom(2))/u_prev(:,n_den)/u(:,n_map(2)) !(rho*u_r*u_r - rho*u_th*u_th)' -> take term(s) (rho*u_r)'*u_r + (rho*u_r)*u_r'
+    IF(dim==3) THEN
     shift = (n_mom(3)-1)*ng   
     int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - 2.0_pr*u_prev(:,n_mom(2))/u_prev(:,n_den)/u(:,n_map(2)) !2*(rho*u_th*u_r)' -> take term(s) (rho*u_th)'*u_r
+    END IF
     shift = (n_eng-1)*ng   
     int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - props_prev(:,3)*u_prev(:,n_mom(2))/u_prev(:,n_den)/u(:,n_map(2)) !((rho*e+p)*u_r)' -> take terms contains (rho*e)' -> u_r + (gamma - 1) * u_r = gamma * u_r
   END IF
@@ -1512,6 +1550,7 @@ CONTAINS
        END IF
 
 
+       IF(dim==3) THEN
        shift=(n_mom(1)-1)*ng
        int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*( 4.0_pr/3.0_pr*d2u_diag(:,1) + d2u_diag(:,2) + d2u_diag(:,3)/(u(:,n_map(2)))**2 + du_diag(:,2)/u(:,n_map(2)) )
        shift=(n_mom(2)-1)*ng
@@ -1523,6 +1562,16 @@ CONTAINS
                                                                  + 2.0_pr*( -1.0_pr/u(:,n_map(2)) + du_diag(:,2) )/u(:,n_map(2)) )
        shift=(n_eng-1)*ng
        int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*( d2u_diag(:,1) + d2u_diag(:,2) + d2u_diag(:,3)/(u(:,n_map(2)))**2 + du_diag(:,2)/u(:,n_map(2)) )
+       ELSEIF(dim==2) THEN
+       shift=(n_mom(1)-1)*ng
+       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*( 4.0_pr/3.0_pr*d2u_diag(:,1) + d2u_diag(:,2) + du_diag(:,2)/u(:,n_map(2)) )
+       shift=(n_mom(2)-1)*ng
+       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,4)/u_prev(:,n_den)*( d2u_diag(:,1) + 4.0_pr/3.0_pr*d2u_diag(:,2) - 2.0_pr/3.0_pr*du_diag(:,2)/u(:,n_map(2)) &
+                                                                 + (4.0_pr/3.0_pr*du_diag(:,2) - 2.0_pr/3.0_pr/u(:,n_map(2)))/u(:,n_map(2)) &
+                                                                 - (4.0_pr/3.0_pr/u(:,n_map(2)) - 2.0_pr/3.0_pr*du_diag(:,2))/u(:,n_map(2)) ) 
+       shift=(n_eng-1)*ng
+       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + props_prev(:,5)/u_prev(:,n_den)/(props_prev(:,1)-props_prev(:,2))*( d2u_diag(:,1) + d2u_diag(:,2) + du_diag(:,2)/u(:,n_map(2)) )
+       END IF
     END IF
     DO j = 1, 2
        DO i = 1, dim+1+Nspec
@@ -1530,10 +1579,12 @@ CONTAINS
           int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,j)*du_diag(:,j)
        END DO
     END DO
+    IF(dim==3) THEN
     DO i = 1, dim+1+Nspec
        shift=(i-1)*ng
        int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) - F(:,i,3)*du_diag(:,3)/u(:,n_map(2)) ! -dF_i3/d(th)/r
     END DO
+    END IF
 
   END SUBROUTINE internal_Drhs_diag
 
@@ -1724,7 +1775,8 @@ CONTAINS
     USE field
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: velvec(nwlt,dim) !velocity
-    REAL (pr) :: tmp(nwlt,2*dim) !tmp for vorticity
+    !REAL (pr) :: tmp(nwlt,2*dim) !tmp for vorticity
+    REAL (pr) :: tmp(nwlt,3*(3+1)/2) !tmp for vorticity
     REAL (pr), DIMENSION(dim,nwlt,dim) :: du, d2u
     REAL (pr), DIMENSION(nwlt) :: Smod
     INTEGER :: i
@@ -1764,7 +1816,7 @@ CONTAINS
        ! s(:,6) = s_23
        tmp = 0.0_pr
        IF( adaptNormS .GT. 0  .OR. saveNormS) THEN
-          CALL Sij_cylindrical( velvec ,nwlt, tmp(:,1:2*dim), u(:,n_mods), .TRUE. )
+          CALL Sij_cylindrical( velvec ,nwlt, tmp(:,1:3*(3+1)/2), u(:,n_mods), .TRUE. )
        END IF
        ! Calculate the magnitude of velocity
        IF( adaptMagVel .GT. 0  .OR. saveMagVel) THEN
@@ -1774,7 +1826,7 @@ CONTAINS
        IF( saveQCrit ) THEN
           CALL cal_vort_cylindrical (velvec, tmp(:,1:3-MOD(dim,3)), nwlt)
           u(:,n_qcrit) = SQRT(tmp(:,1)**2.0_pr + tmp(:,2)**2.0_pr + tmp(:,3)**2.0_pr )
-          CALL Sij_cylindrical( velvec ,nwlt, tmp(:,1:2*dim), Smod, .TRUE. )
+          CALL Sij_cylindrical( velvec ,nwlt, tmp(:,1:3*(3+1)/2), Smod, .TRUE. )
           u(:,n_qcrit) = 0.5_pr * ( u(:,n_qcrit) * u(:,n_qcrit) - Smod * Smod )
        END IF
        ! Calculate the Divergence of U 
@@ -1853,9 +1905,11 @@ CONTAINS
              mean(ie)= tmpsum/REAL(tmpint,pr)
           ELSE IF ( Scale_Meth == 3 ) THEN ! Use L2 scale using dA
              !tmpsum=SUM( u_loc(1:nlocal,ie_index)*dA )
-             tmpsum=SUM( u_loc(1:nlocal,ie)*dA*u(:,n_map(2)) )
+             IF(dim==3) tmpsum=SUM( u_loc(1:nlocal,ie)*dA*u(:,n_map(2)) )
+             IF(dim==2) tmpsum=SUM( u_loc(1:nlocal,ie)*dA )
              CALL parallel_global_sum(REAL=tmpsum)
-             sumdA_cyl = SUM(dA*u(:,n_map(2)))
+             IF(dim==3) sumdA_cyl = SUM(dA*u(:,n_map(2)))
+             IF(dim==2) sumdA_cyl = SUM(dA)
              CALL parallel_global_sum (REAL=sumdA_cyl)
              mean(ie)= tmpsum/ sumdA_cyl
           END IF
@@ -1883,10 +1937,12 @@ CONTAINS
              !scl(ie)= SUM( (u_loc(1:nlocal,ie_index)-mean(ie))**2*dA )
              !Xuan -
              !scl(ie)= SUM( (u_loc(1:nlocal,ie)-mean(ie))**2*dA )
-             scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA*u(:,n_map(2)) )
+             IF(dim==3) scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA*u(:,n_map(2)) )
+             IF(dim==2) scl(ie)= SUM( (u_loc(1:nlocal,ie))**2*dA )
              !Xuan end
              CALL parallel_global_sum(REAL=scl(ie))
-             sumdA_cyl = SUM(dA*u(:,n_map(2)))
+             IF(dim==3) sumdA_cyl = SUM(dA*u(:,n_map(2)))
+             IF(dim==2) sumdA_cyl = SUM(dA)
              CALL parallel_global_sum (REAL=sumdA_cyl)
              scl(ie)=SQRT(scl(ie)/sumdA_cyl)
           ELSE
@@ -1989,7 +2045,7 @@ CONTAINS
 
     ! Calculate contravarient of momentum vector to alighn with local computational coordinates
     v_tmp(:,1:2) =  ulocal(:,n_mom(1:2)) 
-    v_tmp(:,3)   =  ulocal(:,n_mom(3)) / u(:,n_map(2)) !Angular speed d(theta)/dt 
+    IF(dim==3) v_tmp(:,3)   =  ulocal(:,n_mom(3)) / u(:,n_map(2)) !Angular speed d(theta)/dt 
     v(:,1:dim) = transform_vector_to_comp( v_tmp(:,1:dim) )
  
     ! Calculating speed of sound ! ERIC: wrap this in a helper function 
@@ -2021,7 +2077,7 @@ CONTAINS
     ! Transformed acoustic characteristics on the computational grid
     sos_vec(:,1) =  sos(:) 
     sos_vec(:,2) =  sos(:) 
-    sos_vec(:,3) =  sos(:) / u(:,n_map(2)) !Angular speed d(theta)/dt 
+    IF(dim==3) sos_vec(:,3) =  sos(:) / u(:,n_map(2)) !Angular speed d(theta)/dt 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
        DO i=1,dim
           cfl_acou(:,i) = ( sos_vec(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) ) * dt/h_arr(i,:)

@@ -407,7 +407,7 @@ CONTAINS
     LOGICAL, SAVE :: init_flag = .TRUE.
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: xx_phys ! 2D external coords w/ number of grid points equals to nxyz(1:2) at j_mx. 
     INTEGER, SAVE :: nxyz_j_mx(1:2)
-    INTEGER :: nxyz0(1:2), ixyz(dim), step, inwlt(1)
+    INTEGER :: nxyz0(1:2), ixyz(dim), step, inwlt(1), n_int_soln
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -416,7 +416,8 @@ CONTAINS
 #endif
 
     REAL (pr) :: volume_total 
-       volume_total = SUM(dA*u(:,n_map(2)))
+       IF(dim==3) volume_total = SUM(dA*u(:,n_map(2)))
+       IF(dim==2) volume_total = SUM(dA)
        CALL parallel_global_sum(REAL    = volume_total               )   
        IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
 
@@ -486,9 +487,15 @@ CONTAINS
 
      IF (init_user) THEN
 
+     IF (dim .EQ. 3) THEN
+       n_int_soln = n_integrated - 1
+     ELSE IF (dim .EQ. 2) THEN
+       n_int_soln = n_integrated
+     END IF
+
      IF (init_flag) THEN
         nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
-        ALLOCATE(xx_phys((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)),n_integrated-1))
+        ALLOCATE(xx_phys((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)),n_int_soln))
         xx_phys=0.0_pr
 
         IF (par_rank .EQ. 0) THEN 
@@ -503,13 +510,14 @@ CONTAINS
            IF (nxyz0(1)/=(nxyz_j_mx(1)+1-prd(1)) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1-prd(2))) &
                  CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
 
-           DO ie = 1,n_integrated-1
+           print *, 'n_int_soln ', n_int_soln
+           DO ie = 1,n_int_soln
              READ(537)((xx_phys(i+(nxyz_j_mx(1)+1-prd(1))*(j-1),ie),i=1,(nxyz_j_mx(1)+1-prd(1))),j=1,(nxyz_j_mx(2)+1-prd(2)))
            END DO
            CLOSE(537, STATUS='KEEP')
 
         END IF
-        DO ie = 1,n_integrated-1
+        DO ie = 1,n_int_soln
           CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2))),ie), LENGTH = (nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)) )
         END DO
 
@@ -529,7 +537,7 @@ CONTAINS
                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                        u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
                        u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
-                       u(i,n_mom(3))   = 0.0_pr 
+                       IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
                        u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
                        !IF ( sgsmodel == compressible_SA ) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
                        IF ( sgsmodel == compressible_SA ) u(i,n_var_MTB)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
@@ -540,7 +548,7 @@ CONTAINS
                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
                        u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
                        u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
-                       u(i,n_mom(3))   = 0.0_pr 
+                       IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
                        u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
                        !IF ( sgsmodel == compressible_SA ) u(i,n_var_MT)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
                        IF ( sgsmodel == compressible_SA ) u(i,n_var_MTB)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
@@ -2011,7 +2019,8 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION (1:nwlt)                :: mu_loc, p
     REAL (pr), DIMENSION(1:nwlt,1:dim+5)               :: v_add
-    REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: s_ij, tau_ij
+    !REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: s_ij, tau_ij
+    REAL (pr), DIMENSION (1:nwlt,3*(3+1)/2)  :: s_ij, tau_ij
 
     LOGICAL :: test_forcewrite
 
@@ -2027,10 +2036,11 @@ END SUBROUTINE user_initial_conditions
     v_add(:,dim+1) = (p(:) - 1.0_pr) * F_compress * 2.0_pr
     ! modeled Reynolds stresses
     CALL Sij_cylindrical( v_add, nwlt, s_ij, mu_loc, .TRUE.)
-    DO i = 1,dim*(dim+1)/2
+    DO i = 1,3*(3+1)/2
       tau_ij(:,i) = 2.0_pr * u(:,n_var_MTB) * s_ij(:,i)
     END DO
-    v_add(:,dim+2) = tau_ij(:,dim+1)/u(:,n_den) !modeled u'v'
+    IF(dim==3) v_add(:,dim+2) = tau_ij(:,dim+1)/u(:,n_den) !modeled u'v'
+    IF(dim==2) v_add(:,dim+2) = tau_ij(:,dim+2)/u(:,n_den) !modeled u'v'
     
     IF ( saveReyAvgInt ) THEN
       DO idim = 1,dim
@@ -2045,11 +2055,12 @@ END SUBROUTINE user_initial_conditions
       ! modeled Reynolds stresses
       CALL Sij_cylindrical( v_add(:,1:dim), nwlt, s_ij, mu_loc, .TRUE.)
       IF (saveReyAvgRANS) THEN
-      DO i = 1,dim*(dim+1)/2
+      DO i = 1,3*(3+1)/2
         tau_ij(:,i) = 2.0_pr * u(:,n_var_MTB_avg) * s_ij(:,i)
       END DO
       END IF
-      v_add(:,dim+2) = tau_ij(:,dim+1)/u(:,n_den_avg) !modeled u'v'
+      IF(dim==3) v_add(:,dim+2) = tau_ij(:,dim+1)/u(:,n_den_avg) !modeled u'v'
+      IF(dim==2) v_add(:,dim+2) = tau_ij(:,dim+2)/u(:,n_den_avg) !modeled u'v'
     END IF
     CALL print_extrema(v_add(1:nwlt,dim+1),nwlt,'Cp')
 
@@ -2468,9 +2479,15 @@ END SUBROUTINE user_initial_conditions
        CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
 
        !Bulk averaged values
+       IF(dim==3) THEN
        rho_m        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
        volume_total = SUM(dA*u(:,n_map(2)))
        vel_bulk     =  SUM(u(:,n_mom(1))*dA*u(:,n_map(2))) !bulk momemtum i.e. bulk mass flux
+       ELSEIF(dim==2) THEN
+       rho_m        = SUM(u(:,n_den)*dA)
+       volume_total = SUM(dA)
+       vel_bulk     =  SUM(u(:,n_mom(1))*dA) !bulk momemtum i.e. bulk mass flux
+       END IF
    
        !PRINT *, 'summing on proc', par_rank
        !sum across processors
@@ -3393,7 +3410,7 @@ END SUBROUTINE user_initial_conditions
     ELSE 
       h_phys (:, 1:dim) = h_arr(1:dim, :) 
     END IF !transform_dir
-    h_phys(:,dim) = u(:,n_map(2))*h_phys(:,dim) !r*dth
+    IF(dim==3) h_phys(:,dim) = u(:,n_map(2))*h_phys(:,dim) !r*dth
 
     !x_phys(:,:) = user_mapping(x, nlocal, t )
     !h_phys = 0.0_pr
@@ -3436,11 +3453,12 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
     REAL (pr), DIMENSION(nlocal,dim) :: v
-    REAL (pr), DIMENSION(nlocal) :: cf, y_plus
+    REAL (pr), DIMENSION(nlocal) :: cf, y_plus, temp
 
     REAL (pr) :: y_plus_mx, y_plus_mn, y_plus_sum, delta_min, tmp1, tmp2
 
-    REAL (pr), DIMENSION(nlocal,dim*(dim+1)/2) :: s_ij
+    !REAL (pr), DIMENSION(nlocal,dim*(dim+1)/2) :: s_ij
+    REAL (pr), DIMENSION(nlocal,3*(3+1)/2) :: s_ij
     REAL (pr), DIMENSION(nlocal)               :: smod
 
     LOGICAL, SAVE :: header_flag = .TRUE.
@@ -3471,6 +3489,8 @@ END SUBROUTINE user_initial_conditions
     !  header_flag = .FALSE.
     !END IF
 
+    temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) ! temperature
+
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
     END DO
@@ -3478,6 +3498,7 @@ END SUBROUTINE user_initial_conditions
     s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
 
     ! mapping from (i,j) to 1:nS                                                         
+    IF(dim==3) THEN
     k = dim                                                                              
     DO i = 1, dim                                                                        
        ij2k(i,i) = i 
@@ -3487,6 +3508,12 @@ END SUBROUTINE user_initial_conditions
           ij2k(j,i) = k                                                                  
        END DO
     END DO  
+    ELSEIF(dim==2) THEN
+      ij2k(1,1) = 1 
+      ij2k(2,2) = 2 
+      ij2k(1,2) = 4 
+      ij2k(2,1) = 4 
+    END IF
 
     y_plus_mx=0.0_pr
     y_plus_mn=100.0_pr
@@ -3516,13 +3543,13 @@ END SUBROUTINE user_initial_conditions
                          normal_dir(1) = - tang_dir(2)
                          normal_dir(2) =   tang_dir(1)
 
-                         tmp1 = u(i_bnd, n_den) * Re
+                         tmp1 = u(i_bnd, n_den) * Re / ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr)
                          tmp2 = 0.0_pr
                          DO ii=1,dim
                              tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
                          END DO
 
-                         cf(i_bnd) = 2.0_pr*tmp2/Re ! tmp2 < 0 for separation
+                         cf(i_bnd) = 2.0_pr*tmp2/Re * ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr) ! tmp2 < 0 for separation
                          y_plus(i_bnd) = tmp1 * SQRT( ABS(tmp2 / tmp1) ) * h_phys(i_bnd, 2)
                          IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
                          IF ( y_plus_mx .LT. y_plus(i_bnd)) y_plus_mx = y_plus(i_bnd)
