@@ -417,11 +417,11 @@ CONTAINS
     LOGICAL :: tmpl
     ! Get coefficients for maxima locations
 
-    ! ============= SANITY CHECKS =======================================
-    IF(dim .NE. 3) THEN
-       IF (par_rank.EQ.0) PRINT*,'ERROR: the hyperbolic_cylindrical module is ONLY valid for dim = 3'
-       STOP
-    END IF 
+    !! ============= SANITY CHECKS =======================================
+    !IF(dim .NE. 3) THEN
+    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the hyperbolic_cylindrical module is ONLY valid for dim = 3'
+    !   STOP
+    !END IF 
     !===================================================================
 
     !CALL get_all_local_h (h_arr)
@@ -468,7 +468,7 @@ CONTAINS
        
        c_vec(:,1) =  c(:) 
        c_vec(:,2) =  c(:) 
-       c_vec(:,3) =  c(:) / u(:,n_map(2)) !Angular speed d(theta)/dt 
+       IF(dim==3) c_vec(:,3) =  c(:) / u(:,n_map(2)) !Angular speed d(theta)/dt 
        c_comp(:) = MAXVAL(c_vec(:,1:dim), DIM=2)
        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic 
           c_comp = 0.0_pr   ! Temporary usage
@@ -486,7 +486,7 @@ CONTAINS
        ELSE
           visc = 0.0_pr
           v_tmp(:,1:2) =  u(:,n_var_mom_hyper(1:2)) 
-          v_tmp(:,3)   =  u(:,n_var_mom_hyper(3)) / u(:,n_map(2)) !Angular speed d(theta)/dt 
+          IF(dim==3) v_tmp(:,3)   =  u(:,n_var_mom_hyper(3)) / u(:,n_map(2)) !Angular speed d(theta)/dt 
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
              v(:,1:dim) = transform_vector_to_comp( v_tmp(:,1:dim) )         ! Find contravarient momentum vector
              DO i=1,dim
