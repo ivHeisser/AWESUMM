@@ -1022,6 +1022,7 @@ END SUBROUTINE user_initial_conditions
 
 
   FUNCTION user_rhs (u_integrated,scalar)
+    USE shared_gradU
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -1029,12 +1030,18 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
+    CALL compressible_primitive(u_integrated, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
+
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
 
     !
     ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
@@ -1050,10 +1057,14 @@ END SUBROUTINE user_initial_conditions
 
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE shared_gradU
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+
+    CALL compressible_primitive_pert(u_p, u_prev, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 
@@ -1061,6 +1072,9 @@ END SUBROUTINE user_initial_conditions
     ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradConserv(u_p, ng, ne, 0, .FALSE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -1633,12 +1647,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+           PRINT *, 'rho min at', u(i, n_map(1:dim))
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+           PRINT *, 'rho max at', u(i, n_map(1:dim))
          END IF
 
          IF(par_rank == 0) THEN 
@@ -1878,6 +1892,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_sound_speed
 
   SUBROUTINE  user_pre_process(flag)
+    USE shared_gradU
     USE variable_mapping
     IMPLICIT NONE
     INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
@@ -1885,6 +1900,10 @@ END SUBROUTINE user_initial_conditions
     INTEGER (pr) :: i
 
     CALL compressible_pre_process() 
+    IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradU_pre_process(nwlt, n_integrated, .FALSE., .FALSE.)
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
@@ -2386,7 +2405,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
     REAL (pr), DIMENSION(nlocal,dim) :: v
-    REAL (pr), DIMENSION(nlocal) :: cf, y_plus
+    REAL (pr), DIMENSION(nlocal) :: cf, y_plus, temp
 
     REAL (pr) :: y_plus_mx, y_plus_sum, delta_min, tmp1, tmp2
 
@@ -2397,6 +2416,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
     LOGICAL, SAVE :: forcewrite_flag = .TRUE.
+
+    temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) ! temperature
 
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
@@ -2474,13 +2495,13 @@ END SUBROUTINE user_initial_conditions
                          normal_dir(1:2) =  (/0.0_pr, 1.0_pr/)
                          tang_dir(1:2)   =  (/1.0_pr, 0.0_pr/)
 
-                         tmp1 = u(i_bnd, n_den) * Re
+                         tmp1 = u(i_bnd, n_den) * Re / ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr)
                          tmp2 = 0.0_pr
                          DO ii=1,dim
                              tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
                          END DO
 
-                         cf(i_bnd) = 2.0_pr*tmp2/Re
+                         cf(i_bnd) = 2.0_pr*tmp2/Re * ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr)! tmp2 < 0 for separation
                          y_plus(i_bnd) = tmp1 * SQRT( ABS(tmp2 / tmp1) ) * h_phys(i_bnd, 2)
                          IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
                          IF ( y_plus_mx .LT. y_plus(i_bnd)) y_plus_mx = y_plus(i_bnd)
@@ -2497,13 +2518,13 @@ END SUBROUTINE user_initial_conditions
                          normal_dir(1:2) =  (/0.0_pr, -1.0_pr/)
                          tang_dir(1:2)   =  (/1.0_pr, 0.0_pr/)
 
-                         tmp1 = u(i_bnd, n_den) * Re
+                         tmp1 = u(i_bnd, n_den) * Re / ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr)
                          tmp2 = 0.0_pr
                          DO ii=1,dim
                              tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
                          END DO
 
-                         cf(i_bnd) = 2.0_pr*tmp2/Re
+                         cf(i_bnd) = 2.0_pr*tmp2/Re * ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr)! tmp2 < 0 for separation
                          y_plus(i_bnd) = tmp1 * SQRT( ABS(tmp2 / tmp1) ) * h_phys(i_bnd, 2)
                          IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
                          IF ( y_plus_mx .LT. y_plus(i_bnd)) y_plus_mx = y_plus(i_bnd)

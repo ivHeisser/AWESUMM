@@ -45,9 +45,9 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized
-	FFLAGS		=	-fpp -O3 -DPTR_INTEGER8 -warn nousage -xHOST -Dtimer_aux_db #-w95  -cm -Vaxlib
+	FFLAGS		=	-fpp -O3 -DPTR_INTEGER8 -warn nousage -xHOST # -Dtimer_aux_db #-w95  -cm -Vaxlib
 	F77FLAGS	=	-fpp -O3  -warn nousage -xHOST #-w95 -w90  -cm
-	CCFLAG		=	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -xHOST -Dtimer_aux_db
+	CCFLAG		=	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -xHOST # -Dtimer_aux_db
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),10)### INTEL in debug mode ###
