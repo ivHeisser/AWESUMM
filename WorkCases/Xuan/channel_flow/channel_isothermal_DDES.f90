@@ -1216,9 +1216,16 @@ END SUBROUTINE user_initial_conditions
           IF (proc.EQ.par_rank) THEN
             CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
 
+            IF(.NOT. saveReyAvgInt) THEN
             DO ie = 1, n_integrated
               result_tmp(ii,jj,ie) = u(inwlt(1),ie)
             END DO
+            ELSE
+              result_tmp(ii,jj,n_den) = u(inwlt(1),n_den_avg)
+              result_tmp(ii,jj,n_mom(1:dim)) = u(inwlt(1),n_mom_avg(1:dim))
+              result_tmp(ii,jj,n_eng) = u(inwlt(1),n_eng_avg)
+              result_tmp(ii,jj,n_var_MT) = u(inwlt(1),n_var_MT_avg)
+            END IF
 
           END IF
           CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_integrated), LENGTH=n_integrated)
@@ -1633,12 +1640,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+           PRINT *, 'rho min at', u(i, n_map(1:dim))
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+           PRINT *, 'rho max at', u(i, n_map(1:dim))
          END IF
 
          IF(par_rank == 0) THEN 
