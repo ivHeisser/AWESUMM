@@ -108,6 +108,7 @@ MODULE user_case
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param 
 
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE :: h_phys ! grid spacing in the physical domain
   INTEGER :: h_phys_opt ! options flag for h_phys calculation
 
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
@@ -314,9 +315,8 @@ CONTAINS
   !END IF
   CALL nearest_wall_dist(nlocal, distance)
 
+  CALL get_local_h_phys (nlocal)
   CALL determine_deltamin(nlocal, delta_min)
-
-  CALL determine_h_phys_max(nlocal, h_phys_max)
 
   IF (par_rank .EQ. 0) print *, 'delta_min = ', delta_min
 
@@ -1091,6 +1091,7 @@ END SUBROUTINE user_initial_conditions
   !END FUNCTION interpolate_bnd_coords
 
   FUNCTION user_rhs (u_integrated,scalar)
+    USE shared_gradU
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -1099,12 +1100,18 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth = HIGH_ORDER
     INTEGER :: meth0
 
+    CALL compressible_primitive(u_integrated, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
+
     !
     ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
 
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
@@ -1120,17 +1127,24 @@ END SUBROUTINE user_initial_conditions
 
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE shared_gradU
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     INTEGER :: meth0
 
+    CALL compressible_primitive_pert(u_p, u_prev, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
+
     !
     ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradConserv(u_p, ng, ne, 0, .FALSE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -1721,7 +1735,7 @@ END SUBROUTINE user_initial_conditions
     END IF !flag .EQ. 1
 
     IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
-       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
+       CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus), u(:,1:n_integrated)) 
     END IF
 
 
@@ -2091,31 +2105,36 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_sound_speed
 
-  SUBROUTINE  user_pre_process
+  SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
+    USE shared_gradU
     IMPLICIT NONE
+    INTEGER, INTENT(IN), OPTIONAL :: flag
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
-    REAL (pr), DIMENSION(1:nwlt,1:dim)       :: h_phys
     INTEGER (pr) :: i
 
     CALL compressible_pre_process() 
+    IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradU_pre_process(nwlt, n_integrated, .FALSE., .FALSE.)
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
-    IF (sgsmodel == compressible_SA ) THEN
+    CALL nearest_wall_dist(nwlt, distance_t)
+    IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
+    ALLOCATE( distw_t(1:nwlt) )
+    distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
  
-      CALL nearest_wall_dist(nwlt, distance_t)
-      IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
-      ALLOCATE( distw_t(1:nwlt) )
-      distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+    CALL get_local_h_phys (nwlt)
 
-      IF (user_DDES) THEN
-        !CALL get_local_h_phys (nwlt, h_phys)
-        h_phys = 0.0_pr
+    IF (sgsmodel == compressible_SA ) THEN
         CALL determine_h_phys_max(nwlt, h_phys_max)
         IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
         ALLOCATE( h_max(1:nwlt) )
         h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+ 
+      IF (user_DDES) THEN
 
         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
         !DO i = 1, nwlt
@@ -2124,11 +2143,6 @@ END SUBROUTINE user_initial_conditions
         !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
       ELSE IF (user_IDDES) THEN
-        CALL get_local_h_phys (nwlt, h_phys)
-        CALL determine_h_phys_max(nwlt, h_phys_max)
-        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
-        ALLOCATE( h_max(1:nwlt) )
-        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
 
         CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
         !DO i = 1, nwlt
@@ -2609,7 +2623,7 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE extract_additional_line
 
-  SUBROUTINE get_local_h_phys(nlocal, h_phys)
+  SUBROUTINE get_local_h_phys(nlocal)
     USE curvilinear
     IMPLICIT NONE
 
@@ -2621,7 +2635,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION (dim,3)   :: ixyz ! ixyz(idim,2) and ixyz(idim, 3) are the left and right active point indices to a point with indices ixyz(idim, 1) in direction idim
     REAL (pr), DIMENSION (dim,3)   :: xx_phys !xx_phys(idim,2) and xx_phys(idim,3) are the left and right active points to xx_phys(idim,1) in direction idim
     REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys, h_phys
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
 
     REAL (pr) :: frac, R1, R2, R5, R6
@@ -2631,6 +2645,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), SAVE :: R3=0.0_pr, R4=0.0_pr
 
     REAL (pr) :: btm_local
+
+    IF( ALLOCATED(h_phys) )       DEALLOCATE( h_phys )
+    ALLOCATE( h_phys(1:nlocal,1:dim) )
 
     CALL get_all_local_h (h_arr)
 
@@ -2728,18 +2745,18 @@ END SUBROUTINE user_initial_conditions
   END SUBROUTINE get_local_h_phys
 
   !calculate surface fields of cf and y_plus
-  SUBROUTINE u_tau_y_plus_sfield(nlocal, cf, y_plus)
+  SUBROUTINE u_tau_y_plus_sfield(nlocal, cf, y_plus, u_integrated)
     IMPLICIT NONE
 
     INTEGER, INTENT(IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal,n_integrated), INTENT(IN) :: u_integrated
     INTEGER :: face_type, wlt_type, j, k, j_df, i, imin, ii
     INTEGER, DIMENSION(dim,dim) :: ij2k
     INTEGER :: i_bnd
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
     REAL (pr), DIMENSION(nlocal,dim+1) :: v
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys 
-    REAL (pr), DIMENSION(nlocal) :: cf, y_plus
+    REAL (pr), DIMENSION(nlocal) :: cf, y_plus, temp
 
     REAL (pr) :: y_plus_mx, y_plus_sum, delta_min, tmp1, tmp2
 
@@ -2759,15 +2776,17 @@ END SUBROUTINE user_initial_conditions
 
     x_phys(:,:) = user_mapping(x, nlocal, t )
 
-    IF (header_flag) THEN
-      CALL bnd_coords_input(R1, R2, n_coords, bnd_coords, 'bnd_coords_btm')
-      header_flag = .FALSE.
-    END IF
+    !IF (header_flag) THEN
+    !  CALL bnd_coords_input(R1, R2, n_coords, bnd_coords, 'bnd_coords_btm')
+    !  header_flag = .FALSE.
+    !END IF
+
+    temp(:) = calc_pressure(u_integrated(:,1:n_integrated), nwlt, n_integrated ) / u_integrated(:,n_den) / R_in(Nspec) ! temperature
 
     DO i = 1,dim
-      v(:,i) = u(:,n_mom(i))/u(:,n_den)
+      v(:,i) = u_integrated(:,n_mom(i))/u_integrated(:,n_den)
     END DO
-    v(:,dim+1) = u(:,n_den)
+    v(:,dim+1) = u_integrated(:,n_den)
 
     CALL Sij( v, nlocal, s_ij, smod, .TRUE.) 
     s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
@@ -2782,9 +2801,6 @@ END SUBROUTINE user_initial_conditions
           ij2k(j,i) = k                                                                  
        END DO
     END DO  
-
-    !CALL determine_deltamin(nlocal, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
-    CALL get_local_h_phys(nlocal, h_phys)
 
     normal_dir = 0.0_pr
     tang_dir = 0.0_pr
@@ -2803,18 +2819,22 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                         imin = MINLOC(ABS(x_phys(i_bnd,1) - bnd_coords(1:n_coords,1)), DIM = 1)
-                         normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords, bnd_coords, 0)
-                         tang_dir(1) = normal_dir(2)
-                         tang_dir(2) = - normal_dir(1)
+                         !imin = MINLOC(ABS(x_phys(i_bnd,1) - bnd_coords(1:n_coords,1)), DIM = 1)
+                         !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords, bnd_coords, 0)
+                         !tang_dir(1) = normal_dir(2)
+                         !tang_dir(2) = - normal_dir(1)
+                         tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                         tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                         normal_dir(1) = - tang_dir(2)
+                         normal_dir(2) =   tang_dir(1)
 
-                         tmp1 = v(i_bnd, dim+1) * Re
+                         tmp1 = v(i_bnd, dim+1) * Re / ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr) 
                          tmp2 = 0.0_pr
                          DO ii=1,dim
                              tmp2 = tmp2 + SUM (S_ij(i_bnd,ij2k(ii,1:dim))*normal_dir(1:dim), DIM=1 ) * tang_dir(ii)
                          END DO
 
-                         cf(i_bnd) = 2.0_pr*tmp2/Re ! tmp2 < 0 for separation
+                         cf(i_bnd) = 2.0_pr*tmp2/Re * ((1.0_pr + sutherland_const)/(temp(i_bnd) + sutherland_const)*temp(i_bnd)**1.5_pr)! tmp2 < 0 for separation
                          y_plus(i_bnd) = tmp1 * SQRT( ABS(tmp2 / tmp1) ) * h_phys(i_bnd, 2)
                          IF ( delta_min .GT. h_phys(i_bnd, 2)) delta_min = h_phys(i_bnd, 2)
                          IF ( y_plus_mx .LT. y_plus(i_bnd)) y_plus_mx = y_plus(i_bnd)
@@ -2877,9 +2897,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr)            :: h_phys_max_max, h_phys_max_min
     
     REAL (pr), DIMENSION(1:nlocal)       :: h_phys_max
-    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: h_phys
 
-    CALL get_local_h_phys (nlocal, h_phys)
     h_phys_max(:) = MAXVAL(h_phys(:,1:dim), DIM=2)
 
     !h_phys_max_max = MAXVAL( h_phys_max(:) )
@@ -2903,7 +2921,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
 
     !CALL get_all_local_h (h_arr)
-    CALL get_local_h_phys (nlocal, h_phys)
     deltamin_local(:) = MINVAL(h_phys(:,1:dim), DIM=2)
 
     !IF(ANY(transform_dir(:) .EQ. 1)) THEN
