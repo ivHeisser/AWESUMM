@@ -101,7 +101,7 @@ CONTAINS
     !CALL parallel_global_sum( REALMINVAL=LS_delta )
     LS_delta = LS_gamma*MINVAL(h(1,1:dim))
     LS_delta = LS_delta/2.0_pr**(j_mx - 1)
-
+    CALL parallel_global_sum( REALMINVAL=LS_delta )
     !delta(i) = PRODUCT(h(j_df,1:dim))**(2.0_pr/REAL(dim,pr))
     !LS_delta = LS_delta*LS_gamma
     
@@ -217,6 +217,7 @@ CONTAINS
     
     LS_delta = LS_gamma*MINVAL(h(1,1:dim))
     LS_delta = LS_delta/2.0_pr**(j_mx - 1)
+    CALL parallel_global_sum(REALMINVAL = LS_delta)
     
     dtau = LS_CFL*LS_delta
     ls_precond(:) = 1.0_pr
@@ -473,7 +474,8 @@ CONTAINS
     !CALL parallel_global_sum( REALMINVAL=LS_delta )
     LS_delta = LS_gamma*MINVAL(h(1,1:dim))
     LS_delta = LS_delta/2**(j_mx - 1)
-
+    
+    CALL parallel_global_sum( REALMINVAL=LS_delta )
            
     IF(ALLOCATED(normal_vec)) DEALLOCATE(normal_vec)
     ALLOCATE(normal_vec(nwlt,1:dim))

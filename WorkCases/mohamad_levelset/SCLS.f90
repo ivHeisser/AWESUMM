@@ -415,7 +415,10 @@ CONTAINS
           LS_error = LS_error /(error_1 + error_2 - 2.0_pr*error_3)
 
           error_1 = SUM(LS_error(:)**2)/REAL(nwlt,pr)
-          PRINT*, 'n_loop_init is: ', i,' and the error is: ', SQRT(error_1)
+          CALL parallel_global_sum( REAL=error_1)
+          IF (par_rank == 0) THEN
+             PRINT*, 'n_loop_init is: ', i,' and the error is: ', SQRT(error_1)
+          END IF
 	
           IF(SQRT(error_1) .LT. 1.0E-4_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
           LS_error_old = LS_error
@@ -592,6 +595,7 @@ CONTAINS
 
   SUBROUTINE user_project (u, p, nlocal, meth)
     !--Makes u divergence free
+    USE parallel
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: meth, nlocal
@@ -600,7 +604,7 @@ CONTAINS
     REAL(pr), DIMENSION(nwlt) :: LS_error
     REAL (pr), DIMENSION (nlocal) :: dp
     REAL (pr), DIMENSION (nlocal) :: f
-
+    REAL (pr) :: max_error
     INTEGER :: i
     INTEGER, PARAMETER :: ne = 1
     INTEGER, DIMENSION(ne) :: clip 
@@ -612,7 +616,12 @@ CONTAINS
        DO i=1,N_loop_project
           CALL level_set_correction(u(:,n_var_phi), N_corr_steps, LS_dir, LS_high, LS_low,u_normals,LS_error)
        END DO
-       PRINT*, 'n_loop_projection is: ',i,' and the error is: ', MAXVAL(ABS(LS_error))
+
+       max_error = MAXVAL(ABS(LS_error))
+       CALL parallel_global_sum (REALMAXVAL = max_error)
+       IF( par_rank .EQ. 0 ) THEN
+          PRINT*, 'n_loop_projection is: ',i,' and the error is: ', max_error         
+       END IF
     END IF
 
     !u(:,n_var_norm(1)) = u_normals(:,1)
@@ -631,6 +640,7 @@ CONTAINS
     REAL (pr), DIMENSION (dim, ng, dim) :: dv, d2v
     REAL (pr), DIMENSION (ng) :: temp
     INTEGER :: meth_central, i, ie, shift
+    REAL (pr) :: error_temp
 
     meth_central  = HIGH_ORDER + BIASING_NONE   
 
@@ -668,7 +678,12 @@ CONTAINS
 
        IF(LS_user_rhs) THEN
           temp = level_set_correction_rhs(u_integrated(:,n_var_phi),1, 1, 0)
-	  PRINT*, 'Max. Level set correction in RHS: ', MAXVAL(ABS(temp))
+
+          error_temp = MAXVAL(ABS(temp))
+          CALL parallel_global_sum (REALMAXVAL = error_temp)	  
+          IF (par_rank==0) THEN
+             PRINT*, 'Max. Level set correction in RHS: ', error_temp
+          END IF
           user_rhs(1:ng) = user_rhs(1:ng) + LS_rhs_S*temp
           
        END IF
@@ -998,6 +1013,7 @@ END SUBROUTINE user_stats
 
     LS_delta = LS_gamma*MINVAL(h(1,1:dim))
     LS_delta = LS_delta/2.0_pr**(j_mx - 1)
+    CALL parallel_global_sum(REALMINVAL=LS_delta)
        
     DO i=1,dim
        u(:,n_var_norm(i)) = LS_delta*dv(1,:,i)/SQRT(LS_delta**2*u(:,n_var_gradphi)+LS_alpha**2*EXP(-LS_beta*LS_delta**2*u(:,n_var_gradphi)))
