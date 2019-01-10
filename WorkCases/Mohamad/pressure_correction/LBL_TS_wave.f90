@@ -661,7 +661,7 @@ CONTAINS
 		END IF
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 		!! BOTTOM WALL  or Y_MIN
-                IF( face(2) == -1 .AND. face(1) /= -1) THEN
+                IF( face(2) == -1 ) THEN
  		   IF(ie == n_den) THEN  !density
                    ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
@@ -775,7 +775,7 @@ CONTAINS
                 END IF
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
                 !! BOTTOM WALL or Y_MIN
- 		IF(face(2) == -1 .AND. face(1) /= -1) THEN 
+ 		IF(face(2) == -1) THEN 
                    IF(ie == n_den) THEN  !density
                       !Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),2)
                    ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
@@ -918,7 +918,7 @@ CONTAINS
                 END IF
 !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 		!! BOTTOM WALL or Y_MIN
-                IF( face(2) == -1 .AND. face(1) /= -1) THEN
+                IF( face(2) == -1) THEN
                    IF(ie == n_den) THEN  !density
   		   !! DO nothing
                    ELSE IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN

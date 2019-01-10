@@ -47,9 +47,9 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)### INTEL ###
   #optimized without debugging
-  FFLAGS   =    -O3 -fpp -DPTR_INTEGER8 -nofixed
-  F77FLAGS =    -O3 -fpp
-  CCFLAG   =    -O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =    -O2 -fpp -DPTR_INTEGER8 -nofixed
+  F77FLAGS =    -O2 -fpp
+  CCFLAG   =    -O2 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)### INTEL in debug mode ###
   #optimize, debug, profile
