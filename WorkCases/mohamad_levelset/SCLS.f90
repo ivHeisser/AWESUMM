@@ -266,6 +266,9 @@ CONTAINS
     REAL(pr), DIMENSION(nwlt) :: u_temp    
     REAL (pr):: error_1,error_2,error_3
 
+    !! Mohamad: Deb. the paralle computation
+    REAL (pr), DIMENSION (nwlt,dim):: du
+    REAL (pr), DIMENSION (dim,nwlt,dim):: d2u
 
 
 !!$    !OLEG for testing area calcualtion
@@ -399,7 +402,11 @@ CONTAINS
        DO i=1,N_loop_init   
           !CALL level_set_correction(u(:,1), N_corr_steps, LS_dir, LS_corr_high, LS_corr_low,LS_hom_high,u_normals)
           !CALL level_set_correction(u(:,n_var_phi), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
-          CALL level_set_correction(u_temp(:), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
+
+          !PRINT*, 'j_lev: ',j_lev!,'jmax: ', jmax
+          !CALL c_diff_fast(u(1:nwlt,n_var_phi), du, d2u, j_lev, nwlt, 1, 10, 1, 1, 1)
+          
+	  CALL level_set_correction(u_temp(:), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
 !! optimizing the step
           !error_2 = error_1
           error_1 = SUM(LS_error(:)**2)/REAL(nwlt,pr)
@@ -1190,7 +1197,7 @@ END SUBROUTINE user_stats
 
   SUBROUTINE  user_post_process
     IMPLICIT NONE
-    INTEGER :: i, error_count
+    INTEGER :: i, error_count,nwlt_glob
     REAL(pr), DIMENSION(nwlt) :: LS_error,LS_error_old
     REAL(pr), DIMENSION(nwlt) :: u_temp    
     REAL (pr):: error_1,error_2,error_3
@@ -1209,10 +1216,20 @@ END SUBROUTINE user_stats
 
 	  !! optimizing the step
           !error_2 = error_1
-          error_1 = SUM(LS_error(:)**2)/REAL(nwlt,pr)
-	  error_2 = SUM(LS_error_old(:)**2)/REAL(nwlt,pr)
-	  error_3 = SUM(LS_error(:)*LS_error_old(:))/REAL(nwlt,pr)
+          error_1 = SUM(LS_error(:)**2)!/REAL(nwlt,pr)
+	  error_2 = SUM(LS_error_old(:)**2)!/REAL(nwlt,pr)
+	  error_3 = SUM(LS_error(:)*LS_error_old(:))!/REAL(nwlt,pr)
+	  nwlt_glob = nwlt
+ 
+          CALL parallel_global_sum(REAL=error_1)
+	  CALL parallel_global_sum(REAL=error_2)
+	  CALL parallel_global_sum(REAL=error_3)
+          CALL parallel_global_sum(INTEGER=nwlt_glob)
 
+	  error_1 = error_1/REAL(nwlt_glob)
+	  error_2 = error_2/REAL(nwlt_glob)
+          error_3 = error_3/REAL(nwlt_glob)          
+          
 	  u(:,n_var_phi) = (error_1 - error_3)*u(:,n_var_phi) 
           u(:,n_var_phi) = u(:,n_var_phi) + (error_2 - error_3)*u_temp(:)
           u(:,n_var_phi) = u(:,n_var_phi)/(error_1 + error_2 - 2.0_pr*error_3)
@@ -1221,17 +1238,21 @@ END SUBROUTINE user_stats
           LS_error = LS_error + (error_2 - error_3)*LS_error
           LS_error = LS_error /(error_1 + error_2 - 2.0_pr*error_3)
 
-          error_1 = SUM(LS_error(:)**2)/REAL(nwlt,pr)
-
+          error_1 = SUM(LS_error(:)**2)!/REAL(nwlt,pr)
+	  CALL parallel_global_sum(REAL=error_1)
+	  error_1 = error_1/REAL(nwlt_glob)
+          
           IF (error_1 .GE. error_2) THEN
              error_count = error_count + 1
           ELSE
              error_count = 0
           END IF
 
-          PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', SQRT(error_1), 'and error count is: ', error_count
+	  !PRINT*, 'the processor is: ', par_rank,' and the nwlt= ', nwlt
+          IF (par_rank== 0) PRINT*, 'n_loop_simulation is: ',i,' and the error is: ', SQRT(error_1), 'and error count is: ', error_count
 
           IF((SQRT(error_1) .LT. 1.0E-01*eps*scaleCoeff(n_var_phi) .AND. i .GE. 5) .OR. error_count .GE. 2) EXIT
+
 
           LS_error_old = LS_error
           u_temp(:) = u(:,n_var_phi)

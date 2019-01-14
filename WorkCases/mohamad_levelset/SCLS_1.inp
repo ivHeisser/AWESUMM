@@ -18,8 +18,8 @@ file_gen = 'Vortex_test_jmx8_hyper_10iter_cflpre_10_gam_1_clfLS_001_cflC_01.'
 
 results_dir = 'results'
 #***************************************************************************************
-IC_restart_mode 	= 0    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
-IC_filename 		= 'results/Vortex_test_jmx8_hyper_10iter_cflpre_10_gam_1_clfLS_001.0090.res'
+IC_restart_mode 	= 1    #  0: normal, 1: hard restart, 2: soft restart, 3: from IC 
+IC_filename 		= 'results/Vortex_test_jmx8_hyper_10iter_cflpre_10_gam_1_clfLS_001_cflC_01.0330.p0.res'
 IC_restart_station 	= 5    #  it_start, restart file number to use (NOT iteration!)
 IC_file_fmt 		= 0    # IC data file format (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary)
 Data_file_format 	= F    #  T = formatted, F = unformatted
@@ -34,9 +34,9 @@ dimension = 2	                   #  dim (2,3), # of dimensions
 coord_min = -1.25, -1.25       #  XMIN, YMIN, ZMIN, etc
 coord_max = 1.25, 1.25   	   #  XMAX, YMAX, ZMAX, etc
 
-coord_zone_min = -1.10, -1.10	   # XMINzone, etc
-coord_zone_max = 1.10, 1.10	   # XMAXzone, etc
-j_zn = 4
+coord_zone_min = -1000.10, -1000.10	   # XMINzone, etc
+coord_zone_max = 1000.10, 10000.10	   # XMAXzone, etc
+j_zn = 3
 
 #------------- Boundary Conditions 
    doassym  = T     # doassym: T to modify assym parameters in user_code
@@ -70,7 +70,7 @@ j_mn_init = 3            	#  J_mn_init force J_mn == J_INIT while adapting to IC
 j_lev_init = 3             	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20             	#  J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used
 J_MN =3             	#  J_MN
-J_MX = 8        	#  J_MX
+J_MX =8        	#  J_MX
 J_FILT = 20            	#  J_FILT
 
 M_vector = 5,5   	#  Mx, etc
@@ -81,7 +81,7 @@ i_h = 123456      	#  order of boundaries (1-xmin,2-xmax,3-ymin,4-ymax,5-zmin,6-
 i_l = 1111        	#  algebraic/evolution (1/0) BC order: (lrbt)
 N_predict =3             	#  N_predict
 N_predict_low_order = 1 # N_predict_low_order
-N_update = 3             	#  N_update
+N_update = 0             	#  N_update
 N_update_low_order = 0  # N_update_low_order
 N_diff = 3             		#  N_diff
 
@@ -108,7 +108,7 @@ dtwrite = 1.00000e-02   # dtwrite 1.0000000e-02
 t_adapt = 1.e+10        # when t > t_adapt use an adaptive time step if possible
 	  		# NO time adaptation for RK and IMEX methods
 
-cflmax = 0.100000e-00 	#  cflmax
+cflmax = 0.10000e-00 	#  cflmax
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 
 nu = 1.0000000e00       #  nu 1.0000000e-03, viscosity
@@ -185,8 +185,8 @@ LS_beta = 10.0          # Parameter used in m vector
 N_corr_steps = 1        #  Number of time integration step
 N_corr_steps_init = 1 #  Number of correction steps during initial conditions
 
-N_loop = 5          #  Number of levelset calls in the pre-process
-N_loop_init = 100
+N_loop = 10          #  Number of levelset calls in the pre-process
+N_loop_init = 10
 
 N_loop_project = 0
 
@@ -202,7 +202,7 @@ LS_rhs_S = 1.0e+01
 LS_conv_upwind = F
 LS_visc_sensor = F
 
-LS_precond_diag = F
+LS_precond_diag = T
 LS_hom_diff_scl = 1.000e+00
 LS_filter_phi = F
 adaptmagnorm = F
@@ -228,7 +228,7 @@ area_plot = F      # area_plot: T to calculate area
     min_wall_type =  0,0,0     # XMIN, YMIN, ZMIN - 1:reflecting wall, 0:evolutionary
     max_wall_type =  0,0,0     # XMAX, YMAX, ZMAX - 1:reflecting wall, 0:evolutionary
     savevisc = T
-    visc_scale = 1.0e+00
+    visc_scale = 1.0000e+00
     LS_hyper = F
 #######################################
 
