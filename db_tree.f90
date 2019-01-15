@@ -628,7 +628,7 @@ CONTAINS
                       ii_l = ii_l-backward_bias
                       ii_h = ii_h+forward_bias        
                    END WHERE
-                   
+
                    lh_diff(0:n_df,1,low_limit ,jj,i,idim) = ii_l(0:n_df)
                    lh_diff(0:n_df,1,high_limit,jj,i,idim) = ii_h(0:n_df)
                    !---------------------- 2-nd derivative in x-direction ---------------

@@ -1,5 +1,4 @@
 MODULE user_case_db
-
   !
   ! n_var_db must be set to
   !   Count( Union (n_var_adapt, n_var_interpolate))
@@ -7,10 +6,11 @@ MODULE user_case_db
   ! criteria or need to be interpolated to new grid at each time step
   ! or that are needed for vector derivatives.
   !
-  INTEGER , PARAMETER :: n_var_db =  10  !3d
-  !INTEGER , PARAMETER :: n_var_db = 5   !2d
-  INTEGER , PARAMETER :: n_ivar_db =  2
+!  INTEGER , PARAMETER :: n_var_db =  6  !6 for no mdl or sgsmodel=2,3 ( needs to be 10 for sgsmodel=4 case)  3d
+  INTEGER , PARAMETER :: n_var_db =  10  !15 for no mdl or sgsmodel=2,3 ( needs to be 10 for sgsmodel=4 case)  3d   !by Giuliano (vorticity vector)
   INTEGER , PARAMETER :: max_dim  = 3   ! maximum dimension in DB
+  INTEGER , PARAMETER :: n_ivar_db =  2
+
 
   !
   ! NOTE: db_tree and db_tree1 will not use the above parameters, although
@@ -23,3 +23,4 @@ MODULE user_case_db
   !
 
 END MODULE user_case_db
+

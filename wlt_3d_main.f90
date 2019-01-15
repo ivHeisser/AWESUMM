@@ -33,6 +33,8 @@ PROGRAM wavelet_transform
   USE sizes
   USE user_case
   USE SGS_incompressible
+  USE SGS_compressible
+  USE URANS_compressible
   USE hyperbolic_solver
   USE penalization
   !  USE wlt_trns_mod
@@ -154,8 +156,9 @@ PROGRAM wavelet_transform
 
   ! read inputs for SGS model
   CALL curv_mesh_read_input 
-  IF(sgsmodel > 0) CALL SGS_read_input
-  IF( (sgsmodel > 0) .AND. (do_const_diss .OR. do_const_k) ) THEN
+  IF(sgsmodel > 0 .AND. sgsmodel <= sgsmodel_max) CALL SGS_read_input
+  IF(sgsmodel > sgsmodel_max ) CALL URANS_compressible_read_input
+  IF( (sgsmodel > 0  .AND. sgsmodel <= sgsmodel_max) .AND. (do_const_diss .OR. do_const_k) ) THEN
      eps_run  = eps
      eps_expl = eps
      eps_init = eps   
@@ -181,8 +184,10 @@ PROGRAM wavelet_transform
   IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL curv_mesh_setup() 
   IF (sgsmodel == 0) THEN
      n_var_SGS = 0
-  ELSE
+  ELSE IF(sgsmodel <= sgsmodel_max) THEN
      CALL SGS_setup()
+  ELSE IF(sgsmodel > sgsmodel_max) THEN
+     CALL URANS_compressible_setup()
   END IF
   IF(hypermodel /= 0) CALL hyper_setup()
   IF( use_dist ) CALL distance_setup()
@@ -190,7 +195,8 @@ PROGRAM wavelet_transform
   CALL user_setup_pde( VERB=(par_rank.EQ.0.AND.verb_level.GT.0) )
 
   IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL curv_mesh_finalize_setup() 
-  IF(sgsmodel /=0)    CALL SGS_finalize_setup()
+  IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max) CALL SGS_finalize_setup()
+  IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_finalize_setup()
   IF(hypermodel /= 0) CALL hyper_finalize_setup()
   IF( use_dist )      CALL distance_finalize_setup()
 
@@ -334,19 +340,29 @@ PROGRAM wavelet_transform
      
      IF (IC_restart_mode .eq. 3) it = 0
      
-     CALL user_pre_process
-     !!PAUSE 'WARNING: user_pre_process/user_post_process have been ignored in main:281,293'
-
      !
      ! WE call user_initial_conditions here, In user_initial_conditions we can see if we are doing a restart
      ! by looking at the flag IC_restart_mode
      ! We use u_old (set to u in init_DB on restart) because below adapt_grid starts with u_old and puts new adapted data in u.
      CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
-     IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
+     IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
+     IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
+
+     IF(hypermodel /= 0) THEN
+        !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+        !      there is no mutual use of hyperbolic and user_case modules
+        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+        ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
+        CALL test_alloc( io_status, 'c_sound in main', nwlt )
+        c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var, nwlt)
+        CALL hyper_pre_process(u,nwlt,n_var,c_sound)
+     END IF
+
+     CALL user_pre_process
+     !!PAUSE 'WARNING: user_pre_process/user_post_process have been ignored in main:281,293'
 
      CALL user_post_process
-     
-     IF(flag == 1 .AND. sgsmodel /= 0) THEN
+     IF(flag == 1 .AND. ( sgsmodel .NE. 0 .OR. sgsmodel_compress .NE. sgsmodel_compress_none) ) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
@@ -356,10 +372,22 @@ PROGRAM wavelet_transform
            PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
            PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
         END IF
-        CALL sgs_model_setup( nwlt )
+        !O+G: need to design better - SGS incompressible, SGS compressible, RANS compressible, and hybrid compressible RANS-SCALES 
+        IF ( sgsmodel .NE. 0 .AND. sgsmodel <= sgsmodel_max) THEN
+           CALL sgs_model_setup( nwlt )
+        ELSE IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
+           CALL sgs_compress_model_setup( nwlt )
+        END IF
+        IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_model_setup( nwlt )
         CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
      END IF
-     IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, flag)
+     IF(print_SGS_stats .OR. sgsmodel > 0) THEN
+        IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max ) THEN
+           CALL SGS_stats ( u ,j_mn, flag)
+        ELSE IF(sgsmodel > sgsmodel_max ) THEN
+           CALL URANS_compressible_stats ( u ,j_mn, flag)
+        END IF
+     END IF
      CALL user_stats(u, j_mn, flag)
 
      !debug
@@ -391,15 +419,7 @@ PROGRAM wavelet_transform
      !
      
      IF( n_var_additional > 0 ) CALL user_additional_vars(t, flag ) 
-     IF( hypermodel /= 0 ) THEN
-        !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
-        !      there is no mutual use of hyperbolic and user_case modules
-        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound) 
-        ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
-        CALL test_alloc( io_status, 'c_sound in main', nwlt )
-        c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
-        CALL hyper_additional_vars(u,nwlt,c_sound,0)
-     END IF
+     IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
            CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
@@ -677,15 +697,26 @@ PROGRAM wavelet_transform
            penal = user_chi(nwlt,t)
         END IF
 
-        CALL user_pre_process
         !
         ! we always need to call user_initial_conditions so even when adapting to  intital data the other variables
         !   get filled in DG
         !
         CALL user_initial_conditions( u, nwlt, n_var, t, scl, scl_fltwt, iter)
 
-        IF(sgsmodel /= 0) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
+        IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max ) CALL SGS_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
+        IF(sgsmodel > sgsmodel_max ) CALL URANS_compressible_initial_conditions (u, nwlt, n_var, t, scl, scl_fltwt)
 
+        IF(hypermodel /= 0) THEN
+           !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+           !      there is no mutual use of hyperbolic and user_case modules
+           IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+           ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
+           CALL test_alloc( io_status, 'c_sound in main', nwlt )
+           c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var, nwlt)
+           CALL hyper_pre_process(u,nwlt,n_var,c_sound)
+        END IF
+
+        CALL user_pre_process
         CALL user_post_process
         !
         ! CAll case specific statistics routine
@@ -694,7 +725,13 @@ PROGRAM wavelet_transform
         !CALL resolved_stats(u, j_mn, 0)
 
         ! what about the scales no model or cvs cases.. we still want the run time stats..
-        IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
+        IF(print_SGS_stats .OR. sgsmodel > 0) THEN
+           IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max ) THEN
+              CALL SGS_stats ( u ,j_mn, 0)
+           ELSE IF(sgsmodel > sgsmodel_max ) THEN
+              CALL URANS_compressible_stats ( u ,j_mn, 0)
+           END IF
+        END IF
         CALL user_stats(u, j_mn, 0)
 
         !
@@ -719,15 +756,7 @@ PROGRAM wavelet_transform
         !
 
         IF( n_var_additional > 0 ) CALL user_additional_vars(t, 0 ) 
-        IF( hypermodel /= 0 ) THEN
-  	       !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
-		   !      there is no mutual use of hyperbolic and user_case modules
-           IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
-           ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
-           CALL test_alloc( io_status, 'c_sound in main', nwlt )
-           c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
-           CALL hyper_additional_vars(u,nwlt,c_sound,0)
-        END IF
+        IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
         IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
            IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
               CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
@@ -1125,7 +1154,7 @@ PROGRAM wavelet_transform
      !
      ! Setup up any model filter masks needed 
      !
-     IF(  sgsmodel >= 1 .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
+     IF(  ( sgsmodel >= 1 .OR. sgsmodel_compress > sgsmodel_compress_none ) .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
@@ -1152,24 +1181,32 @@ PROGRAM wavelet_transform
            WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
         END IF
      END IF
-     
+
      !
      ! Calculate any SGS model forcing
      ! 
-     IF(sgsmodel /= 0) THEN
+     IF(sgsmodel > 0 .AND. sgsmodel <= sgsmodel_max) THEN
         !-- SGS model step
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- SGS model step ---------------------'
         CALL sgs_model_setup( nwlt )
-
         IF(SGS_TimeIntegrationType /= 1 ) THEN
            CALL user_sgs_force(u, nwlt) 
         ELSE IF(SGS_TimeIntegrationType == 1 .AND.  N_SGS_TimeIntegration < n_integrated ) THEN
            CALL user_sgs_force(u, nwlt) 
            sgs_mdl_force(:,1:N_SGS_TimeIntegration) = 0.0_pr
         END IF
+     ELSE IF(sgsmodel > sgsmodel_max) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- URANS compressible model step ---------------------'
+        CALL URANS_compressible_model_setup( nwlt )
 
      END IF
-     
+     IF(sgsmodel_compress /= sgsmodel_compress_none ) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- Compressible SGS model step ---------------------'
+        CALL sgs_compress_model_setup( nwlt )
+        CALL user_sgs_force(u, nwlt) 
+     END IF
      !
      ! Calculate hyperbolic module variables
      ! 
@@ -1372,7 +1409,13 @@ PROGRAM wavelet_transform
      ! Calculate any statitics
      !
      !CALL resolved_stats(u, j_mn, 0)
-     IF(print_SGS_stats .OR. sgsmodel /= 0) CALL SGS_stats ( u ,j_mn, 0)
+     IF(print_SGS_stats .OR. sgsmodel > 0) THEN
+        IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max ) THEN
+           CALL SGS_stats ( u ,j_mn, 0)
+        ELSE IF(sgsmodel > sgsmodel_max ) THEN
+           CALL URANS_compressible_stats ( u ,j_mn, 0)
+        END IF
+     END IF
      CALL user_stats(u ,j_mn, 1)
 
      
@@ -1467,7 +1510,7 @@ PROGRAM wavelet_transform
         !
         !do_const_diss (Time-Varying Thresholding)
         !
-        IF (do_const_diss .AND. par_rank.EQ.0) THEN
+        IF (sgsmodel >0 .AND. sgsmodel <= sgsmodel_max .AND. do_const_diss .AND. par_rank.EQ.0) THEN
            OPEN  (UNIT=UNIT_const_SGS_dissipation, FILE = TRIM(file_gen)//'const_SGS_dissipation.log', FORM='formatted', STATUS='replace', IOSTAT=io_status)
            WRITE (UNIT_const_SGS_dissipation, FMT='(F12.6)')      eps
            WRITE (UNIT_const_SGS_dissipation, FMT='(A,I12,2A)')   'This is the last  threshold-level (eps) which was calculated at station number (iwrite)=', iwrite-1,'  for file_gen=',TRIM(file_gen)

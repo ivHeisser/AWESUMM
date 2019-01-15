@@ -434,7 +434,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) :: t_local
     REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: xlocal
-
     REAL (pr), DIMENSION (nlocal,dim) :: user_mapping
 
     REAL (pr) :: R1, R2
@@ -544,14 +543,14 @@ END SUBROUTINE user_initial_conditions
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u ,j_mn, startup_flag)
+  SUBROUTINE user_stats ( u, j_mn_local, startup_flag)
     USE parallel
     USE penalization
     USE variable_mapping
     USE io_3d_vars 
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
-    INTEGER , INTENT (IN) :: j_mn 
+    INTEGER , INTENT (IN) :: j_mn_local 
     INTEGER , INTENT (IN) :: startup_flag
 
     CHARACTER (LEN=512) :: local_stats_name 
@@ -781,8 +780,8 @@ INTEGER :: int_tmp
     LOGICAL :: dummy(1:n_var)
  
     IF (saveUtil) THEN
-      CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
-      u(:,n_util) = s_ij(:,1) 
+      !CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
+      u(:,n_util) = dA !s_ij(:,1) 
     END IF
     IF (imask_obstacle) u(:,nmsk) = penal
 

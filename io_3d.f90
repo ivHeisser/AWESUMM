@@ -2,6 +2,7 @@ MODULE io_3D
   USE precision
   USE variable_name_vars
   USE error_handling
+  USE share_consts
   IMPLICIT NONE
 
   PUBLIC :: open_single_file, &          ! test if _log or _user_stats file can be opened
@@ -3997,7 +3998,6 @@ CONTAINS
     call input_integer ('j_zn',j_zn,'default', &
          ' j_zn, set level of resoluiton outised the zone to j_zn')
     j_zn = MIN(j_zn, j_mx_loc)  !sanity check
-    
     xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
     call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
@@ -5113,10 +5113,6 @@ CONTAINS
     ! Set time scale to 1.0. This might get reset in case specific user_pde()
     !
     timescl=1.0_pr
-
-    !*********** Shared constants *********************************
-    pi = 2.0_pr * ASIN (1.0_pr) 
-
 
   END SUBROUTINE check_inputs
   !--------------------------------------------------------------------------------------------

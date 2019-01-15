@@ -108,9 +108,11 @@ CONTAINS
   subroutine nonlinear_solver_input()
     implicit none
 
-    WRITE(6,FMT='(A)') '********************************************************************'
-    WRITE(6,FMT='(A)') '*  Inputs read by Nonlinear Solver                                 *'
-    WRITE(6,FMT='(A)') '********************************************************************'
+    IF (par_rank.EQ.0) THEN
+            WRITE(6,FMT='(A)') '********************************************************************'
+            WRITE(6,FMT='(A)') '*  Inputs read by Nonlinear Solver                                 *'
+            WRITE(6,FMT='(A)') '********************************************************************'
+    END IF
 
 
     kryp = 2

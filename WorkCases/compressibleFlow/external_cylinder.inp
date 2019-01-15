@@ -74,6 +74,98 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
+#---------- Compressible SCALES ---------
+#
+sgsmodel_compress = 2   # 0-off, 1-fixSM, 2-AMD, 3-LDKM
+
+# Eddy viscosity
+save_eddy_visc = T
+save_SGSD = T
+save_diss_ratio = T   # save_diss_ratio: save ratio of modeled dissipation to physical
+
+# Residual-based eddy viscosity model (RBEVM)
+Kolmog_const = 1.4        # Kolmog_const: Kolmogorev constant in the modeled coefficient computation
+modeled_grid_ratio = 1.5  # modeled_grid_ratio : Ratio of resolution to resolution where u fluctuations are calculated
+
+# K-eqn Eddy viscosity
+#   Coefficient types: 0-off, 1-const, 2-Germano,clipped, 3-germano, 4-Bardina,clipped 5-Bardina
+    Cs_type           = 2
+    Pra_t_type        = 2
+    q_coeff_type      = 2
+    Sc_t_type         = 1
+    C_f_type          = 1
+    C_diss_sol_type   = 1
+    C_diss_dilat_type = 1
+    C_pi_type         = 0
+#   Constant coeffs 
+    Cs_in           = 0.09  # Also used for fixed smagorinsky
+    Ciso_in         = 0.09
+    C_AMD_in        = 0.212 # coefiecient used in original formulation for 4-th order method  
+    Pra_t_in        = 1.0   # Also used for fixed smagorinsky
+    Sc_t_in         = 1.0   # Also used for fixed smagorinsky
+    C_f_in          = 0.09
+    C_diss_sol_in   = 0.09
+    C_diss_dilat_in = 0.09
+    C_pi_in         = 0.0
+#   Coeff limits 
+    Cs_limit           = -1.0,1.0
+    Ciso_limit         = 0.0, 1.0
+    Pra_t_limit        = 0.0, 10.0
+    Sc_t_limit         = 0.0, 1.0
+    C_f_limit          = 0.0, 1.0
+    C_diss_sol_limit   = 0.0, 1.0
+    C_diss_dilat_limit = 0.0, 1.0
+    C_pi_limit         = 0.0, 0.0 
+adaptk = F                # adaptk: adapt on the compressible rho*ksgs variable
+ksgs_compress_scale = 1.0 # ksgs_compress_scale: Scale coefficient for ksgs adaptation
+
+filt_C = T      # use lowpass filtering for pseudo-volume averaging of coefficients
+preclip_K = T   # preclip_K ! clip Ksgs to positive values in pre-processing')
+save_dyn_coeffs = T   # save_dyn_coeffs: save any dynamic coefficients
+save_delta = T        # save the filter width for post_processing
+
+background_ksgs = 1.0e-6  # background_ksgs: Background value for initialization with krts
+
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  F i l t e r    T y p e s
+#
+                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps,
+                                #                3 - level <= j_lev-1, 4 - level <= j_lev-2
+                                #                5 - 2eps + adjacent zone,
+                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
+                                #                7 - u > eps_explicit filter
+                                #                8 - u > eps_explicit filter + adjecent zone
+                                #                9 - u > 2eps_explicit filter
+                                #               10 - u > 2eps_explicit filter + adjecent zone
+mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
+mdl_filt_type_test = 6          # dyn mdl test filter, 0 - 6
+lowpass_filt_type = 0        # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
+lowpassfilt_support = 1 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
+lowpassfilt_support_GRID = 0 #  support for lowpass filter if  mdl_filt_type_grid = 6 
+lowpassfilt_support_TEST = 1 #  support for lowpass filter if  mdl_filt_type_test = 6 
+
+tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
+
+Mcoeff =  2.0           # Mcoeff in GDM:  Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps 
+              # Mcoeff in LDKM: \hat{\Delta} = Mcoeff * \Delta
+deltaMij = T            # deltaMij, Mij definition including delta^2 (GSM, LDM) or delta (LKM, LDKM)
+ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
+ExplicitFilterNL = F    # For SGS compressible, set to True in order to set up filters
+###############################################################################################################################################################
+
+
+###############################################################################################################################################################
+# Case Specific LES Parameters
+kappa_damp  = 0.41    # kappa_damp: Kappa parameter in Pantons (1997) damping function
+Re_tau_damp  = 100.0   # Re_tau_damp: Parameter for normalizing y+ units in Pantons (1997) damping function
+c_damp  = 6.80        # c_damp: C+ parameter in Pantons (1997) damping function
+###############################################################################################################################################################
+
+###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
 time_integration_method = 3  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
@@ -82,10 +174,10 @@ RKtype = 3
 t_begin = 0.0000e+00   	#  tbeg  
 t_end = 2.50000e+02	#  tend  
 #dt = 1.666666e-04      #  dt
-dt = 1.00000e-03      #  dt
+dt = 2.00000e-03      #  dt
 dtmax = 5.0000000e-02 	#  dtmax
 dtmin = 1.0000000e-8 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
-dtwrite = 2.0000000e-02	#  dtwrite 1.0000000e-02 
+dtwrite = 1.0000000e-02	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
 cflmax = 5.0000000e-01 	#  cflmax
@@ -117,7 +209,7 @@ IC_filename = '/lustre/work1/erbr9570/channel_DNS/channel_DNS_R3000_Rt200_M1p5_O
 domain_debug  =F
 domain_split  = 1, 1, 1      # Parallel domain decomposition: 1 allows subdivision in the direction (x,y,z,etc) (nonzero - allow, 0 - do not split that direction)
 
-domain_meth  = 4      # domain meth decomposition is based on . . .
+domain_meth  = 0      # domain meth decomposition is based on . . .
                       #       0 (default) geometric simultaneous - based on prime number 
                       #       1 geometric sequential (recursive pd N) based on N^(1/D) subdivision
                       #       2 Zoltan library, Geometric
@@ -128,7 +220,7 @@ domain_meth  = 4      # domain meth decomposition is based on . . .
                       #       -1 read domain decomposition from the restart file
                       #           (during restart or in postprocessing only)
 #IC_processors = 2
-domain_imbalance_tol = 0.1,0.85,0.95
+domain_imbalance_tol = 0.1,0.65,0.75
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -174,22 +266,6 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
-#  F i l t e r    T y p e s
-#
-                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps,
-                                #                3 - level <= j_lev-1, 4 - level <= j_lev-2
-                                #                5 - 2eps + adjacent zone,
-                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
-                                #                7 - u > eps_explicit filter
-                                #                8 - u > eps_explicit filter + adjecent zone
-                                #                9 - u > 2eps_explicit filter
-                                #               10 - u > 2eps_explicit filter + adjecent zone
-mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
-ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
-###############################################################################################################################################################
-
-
-###############################################################################################################################################################
 #  M y     A d d i t i o n a l     P a r a m e t e r s
 #
 
@@ -216,21 +292,21 @@ dervFlux = 0
 kinevisc = 0 
 
 ########## NONDIMENSIONALS ##########
-Re  = 2.5000000e+02          #  Re: Reynolds Number
-Rep  = -3.0000000e+03          #  Re: Reynolds Number
-Re_tau_target  = 2.0000000e+02          #  Re: Reynolds Number
-Pra = 0.7200000e+00          #  Pra: Prandtl Number
-Sc  = 1.0000000e+00          #  Sc: Schmidt Number
-Fr  = 1.0000000e+00          #  Fr: Froude Number
-Gr  = -1.0000000e+00          #  Fr: Froude Number
-Ma  = 5.0000000e-01          #  Ma: Mach Number
-At  = 0.0000000e-00          #  At: Atwood Number
-sutherland_const  = 0.3765990e-00          #  sutherland_const: Sutherland constant S_1/T_0 for variable viscosity
+Re  = 2.5000000e+02                #  Re: Reynolds Number
+Rep  = -3.0000000e+03              #  Re: Reynolds Number
+Re_tau_target  = 2.0000000e+02     #  Re: Reynolds Number
+Pra = 0.7200000e+00                #  Pra: Prandtl Number
+Sc  = 1.0000000e+00                #  Sc: Schmidt Number
+Fr  = 1.0000000e+00                #  Fr: Froude Number
+Gr  = -1.0000000e+00               #  Fr: Froude Number
+Ma  = 5.0000000e-01                #  Ma: Mach Number
+At  = 0.0000000e-00                #  At: Atwood Number
+sutherland_const  = 0.3765990e-00  #  sutherland_const: Sutherland constant S_1/T_0 for variable viscosity
 
-gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
+gamm = 1.400e+00, 1.400e+00        #  gamm: specific heat ratio for each pure fluid
 MW = 1.0e+00, 1.0e+00
-adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
-peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
+adaptAt = F                        # adaptAt: T to modify At to get effective At = input At due to peakchange
+peakchange = 1.0000000e-02         # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
 
 ########## CASE SPECIFIC CONFIGS ##########    

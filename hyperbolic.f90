@@ -29,7 +29,7 @@ MODULE hyperbolic_solver
   INTEGER, PUBLIC :: n_var_den_hyper
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
-  REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
+  REAL (pr), DIMENSION (:), ALLOCATABLE, PUBLIC :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
@@ -450,7 +450,6 @@ CONTAINS
                 visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) + c * stretch(:,i) )  
              END DO
           ELSE
-             !visc = MAX(SQRT(SUM(u(:,n_var_mom_hyper    (1:dim))**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
                 !visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)))
                 visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)) + c )  
@@ -544,7 +543,7 @@ CONTAINS
     !      using face_type information.  In this ces the input will hae to be modified.
 
     !****************************************************************************************************
-    !Oleg: the input can be later extendd to deal with corners, edges, faces, the set-up will be the same.
+    !Oleg: the input can be later extended to deal with corners, edges, faces, the set-up will be the same.
     IF(.NOT.ALLOCATED(face_wall_type)) THEN
        ALLOCATE(face_wall_type(0:3**dim-1,dim))
        face_wall_type = 0
@@ -876,8 +875,5 @@ CONTAINS
     END IF
 
   END SUBROUTINE hyperbolic_diag
-
-
-
 
 END MODULE hyperbolic_solver

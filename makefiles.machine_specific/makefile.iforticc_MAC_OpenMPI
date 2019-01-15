@@ -29,9 +29,9 @@ ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
 
 
 ############################
-FC      =   /opt/openmpi-1.4.3/bin/mpif90 # ifort 
+FC      =   /usr/local/openmpi-4.0.0/bin/mpif90 # ifort 
 FC77    =   $(FC)
-CC      =   /opt/openmpi-1.4.3/bin/mpicc # icc
+CC      =   /usr/local/openmpi-4.0.0/bin/mpicc # icc
 LINK    =   $(FC)
 LINKLIB =   -lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 

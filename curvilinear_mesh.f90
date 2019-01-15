@@ -35,6 +35,8 @@ MODULE curvilinear_mesh
         spherical    
 
   REAL (pr), PRIVATE :: coordinate_adapt_scale
+  REAL (pr), DIMENSION ( max_dim ), PRIVATE :: coordinate_adapt_scalevec
+  LOGICAL, PRIVATE :: vec_coord_adapt
   LOGICAL, PRIVATE :: curv_low_asymmetry  
 
 
@@ -54,6 +56,14 @@ CONTAINS
     coordinate_adapt_scale = 1.0_pr
     call input_real ('coordinate_adapt_scale',coordinate_adapt_scale,'default', &
          '  coordinate_adapt_scale: Scale for adapting on the coordinate map')
+
+    coordinate_adapt_scalevec = 1.0_pr
+    call input_real_vector ('coordinate_adapt_scalevec',coordinate_adapt_scalevec(1:dim),dim,'default', &
+         '  coordinate_adapt_scalevec: Scale vector for adapting on the coordinate map')
+
+    vec_coord_adapt = .FALSE. 
+    call input_logical ('vec_coord_adapt ',vec_coord_adapt ,'default', &
+         '  vec_coord_adapt: use vector scales for curvilinear coordinate adaptation')
 
     curv_low_asymmetry = .FALSE. 
     call input_logical ('curv_low_asymmetry ',curv_low_asymmetry ,'default', &
@@ -123,7 +133,11 @@ CONTAINS
       IF( dim .GE. 2 ) n_map(2) = get_index('YCoord')
       IF( dim .GE. 3 ) n_map(3) = get_index('ZCoord')
 
-      scaleCoeff(n_map(1:dim)) = coordinate_adapt_scale
+      IF (vec_coord_adapt) THEN
+        scaleCoeff(n_map(1:dim)) = coordinate_adapt_scalevec(1:dim)
+      ELSE 
+        scaleCoeff(n_map(1:dim)) = coordinate_adapt_scale
+      END IF
 
    END IF
 
@@ -269,8 +283,6 @@ CONTAINS
 
   END SUBROUTINE calc_mesh_stretching
 
-
-  
   ! Calculates the inverse transform jacobian tensor [ d xi_i/d x_j ] for the user_case specified coordinate mapping 
   ! OUTPUT: curvilinear_jacobian(i,j,1:nwlt) for d xi_i/d x_j
   SUBROUTINE form_curvilinear_jacobian( x_comp, nlocal, t_local, periodized, mapping_function)

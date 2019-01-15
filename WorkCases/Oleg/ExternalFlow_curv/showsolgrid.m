@@ -24,7 +24,7 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
 %___________________________________________________________________________________________
 % PARAMETERS FOR BOTH SOLUTION AND GRID
     casefoldersup = 0; %number of folders to climb up to get to the root of the case
-    ppfoldersup = 3;   %number of folder to climb up to get to the trunk of the code
+    ppfoldersup = 2;   %number of folder to climb up to get to the trunk of the code
         
     slicenum = 2;  %for 3d cases, slice number to plot... set 0 to sweep through all planes 
                                                %with pauses in between, and plot3d for grid
@@ -132,8 +132,6 @@ function showsolgrid(solgrid,el_spm,el_myplot_comp,el_filebase,el_station_num,cu
             Yp = y;
             Zp = z;
         end
-       
-        
         %[ux,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'U1',j_range,station_num,spm);
         %[uy,x,y,z,nx,ny,nz,dim,time,prd] = inter3d(file,eps,bounds,'U2',j_range,station_num,spm);
         %[X,Y]=meshgrid(x,y);

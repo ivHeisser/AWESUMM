@@ -76,6 +76,93 @@ ADJ_type = 1,1,1	#  ADJ_type(-1:1) = (coarser level), (same level), (finer level
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
+#---------- Compressible SCALES ---------
+#
+sgsmodel_compress = 0   # 0-off, 1-fixSM, 2-RBEVM, 3-LDKM
+
+# Eddy viscosity
+save_eddy_visc = F
+save_SGSD = F
+save_diss_ratio = F   # save_diss_ratio: save ratio of modeled dissipation to physical
+
+# Residual-based eddy viscosity model (RBEVM)
+Kolmog_const = 1.4        # Kolmog_const: Kolmogorev constant in the modeled coefficient computation
+modeled_grid_ratio = 1.5  # modeled_grid_ratio : Ratio of resolution to resolution where u fluctuations are calculated
+
+# K-eqn Eddy viscosity
+#   Coefficient types: 0-off, 1-const, 2-Germano,clipped, 3-germano, 4-Bardina,clipped 5-Bardina
+    Cs_type           = 2
+    Pra_t_type        = 2
+    q_coeff_type      = 2
+    Sc_t_type         = 1
+    C_f_type          = 1
+    C_diss_sol_type   = 1
+    C_diss_dilat_type = 1
+    C_pi_type         = 0
+#   Constant coeffs 
+    Cs_in           = 0.09  # Also used for fixed smagorinsky
+    Ciso_in         = 0.09  
+    Pra_t_in        = 1.0   # Also used for fixed smagorinsky
+    Sc_t_in         = 1.0   # Also used for fixed smagorinsky
+    C_f_in          = 0.09
+    C_diss_sol_in   = 0.09
+    C_diss_dilat_in = 0.09
+    C_pi_in         = 0.0
+#   Coeff limits 
+    Cs_limit           = -1.0,1.0
+    Ciso_limit         = 0.0, 1.0
+    Pra_t_limit        = 0.0, 10.0
+    Sc_t_limit         = 0.0, 1.0
+    C_f_limit          = 0.0, 1.0
+    C_diss_sol_limit   = 0.0, 1.0
+    C_diss_dilat_limit = 0.0, 1.0
+    C_pi_limit         = 0.0, 0.0 
+adaptk = F                # adaptk: adapt on the compressible rho*ksgs variable
+ksgs_compress_scale = 1.0 # ksgs_compress_scale: Scale coefficient for ksgs adaptation
+
+filt_C = T      # use lowpass filtering for pseudo-volume averaging of coefficients
+preclip_K = T   # preclip_K ! clip Ksgs to positive values in pre-processing')
+
+background_ksgs = 1.0e-6  # background_ksgs: Background value for initialization with krts
+
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+#  F i l t e r    T y p e s
+#
+                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps,
+                                #                3 - level <= j_lev-1, 4 - level <= j_lev-2
+                                #                5 - 2eps + adjacent zone,
+                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
+                                #                7 - u > eps_explicit filter
+                                #                8 - u > eps_explicit filter + adjecent zone
+                                #                9 - u > 2eps_explicit filter
+                                #               10 - u > 2eps_explicit filter + adjecent zone
+mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
+mdl_filt_type_test = 6          # dyn mdl test filter, 0 - 6
+lowpass_filt_type = 0        # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
+lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
+lowpassfilt_support = 1 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
+lowpassfilt_support_GRID = 0 #  support for lowpass filter if  mdl_filt_type_grid = 6 
+lowpassfilt_support_TEST = 1 #  support for lowpass filter if  mdl_filt_type_test = 6 
+
+tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
+
+Mcoeff =  2.0           # Mcoeff in GDM:  Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps 
+              # Mcoeff in LDKM: \hat{\Delta} = Mcoeff * \Delta
+deltaMij = T            # deltaMij, Mij definition including delta^2 (GSM, LDM) or delta (LKM, LDKM)
+ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
+ExplicitFilterNL = F    # For SGS compressible, set to True in order to set up filters
+###############################################################################################################################################################
+
+###############################################################################################################################################################
+# Case Specific LES Parameters
+van_driest_damping  = 25.0     #  van_driest_damping: Van Driest number for scaling the eddy viscosity damping function 
+
+###############################################################################################################################################################
+
+###############################################################################################################################################################
 #---------- Spatial Adaptive Epsilon ---------
 #
 
@@ -228,80 +315,6 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
-#  C o m p r e s s i b l e  S C A L E S
-#
-compressible_SCALES    = F          # use sgs compressible model
-SGS_compressible_model = 0          # SGS_compressible_model: 0 - none, 
-                                    #                         1 - Constant Smagorinsky, 
-                                    #                         2 - GDM Global Dynamic Smagorinsky
-                                    #                         3 - LDGKMG Local Dynamic K-equation:  Germano/Menon methods
-Cs_in                  = 100000.00     	# Cs_in:           Eddy viscosity coefficient (for set coefficient) or upper limit (for dynamic)')
-Ciso_in                = 100000.00     	# Ciso_in:         Eddy viscosity coefficient for modeled isotropic part  or upper limit
-Pra_t_in               = 100000.00     	# Pra_t_in:        Turbulent Prandtl number (for set coefficient) or upper limit (for dynamic)')
-C_f_in                 = 10000.00     	# C_f_in:          SGS transport coefficient (for set coefficient) or upper limit (for dynamic)')
-C_diss_sol_in          = 100000.00     	# C_diss_sgs_in:   SGS dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
-C_diss_dilat_in        = 100000.00     	# C_diss_dilat_in: SGS dilatational dissipation coefficient (for set coefficient) or upper limit (for dynamic)')
-C_pi_in                = 1.00       	# C_pi_in:         SGS pressure dilatation coefficient (for set coefficient) or upper limit (for dynamic)')
-mdl_int_type	       = 1          # Model integration type:   1 - fully explicit
-				    #				2 - hybrid: dissipation terms implicit
-				    #				3 - hybrid: transport/dissipation implicit
-				    #				4 - fully implicit
-      	# Model coefficient types:	0 - turn off model term
-        #  				1 - constant coefficient
-        #  				2 - dynamic coefficient, clipped
-        #  				3 - dynamic coefficient
-        #  				4 - dynamic coefficient (Menon), clipped
-        #  				5 - dynamic coefficient (Menon)
-Cs_type			= 2
-Pra_t_type		= 2
-C_f_type		= 2
-C_diss_sol_type		= 4
-C_diss_dilat_type	= 4
-C_pi_type 		= 0
-q_coeff_type		= 2   	# q_coeff_type:  type of Germano coefficeint for q_k:  1 - Pra_t, 2 - 1/Pra_t, 3 - Cs/Pra_t
-filt_C               	= F   	# filt_c:        use lowpass pilter as pseudo-volume averaging on coefficients 
-lagrangian_avg          = 0   	# lagrangian_avg: use lagrangian path averaging for Cs and Pra_t 
-	rlx_coeff       	= 2.0   # rlx_coeff: relaxation timescale coefficient for lagrangian averaging
-	diff_coeff      	= 5.0   # diff_coeff: lengthscale coefficient for diffusive term in lagrangian path-tube averaging
-	lagrange_initialize	= F     # lagrange_initialize:  initialize lagrangian averaged variables to zero 
-        lagrange_porosity      	= 1.00e-01	#porosity for brinkman terms associated with the lagrangian averaging
-clip_nu_nut            	= F 	# clip_nu_nut:  clipping for turbulent viscosity
-postclip_K		= T	# postclip_K: clip Ksgs to positive values in post processing
-clip_Cs                	= F   	# clip_Cs:      clipping for Smagorinsky constant
-delta_L2weight         	= 1.0	# delta_L2weight: parameter for additional weighting to find global model coefficient, i.e. <delta^delta_L2weight Lij Mij>
-ksgs_initialize        	= T 	# ksgs_initialize: initialize k_sgs to a background state
-###############################################################################################################################################################
-
-###############################################################################################################################################################
-#  F i l t e r    T y p e s
-#
-                                #  filter types: 0 - none, 1 - >eps, 2 - >2eps,
-                                #                3 - level <= j_lev-1, 4 - level <= j_lev-2
-                                #                5 - 2eps + adjacent zone,
-                                #                6 - local low-pass filter (lowpass_filt_type, lowpassfilt_support, tensorial_filt)
-                                #                7 - u > eps_explicit filter
-                                #                8 - u > eps_explicit filter + adjecent zone
-                                #                9 - u > 2eps_explicit filter
-                                #               10 - u > 2eps_explicit filter + adjecent zone
-mdl_filt_type_grid = 0                  # dyn mdl grid filter, 0 - 6
-mdl_filt_type_test = 6        	# dyn mdl test filter, 0 - 6
-lowpass_filt_type = 0        # 0 - volume averged, 1 - trapezoidal
-lowpass_filt_type_GRID = 0   # 0 - volume averged, 1 - trapezoidal
-lowpass_filt_type_TEST = 0   # 0 - volume averged, 1 - trapezoidal
-lowpassfilt_support = 4 #  support for lowpass filter used for other prposes, such as in Lagrangian pathtube averging 
-lowpassfilt_support_GRID = 0 #  support for lowpass filter if  mdl_filt_type_grid = 6 
-lowpassfilt_support_TEST = 1 #  support for lowpass filter if  mdl_filt_type_test = 6 
-
-tensorial_filt = F      # if .TRUE. uses tensorial filter for comparison with lines
-
-Mcoeff =  2.0          	# Mcoeff in GDM:  Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps 
-	          	# Mcoeff in LDKM: \hat{\Delta} = Mcoeff * \Delta
-deltaMij = T            # deltaMij, Mij definition including delta^2 (GSM, LDM) or delta (LKM, LDKM)
-ExplicitFilter = F      # ExplicitFilter ,apply grid filter as an explicit filter each time step
-ExplicitFilterNL = F    # For SGS compressible, set to True in order to set up filters
-###############################################################################################################################################################
-
-###############################################################################################################################################################
 #  M y     A d d i t i o n a l     P a r a m e t e r s
 #
 
@@ -315,24 +328,32 @@ NSdiag  = T                   # NS: T to include full Navier-Stokes viscous term
 GRAV = T                  # GRAV: T to include body force terms, F to ingore them
 viscmodel = 1             # viscmodel: 0 - const, 1-sutherland
 convcfl = F               # convcfl: T to use convective cfl, F to use acoustic cfl
-visccfl = 0.8               # convcfl: T to use convective cfl, F to use acoustic cfl
+visccfl = 0.9               # convcfl: T to use convective cfl, F to use acoustic cfl
 imexcfl = -1.0               # convcfl: T to use convective cfl, F to use acoustic cfl
 bonusCFL= F               # convcfl: T to use convective cfl, F to use acoustic cfl
 ComboIMEXRK = F
 boundY = F                # boundY: T to bound Y to [0,1] in user_pre/post_process
 ################################
 
+
+########## CASE SETUP ##########
+dervFlux = 0 
+kinevisc = 0 
+
 ########## NONDIMENSIONALS ##########
 Re  = 3.0000000e+03          #  Re: Reynolds Number
+Rep  = -3.0000000e+03          #  Re: Reynolds Number
 Re_tau_target  = 2.0000000e+02          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = 1.0000000e+00          #  Fr: Froude Number
+Gr  = -1.0000000e+00          #  Fr: Froude Number
 Ma  = 1.5000000e-00          #  Ma: Mach Number
 At  = 0.0000000e-00          #  At: Atwood Number
 sutherland_const  = 0.3765990e-00          #  sutherland_const: Sutherland constant S_1/T_0 for variable viscosity
 
 gamm = 1.400e+00, 1.400e+00  #  gamm: specific heat ratio for each pure fluid
+MW = 1.0e+00, 1.0e+00
 adaptAt = F                  # adaptAt: T to modify At to get effective At = input At due to peakchange
 peakchange = 1.0000000e-02   # peakchange: offset from 0 and 1 for double delta PDF of f
 #####################################
@@ -379,35 +400,45 @@ buff_thick = 0.1
 ########################################
 
 ########## EXTRA VARIABLES ##########
-    adaptden = F  # adapt on density
-    adaptvel = 1  # adapt on momentum
-    VelScale = 1.0
-    adapteng = T  # adapt on energy
-    adaptspc = F  # adapt on species equations
-    adaptprs = F  # adapt on pressure
+    adaptden = 0  # adapt on density
+    denScale = 1.0
+    adaptmom = 1  # adapt on momentum
+    momScale = 1.0
+    adapteng = 0  # adapt on energy
+    engScale = 1.0
+    adaptspc = 0  # adapt on species equations
+    spcScale = 1.0
+    adaptprs = 0  # adapt on pressure
+    prsScale = 1.0
 
-    adapttmp = F  # adapttmponly: T to adapt on temperature
-       tempscl = -1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
-    adaptvelonly = F  # adaptvelonly: T to adapt on velocity instead of momentum
-    adaptspconly = F  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
-       specscl = 1.0  # specscl: scale for species, set < 0 for default
+    adapttmp = 2  # adapttmponly: T to adapt on temperature
+       tempScale = 1.0  # tempscl: scale for temperature, set < 0 for default, set =0 to use velocity scale
+    savetmp =T
+    adaptvelonly = 0  # adaptvelonly: T to adapt on velocity instead of momentum
+    adaptengonly = 0  # adaptvelonly: T to adapt on velocity instead of momentum
+    adaptspconly = 0  # adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)
+       specScale = 1.0  # specscl: scale for species, set < 0 for default
 
     savebuoys  = F  # savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)
-     adaptbuoy = F  # adaptbuoy: T to adapt on buoy term
+     adaptbuoy = 0  # adaptbuoy: T to adapt on buoy term
+    buoyScale = 1.0
     savepardom = F  # savepardom: T to save parallel domain as additional var
 
     #!4extra - these 8 input definitions
     adaptMagVort = 1  # adaptMagVort: Adapt on the magnitude of vorticity
-    MagVortScale = 10.0
-    adaptComVort = F  # adaptComVort: Adapt on the components of vorticity
-    adaptMagVel  = F  # adaptMagVel: Adapt on the magnitude of velocity
-    adaptNormS   = 1  # adaptNormS: Adapt on the L2 of Sij
-    NormSScale   = 10.0
-    adaptGradY   = F  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
+    magVortScale = 5.0
+    adaptComVort = 0  # adaptComVort: Adapt on the components of vorticity
+    comVortScale = 1.0
+    adaptMagVel  = 0  # adaptMagVel: Adapt on the magnitude of velocity
+    magVelScale = 1.0
+    adaptNormS   = 0  # adaptNormS: Adapt on the L2 of Sij
+    normSScale= 1.0
+    adaptGradY   = 0  # adaptGradY: Adapt on |dY/dx_i*dY/dx_i|
+    gradYScale= 1.0
     saveMagVort  = T  # saveMagVort: if T adds and saves magnitude of vorticity
     saveComVort  = F  # saveComVort: if T adds and saves components of vorticity
     saveMagVel   = F  # saveMagVel: if T adds and saves magnitude of velocity
-    saveNormS    = T  # saveNormS: if T adds and saves magnitude of strain rate
+    saveNormS    = F  # saveNormS: if T adds and saves magnitude of strain rate
     saveGradY    = F  # saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|
     saveUtil     = F  # saveUcvt: save suppport for U and damping for Freund NRBCs
 #####################################
@@ -481,11 +512,6 @@ buff_thick = 0.1
  
 #########################################
 
-##########Stability Controls##################
-    filter_field = F
-    hyper_it_limit = -5
-#########################################
-
 ##########FWH Controls##################
     additional_nodes_active = F      # include additional nodes for patches
     j_additional_nodes      = 9      # j_lev on which to extract data
@@ -495,6 +521,11 @@ buff_thick = 0.1
 
     FWHstats = F
     FWHdt = 6.0000000e-03            # timestep for FWH. Ensure that it matches dt with no adapt
+########################################
+
+###########Hyperbolic Module############
+    filter_field = F
+    hyper_it_limit = -5
 ########################################
 
 ###########Hyperbolic Module############
