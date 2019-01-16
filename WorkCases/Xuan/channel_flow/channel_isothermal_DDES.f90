@@ -428,6 +428,95 @@ CONTAINS
      END IF
      END IF
 
+     IF (init_user) THEN
+
+     IF (dim .EQ. 3) THEN
+       n_int_soln = n_integrated - 1
+     ELSE IF (dim .EQ. 2) THEN
+       n_int_soln = n_integrated
+     END IF
+
+     IF (init_flag) THEN
+        nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
+        ALLOCATE(xx_phys((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)),n_int_soln))
+        xx_phys=0.0_pr
+
+        IF (par_rank .EQ. 0) THEN 
+           OPEN(537, FILE='solutions_2d.dat', STATUS='OLD', FORM='UNFORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
+           IF (io /= 0) THEN
+              print *, 'io = ', io
+              CALL error( 'Error occurs when opening coords_2d.dat' ) 
+           END IF
+           READ(537) nxyz0(1:2)
+           print *, 'Reading 2D solutions ...'
+           print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1-prd(1:2) at j_mx: ', nxyz_j_mx(1:2)+1-prd(1:2)
+           IF (nxyz0(1)/=(nxyz_j_mx(1)+1-prd(1)) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1-prd(2))) &
+                 CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
+
+           DO ie = 1,n_int_soln
+             READ(537)((xx_phys(i+(nxyz_j_mx(1)+1-prd(1))*(j-1),ie),i=1,(nxyz_j_mx(1)+1-prd(1))),j=1,(nxyz_j_mx(2)+1-prd(2)))
+           END DO
+           CLOSE(537, STATUS='KEEP')
+
+        END IF
+        DO ie = 1,n_int_soln
+          CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2))),ie), LENGTH = (nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)) )
+        END DO
+        init_flag = .FALSE.
+     END IF !init_flag
+
+     IF (saveReyAvgInt .AND. saveReyAvgFlt) THEN
+
+     DO proc = par_rank, par_rank !0, par_size-1
+        DO j = 1, j_mx
+           DO face_type = 0, 3**dim - 1
+              DO wlt_type = MIN(j-1,1),2**dim-1
+                 CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                 IF(ii > 0) THEN
+
+                    DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                       CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                       u(i,n_den_avg)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom_avg(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
+                       IF (dim .EQ. 3) u(i,n_mom_avg(3))   = 0.0_pr 
+                       u(i,n_eng_avg)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+                       !IF ( sgsmodel == compressible_SA ) u(i,n_var_MT_avg)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                       c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                       i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                       u(i,n_den_avg)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom_avg(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
+                       IF (dim .EQ. 3) u(i,n_mom_avg(3))   = 0.0_pr 
+                       u(i,n_eng_avg)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+                       !IF ( sgsmodel == compressible_SA ) u(i,n_var_MT_avg)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                    END DO
+
+                 END IF
+              END DO
+           END DO
+        END DO
+     END DO
+
+     u(:,n_temp_avg) = ( u(:,n_eng_avg)-0.5_pr*SUM(u(:,n_mom_avg(1:dim))*u(:,n_mom_avg(1:dim)),DIM=2)/u(:,n_den_avg)) /cv_in(Nspec) / F_compress / u(:,n_den_avg) !mean temperature
+     u(:,n_den) = u(:,n_den_avg)
+     u(:,n_mom(1:dim)) = u(:,n_mom_avg(1:dim)) + u(:,n_mom_flt(1:dim))
+     u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * u(:,n_temp_avg)
+     !u(:,n_var_MT) = u(:,n_var_MT_avg) !don't over-write mutil
+
+     ELSE
+
+     CALL error('Mean and fluctuating variables are required for this intialization')
+
+     END IF ! saveReyAvgInt
+
+     END IF !init_user
+
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
      IF (init_user) THEN
