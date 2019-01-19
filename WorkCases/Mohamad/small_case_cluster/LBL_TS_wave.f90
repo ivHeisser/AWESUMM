@@ -606,8 +606,8 @@ CONTAINS
              
              !! ******** YMAX Region: Free stream ******* !!
              freund_damping_active(2,2,n_den:n_eng) = .FALSE.
-             !freund_damping_active(2,2,n_den) = .TRUE.
-             !freund_damping_active(2,2,n_mom(1)) = .TRUE.
+             freund_damping_active(2,2,n_den) = .TRUE.
+             freund_damping_active(2,2,n_mom(1)) = .TRUE.
              freund_damping_active(2,2,n_eng) = .TRUE.
              !	  freund_damping_active(2,2,:) = .TRUE.
              

@@ -132,7 +132,7 @@ time_integration_method = 2# 0=meth2, 1=krylov, 2=Crank Nicolson, 3=RK, 4=IMEX
 RKtype = 3
 
 t_begin = 0.0000e+00 #5.49900e+03 # 1918.02638398529 # 0.0000e+00   	#  tbeg 1919.02638398529
-t_end = 1.00000e+03	#  tend    
+t_end = 2.50000e+03	#  tend    
 dt = 1.00000e-02        #  dt
 dtmax = 1.000000e-01 	#  dtmax
 dtmin = 1.0000000e-08 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -148,7 +148,7 @@ hybridcfl = 0
 #  R e s t a r t     F i l e      I n f o r m a t i o n
 #
 do_Sequential_run   = F         # do_Sequential_run
-IC_restart_mode     = 1  # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
+IC_restart_mode     = 0  # 0-new run; 1-hard restart; 2-soft restart; 3-restart from IC --------
                                              # Hard restart - restart a previous run (without changing any parameters)
                                                              # Soft restart - epsilons, names, j_mx, j_tree_root, etc, could be changed
                                                                              # Restart from IC - some parameters can be changed and user initial conditions can be imposed
@@ -156,7 +156,7 @@ IC_restart_station  = 484     # it_start, restart file number to use (NOT iterat
 IC_file_fmt         = 0         # IC data file format  (0 - native restart file, 1-netcdf, 2- A.Wray in fourier space, 3-simple binary) next line is IC filename
 
 #IC_filename = '/oasis/scratch/comet/maslani/temp_project/results_LBLdist/final_domain_mean.0100.p0.res'
-IC_filename = 'results/final_domain_mean.0484.p0.res'
+IC_filename = 'results/final_domain_mean.0999.p0.res'
 #IC_filename = 'results/NEW_TS_inflow_test_fixed_inflow_res_inflow_Blasius_2.2006.p0.res'
 
 IC_single_loop       = F
@@ -433,7 +433,7 @@ tempScale_flt= 0.00004
 
 saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
 avg_timestart = 0.0      #25.0     #   avg_timescale: moving average time window start 
-restart_ReyAvg = T         #T #      #   restart_ReyAvg: restart Reynolds averaging
+restart_ReyAvg = F         #T #      #   restart_ReyAvg: restart Reynolds averaging
 
 saveReyAvgFlt = T          #saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars
 saveReyAvgPrs = T          #saveReyAvgPrs: if T adds and saves Reynolds averaged pressure
@@ -480,7 +480,7 @@ use_freund_diffusion = F
 damping_target_varying = T # Use varying zone for damping
 modify_coef_convect = F
 
-coeff_damping_vec = 0.0,0.2 # Coef for varying damping 
+coeff_damping_vec = 0.0,4.0 # Coef for varying damping 
 coeff_convect_vec = 0.0,5.0 # Coef vector for convect
 
 zone_thickness =  0.0, 153.0, 0.0, 8.0, 0.0, 0.0
