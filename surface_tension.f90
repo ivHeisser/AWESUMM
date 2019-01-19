@@ -43,7 +43,6 @@ CONTAINS
       tmp = regularization(NdYliq_prev, 0)
       normal_prev = dYliq_prev/SPREAD(tmp, DIM=2, NCOPIES=dim)
       tmp_prev = Dyadic_product(normal_prev, normal_prev, nwlt, dim)
-
       IF (NOTPRESENT(is_p)) THEN
           FORALL (i = 1:nwlt) omega(i,:,:) = sigma(1,2)*NdYliq_prev(i)*(identity - tmp_prev(i,:,:))
       ELSE
@@ -89,22 +88,24 @@ CONTAINS
     !   END IF
     ! END FUNCTION fn
 
-    ELEMENTAL FUNCTION regularization(a, Nder) RESULT(b)
+    FUNCTION regularization(a, Nder) RESULT(b)
       IMPLICIT NONE
       INTEGER,   INTENT (IN) :: Nder
-      REAL (pr), INTENT (IN) :: a
-      REAL (pr)              :: b, tmp, expt
+      ! REAL (pr), INTENT (IN) :: a
+      ! REAL (pr)              :: b, tmp, expt
+      REAL (pr), INTENT (IN) :: a(nwlt)
+      REAL (pr)              :: b(nwlt), tmp(nwlt), expt(nwlt)
       ! b = a + 1.0E-5_pr
-      expt = EXP(-level_set_beta*(level_set_delta*a)**2)
-      tmp = SQRT(a**2 + (level_set_alpha/level_set_delta)**2*expt)
+      expt = EXP(-LS_beta*(delta*a)**2)
+      tmp = SQRT(a**2 + (LS_alpha/delta)**2*expt)
       IF (Nder .EQ. 0) THEN
         b = tmp
       ELSEIF (Nder .EQ. 1) THEN
-        b = (1.0_pr - level_set_alpha**2 *level_set_beta*expt )*a/tmp
+        b = (1.0_pr - LS_alpha**2 *LS_beta*expt )*a/tmp
       ! ELSEIF (Nder .EQ. 2) THEN
-      !   b = ((da**2 +a*d2a)*(1.0_pr - level_set_alpha**2 *level_set_beta*expt) &
-      !     + 2.0_pr*(a*da)**2*(level_set_alpha*level_set_beta*level_set_delta)**2*expt)/tmp &
-      !     - 0.5_pr*a*da*(1.0_pr - level_set_alpha**2 *level_set_beta*expt)/tmp**3
+      !   b = ((da**2 +a*d2a)*(1.0_pr - LS_alpha**2 *LS_beta*expt) &
+      !     + 2.0_pr*(a*da)**2*(LS_alpha*LS_beta*delta)**2*expt)/tmp &
+      !     - 0.5_pr*a*da*(1.0_pr - LS_alpha**2 *LS_beta*expt)/tmp**3
       END IF
     END FUNCTION
 
@@ -163,4 +164,6 @@ CONTAINS
       IMPLICIT NONE
       CALL reallocate_matrix(omega_g,nwlt,dim,dim)
     END SUBROUTINE surface_tension_pre_process
+
+    
 END MODULE surface_tension

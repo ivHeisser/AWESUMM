@@ -72,49 +72,47 @@ CONTAINS
   ! case_name is in string file_name read from command line
   ! in read_command_line_input()
   !
-  SUBROUTINE compressible_read_input()
+  SUBROUTINE compressible_read_input(use_dimensionless_vars)
     USE error_handling
     IMPLICIT NONE
     INTEGER :: i, j
-    LOGICAL :: checkit
-    LOGICAL :: fail
+    LOGICAL, INTENT(IN) :: use_dimensionless_vars
+    LOGICAL :: checkit, fail
 
     IF (par_rank.EQ.0) THEN
        PRINT *, '*******************Compressible Equation Inputs*******************'
     END IF
 
-    CALL input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore them')
-    CALL input_logical ('SURF_TENSION',SURF_TENSION,'default', 'SURF_TENSION: T to include surface tension term, F to ingore them')
-    IF (SURF_TENSION) THEN
-      CALL input_real('level_set_delta', level_set_delta, 'stop', 'level_set_delta: thickness of transition' )
-      CALL input_real('level_set_alpha', level_set_alpha, 'stop', 'level_set_alpha: width of the normal regularization band' )
-      CALL input_real('level_set_beta',  level_set_beta,  'stop', 'level_set_beta:  setting of transition zone of the normal regularization band zone' )
-    END IF
+    CALL input_logical ('GRAV',GRAV,'stop', 'GRAV: T to include body force terms, F to ingore it')
+    CALL input_logical ('SURF_TENSION',SURF_TENSION,'stop', 'SURF_TENSION: T to include surface tension term, F to ingore it')
+    CALL input_logical ('THERMODIFFUSION',THERMODIFFUSION,'stop', 'THERMODIFFUSION: T to include thermo-diffusion term, F to ingore it')
+    ! IF (SURF_TENSION) THEN
+    !   CALL input_real('level_set_delta', level_set_delta, 'stop', 'level_set_delta: thickness of transition' )
+    !   CALL input_real('level_set_alpha', level_set_alpha, 'stop', 'level_set_alpha: width of the normal regularization band' )
+    !   CALL input_real('level_set_beta',  level_set_beta,  'stop', 'level_set_beta:  setting of transition zone of the normal regularization band zone' )
+    ! END IF
+    CALL input_logical ('divTflag',divTflag,'default', 'divTflag: T use div(k*grad T), F use grad(k)*grad(T)+k*Laplace(T)')
     CALL input_logical ('NS',NS,'stop', 'NS: T to include viscous terms (full Navier-Stokes), F for Euler Eqs')
     CALL input_logical ('NSdiag',NSdiag,'stop', 'NSdiag: T to use viscous terms in user_rhs_diag')
 
     CALL input_integer ('Nspec',Nspec,'stop','  Nspec: Number of species')
-    CALL input_integer ('dominant_spc',dominant_spc,'default', 'dominant_spc: dominant species. Re, Sc and etc. will be related to dominant component. Default is 1')
+
     CALL input_integer ('methpd',methpd,'stop','  methpd: meth for taking pressure derivative in time')
     CALL input_integer ('dervFlux',dervFlux,'stop', 'dervFlux: 1 to do derivative fluxes, 0 to set fluxes to 0 on boundary only')
     CALL input_integer ('kinevisc',kinevisc,'stop', 'kinevisc: scale mu and kk by density (1=global, 2=use zone, 3=zone with edgevalues), 0=use dynamic visc and thermal conductivity')
     CALL input_integer ('viscmodel',viscmodel,'stop', 'viscmodel: 0 - const, 1-sutherland')
     IF ( viscmodel .LT. viscmodel_const .OR. viscmodel .GT. viscmodel_sutherland ) CALL error('Invalid selection for viscous model')
-    IF ( viscmodel .EQ. viscmodel_sutherland )CALL input_real ('sutherland_const',sutherland_const,'stop', 'sutherland_const: Sutherland temperature (nondimensionalized by reference temperature')
+    IF ( viscmodel .EQ. viscmodel_sutherland ) CALL input_real ('sutherland_const',sutherland_const,'stop', 'sutherland_const: Sutherland temperature (nondimensionalized by reference temperature')
 
     CALL input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
-    CALL input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    CALL input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    CALL input_real ('p0',p0,'stop',' p0: Pressure in Pa')
-    CALL input_real ('T0',T0,'stop',' T0: Temperature in Kelvin')
-    CALL input_real ('Fr',Fr,'stop',' Fr: Froude Number')
+    CALL allocate_spc_vars(use_dimensionless_vars) ! allocate all auxiliary arrays and vars
+    CALL Read_species(use_dimensionless_vars)
+      ! Sorting of Components
+    IF (.NOT.use_dimensionless_vars) CALL sort_properties()
 
-    CALL Read_species()
 
-! Sorting of Components
-    CALL sort_properties()
 ! Define Re_in, Sc_in, Ec_cp_in and print them
-    CALL Define_dimensionless_vars()
+    CALL Define_dimensionless_vars(use_dimensionless_vars)
 
     ! CFL control
     CALL input_real ('visccfl',visccfl,'stop', '|visccfl|: cfl to impose on diffusion terms, set <0 to not check in time')
@@ -130,9 +128,9 @@ CONTAINS
 
     ! Variables control
 
-    CALL input_integer ('adaptden',adaptden,'stop',         '   adapt on density: 0 - off, 1 - const scale, 2 - dynamic scale')
+    CALL input_integer ('adaptden',adaptden,'stop',         'adapt on density: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('denScale',denScale,'stop',         '   denScale: scale/coefficient for density')
-    CALL input_integer ('adaptmom',adaptmom,'stop',         '   adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale')
+    CALL input_integer ('adaptmom',adaptmom,'stop',         'adapt on momentum: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('momScale',momScale,'stop',         '   momScale: scale/coefficient for momentum')
     vel_vect_scale = Scale_Meth
     CALL input_integer ('vel_vect_scale',vel_vect_scale,'default',         '   vel_vect_scale: Scale for the velocity vector, defaults to global method (1-Linf,2-L2,3-L2)')
@@ -143,53 +141,54 @@ CONTAINS
     CALL input_integer ('adaptspc',adaptspc,'stop',         'adapt on species: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('specScale',specScale,'stop',       '   specScale: scale/coefficient for species')
     CALL input_logical ('adaptspconly',adaptspconly,'stop', '   adaptspconly: T to adapt on mass fraction (Y) instead of volume fraction (rhoY)')
-    CALL input_real    ('specYScale',specYScale,'stop',       '   specYScale: scale/coefficient for mass fraction')
+    CALL input_real    ('specYScale',specYScale,'stop',     '   specYScale: scale/coefficient for mass fraction')
     CALL input_integer ('adaptprs',adaptprs,'stop',         'adapt on pressure: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('prsScale',prsScale,'stop',         '   prsScale: scale/coefficient for pressure')
-    CALL input_real    ('dpdxScale',dpdxScale,'stop',         '   dpdxScale: scale/coefficient for gradient of pressure')
-    CALL input_logical ('adaptdpdxonly',adaptdpdxonly,'default', '   adaptdpdxonly: T to adapt on gradient of pressure, instead of pressure')
+    CALL input_integer ('adaptdpdx',adaptdpdx,'stop',       'adaptdpdx: T to adapt on gradient of pressure')
+    CALL input_real    ('dpdxScale',dpdxScale,'stop',       '   dpdxScale: scale/coefficient for gradient of pressure')
+    CALL input_logical ('savedpdx', savedpdx, 'stop',       '   savedpdx: T to save gradient of pressure')
     CALL input_integer ('adapttmp',adapttmp,'stop',         'adapt on temperature: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('tempScale',tempScale,'stop',       '   tempScale: scale/coefficient for temperature')
-    CALL input_logical ('savetmp',savetmp,'stop',           'savetmp: T to save temperature')
+    CALL input_logical ('savetmp',savetmp,'stop',           '   savetmp: T to save temperature')
 
     CALL input_integer ('adaptbuoy',adaptbuoy,'stop',       'adaptbuoy: T to adapt on buoy term: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('buoyScale',buoyScale,'stop',       '   buoyScale: scale/coefficient for buoyancy term')
-    CALL input_logical ('savebuoys',savebuoys,'stop',       'savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
+    CALL input_logical ('savebuoys',savebuoys,'stop',       '   savebuoys: if T adds and saves dPdx and -(dPdx + rho*g)')
     CALL input_integer ('adaptMagVel',adaptMagVel,'stop',   'adaptMagVel: Adapt on the magnitude of velocity: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('magVelScale',magVelScale,'stop',   '   magVelScale: scale/coefficient for velocity magnitude')
-    CALL input_logical ('saveMagVel',saveMagVel,'stop',     'saveMagVel: if T adds and saves magnitude of velocity')
+    CALL input_logical ('saveMagVel',saveMagVel,'stop',     '   saveMagVel: if T adds and saves magnitude of velocity')
     CALL input_integer ('adaptNormS',adaptNormS,'stop',     'adaptNormS: Adapt on the L2 of Sij: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('normSScale',normSScale,'stop',     '   normSScale: scale/coefficient for |S|')
-    CALL input_logical ('saveNormS',saveNormS,'stop',       'saveNormS: if T adds and saves magnitude of strain rate')
+    CALL input_logical ('saveNormS',saveNormS,'stop',       '   saveNormS: if T adds and saves magnitude of strain rate')
     CALL input_integer ('adaptGradY',adaptGradY,'stop',     'adaptGradY: Adapt on |dY/dx_i*dY/dx_i|: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('gradYScale',gradYScale,'stop',     '   gradYScale: scale/coefficient for species grad term')
-    CALL input_logical ('saveGradY',saveGradY,'stop',       'saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
+    CALL input_logical ('saveGradY',saveGradY,'stop',       '   saveGradY: if T adds and saves |dY/dx_i*dY/dx_i|')
     IF ( dim .GE. 2 ) THEN ! Vorticity not defined in one dimension
       CALL input_integer ('adaptMagVort',adaptMagVort,'stop','adaptMagVort: Adapt on the magnitude of vorticity: 0 - off, 1 - const scale, 2 - dynamic scale')
       CALL input_real    ('magVortScale',magVortScale,'stop','   magVortScale: scale/coefficient for magnitude of vorticity')
-      CALL input_logical ('saveMagVort',saveMagVort,'stop',  'saveMagVort: if T adds and saves magnitude of vorticity')
+      CALL input_logical ('saveMagVort',saveMagVort,'stop',  '   saveMagVort: if T adds and saves magnitude of vorticity')
       CALL input_integer ('adaptComVort',adaptComVort,'stop','adaptComVort: Adapt on the components of vorticity: 0 - off, 1 - const scale, 2 - dynamic scale')
       CALL input_real    ('comVortScale',comVortScale,'stop','   comVortScale: scale/coefficient for components of vorticity')
-      CALL input_logical ('saveComVort',saveComVort,'stop',  'saveComVort: if T adds and saves components of vorticity')
+      CALL input_logical ('saveComVort',saveComVort,'stop',  '   saveComVort: if T adds and saves components of vorticity')
     END IF
     CALL input_logical ('saveQCrit',saveQCrit,'stop',       'saveQCrit: if T adds and saves Q-criterion')
     CALL input_integer ('adaptDivU',adaptDivU,'stop',       'adaptDivU: T to adapt on div(u) term: 0 - off, 1 - const scale, 2 - dynamic scale')
     CALL input_real    ('divUScale',divUScale,'stop',       '   divUScale: scale/coefficient for divergence of velocity')
-    CALL input_logical ('saveDivU',saveDivU,'stop',         'saveDivU: if T adds and saves Divergence of Velocity')
+    CALL input_logical ('saveDivU',saveDivU,'stop',         '   saveDivU: if T adds and saves Divergence of Velocity')
     IF (SURF_TENSION) THEN
       CALL input_integer ('adaptOmega',adaptOmega,'stop',     'adaptOmega: T to adapt cappilary tensor Omega_ij: 0 - off, 1 - const scale, 2 - dynamic scale')
       CALL input_real    ('OmegaScale',OmegaScale,'stop',     '   OmegaScale: scale/coefficient for Omega_ij')
-      CALL input_logical ('saveOmega',saveOmega,'stop',       'saveOmega: if T adds and saves Omega_ij')
+      CALL input_logical ('saveOmega',saveOmega,'stop',       '   saveOmega: if T adds and saves Omega_ij')
       CALL input_integer ('adaptDivDivOmega',adaptDivDivOmega,'stop',     'adaptDivDivOmega: T to adapt on DivDivOmega: 0 - off, 1 - const scale, 2 - dynamic scale')
       CALL input_real    ('DivDivOmegaScale',DivDivOmegaScale,'stop',     '   DivDivOmegaScale: scale/coefficient for DivDivOmega')
-      CALL input_logical ('saveDivDivOmega',saveDivDivOmega,'stop',       'saveDivDivOmega: if T adds and saves DivDivOmega')
+      CALL input_logical ('saveDivDivOmega',saveDivDivOmega,'stop',       '   saveDivDivOmega: if T adds and saves DivDivOmega')
     END IF
     CALL input_logical ('saveReyAvgInt',saveReyAvgInt,'stop',         'saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars')
     IF (saveReyAvgInt) THEN
       !CALL input_real    ('avg_timescale',avg_timescale,'stop',       '   avg_timescale: exponential moving average timescale (Reynolds Avg)')
       CALL input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging')
-      CALL input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging')
-      CALL input_logical ('fluct_scales_vel', fluct_scales_vel,'stop',       '   fluct_scales: Use fluctuating scales for momenta/velocity adaptation')
+      CALL input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',     '   restart_ReyAvg: restart Reynolds averaging')
+      CALL input_logical ('fluct_scales_vel', fluct_scales_vel,'stop','   fluct_scales: Use fluctuating scales for momenta/velocity adaptation')
     END IF
     CALL input_real    ('tol_EOS',tol_EOS,'default','   tol_EOS: tolerence of Newton algorithm to calculate pressure in Equation of state. Default=10e-9')
     CALL input_integer ('max_iter_EOS',max_iter_EOS,'default','   max_iter_EOS: max_iter_EOS of Newton algorithm. Default = 100 iterations')
@@ -204,14 +203,14 @@ CONTAINS
     IF ( adapttmp .LT. 0 .OR. adapttmp .GT. 2 )     fail = .TRUE.
     IF ( adaptOmega .LT. 0 .OR. adaptOmega .GT. 2 ) fail = .TRUE.
     IF ( adaptDivDivOmega .LT. 0 .OR. adaptDivDivOmega .GT. 2 ) fail = .TRUE.
-    IF ( adaptMagVort .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE.
-    IF ( adaptComVort .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE.
-    IF ( adaptMagVel  .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE.
-    IF ( adaptNormS   .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE.
-    IF ( adaptGradY   .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE.
-    IF ( adaptbuoy    .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE.
+    IF ( adaptMagVort .LT. 0 .OR. adaptMagVort .GT. 2 ) fail = .TRUE.
+    IF ( adaptComVort .LT. 0 .OR. adaptComVort .GT. 2 ) fail = .TRUE.
+    IF ( adaptMagVel  .LT. 0 .OR. adaptMagVel  .GT. 2 ) fail = .TRUE.
+    IF ( adaptNormS   .LT. 0 .OR. adaptNormS   .GT. 2 ) fail = .TRUE.
+    IF ( adaptGradY   .LT. 0 .OR. adaptGradY   .GT. 2 ) fail = .TRUE.
+    IF ( adaptbuoy    .LT. 0 .OR. adaptbuoy    .GT. 2 ) fail = .TRUE.
+    IF ( adaptdpdx    .LT. 0 .OR. adaptdpdx    .GT. 2 ) fail = .TRUE.
 
-    IF ( adaptdpdxonly   .AND.    adaptprs .EQ. 0 ) fail = .TRUE.
     IF ( adaptspconly    .AND.    adaptspc .EQ. 0 ) fail = .TRUE.
     IF ( adaptvelonly    .AND.    adaptmom .EQ. 0 ) fail = .TRUE.
     IF ( adaptengonly    .AND.    adapteng .EQ. 0 ) fail = .TRUE.
@@ -313,13 +312,13 @@ CONTAINS
       END IF
 
 
-      tmp_adapt = (adaptprs .GT. 0) .AND. .NOT. adaptdpdxonly
+      tmp_adapt = adaptprs .GT. 0
       CALL register_var( 'Pressure  ', integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=tt, &
           exact=ff,   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
       ! Additional Variables
       ! Gradient of Pressure
-      IF ( adaptprs .GT. 0 .AND. adaptdpdxonly ) THEN
+      IF ( adaptdpdx .GT. 0 .AND. savedpdx) THEN
         CALL register_var( 'Grad_Pressure  ', integrated=.FALSE.,  adapt=tt,   interpolate=tt, &
             exact=ff,   saved=.TRUE., req_restart=.FALSE.)
       END IF
@@ -413,7 +412,6 @@ CONTAINS
         CALL register_var( 'UDivergence  ',       integrated=.FALSE.,  adapt=(/adaptDivU .GT. 0,adaptDivU .GT. 0/),   interpolate=(/saveDivU,saveDivU/), &
             exact=ff,   saved=saveDivU, req_restart=.FALSE. )
       END IF
-
       IF( SURF_TENSION .AND. Nliq.EQ.1 .AND. Nspec>1 ) THEN
         IF (adaptOmega.GT.0 .OR. saveOmega) THEN
           DO i=1,dim
@@ -495,7 +493,7 @@ CONTAINS
       IF (adaptprs .GT. 0) scaleCoeff(n_prs)              = prsScale
       ! Gradient of Pressure
       n_dpdx = get_index('Grad_Pressure')
-      IF ( adaptdpdxonly ) scaleCoeff(n_dpdx)             = dpdxScale
+      IF ( adaptdpdx ) scaleCoeff(n_dpdx)             = dpdxScale
 
       ! Temperature
       n_temp = get_index('Temperature')
@@ -682,7 +680,7 @@ CONTAINS
     INTEGER :: i, j, l, ie, shift, tempintd, jshift, engshift, momshift
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,ne*dim) :: F
-    REAL (pr), DIMENSION (ng,(dim+1)*dim) :: Ftmp
+    ! REAL (pr), DIMENSION (ng,(dim+1)*dim) :: Ftmp
     REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
     ! REAL (pr), DIMENSION (dim+Nspec,ng,dim) :: dv, d2v
     REAL (pr) :: usej
@@ -758,14 +756,16 @@ CONTAINS
             END DO
             F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props(:,1)*p(:)*v(:,j) * d2u(j,:,j) -  props(:,2)*du(dim+1,:,j) * d2u(2,:,j) !(e+p)*u_j - u_i*tau_ij/Re - q_j/Re/Pra [ q_j = mu dT/dx_j ]
             IF (Nspec>1) THEN
-              tmp = 0.0_pr
+              IF (THERMODIFFUSION) THEN
+                tmp = 0.0_pr
+                DO l=1,Nspecm
+                  tmp =  tmp + cp_in(l)*du(dim+1+l,:,j) ! cp_l*dY_l/dx_j
+                END DO
+                tmp =  tmp + cp_in(Nspec)*SUM(-du(dim+2:dim+Nspec,:,j), DIM=1)
+                F(:,n_eng+jshift) =  F(:,n_eng+jshift) - u_integrated(:,n_den)*v(:,dim+1)*props(:,3)*tmp*d2u(2,:,j) ! rho *T*D*tmp
+              END IF
               DO l=1,Nspecm
-                tmp =  tmp - cp_in(l)*du(dim+1+l,:,j) ! cp_l*dY_l/dx_j
-              END DO
-              tmp =  tmp + cp_in(Nspec)*SUM(du(dim+2:dim+Nspec,:,j), DIM=1)
-              F(:,n_eng+jshift) =  F(:,n_eng+jshift) + u_integrated(:,n_den)*v(:,dim+1)*props(:,3)*tmp * d2u(2,:,j) ! rho *T*D*tmp
-              DO l=1,Nspecm
-                F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - u_integrated(:,n_den)*props(:,3)*du(dim+1+l,:,j) * d2u(2,:,j)
+                F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - u_integrated(:,n_den)*props(:,3)*du(dim+1+l,:,j)*d2u(2,:,j)
               END DO
             END IF
          END DO
@@ -773,20 +773,19 @@ CONTAINS
     END IF
     IF (SURF_TENSION .AND. IMEXswitch .LE. 0 .AND. Nliq .EQ. 1 .AND. Nspec>1) THEN
       Force_surf = calc_omega ( du (dim+2:dim+Nspec,:,:)) !  (nwlt,dim,dim)
+      ! Ftmp = 0.0_pr
+      ! DO j=1,dim
+      !   jshift=(dim+1)*(j-1)
+      !   DO i = 1, dim
+      !     Ftmp(:,i+jshift)     = Ftmp(:,i+jshift)     - Force_surf(:,j,i)        * d2u(i,:,j) ! - sigma*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+      !     Ftmp(:,dim+1+jshift) = Ftmp(:,dim+1+jshift) - Force_surf(:,j,i)*v(:,i) * d2u(2,:,j) ! - sigma*u_i*(|grad Y|*I - grad Y*grad Y/|grad Y|)
+      !   END DO
+      ! END DO
+      ! tempintd=(dim+1)*dim
+      ! CALL c_diff_fast(Ftmp(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
-                Ftmp = 0.0_pr
-                DO j=1,dim
-                  jshift=(dim+1)*(j-1)
-                  DO i = 1, dim
-                    Ftmp(:,i+jshift)     = Ftmp(:,i+jshift)     - Force_surf(:,j,i)        * d2u(i,:,j) ! - sigma*(|grad Y|*I - grad Y*grad Y/|grad Y|)
-                    Ftmp(:,dim+1+jshift) = Ftmp(:,dim+1+jshift) - Force_surf(:,j,i)*v(:,i) * d2u(2,:,j) ! - sigma*u_i*(|grad Y|*I - grad Y*grad Y/|grad Y|)
-                  END DO
-                END DO
-                tempintd=(dim+1)*dim
-                CALL c_diff_fast(Ftmp(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
-
-                ! print*, 'momentum tension',MINVAL(du(1:dim,:,:)), MAXVAL(du(1:dim,:,:))
-                ! print*, 'energy tension',  MINVAL(du(1+dim,:,:)), MAXVAL(du(1+dim,:,:))
+      ! print*, 'momentum tension',MINVAL(du(1:dim,:,:)), MAXVAL(du(1:dim,:,:))
+      ! print*, 'energy tension',  MINVAL(du(1+dim,:,:)), MAXVAL(du(1+dim,:,:))
 
       DO j=1,dim
         jshift=ne*(j-1)
@@ -910,25 +909,25 @@ CONTAINS
     CALL calc_pressure_drhs(p, u_prev, u_p, CALC_YALL_PREV=.FALSE., CALC_YALL_P=.FALSE., CALC_DIAG=.FALSE.) ! p, rho_prev (useless) are calculated in it. YAll_prev, YAll_p,  Temp_prev, Temp_p is already calculated above
 
     F(:,:) = 0.0_pr
-  IF (IMEXswitch .LE. 0) THEN
-    DO j = 1, dim
-       jshift=ne*(j-1)
-       F(:,n_den+jshift) = F(:,n_den+jshift) + u_p(:,n_mom(j)) ! (rho*u_j)'
-       DO i = 1, dim
-          F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) + u_prev(:,n_mom(i))*v_prev(:,vshift+j) + u_p(:,n_mom(i))*v_prev(:,j) ! (rho*u_i)'*u_j+rho*u_i*(u_j)'
-       END DO
-       F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + Eu * p(:) ! Eu*p'
-       F(:,n_eng+jshift) = F(:,n_eng+jshift) + (u_p(:,n_eng) + Eu * p(:))*v_prev(:,j) + (u_prev(:,n_eng) + Eu * p_prev(:))*v_prev(:,vshift+j)  ! (e'+Eu*p')*u_j+(e+Eu*p)*(u_j)'
+    IF (IMEXswitch .LE. 0) THEN
+      DO j = 1, dim
+         jshift=ne*(j-1)
+         F(:,n_den+jshift) = F(:,n_den+jshift) + u_p(:,n_mom(j)) ! (rho*u_j)'
+         DO i = 1, dim
+            F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) + u_prev(:,n_mom(i))*v_prev(:,vshift+j) + u_p(:,n_mom(i))*v_prev(:,j) ! (rho*u_i)'*u_j+rho*u_i*(u_j)'
+         END DO
+         F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) + Eu * p(:) ! Eu*p'
+         F(:,n_eng+jshift) = F(:,n_eng+jshift) + (u_p(:,n_eng) + Eu * p(:))*v_prev(:,j) + (u_prev(:,n_eng) + Eu * p_prev(:))*v_prev(:,vshift+j)  ! (e'+Eu*p')*u_j+(e+Eu*p)*(u_j)'
 
-       DO l=1,Nspecm
-          F(:,n_spc(l)+jshift) = F(:,n_spc(l)+jshift) + v_prev(:,vshift+dim+1+l)*u_prev(:,n_mom(j)) + v_prev(:,dim+1+l)*u_p(:,n_mom(j)) ! (rho*u_j)*(Y_l)' + (rho*u_j)'*Y_l
-       END DO
-    END DO
-    IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
-       F(:,n_mom(1)) = F(:,n_mom(1)) - Eu * p(:)
-       F(:,n_eng)    = F(:,n_eng)    - Eu * ( p_prev(:)*v_prev(:,vshift+1) - p(:)*v_prev(:,1) )
+         DO l=1,Nspecm
+            F(:,n_spc(l)+jshift) = F(:,n_spc(l)+jshift) + v_prev(:,vshift+dim+1+l)*u_prev(:,n_mom(j)) + v_prev(:,dim+1+l)*u_p(:,n_mom(j)) ! (rho*u_j)*(Y_l)' + (rho*u_j)'*Y_l
+         END DO
+      END DO
+      IF (((methpd .ne. 0) .OR. splitFBpress)) THEN
+         F(:,n_mom(1)) = F(:,n_mom(1)) - Eu * p(:)
+         F(:,n_eng)    = F(:,n_eng)    - Eu * ( p_prev(:)*v_prev(:,vshift+1) - p(:)*v_prev(:,1) )
+      END IF
     END IF
-  END IF
 
 !--*************************************************
 ! Form right hand side of Navier-Stokes Equations
@@ -979,12 +978,14 @@ CONTAINS
           F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*props_prev(:,1)*p(:)*v_prev(:,j) * d2u(j,:,j) -  props_prev(:,2)*du(vshift+dim+1,:,j) * d2u(2,:,j)   !+ 2/3*mu*(div u)'*u_j - kk*(dT/dx_j)'
 
           IF (Nspec>1) THEN
-            tmp = 0.0_pr
-            DO l=1,Nspecm
-              tmp =  tmp - cp_in(l)*du(vshift+dim+1+l,:,j) ! - cp_l*(dY_l/dx_j)'
-            END DO
-            tmp = tmp + cp_in(Nspec)*SUM(du(vshift+dim+2:vshift+dim+Nspec,:,j),DIM=1) ! - cp(Nspec)*dY'(Nspec)/dx_j = cp(Nspec)*SUM[dY'_l/dx_j]
-            F(:,n_eng+jshift) =  F(:,n_eng+jshift) +  u_prev(:,n_den)*v_prev(:,dim+1)*props_prev(:,3)*tmp * d2u(2,:,j) ! rho*T*D*[cp(l)*dY'(Nspec)/dx_j].  dY'(Nspec)/dx_j = - SUM[dY'_l/dx_j]
+            IF (THERMODIFFUSION) THEN
+              tmp = 0.0_pr
+              DO l=1,Nspecm
+                tmp =  tmp + cp_in(l)*du(vshift+dim+1+l,:,j) ! - cp_l*(dY_l/dx_j)'
+              END DO
+              tmp = tmp + cp_in(Nspec)*SUM(-du(vshift+dim+2:vshift+dim+Nspec,:,j),DIM=1) ! - cp(Nspec)*dY'(Nspec)/dx_j = cp(Nspec)*SUM[dY'_l/dx_j]
+              F(:,n_eng+jshift) =  F(:,n_eng+jshift) -  u_prev(:,n_den)*v_prev(:,dim+1)*props_prev(:,3)*tmp * d2u(2,:,j) ! rho*T*D*[cp(l)*dY'(Nspec)/dx_j].  dY'(Nspec)/dx_j = - SUM[dY'_l/dx_j]
+            END IF
             DO l=1,Nspecm
               F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - u_prev(:,n_den)*props_prev(:,3)*du(vshift+dim+1+l,:,j) * d2u(2,:,j) ! - rho*D*(dY(l)/dx_j)'
             END DO
@@ -1005,12 +1006,14 @@ CONTAINS
           END DO
           F(:,n_eng+jshift) =  F(:,n_eng+jshift) + 2.0_pr/3.0_pr*p_prev(:)*(v_prev(:,j)*props(:,1) + v_prev(:,vshift+j)*props_prev(:,1)) * d2u(j,:,j) -  props(:,2)*du(dim+1,:,j) * d2u(2,:,j) ! 2/3*(div u)*(v_j*mu' + v_j'*mu)-kk'*dT/dx_j
           IF (Nspec>1) THEN
-            tmp = 0.0_pr
-            DO l=1,Nspecm
-              tmp = tmp - cp_in(l)*du(dim+1+l,:,j) ! - cp_l*dY_l/dx_j
-            END DO
-            tmp = tmp + cp_in(Nspec)*SUM(du(dim+2:dim+Nspec,:,j),DIM=1) ! - cp(Nspec)*dY(Nspec)/dx_j =  cp(Nspec)*SUM[dY_l/dx_j]
-            F(:,n_eng+jshift) =  F(:,n_eng+jshift) +  ( u_p(:,n_den)*v_prev(:,dim+1)*props_prev(:,3) + u_prev(:,n_den)*(v_prev(:,vshift+dim+1)*props_prev(:,3) + v_prev(:,dim+1)*props(:,3)) )*tmp * d2u(2,:,j)  ! cp_l*dY_dx_j * (rho'*T*D + rho*(T'D + T*D'))
+            IF (THERMODIFFUSION) THEN
+              tmp = 0.0_pr
+              DO l=1,Nspecm
+                tmp = tmp + cp_in(l)*du(dim+1+l,:,j) ! - cp_l*dY_l/dx_j
+              END DO
+              tmp = tmp + cp_in(Nspec)*SUM(-du(dim+2:dim+Nspec,:,j),DIM=1) ! - cp(Nspec)*dY(Nspec)/dx_j =  cp(Nspec)*SUM[dY_l/dx_j]
+              F(:,n_eng+jshift) =  F(:,n_eng+jshift) -  ( u_p(:,n_den)*v_prev(:,dim+1)*props_prev(:,3) + u_prev(:,n_den)*(v_prev(:,vshift+dim+1)*props_prev(:,3) + v_prev(:,dim+1)*props(:,3)) )*tmp * d2u(2,:,j)  ! cp_l*dY_dx_j * (rho'*T*D + rho*(T'D + T*D'))
+            END IF
             DO l=1,Nspecm
               F(:,n_spc(l)+jshift) =  F(:,n_spc(l)+jshift) - (u_p(:,n_den)*props_prev(:,3) + u_prev(:,n_den)*props(:,3))*du(dim+1+l,:,j) * d2u(2,:,j) ! - (rho'*D+rho*D')*dY_l/dx_j
             END DO
@@ -1213,10 +1216,11 @@ CONTAINS
        ELSE
           d2u(:,:,:) = 1.0_pr
        END IF
-       DO j = 1, dim
-         tmp = MATMUL(cp_in, du(1:Nspec,:,j))
-         F(:,n_eng,j) =  F(:,n_eng,j) - tmp* (props_prev(:,6)/props_prev(:,2))*d2u(2,:,j) ! why in d2u index 2?
-       END DO
+       IF (THERMODIFFUSION) THEN
+         DO j = 1, dim
+           F(:,n_eng,j) =  F(:,n_eng,j) - MATMUL(cp_in, du(1:Nspec,:,j))*(props_prev(:,6)/props_prev(:,2))*d2u(2,:,j) ! why in d2u index 2?
+         END DO
+       END IF
        DO j = 1, dim
           DO i = 1, dim
              shift=(n_mom(i)-1)*ng
@@ -1548,7 +1552,7 @@ CONTAINS
        END IF
        IF ( adaptprs .EQ. 1 ) THEN
          scl(n_prs ) = 1.0_pr !MAX(scl(n_prs ),1.0E-1_pr)
-         IF (adaptdpdxonly) scl(n_dpdx) = 1.0_pr !MAX(scl(n_dpdx ),1.0E-1_pr)
+         IF (adaptdpdx) scl(n_dpdx) = 1.0_pr !MAX(scl(n_dpdx ),1.0E-1_pr)
        END IF
        IF ( adapttmp .EQ. 1 ) scl(n_temp) = 1.0_pr
        IF ( adaptMagVort .EQ. 1 ) scl(n_mvort) = 1.0_pr
@@ -1699,7 +1703,7 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=Re_thrm)
 
     CALL c_diff_fast(v_phys, du, d2u, j_lev, nwlt, meth, 10, dim, 1, dim)
-    tmpArray= MAXVAL(MAXVAL(du(:,:,:), DIM=3)*TRANSPOSE(dx_arr), DIM=1)
+    tmpArray= MAXVAL(MAXVAL(du(:,:,:), DIM=3)*TRANSPOSE(dx_arr**2), DIM=1)
     Reg_visc = MAXVAL(tmpArray/nu        )
     Reg_spec = MAXVAL(tmpArray/props(:,2))
     Reg_thrm = MAXVAL(tmpArray/chi       )
@@ -1811,12 +1815,13 @@ CONTAINS
     CALL reallocate_scalar (Cv_mix_prev,   nwlt)
     CALL reallocate_scalar (Temp_prev,     nwlt)
 
-    CALL reallocate_vector (rho_prev,      nwlt, Nspec) ! defined in calc_pressure_drhs, calc_sound_mix
+    CALL reallocate_vector (rho_prev,   nwlt, Nspec) ! defined in calc_pressure_drhs, calc_sound_mix
     CALL reallocate_scalar (Cv_mix_p,   nwlt)
     CALL reallocate_scalar (Temp_p,     nwlt)
     CALL reallocate_vector (YAll_p,     nwlt, Nspec)
     CALL reallocate_vector (rho_p,      nwlt, Nspec)
-    CALL reallocate_vector (YAll_prev,     nwlt, Nspec)
+    CALL reallocate_vector (YAll_prev,  nwlt, Nspec)
+
 
     IF (IC_loop.EQ..FALSE.) THEN
       Temp_prev     = u(:,n_temp)
@@ -1859,6 +1864,7 @@ CONTAINS
     INTEGER , INTENT (IN) :: flag ! 0- CALLed during adaption to IC, 1 CALLed during main integration loop
     INTEGER :: l, i, j
     REAL (pr), DIMENSION (MAX(Nspecm,dim),nwlt,dim) :: du, d2u
+    REAL (pr) :: identity(dim,dim)
     INTEGER, PARAMETER :: meth=1
     LOGICAL, SAVE:: first_CALL=.TRUE.
 
@@ -1892,7 +1898,7 @@ CONTAINS
       CALL calc_temperature(u(:,n_temp), u(:,1:n_integrated), CALC_CV_PREV=.TRUE., CALC_YALL_PREV=.FALSE.)! Temp_prev, Cv_mix_prev are calculated in it   !Temperature =(E_tot-0.5rho v^2)/(rho cv_m)
       CALL calc_pressure (u(:,n_prs), u(:,1:n_integrated), CALC_YALL_PREV=.FALSE.)  ! new pressure value
     END IF
-    IF (adaptprs .GT.0 .AND. adaptdpdxonly) THEN
+    IF (adaptdpdx .GT.0 .AND. savedpdx) THEN
       CALL c_diff_fast(u(:,n_prs), du(1,:,:), d2u, j_lev, nwlt, meth, 10, 1, 1, 1)
       u(:,n_dpdx) = L2_norm_1D(du(1,:,:), 2)
     END IF
@@ -1943,7 +1949,21 @@ CONTAINS
         END DO
       END IF
       IF ( adaptDivDivOmega .GT. 0  .OR. saveDivDivOmega ) THEN
-        CALL div_div_Sij(omega_g, nwlt, u(:,n_DivDivOmega))
+        print*, '!Warning DivDivOmega does not calc it = MAXVAL DIV(Omega-Eu*P*I)'
+        ! u(:,n_DivDivOmega) = u(:,n_util_eq)
+        ! CALL div_div_Sij(omega_g, nwlt, u(:,n_DivDivOmega))
+
+        identity = 0.0_pr
+        FORALL (i = 1:dim) identity(i,i) = 1.0_pr
+        ! FORALL (i = 1:nwlt) omega_g(i,:,:) = omega_g(i,:,:) - Eu*u(i,n_prs)*identity(:,:)
+        print*, '!Warning omega_g=P*I'
+        FORALL (i = 1:nwlt) omega_g(i,:,:) =  u(i,n_prs)*identity(:,:)
+        du(1,:,:) = div_Sij( omega_g, nwlt)
+        print*, '!Warning n_DivDivOmega = L2 div_Sij'
+        ! IF (     IC_loop) u(:,n_DivDivOmega) = du(1,:,1)
+         u(:,n_DivDivOmega) = L2_norm_1D(du(1,:,:),2)
+        ! IF (     IC_loop) u(:,n_DivDivOmega) = L2_norm_1D(du(1,:,:),2)
+        ! IF (.NOT.IC_loop) u(:,n_DivDivOmega) = 0.0_pr
       END IF
     END IF
     ! IF (bonusCFL) THEN   !--Updating cfl

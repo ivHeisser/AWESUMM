@@ -1,15 +1,11 @@
 !$
 !!$!****************************************************************************
 !!$!* Module for adding Brinkman Penalization terms onto the full NS equations *
-!!$!*  -Only valid for single species 10/7/2011                                *
-!!$!*  -R is scaled to 1.0
+!!$!*  -Only valid for single species 10/7/2011
 !!$!****************************************************************************
 !!$ c_diff_fast=>wlt_trns_mod in wavelet_3d_tree.f90
 !!$
-!defining of type of boundary conditions
-! 1 FREE BC
-! 2 CHANNEL
-! #define FREE_BC 2
+
 
 
 MODULE user_case
@@ -37,6 +33,8 @@ MODULE user_case
   USE equations_compressible
   USE check_Drhs_and_Drhs_diag
   USE print_array
+
+  IMPLICIT NONE
   !
   ! case specific variables
   !
@@ -46,7 +44,7 @@ MODULE user_case
   REAL (pr), ALLOCATABLE, DIMENSION (:,:)   :: x_phys
   REAL (pr), ALLOCATABLE, DIMENSION (:,:,:) :: coord   !coordinates of spherical voids
   INTEGER :: n_var_pressure  ! start of pressure in u array
-  INTEGER :: nmsk,n_util
+  INTEGER :: nmsk, n_util
   LOGICAL ::  saveUtil  !4extra - this whole line
   REAL (pr) :: Lczn, tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
   LOGICAL :: modczn
@@ -56,23 +54,28 @@ MODULE user_case
   REAL (pr), DIMENSION(20) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
   REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                               !spatio-temporal averaged values
 
-  INTEGER :: correct_thermo = -1
 
-  LOGICAL :: use_OS_IC
-
-  REAL (pr) :: mesh_cluster_param
+  REAL (pr) :: mesh_cluster_param ! mesh refining near the surface
 
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field
 ! Velocity BC
   INTEGER   :: velocity_profile = 0
+  LOGICAL   :: accel_plates = .FALSE.
+  REAL (pr) :: Time_accel = 10.0E+10_pr
   REAL (pr) :: U_bottom = 0.0_pr, U_top = 0.0_pr, U_front = 0.0_pr
-  INTEGER   :: number_of_centers = 0
-  REAL (pr) :: obj_radius = 0.1, transition_thickness = 0.001
+  REAL (pr) :: U_bottom_max = 0.0_pr, U_top_max = 0.0_pr, U_front_max = 0.0_pr
+  INTEGER   :: number_of_centers = 0, steps_delta_f = 5
+  REAL (pr) :: obj_radius = 0.1, delta = 0.001, delta_in = 0.001, delta_f = 0.001
+
+  REAL (pr), DIMENSION(2,1:3) :: x_phys_limits
 ! Area of bubbles and min lendth between each of them
   REAL (pr), ALLOCATABLE, DIMENSION(:) :: coor_min, coor_max
   REAL (pr) :: min_length
+
+
+
 CONTAINS
 
    SUBROUTINE  user_setup_pde ( VERB )
@@ -92,7 +95,7 @@ CONTAINS
 
     ! Set up compressible equation variables
     CALL compressible_setup_pde
-
+    IF (inject_source_term) CALL inject_setup_pde
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
@@ -101,12 +104,12 @@ CONTAINS
         CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
-
     CALL setup_mapping()
     scaleCoeff = 1.0_pr
 
     ! Finalize setup of compressible equations
     CALL compressible_finalize_setup_pde
+    IF (inject_source_term) CALL inject_finalize_setup_pde
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
     IF(hypermodel .NE. 0 ) THEN
       n_var_mom_hyper(1:dim) = n_mom(1:dim)
@@ -121,34 +124,34 @@ CONTAINS
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
        n_var_hyper(n_prs) = .TRUE.
-       !n_var_hyper(n_den) = .TRUE.
+       ! n_var_hyper(n_den) = .TRUE.
        ! n_var_hyper(n_mom(1:dim)) = .TRUE.
        ! n_var_hyper(n_eng) = .TRUE.
        IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
-       !n_var_hyper = .TRUE.
+       ! n_var_hyper = .TRUE.
 
 
        IF(ALLOCATED(n_var_hyper_active)) DEALLOCATE(n_var_hyper_active)
        ALLOCATE(n_var_hyper_active(1:n_integrated))
        n_var_hyper_active = .FALSE.
-      ! n_var_hyper_active(n_den) = .TRUE.
-!       n_var_hyper_active(n_eng) = .TRUE.
+       ! n_var_hyper_active(n_den) = .TRUE.
+       ! n_var_hyper_active(n_eng) = .TRUE.
        n_var_hyper_active = .TRUE.
 
     END IF
 
-
-    IF (par_rank.EQ.0) THEN
-       PRINT *, 'n_integrated = ',n_integrated
-
-       PRINT *, 'n_var = ',n_var
-       PRINT *, 'n_var_exact = ',n_var_exact
-       PRINT *, '*******************Variable Names*******************'
-       DO i = 1,n_var
-          WRITE (*, u_variable_names_fmt) u_variable_names(i)
-       END DO
-       PRINT *, '****************************************************'
-    END IF
+    CALL print_variable_registery( FULL=.TRUE.)
+    ! IF (par_rank.EQ.0) THEN
+    !    PRINT *, 'n_integrated = ',n_integrated
+    !    PRINT *, 'n_var = ',n_var
+    !    PRINT *, 'n_var_exact = ',n_var_exact
+    !    PRINT *, '*******************Variable Names*******************'
+    !    PRINT*, 'name               adapt1   adapt2   interpolate1    interpolate2   saved'
+    !    DO i = 1,n_var
+    !       WRITE (*, "(A17,2x,L4,5x,L4,8x,L4,14x,L4,6x,L4)") u_variable_names(i), n_var_adapt(i,0), n_var_adapt(i,1), n_var_interpolate(i,0), n_var_interpolate(i,1), n_var_save(i)
+    !    END DO
+    !    PRINT *, '****************************************************'
+    ! END IF
 
 
 !================ Assymetry is put here to ensure that the same assymery is used all the time whetehr curvilinbear module is used or not
@@ -200,66 +203,37 @@ CONTAINS
 
   END SUBROUTINE  user_exact_soln
 
-  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
+  SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
     USE variable_mapping
     USE penalization
     USE parallel
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
-    REAL (pr)  :: scl(1:n_var),scl_fltwt
-    REAL (pr), INTENT (IN) :: t_local
-    INTEGER, INTENT (INOUT) :: iter
-    INTEGER :: i, j, idim, l, ie, ii, k
-    INTEGER :: iseedsize, jx, jy, jz, sprt
+    REAL (pr), INTENT (INOUT) :: scl(1:n_var),scl_fltwt
+    REAL (pr), INTENT (IN)    :: t_local
+    INTEGER,   INTENT (INOUT) :: iter
+    INTEGER :: i, j, idim, l, ie, iter_fact
     INTEGER :: face_type, nloc
+    INTEGER :: nwlt_total, nwlt_max
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
-
-    REAL (pr) :: u_max, u_min, v_max, v_min, w_max, w_min
-    REAL (pr), DIMENSION(nlocal,1) :: forcing
-    REAL (pr), DIMENSION(nlocal) :: p
-    REAL (pr), DIMENSION(nlocal) :: x_rndm
-    REAL (pr), DIMENSION(nlocal) :: rand_array
-    REAL (pr), DIMENSION(nlocal,2) :: loc_support, Dloc_support
-    REAL (pr), DIMENSION(nlocal,Nspec) :: fi, rho
-
-    REAL (pr) :: r_max, PI,v_mean
-    REAL (pr) :: fourier_coeff1, fourier_coeff2,fourier_coeff3,L_x, L_y, L_z, x_mid, y_mid, z_mid
-    REAL (pr) :: a_rndm, b_rndm, c_rndm
-    REAL (pr) :: y_pos, width, length_of_canal
-
-    REAL (pr) :: floor = 1.0E-10_pr
-    REAL (pr), DIMENSION(nlocal) :: u_r
-    ! INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
-
-    REAL (pr) :: tmp1, tmp2
-    REAL (pr) :: d_thick, delta_trans
-    INTEGER :: nwlt_total, nwlt_max
-
-    INTEGER :: n_cycles
-    REAL (pr) :: phase_loc
-    REAL (pr), DIMENSION(18) :: fourier_coeffs
-    REAL (pr), DIMENSION(nlocal) :: signal, d_signal
-    REAL (pr), DIMENSION (nlocal,3) :: props
-    REAL (pr), DIMENSION (nlocal,dim+Nspec) :: v ! velocity components + temperature + Y
-    LOGICAL::use_default
-    REAL (pr), DIMENSION (nlocal):: cv_m
-
-    !REAL (pr), DIMENSION(2049) :: eigenfcn_real, eigenfcn_imag
-    !REAL (pr), DIMENSION(nlocal) :: u_pert
-    !INTEGER, DIMENSION(nlocal) :: iy_loc
-    !REAL (pr), DIMENSION(1,nlocal,dim) :: du, d2u
-
+    INTEGER, DIMENSION (nlocal) :: iloc
     REAL (pr) :: volume_total
-    volume_total = SUM(dA)
-    CALL parallel_global_sum(REAL    = volume_total               )
-    IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
+    REAL (pr) :: width, length_of_canal
+    REAL (pr) :: floor = 1.0E-10_pr
+    REAL (pr), DIMENSION (nlocal)      :: cv_m, rho_mix, f
+    REAL (pr), DIMENSION(nlocal,dim)   :: normal
+    REAL (pr), DIMENSION(nlocal,Nspec) :: rho
 
-    ! CALL reallocate_vector(x_phys, nlocal, dim)
-    ! x_phys(:,:) = user_mapping(x, nlocal, t )
+    LOGICAL::use_default, first_call = .TRUE.
+    PROCEDURE (Y_fun), POINTER:: p1
+
+    delta = delta_f
+    CALL reallocate_vector (YAll_prev, nlocal, Nspec)
+    CALL reallocate_vector (x_phys, nlocal, dim)
+    x_phys(:,:) = user_mapping(x, nlocal, t )
+
     DO idim = 1,dim
        x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
@@ -270,240 +244,135 @@ CONTAINS
     width = x_phys_limits(2,2)-x_phys_limits(1,2)
     length_of_canal = x_phys_limits(2,1)-x_phys_limits(1,1)
     IF (par_rank.EQ.0) PRINT*,'length_of_canal=',length_of_canal,' width=',width
-  IF (IC_restart_mode > 0 ) THEN !in the case of restart
-     ! do nothing
-    IF ( correct_thermo .EQ. 1 .OR. correct_thermo .EQ. 2 ) THEN ! For Ma = 1.5 case
-      DO i = 1, dim
-         u(:,n_mom(i)) = u(:,n_mom(i))/u(:,n_den) ! u_i
-      END DO
-      CALL calc_YAll(u, YAll_prev)
-      u(:,n_eng) = u(:,n_eng)/u(:,n_den)
-      IF ( correct_thermo .EQ. 1) THEN ! For Ma = 1.5 case
-        IF( ABS( Ma - 1.5_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
-        WHERE( ABS(x_phys(:,2)) .LT. 0.75_pr )
-          u(:,n_den) = 0.7_pr
-        ELSEWHERE
-          u(:,n_den) = 4.8_pr * x_phys(:,2)* x_phys(:,2) - 7.2_pr * ABS(x_phys(:,2)) + 3.4_pr
-        END WHERE
-
-      ELSE IF ( correct_thermo .EQ. 2 ) THEN ! For Ma = 3.0 case
-        IF( ABS( Ma - 3.0_pr ) .GT. 1.0e-6_pr ) CALL error(' Thermo correction does not match mach number' )
-        WHERE( ABS(x_phys(:,2)) .LT. 0.7_pr )
-          u(:,n_den) = 0.38_pr
-        ELSEWHERE
-          u(:,n_den) = 6.88888_pr * x_phys(:,2)* x_phys(:,2) - 9.6444444_pr * ABS(x_phys(:,2)) + 3.755555_pr
-        END WHERE
-      END IF
-      CALL renormalize_density( u, nlocal, ne_local )
-      ! Resetting of variables
-      DO idim = 1,dim
-        u(:,n_mom(idim)) = u(:,n_den)*v(:,idim)
-      END DO
-      DO i = 1, Nspecm
-         u(:,n_spc(i)) = YAll_prev(:,i)*u(:,n_den)
-      END DO
-      u(:,n_eng) = u(:,n_eng)*u(:,n_den)
-    END IF
-  ELSE IF (IC_restart_mode .EQ. 0) THEN
+    volume_total = SUM(dA)
+    CALL parallel_global_sum(REAL = volume_total)
+    IF(par_rank.EQ.0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
 !===============================================================================
-     u(:,n_prs) = 1.0_pr
-     u(:,n_temp)= 1.0_pr
-     rho(:,:)   = Density(u(:,n_prs), u(:,n_temp))
 
-     fi = 1.0_pr
+!===============================================================================
+  IF (IC_restart_mode > 0 ) THEN !in the case of restart
+    ! calculate YAll_prev
+    CALL calc_YAll(u, YAll_prev)
+    ! CALL fraction_avg1( cv_m, cv_in, YAll_prev )
 
-     IF (Nspec>1) THEN
-       IF (.NOT.ALLOCATED(coord))ALLOCATE(coord(dim, number_of_centers, Nspecm))
-       min_length = 1.0_pr!0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
-       coor_min(1) = -5.5_pr
-       coor_min(2) = -0.5
-       coor_max(1) = -1.0_pr
-       coor_max(2) = 0.5_pr
+    ! rho_mix =u(:,n_den)
+    ! rho(:,:) = Density(u(:,n_prs), u(:,n_temp), nlocal, is_gas=.TRUE., is_liq=.TRUE.)
+    ! fi = (YAll_prev/rho)*SPREAD(rho_mix, DIM=2, NCOPIES=Nspec)
+  ELSE IF (IC_restart_mode.EQ.0) THEN
+!===============================================================================
+    iter_fact = iter
+    IF (iter == -1) iter_fact = steps_delta_f
 
-       coord(:,:,:) = 0.0_pr!SPREAD((x_phys_limits(1,:) + x_phys_limits(2,:))/2.0_pr,DIM=2,NCOPIES=number_of_centers)
+    delta = delta_in*(delta_f/delta_in)**(MIN(REAL(iter_fact,pr)/REAL(steps_delta_f,pr), 1.0_pr))
+    IF(par_rank.EQ.0) PRINT*, 'iter=', iter, ' iter_fact=', iter_fact, ' delta=', delta
+    IF (first_call) THEN
+      u(:,n_temp)= 1.0_pr
+      u(:,n_prs) = 1.0_pr ! initial guess
+      first_call = .FALSE.
+    END IF
 
-       IF ( par_rank .EQ. 0 )  PRINT*,'min max x', coor_min, coor_max
+    CALL fraction_fun(YAll_prev, f, nlocal, Nspec) ! generate YAll_prev
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev, 'YAll_prev', Nspec)
+    CALL PRINT_MINMAX_ARRAY(f, 'f')
 
-       fi(:,1:Nspecm) = 0.0_pr
-       DO l=1, Nspec
-         IF (spc_name(l).NE.dominant_spc) THEN
-           IF (number_of_centers>1) coord(:,:,l) = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
-           DO i=1, number_of_centers
-             ! fi(:,1) = fi(:,1) + EXP( -((x_phys(:,1)-coord(1,i,l))**2+(x_phys(:,2)-coord(2,i,l))**2)/0.01_pr )
-             fi(:,l) = fi(:,l) + tanh_jump (x_phys(:,:), coord(:,i,l), nlocal)
-             ! fi(:,1) = fi(:,1) + EXP( -SUM((x_phys(:,:)-SPREAD(coord(:,i,l), DIM=2, NCOPIES=nlocal))**2, DIM=2)/0.5_pr )
-           END DO
-         END IF
-       END DO
+    p1 => fraction_fun
 
-       IF (inject_source_term.EQ..TRUE.) THEN
-         fi = 0.0_pr
-         DO l=1,Nspec
-           IF (spc_name(l).NE.dominant_spc) fi (:,l) = 1.0_pr
-         END DO
-       END IF
-       CALL renormalize_Array( fi, nlocal )
+    IF (.NOT.inject_source_term) THEN
+      u(:,n_prs) = u(:,n_prs) + (1.0_pr - YAll_prev(:,Nspec))*((dim-1.0_pr)*sigma(1,2)/obj_radius/Eu)
 
-       DO i=1, Nspecm
-         u(:,n_spc(i)) = rho(:,i)*fi(:,i)
-       END DO
-     END IF
+      CALL initial_condition_surface_tension (u, YAll_prev, f, nlocal, ne_local, t_local, scl, scl_fltwt, iter, p1, delta) ! calculating pressure
+      CALL PRINT_MINMAX_ARRAY(u(:,n_prs),'Min Max of pressure are')
+      if(par_rank.eq.0) print*, 'analytical pressure', 1.0_pr + (dim-1.0_pr)*sigma(1,2)/obj_radius/Eu
+    END IF
+    ! print*,'!!! uncomment n_util = tmp_save'
+    ! u(:,n_util) = tmp_save
 
-     u(:,n_den) = SUM(rho(:,:)*fi(:,:),DIM=2)
-     DO i=1,Nspec
-       YAll_prev(:,i) = rho(:,i)*fi(:,i)/u(:,n_den)
-     END DO
 
-     !Set Background Momentum
-     DO i=1,dim
-       u(:,n_mom(i)) = 0.0_pr
-     END DO
-     IF (velocity_profile.EQ.1) THEN
-       u(:,n_mom(1)) = U_front
-     ELSEIF (velocity_profile.EQ.2) THEN
-       u(:,n_mom(1)) = (U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )
-     ELSEIF (velocity_profile.EQ.3) THEN
-       u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2)
-     ELSEIF (velocity_profile.EQ.4) THEN !  In a bubble speed is zero
-       WHERE(ANY(YAll_prev(:,1:Nspecm)>0.05_pr,DIM=2))
-         u(:,n_mom(1)) = 0.0_pr
-       ELSEWHERE
-         u(:,n_mom(1)) = U_front
-       END WHERE
-     ELSEIF (velocity_profile.EQ.5) THEN ! Zero in the bulk, exponentially attenuates
-       WHERE(x_phys(:,2)<=x_phys_limits(1,2)+0.3_pr*width)
-         u(:,n_mom(1)) = U_bottom*EXP(-(x_phys(:,2)-x_phys_limits(1,2))/(0.04_pr*width))
-       END WHERE
-       WHERE(x_phys(:,2)>=x_phys_limits(2,2)-0.3_pr*width)
-         u(:,n_mom(1)) = U_top*EXP( (x_phys(:,2)-x_phys_limits(2,2))/(0.04_pr*width))
-       END WHERE
-     ELSEIF(velocity_profile<0.AND.velocity_profile>4) THEN
-       call error('There is no such velocity profile. Choose another velocity_profile')
-     END IF
-     u(:,n_mom(1)) = u(:,n_den)*u(:,n_mom(1))
-     !Set total energy
-     call fraction_avg1( cv_m, cv_in, YAll_prev )
-     u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_m*u(:,n_temp)
 
-     IF ( use_os_ic ) THEN
-        !******** Orr - Sommerfeld Solution from fourier modes *************
-        n_cycles = 0
-        IF ( par_rank .EQ. 0 ) THEN
-           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
-           READ(20,'(I20)') n_cycles
-        END IF
-        CALL parallel_global_sum( INTEGER = n_cycles )
-        !PRINT *, 'cycles', n_cycles
-        d_signal(:) = 0.0_pr
-        ! Real Part
-        DO i = 0,n_cycles - 1
-                fourier_coeffs(:) = 0.0_pr
-                IF ( par_rank .EQ. 0 ) READ(20,'(18(E20.12))') fourier_coeffs(:) !number of coeffients
-                CALL parallel_vector_sum( REAL = fourier_coeffs(1:18), LENGTH = 18 )
-                phase_loc = fourier_coeffs(18);
-                signal(:) = 0.0_pr
-                signal = signal + fourier_coeffs(1);
-                !PRINT *, 'a_0', fourier_coeffs(1);
-                DO j = 1,8
-                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * COS(- x_phys(:,1));
-                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * COS(- x_phys(:,1));
-                END DO
-                u(:,n_mom(2)) = u(:,n_mom(2)) + 0.02_pr*signal(:)*SIN(- x_phys(:,1))
-        END DO
-        ! Imaginary Part
-        DO i = 0,n_cycles - 1
-                fourier_coeffs(:) = 0.0_pr
-                IF ( par_rank .EQ. 0 ) READ(20,'(18(E20.12))') fourier_coeffs(:)
-                CALL parallel_vector_sum( REAL = fourier_coeffs(1:18), LENGTH = 18 )
-                phase_loc = fourier_coeffs(18);
-                signal(:) = 0.0_pr
-                signal = signal + fourier_coeffs(1);
-                !PRINT *, 'a_0', fourier_coeffs(1);
-                DO j = 1,8
-                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(- x_phys(:,1));
-                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(- x_phys(:,1));
-                END DO
-                u(:,n_mom(2)) = u(:,n_mom(2)) + 0.02_pr*signal(:)*COS(- x_phys(:,1))
-        END DO
-        u(:,n_mom(1)) = u(:,n_mom(1)) + 0.02_pr * d_signal(:)    ! %8.5 turbulence level
-        IF( par_rank .EQ. 0 )CLOSE(20)
-        !******** Orr - Sommerfeld Solution *************
 
-     END IF
-  END IF
 
-   !introduce boundary conditions so that the code will adapt on IC's if
-   !necessary
-   DO ie = 1, ne_local
-      !--Go through all Boundary points that are specified
-      i_p_face(0) = 1
-      DO i=1,dim
-         i_p_face(i) = i_p_face(i-1)*3
-      END DO
-      DO face_type = 0, 3**dim - 1
-         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-         IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-            CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-            IF(nloc > 0 ) THEN
-!              #if (FREE_BC == 2)
-                IF(face(2) == -1  ) THEN  !Left and Right - Full
-                  IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                     u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
-                  ELSE IF(ie == n_mom(1)) THEN                    !Momentums
-                     u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_bottom  !slip
-                  ELSE IF(ie == n_eng) THEN
-                    u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(iloc(1:nloc),n_temp) + 0.5_pr*U_bottom**2)!temperatures
-                  END IF
-                ELSE IF(face(2) == 1  ) THEN  !Left and Right - Full
-                  IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                     u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
-                  ELSE IF(ie == n_mom(1)) THEN                    !Momentums
-                     u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_top     !slip
-                  ELSE IF(ie == n_eng) THEN
-                     u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(iloc(1:nloc),n_temp) + 0.5_pr*U_top**2)!temperatures
-                  END IF
-                END IF
- !             #elif (FREE_BC == 1)
- !              ! PRINT*, 'FREE_BC_init=',FREE_BC
- !               IF(face(2) == -1  ) THEN  !Left and Right - Full
- !                 IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
- !                    u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
- !                 ELSE IF(ie == n_eng) THEN
- !                   u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(iloc(1:nloc),n_temp) + 0.5_pr*U_bottom**2)!temperatures
- !                 END IF
- !               ELSE IF(face(2) == 1  ) THEN  !Left and Right - Full
- !                 IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
- !                    u(iloc(1:nloc),ie)              =  0.0_pr    !no-slip
- !                 ELSE IF(ie == n_eng) THEN
- !                    u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*u(:,n_temp) + 0.5_pr*U_top**2)!temperatures
- !                 END IF
- !               END IF
- !             #else
- !               #error Please define correct FREE_BC value
- !             #endif
+
+
+    rho(:,:)   = Density(u(:,n_prs), u(:,n_temp), nlocal, is_gas=.TRUE., is_liq=.TRUE.)
+    u(:,n_den) = 1.0_pr/SUM(YAll_prev/rho,DIM=2)
+
+    IF (Nspec>1) THEN
+      u(:,n_spc(1:Nspecm)) = SPREAD(u(:,n_den), DIM=2, NCOPIES=Nspecm)*YAll_prev(:,1:Nspecm)
+    END IF
+    IF (adaptspc  .GT. 0 .AND. adaptspconly .AND. Nspec>1 ) THEN
+      u(:,n_son(1):n_son(Nspecm)) = YAll_prev(:,1:Nspecm)
+    END IF
+
+
+! Set Momentum and Energy
+    DO i=1,dim
+      u(:,n_mom(i)) = 0.0_pr
+    END DO
+    IF (velocity_profile.EQ.1) THEN     ! Flow with velocity U_front
+      u(:,n_mom(1)) = U_front
+    ELSEIF (velocity_profile.EQ.2) THEN ! Linear distribution from U_bottom to U_top
+      u(:,n_mom(1)) = (U_bottom + (U_top - U_bottom)*(x_phys(:,2) - x_phys_limits(1,2))/(x_phys_limits(2,2) - x_phys_limits(1,2)) )
+    ELSEIF (velocity_profile.EQ.3) THEN ! Poiseuille flow
+      u(:,n_mom(1)) = 1.5_pr*(1.0_pr-x_phys(:,2)**2)
+    ELSEIF (velocity_profile.EQ.4) THEN ! In a bubble speed is zero
+      WHERE(ANY(YAll_prev(:,1:Nspecm)>0.05_pr,DIM=2))
+        u(:,n_mom(1)) = 0.0_pr
+      ELSEWHERE
+        u(:,n_mom(1)) = U_front
+      END WHERE
+    ELSEIF (velocity_profile.EQ.5) THEN ! Zero in the bulk, exponentially attenuates
+      WHERE(x_phys(:,2)<=x_phys_limits(1,2)+0.3_pr*width)
+        u(:,n_mom(1)) = U_bottom*EXP(-(x_phys(:,2)-x_phys_limits(1,2))/(0.04_pr*width))
+      END WHERE
+      WHERE(x_phys(:,2)>=x_phys_limits(2,2)-0.3_pr*width)
+        u(:,n_mom(1)) = U_top*EXP( (x_phys(:,2)-x_phys_limits(2,2))/(0.04_pr*width))
+      END WHERE
+    ELSEIF(velocity_profile<0.AND.velocity_profile>4) THEN
+      CALL error('There is no such velocity profile. Choose another velocity_profile')
+    END IF
+    u(:,n_mom(1)) = u(:,n_den)*u(:,n_mom(1))
+    ! Set total energy
+    CALL fraction_avg1( cv_m, cv_in, YAll_prev )
+    u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_m*u(:,n_temp)
+  END IF ! IC_restart_mode=0
+
+! introduce boundary conditions
+  DO ie = 1, ne_local
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+      i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+        CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+        IF(nloc > 0 ) THEN
+          IF(face(2) == -1  ) THEN  !Left and Right - Full
+            IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
+              u(iloc(1:nloc),ie)              =  0.0_pr     !no-slip
+            ELSE IF(ie == n_mom(1)) THEN                    !Momentums
+              u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_bottom  !slip
+            ELSE IF(ie == n_eng) THEN
+              u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_bottom**2)!temperatures u(iloc(1:nloc),n_temp)
             END IF
-         END IF
-      END DO
-   END DO
+          ELSE IF(face(2) == 1  ) THEN  !Left and Right - Full
+            IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
+              u(iloc(1:nloc),ie)              =  0.0_pr     !no-slip
+            ELSE IF(ie == n_mom(1)) THEN                    !Momentums
+              u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_top     !slip
+            ELSE IF(ie == n_eng) THEN
+              u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_top**2)!temperatures
+            END IF
+          END IF
+        END IF
+      END IF
+    END DO
+  END DO
 
+  nwlt_max = nwlt
+  CALL parallel_global_sum(INTEGERMAXVAL=nwlt_max)
 
-
-   nwlt_max = nwlt
-   CALL parallel_global_sum(INTEGERMAXVAL=nwlt_max)
-   IF(par_rank .EQ. 0 ) THEN
-     PRINT *, 'nwlt_max:', nwlt_max
-   END IF
-   CALL PRINT_MINMAX_ARRAY_2D_ANY(fi,'fi',Nspec)
-   CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev,'YAll_prev',Nspec)
-
-
-  !variable thresholding
-  !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-  !     CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
 
 
   nwlt_total = nwlt
@@ -511,12 +380,17 @@ CONTAINS
   IF (par_rank .EQ. 0) THEN
         PRINT *, '********************************************'
         PRINT *, '* j_lev = ',j_lev,        '  *'
-        PRINT *, '* nwlt  = ', nwlt_total,  '  *'
+        PRINT *, '* nwlt_g  = ', nwlt_total,  '  *'
+        PRINT *, '* nwlt_max  = ', nwlt_max,  '  *'
         PRINT *, '********************************************'
   END IF
+  IF (debug_eq_compr) THEN
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(YAll_prev,'YAll_prev',Nspec)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY(rho,'rho',Nspec)
+    CALL PRINT_MINMAX_ARRAY(u(:,n_den),'u(:,n_den)')
+  END IF
   CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'uinit',ne_local)
-
-
+  IF (par_rank .EQ. 0) PRINT*,'End user_initial_conditions'
 END SUBROUTINE user_initial_conditions
 
   !--********************************
@@ -545,30 +419,19 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev
     REAL (pr), DIMENSION (nlocal) :: cv_m
     INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER, DIMENSION (0:dim) :: i_p_face
+    INTEGER, DIMENSION (dim)   :: face
+    INTEGER, DIMENSION (nwlt)  :: iloc
 
-    INTEGER :: lowvar, highvar
-
-    !shift markers for BC implementation
+    ! Shift markers for BC implementation
     denshift  = nlocal*(n_den-1)
     DO i = 1,dim
        velshift(i) = nlocal*(n_mom(i)-1)
     END DO
     eshift    = nlocal*(n_eng-1)
 
-    !IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN
-    !   lowvar = n_var_k
-    !   highvar = n_var_k
-    !   IF (lagrangian_avg .EQ. 1) highvar = n_var_compressible_Inn
-    !END IF
-
-
-    !BC for both 2D and 3D cases
-
-    !if Neuman BC are used, need to call
-    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+    ! If Neuman BC are used, need to call
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local) ! It can be improved
 
     i_p_face(0) = 1
     DO i=1,dim
@@ -582,53 +445,22 @@ END SUBROUTINE user_initial_conditions
         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
         IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
           CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          ! PRINT*,'alg_BC nloc=',nloc
-          IF(nloc > 0 ) THEN
-            ! PRINT*, 'FREE_BC_alg_BC_before=',FREE_BC
-!            #if (FREE_BC == 2)
-              ! PRINT*, 'FREE_BC_alg_BC_first=',FREE_BC
-              IF( ABS(face(2)) == 1  ) THEN  ! Bottom and Top walls- Full
-                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN     !Momentums
+          IF(nloc > 0) THEN
+              IF(ABS(face(2)) == 1) THEN  ! Bottom and Top walls- Full
+                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN    !Momentums
                   Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  !Dirichlet conditions
                 ELSE IF(ie == n_eng) THEN
-                  Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !- u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
+                  Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))
                   ! Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_m(iloc(1:nloc))*1.0_pr   !Dirichlet conditions - Isothermal, no slip
                 ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) !- u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
+                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)
                   ! Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2) - u(shift+iloc(1:nloc))*du(n_den,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)) !????
                 END IF
               END IF
-!            #elif (FREE_BC == 1)
-!              ! PRINT*, 'FREE_BC_alg_BC=',FREE_BC
-!              IF( ABS(face(1)) == 1  ) THEN  ! Bottom and Top walls- Full
-!                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN     !Momentums
-!                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)  !Neumann conditions. -1 means density
-!                ELSE IF(ie == n_eng) THEN
-!                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)
-!                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-!                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1)
-!                END IF
-!              END IF
-!              IF( ABS(face(2)) == 1  ) THEN  ! Bottom and Top walls- Full
-!                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN     !Momentums
-!                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)  !Neumann conditions. -1 means density
-!                ELSE IF(ie == n_eng) THEN
-!                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)
-!                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-!                  Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),2)
-!                END IF
-!              END IF
-!            #else
-!              #error Please define correct FREE_BC value
-!            #endif
           END IF
         END IF
       END DO
     END DO
-
-    !variable thresholding if Evolution eps is used, penalization generally uses interpolation
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
 
   END SUBROUTINE user_algebraic_BC
 
@@ -638,28 +470,19 @@ END SUBROUTINE user_initial_conditions
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu_diag
 
-    INTEGER :: ie, i, ii, shift, denshift
-
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag  !uncomment if Neuman BC are used
+    INTEGER :: ie, i, shift, denshift
     INTEGER :: face_type, nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du_prev, d2u
     INTEGER, PARAMETER :: methprev=1
-    INTEGER, DIMENSION(nwlt,0:3**dim-1) :: iloc
-    INTEGER, DIMENSION(0:3**dim-1) :: inloc
-    !BC for both 2D and 3D cases
-    INTEGER :: lowvar, highvar
+    INTEGER, DIMENSION (0:dim) :: i_p_face
+    INTEGER, DIMENSION (dim)   :: face
+    INTEGER, DIMENSION (nwlt,0:3**dim-1) :: iloc
+    INTEGER, DIMENSION (0:3**dim-1)      :: inloc
+
+    ! REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du_prev, d2u
+    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag  !uncomment if Neuman BC are used
 
     denshift = nlocal*(n_den-1)
 
-
-    !IF(sgsmodel_compressible == sgsmodel_compressible_LDKM) THEN
-    !   lowvar = n_var_k
-    !   highvar = n_var_k
-    !   IF (lagrangian_avg .EQ. 1) highvar = n_var_compressible_Inn
-    !END IF
-    ! PRINT*, 'diag_BC'
     !if Neuman BC are used, need to call
     CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
     ! CALL c_diff_fast (u_prev_timestep, du_prev, d2u, jlev, nlocal, meth, 10, ne_local, n_den, n_den)
@@ -672,7 +495,7 @@ END SUBROUTINE user_initial_conditions
       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
 
       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-         CALL get_all_indices_by_face (face_type, jlev, inloc(face_type), iloc(:,face_type))
+        CALL get_all_indices_by_face (face_type, jlev, inloc(face_type), iloc(:,face_type))
       END IF
     END DO
     DO ie = 1, ne_local
@@ -681,8 +504,6 @@ END SUBROUTINE user_initial_conditions
         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
         IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
           IF(inloc(face_type) > 0 ) THEN
-            ! PRINT*,'alg_BC_diag nloc=',inloc(face_type)
-!            #if (FREE_BC == 2)
               IF( ABS(face(2)) == 1  ) THEN
                 IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
                   Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = 1.0_pr  !Dirichlet conditions
@@ -696,36 +517,10 @@ END SUBROUTINE user_initial_conditions
                   ! Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2)-du_prev(n_den,iloc(1:inloc(face_type),face_type),2)/u_prev_timestep(denshift+iloc(1:inloc(face_type),face_type)) !Neumann conditions
                 END IF
               END IF
-!            #elif (FREE_BC == 1)
-!              IF( ABS(face(1)) == 1  ) THEN
-!                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
-!                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),1) !Neumann conditions
-!                ELSE IF(ie == n_eng) THEN
-!                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),1) !Neumann conditions
-!                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-!                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),1) !Neumann conditions
-!                END IF
-!              END IF
-!              IF( ABS(face(2)) == 1  ) THEN
-!                IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
-!                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2) !Neumann conditions
-!                ELSE IF(ie == n_eng) THEN
-!                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2) !Neumann conditions
-!                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-!                  Lu_diag(shift+iloc(1:inloc(face_type),face_type)) = du_diag(iloc(1:inloc(face_type),face_type),2) !Neumann conditions
-!                END IF
-!              END IF
-!            #else
-!              #error Please define correct FREE_BC value
-!            #endif
           END IF
         END IF
       END DO
     END DO
-
-    !varibale thresholding for evolution eps
-    !IF ( do_Adp_Eps_Spatial_Evol ) &
-    !CALL VT_algebraic_BC_diag (Lu_diag, du_diag, nlocal, ne_local, jlev, meth)
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -740,18 +535,12 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (ne_local,nlocal,dim) :: duall, d2uall
-    REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev, du, d2u
-    REAL (pr) :: p_bc
-    INTEGER :: lowvar, highvar
+    REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev, d2u
 
-    p_bc = 1.0_pr  !pressure defined for outflow boundary conditions
-    ! print*,'BC_rhs'
     denshift=nlocal*(n_den-1)
-    !#if (FREE_BC == 2)
-    CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nwlt), du_prev, d2u, jlev, nwlt, meth, 10, 1, n_den, n_den)
+    CALL c_diff_fast (u_prev_timestep(denshift+1:denshift+nlocal), du_prev, d2u, jlev, nlocal, meth, 10, 1, 1, 1)
     CALL fraction_avg1( cv_m, cv_in, YAll_prev, U_LOCAL=RESHAPE(u_prev_timestep, (/nlocal,ne_local/)))
-    !#endif
+
     DO ie = 1, ne_local
       shift = nlocal*(ie-1)
       !--Go through all Boundary points that are specified
@@ -761,62 +550,30 @@ END SUBROUTINE user_initial_conditions
       END DO
       DO face_type = 0, 3**dim - 1
         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+        IF (ANY( face(1:dim) /= 0)) THEN ! goes only through boundary points
           CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-          IF(nloc > 0 ) THEN
-            ! PRINT*, 'FREE_BC_rhs=', FREE_BC, 'nloc=',nloc
-!            #if (FREE_BC == 2)
-              ! PRINT*, 'FREE_BC_rhs_first=', FREE_BC
-              IF( face(2) == -1 ) THEN
-                IF(ie == n_mom(1)) THEN
+          IF (nloc > 0) THEN
+              IF ( face(2) == -1 ) THEN
+                IF (ie == n_mom(1)) THEN
                   rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*U_bottom
-                ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
+                ELSE IF (ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                   rhs(shift+iloc(1:nloc)) = 0.0_pr
-                ELSE IF(ie == n_eng) THEN
-                  rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_bottom**2)!0.0_pr !define temp in algebraic BC
-                  ! rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
-                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                  rhs(shift+iloc(1:nloc)) =  (u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)))
-                  ! rhs(shift+iloc(1:nloc)) = 0.0_pr
+                ELSE IF (ie == n_eng) THEN
+                  rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_bottom**2)
+                ELSE IF (ANY( n_spc(1:Nspecm) == ie)) THEN
+                  rhs(shift+iloc(1:nloc)) =  u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc))
                 END IF
-              ELSE IF( face(2) == 1 ) THEN
+              ELSE IF ( face(2) == 1 ) THEN
                 IF(ie == n_mom(1)) THEN
                   rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*U_top
-                ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
+                ELSE IF (ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
                   rhs(shift+iloc(1:nloc)) = 0.0_pr
-                ELSE IF(ie == n_eng) THEN
-                  rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_top**2)!0.0_pr !define temp in algebraic BC
-                  ! rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
-                ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
-                  rhs(shift+iloc(1:nloc)) =  (u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)))
-                  ! rhs(shift+iloc(1:nloc)) = 0.0_pr
+                ELSE IF (ie == n_eng) THEN
+                  rhs(shift+iloc(1:nloc)) = u_prev_timestep(denshift+iloc(1:nloc))*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_top**2)
+                ELSE IF (ANY( n_spc(1:Nspecm) == ie)) THEN
+                  rhs(shift+iloc(1:nloc)) =  u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc))
                 END IF
               END IF
- !           #elif (FREE_BC == 1)
- !             ! PRINT*, 'FREE_BC_rhs=',FREE_BC
- !             IF( ABS(face(1)) == 1 ) THEN
- !               IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
- !                 rhs(shift+iloc(1:nloc)) = 0.0_pr
- !               ELSE IF(ie == n_eng) THEN
- !                 rhs(shift+iloc(1:nloc)) = 0.0_pr
- !               ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
- !                 ! rhs(shift+iloc(1:nloc)) = face(1)*(u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),1)/u_prev_timestep(denshift+iloc(1:nloc)))
- !                 rhs(shift+iloc(1:nloc)) = 0.0_pr
- !               END IF
- !             END IF
- !             IF( ABS(face(2)) == 1 ) THEN
- !               IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
- !                 rhs(shift+iloc(1:nloc)) = 0.0_pr
- !               ELSE IF(ie == n_eng) THEN
- !                 rhs(shift+iloc(1:nloc)) = 0.0_pr
- !               ELSE IF(ANY( n_spc(1:Nspecm) == ie)) THEN
- !                 ! rhs(shift+iloc(1:nloc)) = face(2)*(u_prev_timestep(shift+iloc(1:nloc))*du_prev(1,iloc(1:nloc),2)/u_prev_timestep(denshift+iloc(1:nloc)))
- !                 rhs(shift+iloc(1:nloc)) = 0.0_pr
- !               END IF
- !             END IF
- !           #else
- !             #error Please define correct FREE_BC value
- !           #endif
           END IF
         END IF
       END DO
@@ -867,9 +624,11 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC
     REAL (pr), DIMENSION (ng),    INTENT(IN) :: press_prev
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
-
-    !REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
+    INTEGER :: i
+    ! stop ! delete it
+
+
     CALL compressible_rhs ( user_rhs, u_integrated, press_prev, meth)
 ! ============ ADD SOURCE TERMS =================================================
     IF (inject_source_term) CALL generation_ic_rhs(user_rhs, u_integrated, fi_inj)
@@ -880,7 +639,7 @@ END SUBROUTINE user_initial_conditions
        CALL hyperbolic(u_integrated,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
-    ! PRINT*, 'FREE_BC_rhs_enddd=',FREE_BC
+    !CALL PRINT_MINMAX_ARRAY_FACE(u_integrated,'rhs_u_int', ne)
   END FUNCTION user_rhs
 
   FUNCTION user_rhs_test (u_integrated,press_prev)
@@ -888,10 +647,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC
     REAL (pr), DIMENSION (ng), INTENT(IN) :: press_prev
     REAL (pr), DIMENSION (ng*ne) :: user_rhs_test
-
-    !REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
     INTEGER            :: i, shift
+
     DO i=1,ne
       shift = (i-1)*ng
       user_rhs_test(shift+1:shift+ng) = u_integrated(:,i)**2
@@ -903,13 +661,12 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
-    REAL (pr), DIMENSION (ng*ne) :: user_Drhs, int_Drhs_debug
-    REAL                         :: aa(5,5),bb(25)
+    REAL (pr), DIMENSION (ng*ne) :: user_Drhs!, int_Drhs_debug
     INTEGER                      :: i, j
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth )
     ! CALL user_Drhs_debug(user_rhs, pressure_prev, int_Drhs_debug, user_Drhs, u_p, u_prev, meth, ng, ne )
 ! ============ ADD SOURCE TERMS =================================================
-    IF (inject_source_term) CALL generation_ic_Drhs(user_Drhs, u_prev, u_p, fi_inj)
+    ! IF (inject_source_term) CALL generation_ic_Drhs(user_Drhs, u_prev, u_p, fi_inj)
 ! ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
@@ -924,66 +681,60 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
-    !REAL (pr), DIMENSION (ne,ng,dim) :: du_dummy
-    !REAL (pr), DIMENSION (ng,dim)    :: du_diag, d2u_diag
     INTEGER :: ie, shift
-    !REAL (pr), DIMENSION(ng) :: hyper_mask
 
     DO ie = 1, ne
        shift=(ie-1)*ng
-       u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
     END DO
-
+    u_prev = RESHAPE(u_prev_timestep, (/ng,ne/))
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
 ! ============ ADD SOURCE TERMS =================================================
-    IF (inject_source_term) CALL generation_ic_Drhs_diag(user_Drhs_diag, u_prev, fi_inj, meth)
+    ! IF (inject_source_term) CALL generation_ic_Drhs_diag(user_Drhs_diag, u_prev, fi_inj, meth)
 ! ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng)
       CALL hyperbolic_diag(user_Drhs_diag, ng)
     END IF
-
-
   END FUNCTION user_Drhs_diag
 
   SUBROUTINE user_project (ulocal, p, nlocal, meth)
     USE variable_mapping
     IMPLICIT NONE
 
-    INTEGER, INTENT (IN) :: meth, nlocal
-    REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
-    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
-    REAL (pr), DIMENSION (1, nlocal, dim) :: du,d2u
-    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    INTEGER :: i, j
-    INTEGER :: face_type,jlev,nloc
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER,                                    INTENT (IN)    :: meth, nlocal
+    REAL (pr), DIMENSION (nlocal),              INTENT (INOUT) :: p
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: ulocal
+    ! REAL (pr), DIMENSION (1, nlocal, dim) :: du,d2u
+    ! REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
+    ! INTEGER :: i, j
+    ! INTEGER :: face_type,jlev,nloc
+    ! INTEGER, DIMENSION(0:dim) :: i_p_face
+    ! INTEGER, DIMENSION(dim) :: face
+    ! INTEGER, DIMENSION(nwlt) :: iloc
 
 
 
-    CALL c_diff_fast (ulocal(1:nlocal,n_den), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
-    CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
-
-    i_p_face(0) = 1
-    DO i=1,dim
-      i_p_face(i) = i_p_face(i-1)*3
-    END DO
-    DO face_type = 0, 3**dim - 1
-      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-         CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-         IF(nloc > 0 ) THEN
-            IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
-              DO i=1,Nspecm
-               ulocal(iloc(1:nloc),n_spc(i))=ulocal(iloc(1:nloc),n_spc(i))*(1.0_pr- &
-               (du(1,iloc(1:nloc),2))/(du_diag(iloc(1:nloc),2))/ulocal(iloc(1:nloc),n_den))
-             END DO
-            END IF
-         END IF
-      END IF
-    END DO
+    ! CALL c_diff_fast (ulocal(1:nlocal,n_den), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+    ! CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
+    !
+    ! i_p_face(0) = 1
+    ! DO i=1,dim
+    !   i_p_face(i) = i_p_face(i-1)*3
+    ! END DO
+    ! DO face_type = 0, 3**dim - 1
+    !   face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+    !   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+    !      CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+    !      IF(nloc > 0 ) THEN
+    !         IF( abs(face(2)) == 1  ) THEN  !Left and Right - Full
+    !           DO i=1,Nspecm
+    !            ulocal(iloc(1:nloc),n_spc(i))=ulocal(iloc(1:nloc),n_spc(i))*(1.0_pr- &
+    !            (du(1,iloc(1:nloc),2))/(du_diag(iloc(1:nloc),2))/ulocal(iloc(1:nloc),n_den))
+    !          END DO
+    !         END IF
+    !      END IF
+    !   END IF
+    ! END DO
 
 
 
@@ -1034,23 +785,10 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities
 
-    call input_real ('Re',Re,'stop',' Re: Reynolds Number')
-    call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
-    call input_real ('p0',p0,'stop',' p0: Pressure in Pa')
-    call input_real ('T0',T0,'stop',' T0: Temperature in Kelvin')
-    ! call input_real ('Ec_cp',Ec_cp,'stop',' Ec_cp: Eckert Number')
-    ! call input_real ('Eu',Eu,'stop',' Eu: Euler Number')
 
-    call input_real ('Fr',Fr,'stop',' Fr: Froude Number')   !????
 
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
 
-    !Correct thermo averages
-    correct_thermo = -1
-    call input_integer ('correct_thermo',correct_thermo,'default',' Correct thermodynamic average profiles: 0-none, 1-Ma=1.5, 2-Ma=3' )
-    IF (correct_thermo .GT. 2) CALL error( 'Unknown selection to correct channer thermodynamics')
-
-    call input_logical ('use_OS_IC',use_OS_IC,'stop', 'use_OS_IC: Use the Orr-Sommerfield solution from file for the IC')
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
 
@@ -1071,50 +809,31 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable')
 
 
+
     ! channel clow mesh stretchin
     call input_real ('mesh_cluster_param', mesh_cluster_param, 'stop',' mesh_cluster_param: Mesh clustering parameter for curvilinear stretching in boundary layers')
 
-    IF (par_rank.EQ.0) THEN
-       PRINT *, 'Using Re=', Re, ", Ma=", Ma, ", Ec_cp=", Ec_cp
-    END IF
+
     ALLOCATE(coor_min(dim))
     ALLOCATE(coor_max(dim))
-    CALL compressible_read_input()
-    call input_real ('U_top',U_top,'default',' U_top: Velocity of top surface')
-    call input_real ('U_bottom',U_bottom,'default',' U_bottom: Velocity of bottom surface')
+    CALL compressible_read_input(.FALSE.)
+    call input_logical ('accel_plates',accel_plates,'default', 'accel_plates: Accelerating of plates for Couette flow')
+    IF (accel_plates.EQ..TRUE.) call input_real ('Time_accel',Time_accel,'default',' Time_accel: Time for accelerating')
+    call input_real ('U_top_max',U_top_max,'default',' U_top_max: Velocity of top surface')
+    call input_real ('U_bottom_max',U_bottom_max,'default',' U_bottom_max: Velocity of bottom surface')
+    U_top = U_top_max
+    U_bottom = U_bottom_max
     call input_real ('U_front',U_front,'default',' U_front: Velocity of bulk')
     call input_integer ('velocity_profile',velocity_profile,'default','velocity_profile: 0 - at rest, 1 - constant, 2 - linear profile, 3 - parabolic profile' )
     call input_integer ('number_of_centers',number_of_centers,'default',' number of bubbles' )
     IF (number_of_centers>0) call input_real ('obj_radius',obj_radius,'stop','obj_radius: bubble radius in x_phys terms')
-    IF (number_of_centers>0) call input_real ('transition_thickness',transition_thickness,'stop','transition_thickness: transition thickness between phases for tanh_jump')
+    IF (number_of_centers>0) call input_real ('delta_in',delta_in,'stop','delta_in: transition thickness between phases for tanh_jump')
+    IF (number_of_centers>0) call input_real ('delta_f',delta_f,'stop','delta_f: transition thickness between phases for tanh_jump')
+    IF (number_of_centers>0) call input_integer ('steps_delta_f',steps_delta_f,'default','steps_delta_f: number of steps to reach delta_f')
     IF (number_of_centers>0) call input_real_vector ('coor_min',coor_min, dim, 'stop',' coor_min: Min coord where bubble can be')
     IF (number_of_centers>0) call input_real_vector ('coor_max',coor_max, dim, 'stop',' coor_max: Max coord where bubble can be')
     IF (number_of_centers>0) call input_real ('min_length',min_length,'stop','min_length: minimum distance between bubbles centers')
     CALL inject_read_input()
-    ! CALL set_Eu( 1.0_pr/Ma**2 / gamm(1) ) !
-    ! ! Set properties
-    ! DO i = 1, Nspec
-    !    IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
-    !    CALL set_thermo_props( 1.0_pr/MW_in(i) * gamm(i)/(gamm(i)-1.0_pr), 1.0_pr/MW_in(i), i )  ! To consistantly initialize derived thermo properties
-    !    IF (gamm(i).EQ.1.0_pr) CALL set_thermo_props( 10.0_pr, 0.0_pr, i )  ! To consistantly initialize derived thermo properties
-    ! END DO
-
-    ! Intermediate quantities for calculating diffusivity
-    ! IF( ALLOCATED( YR ) ) DEALLOCATE( YR )
-    ! IF( ALLOCATED( gammR ) ) DEALLOCATE( gammR )
-    ! ALLOCATE( YR(1:Nspec), gammR(1:Nspec) )
-    ! YR(:) = MW_in(:) / SUM(MW_in(1:Nspec))
-    ! IF( Nspec .GT. 1 ) YR(Nspec) = 1.0_pr - SUM(YR(1:Nspecm)) ! higher accuracy
-    ! gammR = SUM(cp_in(:)*YR(:))/( SUM(cp_in(:)*YR(:))-SUM(YR(:)/MW_in(:)) )
-    ! DO i = 1, Nspec
-    !    CALL set_dynamic_viscosity( 1.0_pr/Re, i )
-    !    CALL set_conductivity( 1.0_pr/Re/Pra*gammR(i)/(gammR(i)-1.0_pr), i )
-    !    CALL set_diffusivity( 1.0_pr/Re/Sc, i )
-    ! END DO
-    ! DEALLOCATE( YR )
-    ! DEALLOCATE( gammR )
-
-
 
     grav_coeff_hist = grav_coeff
     Re_bulk_hist = Re
@@ -1141,16 +860,10 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
-    REAL (pr) :: cp, R, mygr, cmax, uval
-    INTEGER :: l, i, j
-    REAL (pr), DIMENSION(1,nwlt,MAX(dim,Nspecm,2)) :: du, d2u
-    REAL (pr) :: iterdiff, initdiff, curtau, fofn, deln, delnold, delfofn
+    INTEGER :: l, i, j, k
+    REAL (pr), DIMENSION(Nspecm,nwlt,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
-    REAL (pr), DIMENSION(nwlt,dim*2) :: bigU
-
-
-    REAL (pr), DIMENSION(nwlt) :: a_wall
-    INTEGER :: face_type, nloc, wlt_type, k, j_df
+    INTEGER :: face_type, nloc, wlt_type, j_df
     INTEGER :: ie, i_bnd
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
@@ -1159,18 +872,54 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(2) :: tau_wall
     INTEGER,   DIMENSION(2) :: pts_total
     REAL (pr), DIMENSION(nwlt,dim) :: v
-    REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
     INTEGER :: j_wall    !minimum j_level at the wall
-
+    REAL (pr), DIMENSION (nwlt,Nspec) :: Ytemp
+    ! REAL (pr), DIMENSION (Nspecm,nwlt,dim) :: dY, d2Y
+    ! REAL (pr), DIMENSION (nwlt,dim,dim)             :: omega
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
-    REAL (pr), DIMENSION(nwlt)               :: smod
-
+    REAL (pr), DIMENSION(nwlt,dim)           :: x_phy
+    REAL (pr), DIMENSION(nwlt)               :: smod, r,l2dY
+    REAL (pr), DIMENSION(nwlt,dim,dim)       :: Omega, dyadpr
+    REAL (pr) :: identity (dim,dim)
     LOGICAL, SAVE :: header_flag = .TRUE.
 
-    IF (saveUtil) u(:,n_util) = 0.0_pr  ! dummy field
+    CALL compressible_additional_vars( t_local, flag )
+! just checking ========================
+    ! omega_g is calculated in compressible_additional_vars
+!     IF( SURF_TENSION .AND. Nliq .EQ. 1 .AND. Nspec>1 ) THEN
+! ! calculating Omega using analytical solution: Omega_ij = |gradY|(I_ij - n_i*n_j)
+!       identity = 0.0_pr
+!       FORALL (i = 1:dim) identity(i,i) = 1.0_pr
+!       x_phy(:,:) = user_mapping(x, nwlt, t )
+!       r = SQRT(SUM( (x_phy(:,:)-SPREAD(coord(:,1,1),DIM=1,NCOPIES=nwlt))**2, DIM=2))
+!       CALL c_diff_fast(YAll_prev(:,1:Nspecm), du(1:Nspecm,:,:), d2u(1:Nspecm,:,:), j_lev, nwlt, meth, 10, Nspecm, 1, Nspecm)  !dY/dx
+!       l2dY= L2_norm_1D(du(1,:,:), 2)
+!       dyadpr = Dyadic_product(x_phy(:,:),x_phy(:,:), nwlt, dim)
+!       Omega = 0.0_pr
+!       DO i=1,dim
+!         DO j=i,dim
+!           Omega(:,i,j) = sigma(1,2)*l2dY(:)*(identity(i,j) - dyadpr(:, i,j)/r(:)**2)
+!           WHERE (r.LT.0.1_pr*obj_radius)
+!             Omega(:,i,j) = 0.0_pr
+!           END WHERE
+!         END DO
+!       END DO
+!       ! IF (saveUtil) CALL fraction_fun(YAll_prev, u(:,n_util), nwlt, Nspec) ! generate YAll_prev
+!       CALL div_div_Sij(Omega, nwlt, u(:,n_util))
+!       IF ( adaptOmega .GT. 0  .OR. saveOmega ) THEN
+!         DO i=1,dim
+!           DO j=i,dim
+!               u(:,n_Omega(i,j)) = Omega(:,i,j) - omega_g(:,i,j)
+!           END DO
+!         END DO
+!       END IF
+!     END IF
+
+! just checking =========================
+
     IF (imask_obstacle) u(:,nmsk) = penal
 
-    CALL compressible_additional_vars( t_local, flag )
+
 
     IF(flag .EQ. 1) THEN
     !Wall averaging:
@@ -1353,7 +1102,7 @@ END SUBROUTINE user_initial_conditions
           END IF
        END IF
 
-
+       CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'u in user_additional_vars',n_var)
   END SUBROUTINE user_additional_vars
 
   !
@@ -1414,7 +1163,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER                    :: i, idim
     REAL (pr), DIMENSION(nwlt,dim) :: cfl
     REAL (pr), DIMENSION(nwlt,dim) :: v
-    REAL (pr)                  :: min_h
+    REAL (pr)                  :: min_h, scl_rad, scl_delta
     REAL (pr) :: min_w, max_w
     REAL (pr) :: inv_vortex_timescale, cfl_vortex
 
@@ -1427,11 +1176,17 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_global_sum(REALMINVAL=min_w)
        CALL parallel_global_sum(REALMAXVAL=max_w)
     END IF
-
+    scl_rad = 2.0_pr*obj_radius/(xyzlimits(2,2) - xyzlimits(1,2)) ! it was considered the diameter of channel is on OY axis
+    scl_delta = delta/(xyzlimits(2,2) - xyzlimits(1,2)) ! it was considered the diameter of channel is on OY axis
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        !PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
        !PRINT *, 'Re_tau = ', Re_tau
+       PRINT *, 'time_acous=', scl_rad*Ma_in, 't_conv = ', scl_rad, '  t_g     = ', Fr_in/grav_coeff/scl_rad
+       PRINT *, 't_visc = ', scl_delta**2/mu_in,    '  t_diff  = ', scl_delta**2/bD_in
+       PRINT *, 't_cond = ', scl_delta**2*cp_in/kk_in,'  tau_inj = ', tau_inject
+       PRINT *, '   time_acous<time_conv<<tau_inj<<tau_{visc,diff,cond}'
+
        IF(dim .EQ.3)PRINT *, 'min/max w = ',min_w, max_w
        PRINT *, '**********************************************************'
 
@@ -1449,71 +1204,187 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
   END SUBROUTINE  user_sgs_force
 
+  SUBROUTINE calc_fi_inj(fi_inj, t_local)
+    REAL (pr) :: t_local
+    REAL (pr), DIMENSION (nwlt, Nspec) :: fi_inj
+    REAL (pr), DIMENSION (nwlt, dim) :: x_phys
+    REAL (pr), DIMENSION (dim, number_of_centers, Nspec) :: coord
+    INTEGER :: i, l, ie, idim
+    coord = 0.0_pr
+    x_phys(:,:) = user_mapping(x, nwlt, t )
+    DO idim = 1,dim
+      x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
+      x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
+      CALL parallel_global_sum( REALMINVAL=x_phys_limits(1,idim) )
+      CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
+    END DO
+    fi_inj(:,:) = 0.0_pr
+    DO l=1,Nspec
+      IF (number_of_centers>1) coord(:,:,l) = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
+      IF (l.NE.dominant_ind) THEN
+        DO i=1, number_of_centers
+          fi_inj(:,l) = fi_inj(:,l) + volume_fraction_amplitude(t_local)*tanh_jump (x_phys, coord(:,i,l), nwlt)
+        END DO
+      END IF
+    END DO
+    fi_inj(:,dominant_ind) = 1.0_pr
+    DO l=1,Nspec
+        IF(l.NE.dominant_ind) fi_inj(:,dominant_ind) = fi_inj(:,dominant_ind) - fi_inj(:,l)
+    END DO
+    CALL renormalize_Array (fi_inj, nwlt)
+    CALL PRINT_MINMAX_ARRAY_2D_ANY (fi_inj, 'pre_proc: fi_inj', Nspec)
+
+  END SUBROUTINE
+
 
   SUBROUTINE  user_pre_process
     USE variable_mapping
     IMPLICIT NONE
 
     ! Random noise
-    INTEGER :: iseedsize
-    REAL (pr), DIMENSION(nwlt) :: rand_array
-    INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
-    INTEGER, SAVE :: add_noise=.TRUE.
-
-    REAL (pr), DIMENSION(1:nwlt,1:n_integrated) :: u_tmp
-    INTEGER :: i, l
-    REAL (pr), DIMENSION(nwlt) :: mu_loc, kappa_loc, Temperature
-!    REAL (pr), DIMENSION(nwlt) :: Pressure
-    REAL (pr)                  :: a0_in, cv_loc
-    REAL (pr)                  :: tmp1, tmp2, tmp3
+    ! INTEGER :: iseedsize
+    ! REAL (pr), DIMENSION(nwlt) :: rand_array
+    ! INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
+    ! INTEGER, SAVE :: add_noise=.TRUE.
+    ! REAL (pr), DIMENSION(1:nwlt,1:n_integrated) :: u_tmp
+    INTEGER :: i, l, ie, shift, denshift, face_type, nloc, idim
+    INTEGER, DIMENSION (0:dim) :: i_p_face
+    INTEGER, DIMENSION (dim)   :: face
+    INTEGER, DIMENSION (nwlt)  :: iloc
     REAL (pr)                  :: rho_m_before, rho_m_after
-
+    REAL (pr),DIMENSION (nwlt) :: cv_m
     LOGICAL, SAVE :: first_skip = .TRUE.   !  Skip the first iteration - for sgs_calc_forcing control to allow restart.  Forcing needs to be called in wlt_3d_main once compressible variables and properties are set up
     LOGICAL, SAVE :: filter_field_flag = .TRUE.
 
     CALL compressible_pre_process ()
 
 !============ Volume fraction of injection
-    IF (IC_loop.EQ..FALSE..AND.inject_source_term.EQ..TRUE.) THEN
-      CALL injection_pre_process (fi_inj, x_phys, coord)
+    IF (IC_loop .AND. inject_source_term) THEN
+      CALL reallocate_vector (fi_inj, nwlt, Nspec)
+      CALL calc_fi_inj(fi_inj, t+dt*10)
+      u(:,n_fi(:)) = fi_inj(:,1:Nspecm)
+    END IF
+    IF (.NOT.IC_loop .AND. inject_source_term) THEN
+      CALL reallocate_vector (fi_inj, nwlt, Nspec)
+      CALL calc_fi_inj(fi_inj, t)
     END IF
 
+    IF (accel_plates.EQ..TRUE.) THEN
+      U_bottom = U_bottom_max*MIN(1.0_pr,MAX(0.0_pr,MAX(t,0.0_pr)/Time_accel))
+      U_top    = U_top_max*   MIN(1.0_pr,MAX(0.0_pr,MAX(t,0.0_pr)/Time_accel))
+    END IF
+    CALL fraction_avg1 ( cv_m, cv_in, YAll_prev, U_LOCAL=u) !YAll_prev will be calculated
 
+    i_p_face(0) = 1
+    DO i=1,dim
+      i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+        CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+        IF(nloc > 0 ) THEN
+          DO ie = 1, ne
+            IF(face(2) == -1  ) THEN  !Left and Right - Full
+              IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                u(iloc(1:nloc),ie)              =  0.0_pr     !no-slip
+              ELSE IF(ie == n_mom(1)) THEN                    !Momentums
+                u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_bottom  !slip
+              ELSE IF(ie == n_eng) THEN
+                u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_bottom**2)!temperatures u(iloc(1:nloc),n_temp)
+              END IF
+            ELSE IF(face(2) == 1  ) THEN  !Left and Right - Full
+              IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                u(iloc(1:nloc),ie)              =  0.0_pr     !no-slip
+              ELSE IF(ie == n_mom(1)) THEN                    !Momentums
+                u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_top     !slip
+              ELSE IF(ie == n_eng) THEN
+                u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_top**2)!temperatures
+              END IF
+            END IF
+          END DO
+        END IF
+      END IF
+    END DO
     !IF(par_rank ==0) PRINT *, 'user_pre_process'
-    IF ( filter_field .AND. filter_field_flag ) THEN
-       IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
-       rho_m_before        = SUM(u(:,n_den)*dA)
-       u_tmp(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
-       CALL local_lowpass_filt( u_tmp(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
-             lowpassfilt_support, lowpass_filt_type, tensorial_filt)
-       u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_tmp(1:nwlt,1:n_integrated) ! To avoid zero coefficients
-       ! maintain total mass
-       rho_m_after        = SUM(u(:,n_den)*dA)
-       CALL parallel_global_sum(REAL    = rho_m_before   )
-       CALL parallel_global_sum(REAL    = rho_m_after    )
-       u(:,n_den) = u(:,n_den) * rho_m_before / rho_m_after
 
-       filter_field_flag = .FALSE.
-    END IF
+    ! IF ( filter_field .AND. filter_field_flag ) THEN
+    !    IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
+    !    rho_m_before        = SUM(u(:,n_den)*dA)
+    !    u_tmp(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
+    !    CALL local_lowpass_filt( u_tmp(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+    !          lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+    !    u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_tmp(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+    !    ! maintain total mass
+    !    rho_m_after        = SUM(u(:,n_den)*dA)
+    !    CALL parallel_global_sum(REAL    = rho_m_before   )
+    !    CALL parallel_global_sum(REAL    = rho_m_after    )
+    !    u(:,n_den) = u(:,n_den) * rho_m_before / rho_m_after
+    !
+    !    filter_field_flag = .FALSE.
+    ! END IF
 
 
     first_skip = .FALSE.
 
-
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'pre_pr',n_var)
+    ! CALL PRINT_MINMAX_ARRAY_FACE(u, 'pre_pr_face', n_var)
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
     USE variable_mapping
     IMPLICIT NONE
 
-    CALL compressible_post_process()
-    !IF(compressible_SCALES .AND. it > 0) CALL SGS_compressible_post_process(u(:,1:n_integrated),n_integrated,nwlt)
+    INTEGER, PARAMETER ::  meth=1
+    INTEGER :: ie, i, ii, shift, denshift, face_type, nloc
+    INTEGER, DIMENSION (0:dim) :: i_p_face
+    INTEGER, DIMENSION (dim) :: face
+    INTEGER, DIMENSION (nwlt) :: iloc
+    REAL (pr), DIMENSION (nwlt) :: cv_m
+    REAL (pr), DIMENSION (1,nwlt,dim) :: du, d2u
 
-    !variable thresholding
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    !CALL user_post_process__VT(n_var_SGSD)    ! n_var_ExtraAdpt_Der    ! n_var_Epsilon   ! n_var_RSGSD         ! Cf: OPTIONAL
+    denshift=nwlt*(n_den-1)
+    ! CALL c_diff_fast   (u(:,n_den), du, d2u, j_lev, nwlt, meth, 10, 1, 1, 1)
+    CALL fraction_avg1 ( cv_m, cv_in, YAll_prev, U_LOCAL=u) !YAll_prev will be calculated
+
+    CALL compressible_post_process()
+
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1
 
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+      i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+        CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+        IF(nloc > 0 ) THEN
+          DO ie = 1, ne
+            IF(face(2) == -1  ) THEN  !Left and Right - Full
+              IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                u(iloc(1:nloc),ie)              =  0.0_pr     !no-slip
+              ELSE IF(ie == n_mom(1)) THEN                    !Momentums
+                u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_bottom  !slip
+              ELSE IF(ie == n_eng) THEN
+                u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_bottom**2)!temperatures u(iloc(1:nloc),n_temp)
+              END IF
+            ELSE IF(face(2) == 1  ) THEN  !Left and Right - Full
+              IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                u(iloc(1:nloc),ie)              =  0.0_pr     !no-slip
+              ELSE IF(ie == n_mom(1)) THEN                    !Momentums
+                u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*U_top     !slip
+              ELSE IF(ie == n_eng) THEN
+                u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*(cv_m(iloc(1:nloc))*1.0_pr + 0.5_pr*U_top**2)!temperatures
+              END IF
+            END IF
+          END DO
+        END IF
+      END IF
+    END DO
+    ! CALL PRINT_MINMAX_ARRAY_2D_ANY(u,'user_post_process',n_var)
+    ! CALL PRINT_MINMAX_ARRAY_FACE(u, 'post_pr_face', n_var)
 
   END SUBROUTINE user_post_process
 
@@ -1574,52 +1445,7 @@ END SUBROUTINE user_initial_conditions
   ! DEFINE_X    - specify perturbation locations on the x plane
   ! DEFINE_Y    - specify perturbation locations on the y plane
   ! DEFINE_Z    - specify perturbation locations on the z plane
-  SUBROUTINE add_smooth_noise( field, nloc, number_points, scale, seed_input, DEFINE_X, DEFINE_Y, DEFINE_Z )
-    IMPLICIT NONE
-    INTEGER, INTENT (IN) :: nloc, number_points, seed_input
-    REAL (pr), DIMENSION(nloc), INTENT(INOUT) :: field
-    REAL (pr), INTENT (IN) :: scale
-    REAL (pr), OPTIONAL, INTENT (IN) :: DEFINE_X, DEFINE_Y, DEFINE_Z
 
-    INTEGER :: iseedsize
-    REAL (pr), DIMENSION(nwlt) :: rand_array
-    INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
-    REAL (pr), DIMENSION(3) :: x_loc
-
-    INTEGER :: ipoint, idim, iloc
-
-
-
-    CALL RANDOM_SEED(SIZE=iseedsize)
-
-    ALLOCATE(seed(iseedsize))
-    seed(:) = seed_input
-    CALL RANDOM_SEED(PUT=seed)
-    DEALLOCATE(seed)
-
-
-    DO ipoint = 1,number_points
-      ! generate random point
-      call RANDOM_NUMBER(x_loc)
-      IF( par_rank .EQ. 0 ) THEN
-        x_loc(1:dim) = x_loc(1:dim) * (xyzlimits(2,1:dim) - xyzlimits(1,1:dim)) + xyzlimits(1,1:dim)
-        !PRINT *, 'NOISE:', par_rank, INT( 1.0_pr - 2.0_pr * MODULO(ipoint, 2 )) * ipoint, x_loc(1), x_loc(2), x_loc(3)
-      ELSE
-        x_loc = 0.0_pr
-      END IF
-      CALL parallel_vector_sum( REAL=x_loc, LENGTH=3)
-
-      IF( PRESENT(DEFINE_X) ) x_loc(1) = DEFINE_X
-      IF( PRESENT(DEFINE_Y) ) x_loc(2) = DEFINE_Y
-      IF( PRESENT(DEFINE_Z) ) x_loc(3) = DEFINE_Z
-
-      ! Scale and generate point
-      DO iloc = 1,nloc
-        field(iloc) = field(iloc) + ( 1.0_pr - 2.0_pr * MODULO(ipoint, 2 )) * scale * EXP( - (SUM( ( x(iloc,1:dim) - x_loc(1:dim))**2 ))/ ( 2.0_pr*MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1)))   )
-      END DO
-    END DO
-
-  END SUBROUTINE add_smooth_noise
 
   SUBROUTINE calc_total_KE( momentum, density, total_KE, nloc )
     IMPLICIT NONE
@@ -1662,7 +1488,6 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE renormalize_density
 
-
 ! Here is the model parameters
   FUNCTION user_sound_speed (ulocal, ne_local,nlocal,use_default)
     IMPLICIT NONE
@@ -1687,10 +1512,100 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal,dim), INTENT(IN) :: coor
     REAL (pr), DIMENSION (dim),        INTENT(IN) :: cyl
     REAL (pr), DIMENSION (nlocal) :: r, mask
-    r = SQRT(SUM((coor(:,:)-SPREAD(cyl(:),DIM=1,NCOPIES=nlocal))**2,DIM=2))/obj_radius
-    mask = 0.5_pr*(1.0_pr-TANH((r-1.0_pr)/transition_thickness))
+    r = SQRT(SUM((coor(:,:)-SPREAD(cyl(:),DIM=1,NCOPIES=nlocal))**2,DIM=2))
+    mask = 0.5_pr*(1.0_pr - TANH((r-obj_radius)/(0.25_pr*delta))) ! in a circle 1, outside is 0
 
   END FUNCTION tanh_jump
 
+  ELEMENTAL FUNCTION tanh_transition (r, Nder) RESULT(res)
+    IMPLICIT NONE
+    INTEGER,   INTENT (IN) :: Nder
+    REAL (pr), INTENT (IN) :: r
+    REAL (pr)              :: res, tmp
+    tmp = 4.0_pr*(r-obj_radius)/delta
+    IF (Nder .EQ. 0) THEN
+      res = 0.5_pr*(1.0_pr - TANH(tmp)) ! in a circle 1, outside is 0
+    ELSEIF(Nder .EQ. 1) THEN
+      res = - (2.0_pr/delta)*(1.0_pr/COSH(tmp)**2)
+    ELSEIF(Nder .EQ. 2) THEN
+      res = (16.0_pr/delta**2)*(1.0_pr/COSH(tmp)**2)* TANH(tmp)
+    ELSEIF(Nder .EQ. 3) THEN
+      res = 64.0_pr*(2.0_pr - COSH(2.0_pr*tmp))*(1.0_pr/COSH(tmp)**4)/delta**3
+    ELSE
+      res = 0.0_pr
+    END IF
+  END FUNCTION tanh_transition
 
+
+
+  SUBROUTINE fraction_fun(frac, fomega, nlocal, Nspec)
+    IMPLICIT NONE
+    INTEGER,                             INTENT(IN)  :: nlocal, Nspec
+    REAL (pr), DIMENSION (nlocal),       INTENT(OUT) :: fomega
+    REAL (pr), DIMENSION (nlocal,Nspec), INTENT(OUT) :: frac
+    REAL (pr), DIMENSION (nlocal)       :: r
+    REAL (pr), DIMENSION (nlocal,dim)   :: x_phy
+    ! REAL (pr), DIMENSION (nlocal)       :: tmp, g, gr, grr, f, fr, frr, a
+    REAL (pr), DIMENSION (nlocal)       :: tmp, g, gr, a
+    INTEGER                             :: l, i
+    INTEGER, PARAMETER ::  meth=1
+
+    fomega = 0.0_pr
+    IF (Nspec>1) THEN
+      frac = 0.0_pr
+      x_phy(:,:) = user_mapping(x, nlocal, t )
+      IF (number_of_centers<1) THEN
+        min_length  = 1.0_pr ! 0.2_pr*MINVAL(x_phys_limits(2,:) - x_phys_limits(1,:))
+        coor_min(1) = -5.5_pr
+        coor_min(2) = -0.5
+        coor_max(1) = -1.0_pr
+        coor_max(2) = 0.5_pr
+      END IF
+      IF (.NOT.ALLOCATED(coord)) ALLOCATE(coord(dim, number_of_centers, Nspec))
+      coord(:,:,:) = 0.0_pr!SPREAD((x_phys_limits(1,:) + x_phys_limits(2,:))/2.0_pr,DIM=2,NCOPIES=number_of_centers)
+
+      DO l=1, Nspec
+        IF (number_of_centers>1) coord(:,:,l) = Random_center(number_of_centers, min_length, coor_min, coor_max, x_phys_limits)
+          IF (l.NE.dominant_ind) THEN
+            DO i=1, number_of_centers
+              r = SQRT(SUM( (x_phy(:,:)-SPREAD(coord(:,i,l),DIM=1,NCOPIES=nlocal))**2, DIM=2))
+              tmp   (:) = tanh_transition (r, 0)
+              frac(:,l) = frac(:,l) + tmp
+              ! divergence divergence of cappillary tensor = -(2/r**2)d(r*g)/dr = -(2/r**2)(g + rgr)
+              ! df/dr = sum(x_i/r * df/dx_i)
+              IF (Nspec .EQ. 2) THEN
+                a = SIGN(1.0_pr, tanh_transition (r, 1))
+                g (:)  = sigma(1,2)*ABS(tanh_transition (r, 1))
+                gr(:)  = sigma(1,2)* a *tanh_transition (r, 2)
+                ! grr(:) = sigma(1,2)* a *tanh_transition (r, 3)
+                ! f   = fn (g, gr, grr, r, 0)
+                ! fr  = fn (g, gr, grr, r, 1)
+                ! frr = fn (g, gr, grr, r, 2)
+
+                WHERE(r>obj_radius/10.0_pr)
+                  ! fomega = fomega +  grr*(1.0_pr - (f*r)**2) &
+                  !          + 2.0_pr*gr*(1.0_pr/r-3.0_pr*r*f**2 - 2.0_pr*r**2*f*fr) &
+                  !          - 2.0_pr*g *(4.0_pr*f*r*fr + 3.0_pr*f**2 +(r*fr)**2)
+                  fomega = fomega - ((dim-1.0_pr))*(gr + (dim-2.0_pr)*g/r)/r
+                  ! fomega = fomega - Exp(-(r-obj_radius)**2/delta**2)
+                END WHERE
+              END IF
+            END DO
+          END IF
+      END DO
+      frac(:,dominant_ind) = 1.0_pr
+      DO l=1,Nspec
+        IF(l.NE.dominant_ind) frac(:,dominant_ind) =frac(:,dominant_ind)-frac(:,l)
+      END DO
+
+      IF (inject_source_term) THEN
+        frac = 0.0_pr
+        frac (:,dominant_ind) = 1.0_pr
+        fomega = 0.0_pr
+      END IF
+      CALL renormalize_Array( frac, nlocal )
+    ELSE
+      frac = 1.0_pr
+    END IF ! If Nspec>1
+  END SUBROUTINE fraction_fun
 END MODULE user_case

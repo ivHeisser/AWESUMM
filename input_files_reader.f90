@@ -5,20 +5,21 @@ MODULE input_file_reader
   USE precision
   USE debug_vars
 
-  IMPLICIT NONE  
+  IMPLICIT NONE
 
   PUBLIC :: start_reader, stop_reader,            & ! global user functions
        input_string,      input_logical,          & ! of the reader
        input_integer,     input_real,             & !
        input_integer_vector, input_real_vector,   & !
-       check_highlimit_real, check_lowlimit_real, & ! Check that inputs are rational 
+       check_highlimit_real, check_lowlimit_real, & ! Check that inputs are rational
        check_highlimit_int, check_lowlimit_int      !
-  
+
   LOGICAL, PRIVATE  :: verbose ! print on screen while reading the data from file (set by start_reader() optional parameter VERB)
   LOGICAL, PRIVATE, PARAMETER  :: overwrite_similar = .TRUE.   ! if similar entries are found in the file, use the last one
   LOGICAL, PRIVATE, PARAMETER  :: name_case_sensitive = .TRUE. ! variable name is case-sensitive
   CHARACTER (LEN=*), PRIVATE, PARAMETER :: output_real_format = 'E14.7'            !  ... with such formats
   CHARACTER (LEN=*), PRIVATE, PARAMETER :: output_int_format = 'I8'                !  ...
+  CHARACTER (LEN=*), PRIVATE, PARAMETER :: output_string_format = 'A'                !  ...
   CHARACTER (LEN=*), PRIVATE, PARAMETER :: comment_start_position = '50'   ! comments will start from that position
 !  CHARACTER (LEN=*), PRIVATE, PARAMETER :: vector_comment_format = 'T70'  ! recommended for some MS' compilers
   CHARACTER (LEN=*), PRIVATE, PARAMETER :: vector_comment_format = '10X'  ! recommended for IBM PC,SP, or SGI
@@ -36,7 +37,7 @@ MODULE input_file_reader
   INTEGER, PRIVATE, PARAMETER   :: HASH_LENGTH = 64              ! hash table size - choose optimal
   LOGICAL (KIND=1), PRIVATE     :: module_initialized = .FALSE.  ! initialize test marker - don't change
   TYPE, PRIVATE :: var                                           ! hash table cell internal structure
-     CHARACTER (LEN=MAX_NAME_LENGTH) :: name_str                   
+     CHARACTER (LEN=MAX_NAME_LENGTH) :: name_str
      CHARACTER (LEN=MAX_VALUE_LENGTH) :: val_str
      TYPE (var), POINTER :: next
   END TYPE var
@@ -184,8 +185,8 @@ CONTAINS
        else
           ce_pos = cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),',')
        end if
-       
-       
+
+
        READ(UNIT=val(cb_pos:ce_pos-1),FMT='('//input_int_format//')',ERR=1) &
             out_value(i)                                     ! transform to integer
 
@@ -204,10 +205,67 @@ CONTAINS
           WRITE (*,'(A)') ' '
        end if
     end if
-    
+
     RETURN
 1   call error_num(3,name)
   END SUBROUTINE input_integer_vector
+  !-----------------------------------------------------------------
+!   SUBROUTINE input_string_vector (name_in, out_value, dim, key, comment)
+!     CHARACTER (LEN=*), INTENT(IN) :: name_in
+!     CHARACTER (LEN=MAX_NAME_LENGTH) :: name
+!     INTEGER,   INTENT(IN)  :: dim                ! vector length
+!     CHARACTER (LEN=*), INTENT(OUT) :: out_value(1:dim)
+!     CHARACTER (LEN=*), INTENT(IN) :: key                !'stop' or 'default' marker
+!     CHARACTER (LEN=*), INTENT(IN), OPTIONAL :: comment  ! to be printed at the end of the line
+!     CHARACTER (LEN=MAX_VALUE_LENGTH) :: val
+!     INTEGER :: i, & ! dimension
+!          cb_pos,  & ! beginning of value field
+!          ce_pos     ! end of value field
+!
+!     name = ADJUSTL(name_in)                           ! remove left spaces
+!     IF (.NOT.locate (name, val, key) ) RETURN         ! get value string
+!
+!     if (verbose) WRITE (*,FMT='(2A)',ADVANCE='NO') TRIM(name),' = '
+!
+!     cb_pos = 1
+!     ce_pos = 1
+!     do i=1,dim
+!        if (i.eq.dim) then
+!           ce_pos = MAX_VALUE_LENGTH
+!           IF ( SCAN(val(cb_pos:MAX_VALUE_LENGTH),',') .GT. 0 ) &
+!                ce_pos = MIN (ce_pos, cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),',') ) !gfortran related
+!           IF ( SCAN(val(cb_pos:MAX_VALUE_LENGTH),' ') .GT. 0 ) &
+!                ce_pos = MIN (ce_pos, cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),' ') ) !gfortran related
+!           IF ( SCAN(val(cb_pos:MAX_VALUE_LENGTH),'#') .GT. 0 ) &
+!                ce_pos = MIN (ce_pos, cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),'#') ) !gfortran related
+!        else
+!           ce_pos = cb_pos -1 + SCAN(val(cb_pos:MAX_VALUE_LENGTH),',')
+!        end if
+!
+!
+!        READ(UNIT=val(cb_pos:ce_pos-1),FMT='('//'2'//')',ERR=1) &
+!             out_value(i)                                     ! transform to integer
+!        ! out_value(i) = TRIM(out_value(i))
+!        print*,out_value(i)
+!        cb_pos = ce_pos -1 + SCAN(val(ce_pos:MAX_VALUE_LENGTH),'-+0123456789')
+!
+!        if (verbose) then
+!           WRITE (*,'('//output_string_format//')',ADVANCE='NO') out_value(i)
+!           if (i.lt.dim) WRITE (*,'(A)',ADVANCE='NO') ','
+!        end if
+!     end do
+!
+!     if (verbose) then
+!        if (PRESENT(comment)) then
+!           WRITE (*,'('//output_string_format//',2A)') ' #', comment
+!        else
+!           WRITE (*,'(A)') ' '
+!        end if
+!     end if
+!
+!     RETURN
+! 1   call error_num(3,name)
+! END SUBROUTINE input_string_vector
   !-----------------------------------------------------------------
   SUBROUTINE input_integer (name_in, out_value, key, comment)
     CHARACTER (LEN=*), INTENT(IN) :: name_in
@@ -230,7 +288,7 @@ CONTAINS
                TRIM(name),' = ',out_value
        end if
     end if
-    
+
     RETURN
 1   call error_num(3,name)
   END SUBROUTINE input_integer
@@ -257,7 +315,7 @@ CONTAINS
     else
        lpos = 1; rpos = LEN(TRIM(val))                        ! clean string
     end if
-    
+
     if ((val(lpos:rpos).eq.'1').or. &                         ! analize all cases
          (val(lpos:rpos).eq.'on').or. &
          (val(lpos:rpos).eq.'ON').or. &
@@ -339,10 +397,10 @@ CONTAINS
     CHARACTER (LEN=*), INTENT(IN) :: key             !'stop' or 'default' marker
     CHARACTER (LEN=*), INTENT(OUT) :: val           ! string for the values
     TYPE (var), POINTER :: p
-    
+
     if (.NOT.module_initialized) call error_num (1,'')    ! test initialization
     CALL to_upper (name_in, name)                     ! make upper case, if required
-    
+
     p => hash_table (hash_calculate(name))                  ! find the entry
     do while (p % name_str .ne. name)
        if (ASSOCIATED(p % next)) then
@@ -368,7 +426,7 @@ CONTAINS
   SUBROUTINE stop_reader
     INTEGER :: pos
     TYPE (var), POINTER :: p, p1
-    
+
     if (.NOT.module_initialized) call error_num (1,'')
     do pos=1,HASH_LENGTH                                    ! clean collisions for
        p => hash_table (pos)                                ! each table entry
@@ -386,22 +444,22 @@ CONTAINS
   SUBROUTINE put_into_table (name, val)
     CHARACTER (LEN=*), INTENT(IN) :: name, val
     TYPE (var), POINTER :: p
-    
+
     p => hash_table (hash_calculate(name))                      ! current insert position
-    
+
     do while (p % name_str .ne. '')
-       
+
        if (overwrite_similar .AND.(TRIM(p % name_str).EQ.TRIM(name))) exit
-       
+
        if (.NOT.ASSOCIATED(p % next)) then                      !  insert position in case of hash
           ALLOCATE(p % next)                                    !  collision
           p % next % name_str = ''                              ! initialize the new node
           NULLIFY(p % next % next)                              ! ...
        end if
        p => p % next
-       
+
     end do
-    
+
     p % name_str = name                                         ! insert
     p % val_str = val                                           ! ...
 
@@ -410,13 +468,13 @@ CONTAINS
   INTEGER FUNCTION hash_calculate (name)
     CHARACTER (LEN=*), INTENT(IN) :: name
     INTEGER i
-    
+
     hash_calculate = 0
     do i=1,LEN(TRIM(name))
        hash_calculate = hash_calculate + IACHAR(name(i:i))    ! summ as hash
     end do
     hash_calculate = MOD(hash_calculate, HASH_LENGTH) + 1
-    
+
   END FUNCTION hash_calculate
   !-----------------------------------------------------------------
   SUBROUTINE error_num (in, name)                                  ! some error handling
@@ -445,13 +503,13 @@ CONTAINS
     CHARACTER (LEN=MAX_VALUE_LENGTH) :: vval           ! value string
     CHARACTER (LEN=MAX_NAME_LENGTH) :: name_upper      ! name to be placed into hash table
     INTEGER posnb, posne, poseq, l_end, pos, pose
-    
+
     verbose = .FALSE.
     IF (PRESENT(VERB)) verbose = VERB
 
 
     if (.NOT.module_initialized) call initialize_hash_table
-    
+
     OPEN (FILE=filename,ACTION='READ',STATUS='OLD', &         ! open the file
          UNIT=UNIT_NUMBER,ERR=1,POSITION='REWIND')
     do
@@ -459,7 +517,7 @@ CONTAINS
        posnb = SCAN(fline,'#')
        if (posnb.eq.0) then
           l_end = MAX_LINE_LENGTH                             ! end of string to analize
-       else 
+       else
           l_end = posnb
        end if
        posnb = SCAN(fline,char_set//num_set)                  ! beginning of the string
@@ -473,7 +531,7 @@ CONTAINS
                char_set//num_set,BACK=.TRUE.)                 ! ending of the string is posnb+posne-1
           vname = fline(posnb:posnb+posne-1)                  ! the name
        end if
-       pos = SCAN(fline(posnb+poseq-1:l_end-1),char_set//num_set)     ! value string begins at 
+       pos = SCAN(fline(posnb+poseq-1:l_end-1),char_set//num_set)     ! value string begins at
        if (pos.eq.0) then                                             !  posnb+poseq-1 + pos -1
           PRINT *, 'Error while reading the line: ', TRIM(fline)
           STOP 1
@@ -482,11 +540,11 @@ CONTAINS
                char_set//num_set,BACK=.TRUE.)                       ! value string ending
           vval = fline(posnb+poseq-2+pos:posnb+poseq-2+pose)        ! the values
        end if
-       
+
        CALL to_upper (vname, name_upper)                      ! make upper case, if required
        CALL put_into_table(name_upper,vval)                   ! put into the table
     end do
-    
+
 4   CLOSE (UNIT=UNIT_NUMBER,ERR=2)                            ! close the file
     RETURN
 1   PRINT *, 'File not found: ', filename
@@ -501,9 +559,9 @@ CONTAINS
     CHARACTER (LEN=*), INTENT(IN)  :: name_in    ! input string
     CHARACTER (LEN=*), INTENT(OUT) :: name       ! upper case output, sometimes
     INTEGER i
-    
+
     name = name_in                     ! case sensitive case
-    
+
     IF (.NOT.name_case_sensitive) THEN ! make upper case
        DO i=1,LEN(TRIM(name))
           IF ( LGE(name(i:i),'a') .AND. LLE(name(i:i),'z') ) THEN
@@ -524,7 +582,7 @@ CONTAINS
        PRINT *, 'Error during hash table allocation'
        STOP 1
     end if
-    
+
     do pos=1,HASH_LENGTH                                      ! initialize hash to ''
        hash_table(pos) % name_str = '';                       ! (just in case)
        NULLIFY(hash_table(pos) % next)
@@ -543,7 +601,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: input, limit
     CHARACTER (LEN=*), INTENT(IN) :: name_in
-    CHARACTER (LEN=*), INTENT(IN) :: comment 
+    CHARACTER (LEN=*), INTENT(IN) :: comment
 
     IF ( input .GT. limit ) THEN
        WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_real_format//',1A,'//output_real_format//',2A)') &
@@ -566,7 +624,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: input, limit
     CHARACTER (LEN=*), INTENT(IN) :: name_in
-    CHARACTER (LEN=*), INTENT(IN) :: comment 
+    CHARACTER (LEN=*), INTENT(IN) :: comment
 
     IF ( input .LT. limit ) THEN
        WRITE (*,FMT='(A,'//output_int_format//',3A,'//output_real_format//',1A,'//output_real_format//',2A)') &
@@ -578,7 +636,7 @@ CONTAINS
     END IF
 
   END SUBROUTINE check_lowlimit_real
-     
+
   ! Check the upper limit on an integer scalar, throwing an error and exiting upon fail
   ! input - scalar to check
   ! name_in - the variable name
@@ -589,7 +647,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: input, limit
     CHARACTER (LEN=*), INTENT(IN) :: name_in
-    CHARACTER (LEN=*), INTENT(IN) :: comment 
+    CHARACTER (LEN=*), INTENT(IN) :: comment
 
 
     IF ( input .GT. limit ) THEN
@@ -613,7 +671,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: input, limit
     CHARACTER (LEN=*), INTENT(IN) :: name_in
-    CHARACTER (LEN=*), INTENT(IN) :: comment 
+    CHARACTER (LEN=*), INTENT(IN) :: comment
 
 
     IF ( input .LT. limit ) THEN

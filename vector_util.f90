@@ -1,4 +1,4 @@
-!
+!Warning !
 ! Utility routines that act on vectors
 !
 
@@ -244,9 +244,8 @@ SUBROUTINE div_div_Sij( Arr, nlocal, divdivArr)
   INTEGER,                               INTENT (IN)  :: nlocal
   REAL (pr), DIMENSION (nlocal,dim,dim), INTENT (IN)  :: Arr
   REAL (pr), DIMENSION (nlocal) ,        INTENT (OUT) :: divdivArr
-  REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: Arr_tmp, dArr_tmp
+  REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: Arr_tmp
   REAL (pr), DIMENSION (dim*(dim+1)/2,nlocal,dim) ::du, d2u
-  ! REAL (pr), DIMENSION (1,1:nlocal,dim) ::du, d2u, d3u
   INTEGER, PARAMETER :: meth=1
   INTEGER            :: i, j, l, dim_tmp
 
@@ -265,21 +264,21 @@ SUBROUTINE div_div_Sij( Arr, nlocal, divdivArr)
   END DO
   ! dArr_ij/dxj
   CALL c_diff_fast (Arr_tmp, du, d2u, j_lev, nlocal ,meth, 10, dim_tmp, 1, dim_tmp)
-! It needs to remove useless elements to optimize
+  ! It needs to remove useless elements to optimize
   ! first diagonal values
   DO i=1,dim
-    dArr_tmp (:,i) = du(i,:,i) ! putting vars in next order: dxO_xx, dyO_yy, dzO_zz
+    Arr_tmp (:,i) = du(i,:,i) ! putting vars in next order: dxO_xx, dyO_yy, dzO_zz
   END DO
   l = dim
-! then non-diagonal values
+  ! then non-diagonal values
   DO i=1,dim
     DO j=i+1,dim
       l = l+1
-      dArr_tmp (:,l) = du(l,:,i) ! putting vars in next order: dxO_xy, dxO_xz, dyO_yz
+      Arr_tmp (:,l) = du(l,:,i) ! putting vars in next order: dxO_xy, dxO_xz, dyO_yz
     END DO
   END DO
 
-  CALL c_diff_fast (dArr_tmp, du, d2u, j_lev, nlocal ,meth, 10, dim_tmp, 1, dim_tmp)
+  CALL c_diff_fast (Arr_tmp, du, d2u, j_lev, nlocal ,meth, 10, dim_tmp, 1, dim_tmp)
 
 ! Calculating of sum of Arr_ij/dx_idx_js
   divdivArr = du(1,:,1)
@@ -291,12 +290,75 @@ SUBROUTINE div_div_Sij( Arr, nlocal, divdivArr)
   DO i=1,dim
     DO j=i+1,dim
         l = l + 1
+        ! print*,'!Warning  uncomment divdivArr...'
         divdivArr = divdivArr + 2.0_pr*du(l,:,j) ! putting vars in next order: dxyO_xy, dxzO_xz, dyzO_yz
     END DO
   END DO
 
 END SUBROUTINE div_div_Sij
 
+!
+! Calculate scalar d Arr_ij/dx_i = div Arr_ij
+!
+! order of temporal array is next
+! s(:,1) = s_11
+! s(:,2) = s_22
+! s(:,3) = s_33
+! s(:,4) = s_12
+! s(:,5) = s_13
+! s(:,6) = s_23
+!
+FUNCTION div_Sij( Arr, nlocal) RESULT(divArr)
+  USE precision
+  USE parallel
+  IMPLICIT NONE
+  INTEGER,                               INTENT (IN)  :: nlocal
+  REAL (pr), DIMENSION (nlocal,dim,dim), INTENT (IN)  :: Arr
+  REAL (pr), DIMENSION (nlocal,dim)                   :: divArr
+  REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: Arr_tmp
+  REAL (pr), DIMENSION (dim*(dim+1)/2,nlocal,dim) ::du, d2u
+  INTEGER, PARAMETER :: meth=1
+  INTEGER            :: i, j, l, dim_tmp
+
+  dim_tmp = dim*(dim + 1)/2
+! first diagonal values of Arr
+  DO i=1,dim
+    Arr_tmp (:,i) = Arr(:,i,i) ! putting vars in next order: O_xx, O_yy, O_zz
+  END DO
+  l = dim
+! then non-diagonal values of Arr
+  DO i=1,dim
+    DO j=i+1,dim
+      l = l+1
+      Arr_tmp (:,l) = Arr(:,i,j) ! putting vars in next order: O_xy, O_xz, O_yz
+    END DO
+  END DO
+  ! dArr_ij/dxj
+  CALL c_diff_fast (Arr_tmp, du, d2u, j_lev, nlocal ,meth, 10, dim_tmp, 1, dim_tmp)
+  divArr = 0.0_pr
+  DO i=1,dim
+    ! IF(par_rank.eq.0) print*, 'i=',i,' l=',i, ' j=',i
+    divArr (:,i) = du(i,:,i) ! putting vars in next order: dxO_xx, dyO_yy, dzO_zz
+  END DO
+
+  ! then non-diagonal values
+  ! it needs to generalize logic
+
+  DO i=1,dim
+    l = dim
+    IF (i.eq.3) l = dim + 1
+    DO j=1,dim
+      IF (i.ne.j) THEN
+        l = l + 1
+        ! IF(par_rank.eq.0) print*, 'i=',i,' l=',l, ' j=',j
+        divArr (:,i) = divArr (:,i) + du(l,:,j)
+      ELSE
+        IF (i.eq.2) l = l + 1
+      END IF
+    END DO
+  END DO
+
+END FUNCTION div_Sij
 
 !
 ! Calculate 6 unique components of Sij from gradient of u: optimization to

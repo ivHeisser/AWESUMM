@@ -245,6 +245,7 @@ CONTAINS
     INTEGER  , INTENT (INOUT) :: iter ! iteration of call while adapting initial grid
     REAL (pr), DIMENSION (nlocal,ne_local), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (nlocal,ne_local) :: f
+    REAL (pr), DIMENSION (nlocal,ne_local) :: tmp_LU
     REAL (pr), DIMENSION (nlocal,dim) :: x_loc
     REAL (pr), INTENT (IN)   :: scl(1:n_var),scl_fltwt
     REAL (pr), INTENT (IN) :: t_local
@@ -335,7 +336,11 @@ CONTAINS
     END IF
 
     CALL Linsolve (u(:,1:ne_local), f(:,1:ne_local) , tol2, nlocal, 1, clip, Laplace, Laplace_diag, SCL=scl_u)  !
-
+    tmp_LU = f - RESHAPE( Laplace (j_lev, u, nlocal, ne_local, HIGH_ORDER), (/nlocal, ne_local/) )
+    ! tmp_LU = Laplace(j_lev, u(:,1:ne_local), nlocal, ne_local, 1)
+    DO i=1,nlocal
+      IF(ANY(f(i,:)>1e-7)) print*,i, ' LP=', tmp_LU(i, :),  ' f=',f(i,:)
+    END DO
 !!$    IF( dim == 1 ) THEN
 !!$       u(:,1) = 1.0_pr + exp(-0.5_pr*(x_loc(:,1)-x0_loc(1))**2/nu_loc(0))&
 !!$            +exp(-0.5_pr*xp(:,1)**2/nu_loc(1))

@@ -268,10 +268,10 @@ OBJ     =  ${SHARED_OBJ} \
 		$(DOMAIN_DECOMPOSITION) parallel.o error_handling.o variable_mapping.o additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o curvilinear_mesh.o distance.o \
-		freundBC.o print_array.o equations_compressible_vars.o  equations_compressible_utils.o  \
+		freundBC.o print_array.o  hyperbolic.o level_set.o equations_compressible_vars.o  equations_compressible_utils.o  \
 		equations_compressible_thrm_func.o \
 		equations_compressible_inject.o \
-		sgs_util.o sgs_incompressible.o sgs_compressible.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
+		sgs_util.o sgs_incompressible.o sgs_compressible.o elliptic_solve_3d.o wlt_FWH.o \
 		surface_tension.o \
 		equation_compressible_IC.o \
 		equations_compressible.o \

@@ -28,7 +28,7 @@ MODULE code_aux
 #endif
 
   IMPLICIT NONE
-  
+
   PUBLIC :: aux__1, &                         ! filter wavelet coefficients before the transform
        aux_0, &                               ! perform inverse wavelet transform
        aux_1, &                               ! add all significant nodes and make the data non-periodic
@@ -37,28 +37,28 @@ MODULE code_aux
        usage_int, &                           ! print usage message (int, int2)
        read_file_type_int, &                  ! read command line parameters (int, int2)
        aux_init_vis_db                        ! initialize visualization tree (if required)
-  
+
   PRIVATE :: expand, &                                             ! add periodic node as a non-periodic
        err_int, &                                                  ! print error message
        get_begin_station_num, &                                    ! extract begin_station_num from filename
        switch_ij                                                   ! exchange i-j values of an array
-  
+
   INTEGER, PRIVATE, PARAMETER :: MAXLEN = 512                      ! maximum length of command line argument
   INTEGER, PRIVATE, PARAMETER :: id_sig = 1                        ! ID of significant node
-  CHARACTER(LEN=*), PRIVATE, PARAMETER :: EPS_FMT = '(E15.10)'     ! format for the treshold conversion
+  CHARACTER(LEN=*), PRIVATE, PARAMETER :: EPS_FMT = '(E17.10)'     ! format for the treshold conversion
   CHARACTER(LEN=*), PRIVATE, PARAMETER :: NUM_FMT = '(I5)'         ! format for the variable number conversion
-  
+
   INTEGER, PRIVATE, DIMENSION(-1:1) :: ij_adj, adj_type
   LOGICAL, PRIVATE :: new_grid
   REAL(pr), PRIVATE ::  scl_fltwt, eps_run, eps_init, cflmax, cflmin, dtwrite
-  
+
   INTEGER, PRIVATE :: trnsf_type, &
        j_lev_old, eps_adapt_steps, j_filt, &
        nd_assym_low, nd_assym_bnd_low, nd2_assym_low, nd2_assym_bnd_low, &
        nd_assym_high, nd_assym_bnd_high, nd2_assym_high, nd2_assym_bnd_high, &
        i_h_inp, i_l_inp, wlt_fmly, &
        domain_meth_old                               ! original domain_meth
-  
+
 CONTAINS
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
@@ -78,9 +78,9 @@ CONTAINS
     INTEGER*8 :: i_p(0:dim), i_p_nprd(0:dim)                                                                      !AR 2/23/2011! added by AR
 
     LOGICAL :: domain_change   ! parallel domain decompose() output parameter
-    
+
     IF ( SAVE_TREE ) RETURN
-    
+
 
 
     ! decomposition uses current prd(:) values
@@ -92,7 +92,7 @@ CONTAINS
          VERBLEVEL=verb_level, &
          METH=-1, &
          FIRSTCALL=.TRUE.)
-    
+
 
     IF ( ALL(prd(1:dim).EQ.0).OR.par_size.EQ.1 ) THEN
        ! domain decomposition is performed for nonperiodic prd()
@@ -132,7 +132,7 @@ CONTAINS
 !!$          PRINT *, 'par_proc_tree(aux_init_vis_db)=', par_proc_tree
 !!$          PRINT *, 'TRANSFORM_TO_REAL=', TRANSFORM_TO_REAL
 !!$       END IF
-       
+
 
        CALL DB_declare_globals ( mxyz, prd*0, j_tree_root, db_j_max, dim, n_var, n_var_i, &
             par_size, par_rank, par_proc_tree_nonprd )
@@ -151,7 +151,7 @@ CONTAINS
     USE precision
     USE share_consts
     USE pde
-    USE variable_mapping 
+    USE variable_mapping
     USE sizes
     USE wlt_trns_mod       ! init_DB(), c_wlt_trns_mask()
     USE field              ! u
@@ -168,27 +168,27 @@ CONTAINS
     LOGICAL :: new_grid, do_pre_init_DB
     INTEGER :: j_lev_old, j_filt
 
-    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_loc       ! Local Logical map into Variables in u(,) used in 
+    LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_adapt_loc       ! Local Logical map into Variables in u(,) used in
     LOGICAL, DIMENSION(:,:), ALLOCATABLE :: n_var_interpolate_loc ! Local Logical map into Variables in u(,)
-    
+
 
 #ifdef MULTIPROC
     domain_meth_old = domain_meth              ! original domain decomposition
     IF (.NOT.RE_PARTITION) domain_meth = -1    ! use original partition if no repartitioning set
 #endif
 
-    
+
     do_verb_level = 0             ! no output
     do_pre_init_DB = .TRUE.       ! return after pre_init_DB() call
 
     IF (PRESENT(verb_level))        do_verb_level  = verb_level
     IF (PRESENT (pre_init_DB_only)) do_pre_init_DB = pre_init_DB_only
-    
 
-    
-    
+
+
+
     ! set pre-init parameters
-    
+
     !-----------------------------------------------------------
     ! CALL read_input(...)
     maxval_n_updt = maxval(n_updt)
@@ -197,7 +197,7 @@ CONTAINS
 
     j_tree_root = j_mn                  ! db_tree related variable (normally set in read_input)
     j_mn_init = j_mn                    ! to make sure j_mn will not change in init_DB
-    
+
     !-----------------------------------------------------------
     !CALL read_input_finalize()
     i_h_inp = 123456
@@ -228,14 +228,14 @@ CONTAINS
         ibc(6)=0
         grid(3)=0
     END IF
-    
+
     !-----------------------------------------------------------
     ! CALL check_inputs(...)
     jd = 1
     IF(dim==2) THEN
         mxyz(3) = 1
         prd(3) = 1
-        jd = 0 
+        jd = 0
     END IF
     !-----------------------------------------------------------
     !-----------------------------------------------------------
@@ -245,10 +245,10 @@ CONTAINS
        CALL pre_init_DB
        RETURN
     END IF
-    
-    
+
+
     ! get n_var from variable_mapping module
-    n_var_local = get_n_var()    
+    n_var_local = get_n_var()
 
     IF (n_var_local.EQ.0) THEN
        CALL error ('Something is wrong.','In aux_0 (in code_aux.f90) n_var=0.', &
@@ -263,53 +263,53 @@ CONTAINS
     IF(.NOT.ALLOCATED(n_var_index))            ALLOCATE (n_var_index(1:n_var_local))
     n_var_adapt_loc(:,0) = .TRUE.
     n_var_interpolate_loc(:,0) = .TRUE.
-    DO i=1,n_var_local        
+    DO i=1,n_var_local
        CALL set_adapt( i, (/.TRUE.,.FALSE./) )
        CALL set_interpolate( i, (/.TRUE.,.FALSE./) )
-       n_var_index(i) = i        
+       n_var_index(i) = i
     END DO
 
 
-    
+
     ! For do_pre_init_DB==.TRUE.,  .p*.res files  are not yet read; therefore, xx() array is not allocated/assigned at this point.
     ! That is why this loop is moved to after  IF (do_pre_init_DB==.TRUE.) statement.
     DO i=1,dim
        xyzlimits(1,i) = xx(0,i)
        xyzlimits(2,i) = xx(nxyz(i),i)
     END DO
-    
-    
-    
+
+
+
     IF (.NOT.TRANSFORM_TO_REAL) THEN
         SAVE_TREE = .FALSE.               ! the tree has not been saved
         RETURN
     END IF
-    
-    
-    
-    
-    
-    
+
+
+
+
+
+
     CALL init_DB( nwlt_old, nwlt, nwltj_old, nwltj, new_grid,&
          j_lev_old, j_lev, j_mn, j_mx , MAXVAL(nxyz) , nxyz, .TRUE., POST_PROCESS=.TRUE.)
-    
-    !WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt  
-    
+
+    !WRITE(*,'(A, 2I6)') '   IN aux_0   AFTER init_DB   ---   par_rank  nwlt : ', par_rank, nwlt
+
     ! this is conditioned by non-updated init_DB subroutine for db_lines,
     ! as soon as it is updated, inverse transform to be removed for all the databases
     IF (TYPE_DB.EQ.DB_TYPE_LINES) &
             CALL c_wlt_trns_mask (u, u, n_var, n_var_interpolate(:,0), n_var_adapt(:,0), .TRUE., .FALSE.,&
             nwlt, nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_INV, DO_UPDATE_DB_FROM_U, DO_UPDATE_U_FROM_DB)
 
-    ! make sure the tree used for the transform does not interfere 
+    ! make sure the tree used for the transform does not interfere
     !  with the tree which will be used for visualization
     IF ((TYPE_DB.EQ.DB_TYPE_TREE_C).AND.(.NOT.SAVE_TREE )) CALL DB_finalize
     !-----------------------------------------------------------
-    
+
     DEALLOCATE (n_var_adapt_loc)
     DEALLOCATE (n_var_interpolate_loc)
     DEALLOCATE (n_var_index)
-    
+
     IF (par_rank.EQ.0.AND.do_verb_level.GT.0) THEN
         IF (SAVE_TREE) THEN
             PRINT *, 'aux_0: transform to real - done, the database still exists'
@@ -317,7 +317,7 @@ CONTAINS
             PRINT *, 'aux_0: transform to real - done, the database has been destroyed'
         END IF
     END IF
-    
+
 
   END SUBROUTINE aux_0
   !------------------------------------------------------------------------------------------------
@@ -330,7 +330,7 @@ CONTAINS
     USE wlt_vars                  ! dim, j_lev
     USE sizes                     ! nwlt
     USE field                     ! u
-    USE variable_mapping 
+    USE variable_mapping
     USE wlt_trns_vars             ! indx_DB
     USE db_tree_vars              ! node pointers
     USE parallel                  ! par_size, IC_par_proc_tree, IC_par_size
@@ -350,7 +350,7 @@ CONTAINS
          ADD_DOMAIN,                                                & ! add domain as integer coordinate
          P_D                                                          ! even if read at single processor
     INTEGER, INTENT(IN), OPTIONAL :: RDL                              ! randomize domain number up to that limit
-    
+
 !   INTEGER :: j, wlt_type, face_type, j_df, kk, ii, iwlt, &                                                           !AR 2/23/2011! commented by AR
 !        i_p(0:dim), i_pm(0:dim), i, xyz(1:dim), ierror, &                                                             !AR 2/23/2011! commented by AR
     INTEGER :: j, k, wlt_type, face_type, j_df, kk,     iwlt, &                                                        !AR 2/23/2011! added by AR
@@ -359,7 +359,7 @@ CONTAINS
          i_pj_tree(0:dim), num_trees(dim), xyz_tr(dim), SEED(2), &
          do_rdl, mxv                                                  ! max random multiplier for domain numbers
     INTEGER*8 :: ii, i_p(0:dim), i_p_db(0:dim), i_pm(0:dim)                                                            !AR 2/23/2011! added by AR
-         
+
     REAL*8 :: f_in(1:n_var_local)                                           ! single node function values
     INTEGER :: lev_stat(1:j_lev)                                      ! number of points at each level
     INTEGER, ALLOCATABLE :: dom_stat(:), &                            ! number of points at each domain
@@ -374,14 +374,14 @@ CONTAINS
     CHARACTER(LEN=256) :: WRITE_NUM_FMT
 
     INTEGER :: Coord_map(dim), Jij_map(dim,dim)  ! auxiliary variable for periodic curvilinear coordinate adjustment
-     
+
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_ptr, c_ptr1                                ! C style node pointer
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_ptr, c_ptr1                           ! (Fortran's native pointer)
 #endif
-    
-    
+
+
     ! ----------------------------------------------------------
     ! define EBUG_SINGLE_PROC_ZONE
     ! to visualize single processor boundary zone to be communicated
@@ -393,7 +393,7 @@ CONTAINS
 
     NULLIFY(add_coord)
     NULLIFY(add_u)
- 
+
     ! set integer variable numbers
     i_level = 0
     i_domain = 0
@@ -407,13 +407,13 @@ CONTAINS
        END IF
     END IF
     ALLOCATE( dom_stat(0:MAX(IC_par_size,par_size)-1) )
-    
+
     PRESERVE_DECOMPOSITION = .FALSE.
     IF (PRESENT(P_D)) PRESERVE_DECOMPOSITION = P_D
-    
+
     do_rdl = 0
     IF (PRESENT(RDL)) do_rdl = RDL
-    
+
     IF (i_domain.GT.0) THEN
        IF (PRESERVE_DECOMPOSITION) THEN
           IF (debug_level.GT.0) PRINT *, 'SIZE(IC_par_proc_tree)=', SIZE(IC_par_proc_tree)
@@ -438,7 +438,7 @@ CONTAINS
              PRINT *, 'SIZE(IC_par_proc_tree) = ', SIZE(IC_par_proc_tree)
           END IF
        END IF
-       
+
        ! randomize domain numbers (for better visualization)
        mxv = MAXVAL(IC_par_proc_tree)
        IF (debug_level.GT.0) PRINT *, 'MAXVAL(IC_par_proc_tree)=', mxv
@@ -458,7 +458,7 @@ CONTAINS
        DO i=0,mxv
           dom_loc(i) = i
        END DO
-       
+
        !
        ! manual adjustment for domains to look separately with standard paraview colormap
        !
@@ -493,12 +493,12 @@ CONTAINS
     END DO
     lev_stat(1:j_lev) = 0
     dom_stat = 0
-    
+
     ! find maximum level to consider
     j_max_to_consider = j_lev
     IF (eps_max_level.GT.0) &
          j_max_to_consider = MAX( j_tree_root, MIN( j_lev, eps_max_level ) )
-    
+
     ! ---------------------------------------------------------------------------------
     ! add all the significant nodes of the current processor (stored in indx_DB)
     IF ( (.NOT.SAVE_TREE) .OR. &
@@ -556,7 +556,7 @@ CONTAINS
                             dom_stat(domain) = dom_stat(domain) + 1
                             domain = dom_loc( domain )
                             domain = domain * dom_rnd_mult(domain)
-                            
+
 #ifdef EBUG_SINGLE_PROC_ZONE
                             domain = domain + 1
                             IF (domain.EQ.1) THEN
@@ -622,10 +622,10 @@ CONTAINS
           END DO
        END DO
     END IF
-    
-    
-    
-    
+
+
+
+
     IF (ALLOCATED(dom_rnd_mult)) DEALLOCATE (dom_rnd_mult)
     IF (ALLOCATED(dom_loc)) DEALLOCATE (dom_loc)
 
@@ -659,13 +659,13 @@ CONTAINS
        ! ERIC: these could be on the current j_max_db, NEED TO GENERALLY CLEAN UP THE USE OF J_MAX AND GLOBALS
        ! xyz is in db_j_max, and i_pm is in j_mx, though i_p is in j_lev (eq db_j_max?)
        xyz(1:dim) = INT( MOD( add_coord(iwlt)-1,i_p_db(1:dim) )/i_p_db(0:dim-1))        ! 3D coordinate \in [0..N-1]
-       
+
        IF (var_add_mode.EQ.0) &
             f_in(1:n_var_local) = add_u(1:n_var_local,iwlt)
-       
+
        !CALL DB_add_node ( xyz, j_mx, ierror, c_ptr, id_sig, 1 )
        CALL DB_add_node ( xyz, db_j_max, ierror, c_ptr, id_sig, 1 )
-       
+
 #ifdef TREE_NODE_POINTER_STYLE_C
        IF (var_add_mode.EQ.0) THEN
           CALL DB_set_function_by_pointer ( c_ptr, 1, n_var_local, f_in )
@@ -700,21 +700,21 @@ CONTAINS
 !!$       IF ( EXPAND_DATA .AND. ANY(xyz(1:dim).EQ.0) ) THEN ! some non-periodic nodes might need to be added
 !!$          xyz_e(1:dim) = xyz(1:dim)
 !!$          CALL expand ( iwlt, n_var_local, xyz_e, prd_old, db_j_max, var_add_mode, j, i_level, i_domain )
-!!$       END IF       
+!!$       END IF
     END DO
     ! delete boundary nodes
     IF (ASSOCIATED(add_coord)) DEALLOCATE( add_coord )
     IF (ASSOCIATED(add_u)) DEALLOCATE( add_u )
-    
-    
-    
+
+
+
     ! statistics
     IF ( par_rank .EQ. 0 ) THEN
       IF ( par_size .GT. 1 ) PRINT *, 'Proc0 Stats:'
       IF (i_level.GT.0) THEN
          ii = j_lev
          kk = CEILING( LOG(REAL(MAXVAL(lev_stat)+1,pr))/LOG(10.0_pr) ) + 1 ! field
-  
+
          WRITE(WRITE_NUM_FMT,'(I)') ii
          WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
 
@@ -729,7 +729,7 @@ CONTAINS
 
          WRITE(WRITE_NUM_FMT,'(I)') ii
          WRITE_NUM_FMT = TRIM(ADJUSTL(WRITE_NUM_FMT))
-  
+
          WRITE (*,'(A,I6,A,'//WRITE_NUM_FMT//'I'//CHAR(ICHAR('0')+kk)//')') &
               '  number of nodes at domain 0 -', ii-1, ' is:', dom_stat(0:ii-1)
       END IF
@@ -737,7 +737,7 @@ CONTAINS
          WRITE (*,'("  number of boundary nodes:",I8)') add_size
       END IF
     END IF
-    
+
 !====================================
     Coord_map = 0
     Jij_map = 0
@@ -772,11 +772,11 @@ CONTAINS
 #elif defined TREE_NODE_POINTER_STYLE_F
                          CALL DB_get_ifunction_by_pointer( c_ptr, nvarI_nwlt, nvarI_nwlt, iwlt )
                          CALL DB_get_coordinates_by_pointer ( c_ptr, xyz )
-                         f_in(1:n_var_local) = c_ptr%val(1:n_var_local) 
-#endif   
+                         f_in(1:n_var_local) = c_ptr%val(1:n_var_local)
+#endif
                          xyz = xyz/2**(db_j_max-j_lev)    !Oleg: xyz is on db_j_max level and NOT on j_mx
                          DO i = 1, dim
-                            DO k = 1, dim 
+                            DO k = 1, dim
                                f_in(Coord_map(i)) =  f_in(Coord_map(i))  +  f_in(Jij_map(i,k)) * ( xx(xyz(k),k) - xyzlimits(1,k) )
                             END DO
                          END DO
@@ -787,7 +787,7 @@ CONTAINS
 #elif defined TREE_NODE_POINTER_STYLE_F
                          c_ptr%val(1:n_var_local) = f_in(1:n_var_local)
                          CALL DB_get_next_type_level_node (c_ptr)
-#endif   
+#endif
                       END DO
                    END IF
                 END DO
@@ -815,13 +815,13 @@ CONTAINS
     INTEGER, INTENT(IN) :: i, j, len
     INTEGER, INTENT(INOUT) :: arr(0:len)
     INTEGER :: tmp
-    
+
     IF (MAX(i,j).GT.len.OR.MIN(i,j).LT.0) STOP 'error array bounds in SWITCH_IJ()'
 
     tmp = arr(i)
     arr(i) = arr(j)
     arr(j) = tmp
-    
+
   END SUBROUTINE switch_ij
 
   !------------------------------------------------------------------------------------------------
@@ -861,7 +861,7 @@ CONTAINS
     ! test for early termination
     IF ((eps_filter.LE.0.0_pr).AND.(j_max_to_consider.GE.j_lev)) &
          RETURN
-    
+
     ! filter
     num = 0
     DO j = 1, j_lev
@@ -870,20 +870,20 @@ CONTAINS
              DO j_df = j, j_lev
                 DO kk = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                    iwlt = indx_DB(j_df,wlt_type,face_type,j)%p(kk)%i            ! wavelet number
-                   
+
                    IF (( ABS(u(iwlt,eps_num)).LT.eps_filter ) .OR. & ! ---- additional filtering ----
                         (j.GT.j_max_to_consider)) THEN
                       u(iwlt,eps_num) = 0.0_pr
                    ELSE
                       num = num + 1
                    END IF                                            ! ---- additional filtering ----
-                   
+
                 END DO
              END DO
           END DO
        END DO
     END DO
-    
+
   END SUBROUTINE aux__1
 
   !------------------------------------------------------------------------------------------------
@@ -979,7 +979,7 @@ CONTAINS
     CALL parallel_finalize
     STOP 0
   END SUBROUTINE usage_res2vis
-  
+
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
   ! PUBLIC
@@ -1067,9 +1067,9 @@ CONTAINS
     INTEGER, PARAMETER :: MAX_NAMES = 3
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
     INTEGER :: i, j, name_counter, iargc
-   
+
     LOGICAL :: domain_meth_set = .FALSE.
- 
+
     ! default values -------
     begin_station_num = 1             ! enter the loop once
     end_station_num = 1               !
@@ -1093,7 +1093,7 @@ CONTAINS
     debug_level = 0                   ! debug_level to be passed to the transform etc.
     PRESERVE_DECOMPOSITION = .FALSE.  ! preserve domain data even if read at single processor
     rand_domain_limit = 0             ! no maximum => no randomization of domain numbers
-    RE_PARTITION = .FALSE.            ! re-partition a parallel domain 
+    RE_PARTITION = .FALSE.            ! re-partition a parallel domain
     DO_TIMESTEP_SUBDIR = .FALSE.      ! all timesteps .res files are in the same directory
     DO_OUTPUT_SUBDIR = .FALSE.        ! output files are in the same directory
     ! default values -------
@@ -1130,11 +1130,11 @@ CONTAINS
              IF ( tmp(j:j).EQ.'s' ) DO_OUTPUT_SUBDIR = .TRUE.
 #ifdef MULTIPROC
              IF ( tmp(j:j).EQ.'m' ) THEN
-                domain_meth_set = .TRUE. 
+                domain_meth_set = .TRUE.
                 i = i + 1
                 CALL getarg( i, tmp )
                 READ( UNIT=tmp, FMT=NUM_FMT, ERR=3 ) domain_meth
-                IF( domain_meth .NE. -1 ) RE_PARTITION = .TRUE. 
+                IF( domain_meth .NE. -1 ) RE_PARTITION = .TRUE.
              END IF
 #endif
              IF ( tmp(j:j).EQ.'e' ) THEN
@@ -1238,8 +1238,8 @@ CONTAINS
     END IF
     IF( domain_meth_set .EQ. .FALSE. ) THEN
        IF( par_rank .EQ. 0 ) THEN
-          WRITE (*,'("Error: Parallel operation requires specification of domain partitioning method.")') 
-          WRITE (*,'("  Please set -m flag. ( -m -1 to retain same partitioning as.res files, though requires")') 
+          WRITE (*,'("Error: Parallel operation requires specification of domain partitioning method.")')
+          WRITE (*,'("  Please set -m flag. ( -m -1 to retain same partitioning as.res files, though requires")')
           WRITE (*,'("  res2vis to be run on the same number of processors).")')
           WRITE (*,'(" ")')
           WRITE (*,'("  See res2vis --help for other options")')
@@ -1252,7 +1252,7 @@ CONTAINS
 #endif
     ! --- WARNING ---
     !PRINT *, 'in read: input_file_name = ', par_rank, TRIM(input_file_name)
-    
+
 
     RETURN
 1   WRITE (*,'("Error: strange treshold value")')
@@ -1316,7 +1316,7 @@ CONTAINS
     INTEGER, PARAMETER :: MAX_NAMES = 2
     CHARACTER (LEN=MAXLEN) :: tmp, name(1:MAX_NAMES)
     INTEGER :: i,j,name_counter,iargc
-    
+
     ! default values -------
     eps_filter = 0.0                  ! no additional filtering, so the
     eps_num = 1                       !  variable number is not important
@@ -1407,7 +1407,7 @@ CONTAINS
 6   CALL err_int ("strange user provided input flag")
 7   CALL err_int ("strange variable number")
   END SUBROUTINE read_file_type_int
-  
+
   !------------------------------------------------------------------------------------------------
   !------------------------------------------------------------------------------------------------
   ! PRIVATE
@@ -1433,13 +1433,13 @@ CONTAINS
          j, i_level, i_domain
     REAL*8 :: f_in(1:n_var)
     INTEGER :: ierror, i, xyz_e(1:dim), domain
-    
+
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_ptr                                ! C style node pointer
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_ptr                                ! (Fortran's native pointer)
 #endif
-    
+
     DO i=1,dim
        IF ( (xyz(i).EQ.0).AND.(prd_old(i).EQ.1) ) THEN
           xyz_e(1:dim) = xyz(1:dim)

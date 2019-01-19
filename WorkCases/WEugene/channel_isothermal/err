@@ -1,0 +1,9 @@
+Generic Warning: In /home/buildslave/dashboards/buildbot/paraview-pvbinsdash-linux-shared-release_superbuild/build/superbuild/paraview/src/VTK/IO/Legacy/vtkDataReader.cxx, line 1417
+Error reading binary data!
+
+ERROR: In /home/buildslave/dashboards/buildbot/paraview-pvbinsdash-linux-shared-release_superbuild/build/superbuild/paraview/src/VTK/IO/Legacy/vtkDataReader.cxx, line 939
+vtkUnstructuredGridReader (0x1561f960): Unsupported point attribute type:  for file: /home/weugene/wlt_git/WorkCases/WEugene/channel_isothermal/results/channel_isothermal.0001.vtk
+
+ERROR: In /home/buildslave/dashboards/buildbot/paraview-pvbinsdash-linux-shared-release_superbuild/build/superbuild/paraview/src/VTK/IO/Legacy/vtkDataReader.cxx, line 770
+vtkUnstructuredGridReader (0x1561f960): Unsupported cell attribute type: ¥v for file: /home/weugene/wlt_git/WorkCases/WEugene/channel_isothermal/results/channel_isothermal.0001.vtk
+

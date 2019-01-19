@@ -39,7 +39,7 @@ CONTAINS
     IMPLICIT NONE
 
     INTEGER,                          INTENT (IN)    :: nlocal, ne_local
-    INTEGER, DIMENSION(ne_local),           INTENT (IN)    :: clip
+    INTEGER, DIMENSION(ne_local),     INTENT (IN)    :: clip
     REAL (pr),                        INTENT (IN)    :: tol
     REAL (pr), DIMENSION (nlocal, ne_local), INTENT (INOUT) :: u_local
     REAL (pr), DIMENSION (nlocal, ne_local), INTENT (INOUT) :: f_local

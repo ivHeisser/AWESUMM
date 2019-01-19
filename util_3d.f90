@@ -413,6 +413,15 @@ SUBROUTINE diffsmooth (smoothu,nlocal,ne_local,methdiff,IDdiff,diffdir,Dfac_loc,
     END IF
   END FUNCTION
 
+  PURE REAL (pr) FUNCTION Val_less_or_more_floor(A, floor, elsenum) RESULT(RES)
+    REAL (pr), INTENT (IN) :: A, floor,elsenum
+
+    IF (A>floor) THEN
+      RES = A
+    ELSE
+      RES = elsenum
+    END IF
+  END FUNCTION
 
 
   SUBROUTINE reallocate_scalar (arr, length)

@@ -221,13 +221,13 @@ CONTAINS
        IF (io_status.NE.0) CALL error_opening (file_name_log)
        ! columns  1 : 4+dim
        WRITE (UNIT=UNIT_LOG,ADVANCE='NO', &
-            FMT='(es11.4,1x, es10.4,1x, i2,1x, i10,1x)') &
+            FMT='(es11.4,1x, es12.4,1x, i2,1x, i10,1x)') &
             t_loc, dt_loc, j_loc, nwlt_tot
        DO i=1,dim_local
           WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(i6,1x)') nxyz_loc(i)
        END DO
        ! columns  5+dim : 5+dim+j_mx
-       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es10.4,1x)') epsilon
+       WRITE (UNIT=UNIT_LOG, ADVANCE='NO', FMT='(es12.4,1x)') epsilon
     END IF
     DO i=1,j_loc
        tmp(i) = Nwlt_lev_local(i)
@@ -4192,7 +4192,6 @@ CONTAINS
     RKtype = 3
     IMEXtype = 7
     call input_integer ('RKtype',RKtype, 'default', '  1=RK2, 2=RK2TVD, 3=RK3TVD, 4=RK4 ')
-    print *,"RKtype"
     call input_integer ('IMEXtype',IMEXtype, 'default', &
          '  1=(111)L, 2=(121)L, 3=(122)A(1.0), 4=(233)A(0.732), 5=(232)L, 6=(222)L, 7=(343)L, 8=(443)L, 9=(122)A(1.0)TVD, 10=(232)A(0.5)TVD, 11=(332)LTVD')
             ! (srp) => s=# of implicit steps, r=# of explicit steps, p=order of IMEX method
