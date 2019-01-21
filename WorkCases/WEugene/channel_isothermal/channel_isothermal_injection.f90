@@ -217,12 +217,12 @@ CONTAINS
     REAL (pr) :: volume_total
     REAL (pr) :: width, length_of_canal
     REAL (pr) :: floor = 1.0E-10_pr
-    REAL (pr), DIMENSION (nlocal)      :: cv_m, rho_mix, f
+    REAL (pr), DIMENSION (nlocal)      :: cv_m, rho_mix, f, u_temp
     REAL (pr), DIMENSION (nlocal,dim)   :: u_normals
     REAL (pr), DIMENSION (nlocal,Nspec) :: rho
-    REAL (pr), DIMENSION (nlocal) :: LS_error
+    REAL (pr), DIMENSION (nlocal) :: LS_error, LS_error_old
     REAL (pr), DIMENSION (nlocal) :: u_temp
-    REAL (pr):: error_1, error_1_old, MinY, MaxY
+    REAL (pr):: error_1, error_2, error_3, MinY, MaxY
     REAL (pr), SAVE :: LS_gamma_tmp
 
 
@@ -259,7 +259,7 @@ CONTAINS
     ! rho(:,:) = Density(u(:,n_prs), u(:,n_temp), nlocal, is_gas=.TRUE., is_liq=.TRUE.)
     ! fi = (YAll_prev/rho)*SPREAD(rho_mix, DIM=2, NCOPIES=Nspec)
   ELSE IF (IC_restart_mode.EQ.0) THEN
-!===============================================================================
+    !===============================================================================
     iter_fact = iter - 1
     IF (iter == -1) iter_fact = steps_delta_f
     IF (first_CALL) THEN
@@ -299,23 +299,42 @@ CONTAINS
       END IF
       error_1_old = 1
       ! print*,'LS_gamma=', LS_gamma, ' par=', par_rank
+      !!! check this!
+      !-- for circle
+      ! DO i =1, nlocal
+      !    df(i,4)=(r-(SQRT((x(i,1)-x_cent)**2+(x(i,2)-(y_cent))**2)))
+      !    IF (ABS((x_cent-x(i,1))/(y_cent-x(i,2))) .LT. (x_cent-x1)/(y_cent-y1) .and. x(i,2) .lt. y_cent) THEN
+      !       df(i,4) = MIN(SQRT((x1-x(i,1))**2+(y1-x(i,2))**2),SQRT((x4-x(i,1))**2+(y4-x(i,2))**2))
+      !    END IF
+      ! END DO
+      ! ======== levelset
+      u_temp(:) = YAll_prev(:,Nspec)
+      LS_error_old = 1.0_pr
       DO i=1,N_loop_init
-         ! CALL level_set_correction(u(:,n_util), N_corr_steps_init, 1 , 1 , 0, u_normals,LS_error)
-         ! WHERE(u(:,n_util)<0.0_pr) u(:,n_util) = 0.0_pr
-         ! WHERE(u(:,n_util)>1.0_pr) u(:,n_util) = 1.0_pr
+         CALL level_set_correction(u_temp, N_corr_steps_init, 1 , 1 , 0, u_normals, LS_error) ! LS_A_local, LS_B_local, LS_C_local
+         error_1 = SUM(LS_error(:)**2)/REAL(nwlt,pr)
+         error_2 = SUM(LS_error_old(:)**2)/REAL(nwlt,pr)
+         error_3 = SUM(LS_error(:)*LS_error_old(:))/REAL(nwlt,pr)
 
-         CALL level_set_correction(YAll_prev(:,Nspec), N_corr_steps_init, 1 , 1 , 0, u_normals, LS_error) ! LS_A_local, LS_B_local, LS_C_local
-         error_1 = MAXVAL(ABS(LS_error(:)))
-         CALL parallel_global_sum(REALMAXVAL=error_1)
+         YAll_prev(:,Nspec) = (error_1 - error_3)*YAll_prev(:,Nspec)
+         YAll_prev(:,Nspec) = YAll_prev(:,Nspec) + (error_2 - error_3)*u_temp(:)
+         YAll_prev(:,Nspec) = YAll_prev(:,Nspec)/(error_1 + error_2 - 2.0_pr*error_3)
 
-         IF(par_rank.EQ.0) PRINT*, 'n_loop_init is: ', i,' and the error is: ', error_1, ' tol=', eps*scl(n_spc(1))! 1.0E-4_pr
-         IF(error_1< 1.5_pr*error_1_old .AND. error_1.LT.eps*scl(n_spc(1)) .AND. i.GE.5) EXIT
-         ! CALL PRINT_MINMAX_ARRAY(YAll_prev(:,Nspec), 'YAll_prev(:,Nspec)', MinY, MaxY)
-         ! CALL PRINT_MINMAX_ARRAY(u(:,n_util), 'u(:,n_util)', MinY, MaxY, NO_CHECK_NAN=.TRUE.)
-         ! IF (MinY<-eps*scl(n_spc(1))) THEN
-         !   PRINT*, 'MinY<0', MinY, '<', -eps*scl(n_spc(1))
-         !   STOP
-         ! END IF
+         LS_error = (error_1 - error_3)*LS_error_old
+         LS_error = LS_error + (error_2 - error_3)*LS_error
+         LS_error = LS_error /(error_1 + error_2 - 2.0_pr*error_3)
+
+         error_1 = SUM(LS_error(:)**2)/REAL(nwlt,pr)
+         PRINT*, 'n_loop_init is: ', i,' and the error is: ', SQRT(error_1)
+
+         IF(SQRT(error_1) .LT. 1.0E-4_pr*eps*scl(n_var_phi) .AND. i .GE. 5) EXIT
+         LS_error_old = LS_error
+         u_temp(:) = YAll_prev(:,Nspec)
+         ! error_1 = MAXVAL(ABS(LS_error(:)))
+         ! CALL parallel_global_sum(REALMAXVAL=error_1)
+         ! IF(par_rank.EQ.0) PRINT*, 'n_loop_init is: ', i,' and the error is: ', error_1, ' tol=', eps*scl(n_spc(1))! 1.0E-4_pr
+         ! IF(error_1< 1.5_pr*error_1_old .AND. error_1.LT.eps*scl(n_spc(1)) .AND. i.GE.5) EXIT
+
       END DO
     END IF
 
