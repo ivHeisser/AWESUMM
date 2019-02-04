@@ -1083,7 +1083,7 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
     REAL (pr) :: delta_min
-    REAL (pr) :: tmp1, tmp2
+    REAL (pr) :: tmp1, tmp2, pres1, pres2
 
     LOGICAL, SAVE :: header_flag = .TRUE.
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: &
@@ -1150,9 +1150,9 @@ END SUBROUTINE user_initial_conditions
 
     IF(STG_flag) THEN
       IF (dim .EQ. 3) THEN
-        DO i = 1, dim
-          v(:,i) = u(:,n_mom(i))/u(:,n_den)
-        END DO
+        !DO i = 1, dim
+        !  v(:,i) = u(:,n_mom(i))/u(:,n_den)
+        !END DO
 
         !IF (saveReyAvgInt) THEN
         !DO i = 1, dim
@@ -1160,8 +1160,9 @@ END SUBROUTINE user_initial_conditions
         !END DO
         !END IF
 
-        CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, meth, 10, dim, 1, dim )  
-        CALL Sij_velgrad( du(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+        !CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, meth, 10, dim, 1, dim )  
+        !CALL Sij_velgrad( du(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+        CALL Sij_velgrad( gradV(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
 
         CALL STG_aux_vec_fluc(nlocal, aux_vec_fluc, jlev)
       ELSE 
@@ -1169,10 +1170,23 @@ END SUBROUTINE user_initial_conditions
       END IF
     END IF
 
+    IF(user_debug) THEN
+     DO i=1,dim
+       tmp = SUM(aux_vec_fluc(1:nlocal, i))
+       CALL parallel_global_sum(REAL=tmp)
+       IF(par_rank .EQ. 0) PRINT *, ' sum aux_vec_fluc ', i, tmp
+     END DO
+    END IF
+
     !pressure
     pres(1:nlocal) = (u(1:nlocal,n_eng) - 0.5_pr*SUM(u(1:nlocal,n_mom(1:dim))**2,DIM=2)/u(1:nlocal,n_den))/cv_in(Nspec)/F_compress*R_in(Nspec)
     !Calculate pressure gradient
-    CALL c_diff_fast (pres(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+    !CALL c_diff_fast (pres(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+    IF(sgsmodel > sgsmodel_max) THEN
+      du(1,:,:) = gradV(dim+4,:,:)
+    ELSE
+      du(1,:,:) = gradV(dim+Nspec+1,:,:)
+    END IF
     CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
     vec_fluc = 0.0_pr
@@ -1247,31 +1261,28 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                           tmp = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(i_bnd) - 0.2_pr)))
                            imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
                            V1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distw_t(i_bnd))
                            V2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distw_t(i_bnd))
                            tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileT, distw_t(i_bnd))
-                         IF(presBC .EQ. 1) THEN
-                           !tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distw_t(i_bnd))
-                           pres(i_bnd) = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distw_t(i_bnd))
-                         ELSE IF(presBC .EQ. 2) THEN
+                         !IF(presBC .EQ. 1) THEN
+                         !  pres(i_bnd) = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distw_t(i_bnd))
+                         !ELSE IF(presBC .EQ. 2) THEN
+                         !  !Correct pressure algebraically by imposing dp/dx=0. It assumes that diagonal term is correct and there is no coupling
+                         !  pres(i_bnd) = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
+                         !END IF
                            !Correct pressure algebraically by imposing dp/dx=0. It assumes that diagonal term is correct and there is no coupling
-                           pres(i_bnd) = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
-                         END IF
+                           pres1 = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
+                           pres2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distw_t(i_bnd))
+                           pres(i_bnd) = pres1*(1.0_pr-tmp) + pres2*tmp !interpolate btw near wall value pres1 and away wall value pres2
                            IF( sgsmodel == compressible_SA ) THEN
                              IF(STG_flag .AND. dim .EQ. 3) THEN
-                               NUTB = (0.16_pr*delta(i_bnd))**2*Smod(i_bnd) !Eddy viscosity estimated by the Smagorinsky model
-                               !props_loc = mu_in(Nspec)/(tmp2/R_in(Nspec)/tmp1)
-                               props_loc = mu_in(Nspec)/(pres(i_bnd)/R_in(Nspec)/tmp1)
-                               IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-                                 props_loc = props_loc * (1.0_pr + sutherland_const)/(tmp1 + sutherland_const)*tmp1**1.5_pr
-                               END IF
-                               CALL iteration(NUT, NUTB, props_loc, func, dfunc)
                                R_shear = interpolate_bnd_coords(imin, n_profileUV, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
-                               R_normal = 2.0_pr/3.0_pr*(-R_shear)/0.3_pr ! 2/3*KTE /approx 2/3*(nu_tb*|S|/0.3) = 2/3*(-u'v'/0.3)
+                               R_normal = 2.0_pr/3.0_pr*ABS(R_shear)/0.3_pr ! 2/3*KTE /approx 2/3*(nu_tb*|S|/0.3) = 2/3*(-u'v'/0.3)
                                a_ij(i_bnd,:) = 0.0_pr
                                a_ij(i_bnd,1) = SQRT(R_normal)
-                               a_ij(i_bnd,4) = R_shear/a_ij(i_bnd,1)
+                               a_ij(i_bnd,4) = -ABS(R_shear)/a_ij(i_bnd,1)
                                a_ij(i_bnd,2) = SQRT(MAX(0.0_pr, R_normal - a_ij(i_bnd,4)**2) )
                                a_ij(i_bnd,3) = SQRT(R_normal - a_ij(i_bnd,5)**2 - a_ij(i_bnd,6)**2)
                                vec_fluc(i_bnd,1) = a_ij(i_bnd,1) * aux_vec_fluc(i_bnd,1)
@@ -1280,6 +1291,18 @@ END SUBROUTINE user_initial_conditions
                                V1 = V1 + vec_fluc(i_bnd,1)
                                V2 = V2 + vec_fluc(i_bnd,2)
                                V3 = vec_fluc(i_bnd,3)
+
+                               !recalculate temperature using strong Reynolds analogy
+                               tmp2 = -0.8_pr*(gamm(1)-1.0_pr)*Ma**2*vec_fluc(i_bnd,1)/V1*tmp1 !T" = -b*(gamma-1)*M^2*((u_i)"/{u_i})*{T}
+                               tmp2 = MAX(1.0e-03_pr,tmp1+tmp2) 
+                               tmp1 = tmp1*(1.0_pr-tmp) + tmp2*tmp !interpolate btw near wall value tmp1 and away wall value tmp2
+
+                               NUTB = (0.16_pr*delta(i_bnd))**2*Smod(i_bnd) !Eddy viscosity estimated by the Smagorinsky model
+                               props_loc = mu_in(Nspec)/(pres(i_bnd)/R_in(Nspec)/tmp1)
+                               IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+                                 props_loc = props_loc * (1.0_pr + sutherland_const)/(tmp1 + sutherland_const)*tmp1**1.5_pr
+                               END IF
+                               CALL iteration(NUT, NUTB, props_loc, func, dfunc)
                              ELSE
                                NUT = interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distw_t(i_bnd))
                              END IF
@@ -1293,7 +1316,6 @@ END SUBROUTINE user_initial_conditions
                              !  NUT = (0.5_pr + 0.5_pr * TANH( 3.0_pr * ( (t - 0.0_pr ) / (tvInflow_ts - 0.0_pr) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 3.0_pr  ) + 1.0e-10_pr ))*NUT
                              !END IF
                            END IF
-                           !rhs(denshift+i_bnd) = tmp2/R_in(Nspec)/tmp1                                !Dirichlet conditions
                            rhs(denshift+i_bnd) = pres(i_bnd)/R_in(Nspec)/tmp1                         !Dirichlet conditions
                            rhs(velshift(1)+i_bnd) = rhs(denshift+i_bnd) * V1                          !Dirichlet conditions
                            rhs(velshift(2)+i_bnd) = rhs(denshift+i_bnd) * V2                          !Dirichlet conditions
@@ -1303,11 +1325,9 @@ END SUBROUTINE user_initial_conditions
                              ELSE
                                rhs(velshift(dim)+i_bnd) = 0.0_pr                                      !Dirichlet conditions
                              END IF 
-                             !rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress * tmp2 / R_in(Nspec) &
                              rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress * pres(i_bnd) / R_in(Nspec) &
                                               + 0.5_pr*rhs(denshift+i_bnd)*(V1**2 + V2**2 + V3**2)    !Dirichlet conditions
                            ELSE IF (dim .EQ. 2) THEN
-                             !rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress * tmp2 / R_in(Nspec) &
                              rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress * pres(i_bnd) / R_in(Nspec) &
                                               + 0.5_pr*rhs(denshift+i_bnd)*(V1**2 + V2**2)            !Dirichlet conditions
                            END IF
@@ -1325,38 +1345,54 @@ END SUBROUTINE user_initial_conditions
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
 
-    !IF(STG_flag) THEN 
-    !!tmp = 0.0_pr
-    !!!--Go through all Boundary points that are specified
-    !!i_p_face(0) = 1
-    !!DO i=1,dim
-    !!   i_p_face(i) = i_p_face(i-1)*3
-    !!END DO
-    !!DO face_type = 0, 3**dim - 1
-    !!   face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !!   IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-    !!      CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-    !!      IF(nloc > 0 ) THEN 
-    !!         IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet
-    !!           tmp = tmp + SUM(Smod(iloc(1:nloc)))
-    !!           !DO i=1,dim
-    !!           !  !PRINT *, 'vec_fluc min/max dim = ', i, par_rank, MINVAL(vec_fluc(iloc(1:nloc),i)), MAXVAL(vec_fluc(iloc(1:nloc),i))
-    !!           !  tmp = tmp + SUM(vec_fluc(iloc(1:nloc),i))
-    !!           !END DO
-    !!         END IF
-    !!      END IF
-    !!   END IF
-    !!END DO
+    IF(user_debug) THEN
+     DO i=1,ne_local
+       shift = (i-1)*nlocal
+       tmp = SUM(rhs(shift+1:shift+nlocal))
+       CALL parallel_global_sum(REAL=tmp)
+       IF(par_rank .EQ. 0) PRINT *, ' sum BC rhs ', i, tmp
+     END DO
+    END IF
 
-    !!CALL parallel_global_sum( REAL = tmp )
-    !!IF(par_rank .EQ. 0) PRINT *, 'Smod inlet sum: ', tmp
-    !!IF(par_rank .EQ. 0) PRINT *, 'vec_fluc inlet sum: ', tmp
+    IF(user_debug .AND. STG_flag) THEN 
+    tmp1 = 0.0_pr
+    tmp2 = 0.0_pr
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet
+               !tmp1 = tmp1 + SUM(Smod(iloc(1:nloc)))
+               !DO i=1,dim
+               !  !PRINT *, 'vec_fluc min/max dim = ', i, par_rank, MINVAL(vec_fluc(iloc(1:nloc),i)), MAXVAL(vec_fluc(iloc(1:nloc),i))
+               !  tmp2 = tmp2 + SUM(vec_fluc(iloc(1:nloc),i))
+               !END DO
+               DO i=1,dim*(dim+1)/2
+                 tmp2 = tmp2 + SUM(a_ij(iloc(1:nloc),i))
+               END DO
+             END IF
+          END IF
+       END IF
+    END DO
+
+    !CALL parallel_global_sum( REAL = tmp1 )
+    !IF(par_rank .EQ. 0) PRINT *, 'Smod inlet sum: ', tmp1
+    !CALL parallel_global_sum( REAL = tmp2 )
+    !IF(par_rank .EQ. 0) PRINT *, 'vec_fluc inlet sum: ', tmp2
+    CALL parallel_global_sum( REAL = tmp2 )
+    IF(par_rank .EQ. 0) PRINT *, 'a_ij inlet sum: ', tmp2
 
     !DO i=1,dim
     !  IF(par_rank .EQ. 0) PRINT *, 'dim = ', i
     !  CALL print_extrema(vec_fluc(:,i), nlocal, 'vec_fluc')
     !END DO
-    !END IF
+    END IF !user_debug .AND. STG_flag
 
     DO ie = 1, ne_local
        shift = nlocal*(ie-1)
@@ -1568,6 +1604,7 @@ END SUBROUTINE user_initial_conditions
   END FUNCTION user_mapping
 
   FUNCTION user_rhs (u_integrated,scalar)
+    USE shared_gradU
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -1575,12 +1612,38 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
     INTEGER :: meth0
+    REAL (pr) :: tmp, i
+    INTEGER :: shift
+
+    CALL compressible_primitive(u_integrated, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
 
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
 
+    IF(user_debug) THEN
+     DO i=1,ne
+       shift = (i-1)*ng
+       tmp = SUM(user_rhs(shift+1:shift+ng))
+       CALL parallel_global_sum(REAL=tmp)
+       IF(par_rank .EQ. 0) PRINT *, 'sum user_rhs ', i, tmp
+     END DO
+    END IF
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradConserv(u_integrated, ng, ne, 0, .TRUE., .FALSE.)
+
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
+
+    IF(user_debug) THEN
+     DO i=1,ne
+       shift = (i-1)*ng
+       tmp = SUM(user_rhs(shift+1:shift+ng))
+       CALL parallel_global_sum(REAL=tmp)
+       IF(par_rank .EQ. 0) PRINT *, 'sum user_rhs ', i, tmp
+     END DO
+    END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -1593,17 +1656,44 @@ END SUBROUTINE user_initial_conditions
 
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE shared_gradU
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     INTEGER :: meth0
+    REAL (pr) :: tmp, i
+    INTEGER :: shift
+
+    CALL compressible_primitive_pert(u_p, u_prev, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
 
+    IF(user_debug) THEN
+     DO i=1,ne
+       shift = (i-1)*ng
+       tmp = SUM(user_Drhs(shift+1:shift+ng))
+       CALL parallel_global_sum(REAL=tmp)
+       IF(par_rank .EQ. 0) PRINT *, 'sum user_Drhs ', i, tmp
+     END DO
+    END IF
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradConserv(u_p, ng, ne, 0, .TRUE., .FALSE.)
+
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
+
+    IF(user_debug) THEN
+     DO i=1,ne
+       shift = (i-1)*ng
+       tmp = SUM(user_Drhs(shift+1:shift+ng))
+       CALL parallel_global_sum(REAL=tmp)
+       IF(par_rank .EQ. 0) PRINT *, 'sum user_Drhs ', i, tmp
+     END DO
+    END IF
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -1686,12 +1776,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( temp(:), DIM=1)
-           PRINT *, 'temp min ', tmp1, ' at', u(i, n_map(1:dim))
+           WRITE(*, '(1X, 1A, E12.4, 1A, 3(E12.4))') 'temp min ', tmp1, ' at', u(i, n_map(1:dim))
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( temp(:), DIM=1)
-           PRINT *, 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
+           WRITE(*, '(1X, 1A, E12.4, 1A, 3(E12.4))') 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
          END IF
       END IF
 
@@ -2376,12 +2466,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+           WRITE(*, '(1X, 1A, 3(E12.4))') 'rho min at', u(i, n_map(1:dim))
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+           WRITE(*, '(1X, 1A, 3(E12.4))') 'rho max at', u(i, n_map(1:dim))
          END IF
 
          IF(par_rank == 0 ) THEN 
@@ -2719,12 +2809,12 @@ END SUBROUTINE user_initial_conditions
 
       IF (tmp1 == min_w) THEN
          i = MINLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
-         PRINT *, 'par_rank', par_rank, 'min_w at', u(i, n_map(1:dim))
+         WRITE(*, '(1X, 1A, 3(E12.4))') 'min_w at', u(i, n_map(1:dim))
        END IF
 
        IF (tmp2 == max_w) THEN
          i = MAXLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
-         PRINT *, 'par_rank', par_rank, 'max_w at', u(i, n_map(1:dim))
+         WRITE(*, '(1X, 1A, 3(E12.4))') 'max_w at', u(i, n_map(1:dim))
        END IF
     END IF
 
@@ -2761,6 +2851,7 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
+    USE shared_gradU
     IMPLICIT NONE
     INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
@@ -2769,7 +2860,10 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
 
     CALL compressible_pre_process() 
-    IF (sgsmodel > sgsmodelmax ) CALL URANS_compressible_pre_process()
+    IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradU_pre_process(nwlt, n_integrated, .TRUE., .FALSE.)
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
@@ -2887,7 +2981,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
 
     CALL compressible_post_process() 
-    IF (sgsmodel > sgsmodelmax ) CALL URANS_compressible_post_process()
+    IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_post_process()
 
     !variable thresholding
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 
