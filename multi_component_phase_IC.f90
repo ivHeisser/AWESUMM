@@ -1,13 +1,13 @@
-MODULE equations_compressible_IC
+MODULE multi_component_phase_IC
   USE precision
   USE sizes
   USE share_kry
   USE pde
   USE elliptic_mod
   USE variable_mapping
-  USE equations_compressible_vars
-  USE equations_compressible_utils
-  USE equations_compressible_thrm_func
+  USE multi_component_phase_vars
+  USE multi_component_phase_utils
+  USE multi_component_phase_thrm_func
   USE print_array
   USE vector_util_mod
   USE surface_tension
@@ -16,7 +16,7 @@ MODULE equations_compressible_IC
 
 
   REAL (pr), ALLOCATABLE :: kappa_avg(:), dkappa_avg(:,:), bD_avg(:)!, tmp_save(:)
-  PROCEDURE (Y_fun), POINTER :: pY
+  PROCEDURE (Y_fun), POINTER :: p_frac
 
 
   PUBLIC :: &
@@ -33,7 +33,7 @@ MODULE equations_compressible_IC
       END SUBROUTINE
     END INTERFACE
 CONTAINS
-    SUBROUTINE initial_condition_surface_tension(ulocal, YAll_pr, f, nlocal, ne_local, t_local, scl, scl_fltwt, iter, pY_loc, delta)
+    SUBROUTINE initial_condition_surface_tension(ulocal, YAll_pr, f, nlocal, ne_local, t_local, scl, scl_fltwt, iter, delta)
       IMPLICIT NONE
       INTEGER,   INTENT (IN) :: nlocal, ne_local
       INTEGER  , INTENT (INOUT) :: iter
@@ -52,8 +52,7 @@ CONTAINS
       INTEGER, PARAMETER ::  meth=1
       INTEGER                       :: i, j, l, steps, kry_p_h, len_iter_h
       INTEGER, DIMENSION (ne_local) :: clip
-      PROCEDURE (Y_fun), POINTER    :: pY_loc
-      pY => pY_loc
+
       clip  = 0.0_pr
       steps = 20
       ! scl_u = 1.0_pr
@@ -107,9 +106,9 @@ CONTAINS
 
       DO WHILE(i.EQ.0 .OR. (i.LE.steps .AND. tmp_delta.GT.tol_TP))
         if (par_rank.eq.0) print*, 'rhs of Pressure was redefined:  calc_f=.TRUE.'
-        f = Laplace_P_rhs (f, ulocal(:,n_temp), tmp_old, nlocal, meth, calc_f=.TRUE.)
-        ! f = Laplace_P_rhs (f, ulocal(:,n_temp), tmp_old, nlocal, meth, calc_f=.FALSE.)
-        CALL PRINT_MINMAX_ARRAY(f, 'fP_new') ! don't do it
+        ! f = Laplace_P_rhs (f, ulocal(:,n_temp), tmp_old, nlocal, meth, calc_f=.TRUE.)
+        f = Laplace_P_rhs (f, ulocal(:,n_temp), tmp_old, nlocal, meth, calc_f=.FALSE.)
+        ! CALL PRINT_MINMAX_ARRAY(f, 'fP_new') ! don't do it
         CALL PRINT_MINMAX_ARRAY(tmp_old, 'p_old')
         CALL Linsolve (tmp_new, f, tol2, nlocal, 1, clip(n_prs), Laplace_P, Laplace_P_diag, SCL=scl_u(n_prs))
         CALL PRINT_MINMAX_ARRAY(tmp_new, 'p_new')
@@ -177,9 +176,9 @@ CONTAINS
 
       CALL c_diff_fast(ulocal(:,n_prs), vect_arr, d2u_dummy(1,:,:), j_lev, nlocal, meth, 10, 1, 1,1)
       CALL PRINT_MINMAX_ARRAY_2D_ANY(-Eu*vect_arr(:,:) + div_Sij( calc_omega ( grad_YAll_prev(1:Nspecm,1:nlocal,1:dim)), nlocal), '2D_deriv: grad P - div Omega', dim)
-      CALL PRINT_MINMAX_ARRAY(minval(-Eu*vect_arr(:,:) + div_Sij( calc_omega ( grad_YAll_prev(1:Nspecm,1:nlocal,1:dim)), nlocal), DIM=2), '1D_deriv: minval(grad P - div Omega)')
-      CALL PRINT_MINMAX_ARRAY(maxval(-Eu*vect_arr(:,:) + div_Sij( calc_omega ( grad_YAll_prev(1:Nspecm,1:nlocal,1:dim)), nlocal), DIM=2), '1D_deriv: maxval(grad P - div Omega)')
-      CALL PRINT_MINMAX_ARRAY(L2_norm_1D(-Eu*vect_arr(:,:) + div_Sij( calc_omega ( grad_YAll_prev(1:Nspecm,1:nlocal,1:dim)), nlocal), 2), 'L2_deriv: maxval(grad P - div Omega)')
+      ! CALL PRINT_MINMAX_ARRAY(minval(-Eu*vect_arr(:,:) + div_Sij( calc_omega ( grad_YAll_prev(1:Nspecm,1:nlocal,1:dim)), nlocal), DIM=2), '1D_deriv: minval(grad P - div Omega)')
+      ! CALL PRINT_MINMAX_ARRAY(maxval(-Eu*vect_arr(:,:) + div_Sij( calc_omega ( grad_YAll_prev(1:Nspecm,1:nlocal,1:dim)), nlocal), DIM=2), '1D_deriv: maxval(grad P - div Omega)')
+      ! CALL PRINT_MINMAX_ARRAY(L2_norm_1D(-Eu*vect_arr(:,:) + div_Sij( calc_omega ( grad_YAll_prev(1:Nspecm,1:nlocal,1:dim)), nlocal), 2), 'L2_deriv: maxval(grad P - div Omega)')
       DEALLOCATE(bD_avg)
       DEALLOCATE(kappa_avg)
       DEALLOCATE(dkappa_avg)
@@ -598,4 +597,4 @@ CONTAINS
        ! CALL PRINT_MINMAX_ARRAY_1D_ANY(ABS(Laplace_T_nondiv_diag), 'ABS(Laplace_T_nondiv_diag) check for Zero',nlocal)
     END FUNCTION Laplace_T_nondiv_diag
 
-END MODULE equations_compressible_IC
+END MODULE multi_component_phase_IC

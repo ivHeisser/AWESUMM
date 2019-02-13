@@ -21,8 +21,8 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver
-  USE equations_compressible
-  USE equations_compressible_vars
+  USE multi_component_phase
+  USE multi_component_phase_vars
 
   INTEGER n_var_pressure  ! start of pressure in u array
 

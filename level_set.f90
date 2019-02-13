@@ -100,7 +100,7 @@ CONTAINS
     !LS_delta = MINVAL(h_arr)
     !CALL parallel_global_sum( REALMINVAL=LS_delta )
     LS_delta = LS_gamma*MINVAL(h(1,1:dim))
-    LS_delta = LS_delta/2.0_pr**(j_lev - 1)
+    LS_delta = LS_delta/2.0_pr**(j_mx - 1) 
     CALL parallel_global_sum( REALMINVAL=LS_delta )
     !delta(i) = PRODUCT(h(j_df,1:dim))**(2.0_pr/REAL(dim,pr))
     !LS_delta = LS_delta*LS_gamma
@@ -117,7 +117,6 @@ CONTAINS
 
     DO idim=1,dim
        normal_vec(:,idim)= LS_delta*du(:,idim) / scl_fact(:)
-
        !! save normal vector in an array
        u_normals(:,idim) = normal_vec(:,idim)
     END DO

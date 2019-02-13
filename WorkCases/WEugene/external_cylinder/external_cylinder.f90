@@ -29,7 +29,7 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver
-  USE equations_compressible
+  USE multi_component_phase
   USE freundBC
 
   !

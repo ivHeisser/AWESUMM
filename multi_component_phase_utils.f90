@@ -3,9 +3,9 @@
 !   a variety of Navier-Stokes and Euler sims
 ! This module contains functions that work for any substance property
 
-MODULE equations_compressible_utils
+MODULE multi_component_phase_utils
   USE precision
-  USE equations_compressible_vars
+  USE multi_component_phase_vars
   USE util_mod
   USE parallel
   USE error_handling
@@ -770,4 +770,4 @@ CONTAINS
     IF (number_of_centers<=1) coord = 0.0_pr
   END FUNCTION
 
-END MODULE equations_compressible_utils
+END MODULE multi_component_phase_utils

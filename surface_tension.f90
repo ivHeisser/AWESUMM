@@ -5,9 +5,9 @@ MODULE surface_tension
   USE pde
   USE elliptic_mod
   USE variable_mapping
-  USE equations_compressible_vars
-  USE equations_compressible_utils
-  USE equations_compressible_thrm_func
+  USE multi_component_phase_vars
+  USE multi_component_phase_utils
+  USE multi_component_phase_thrm_func
   USE print_array
   USE vector_util_mod
 
@@ -23,12 +23,13 @@ CONTAINS
   ! domega = sigma*(|grad dY|*I - 2*grad Y*grad dY/|grad Y| + grad Y*grad Y*|grad dY|/|grad Y|^2)      (only if is_p = TRUE)
   !--*****************************************************************************
     FUNCTION calc_omega(dY_prev, is_p, dY_p) RESULT(omega)
+      USE multi_component_phase_inject
       IMPLICIT NONE
       REAL (pr), DIMENSION (Nspecm,nwlt,dim), INTENT(IN) :: dY_prev
       REAL (pr), DIMENSION (Nspecm,nwlt,dim), INTENT(IN), OPTIONAL :: dY_p
       LOGICAL,                                INTENT(IN), OPTIONAL :: is_p
       INTEGER                                              :: i,j
-      REAL (pr)                                            :: MinA, MaxA
+      REAL (pr)                                            :: MinA, MaxA, amplitude
       REAL (pr), DIMENSION (nwlt,dim,dim)                  :: omega, tmp_prev, tmp_p1, tmp_p2
       REAL (pr), DIMENSION (nwlt)                          :: NdYliq_prev, NdYliq_p, tmp, tmp_p
       REAL (pr), DIMENSION (nwlt,dim)                      :: dYliq_prev, dYliq_p, normal_prev, normal_p
@@ -43,8 +44,10 @@ CONTAINS
       tmp = regularization(NdYliq_prev, 0)
       normal_prev = dYliq_prev/SPREAD(tmp, DIM=2, NCOPIES=dim)
       tmp_prev = Dyadic_product(normal_prev, normal_prev, nwlt, dim)
+      amplitude = 1.0_pr
+      IF (inject_source_term) amplitude = volume_fraction_amplitude(t)
       IF (NOTPRESENT(is_p)) THEN
-          FORALL (i = 1:nwlt) omega(i,:,:) = sigma(1,2)*NdYliq_prev(i)*(identity - tmp_prev(i,:,:))
+          FORALL (i = 1:nwlt) omega(i,:,:) = amplitude*sigma(1,2)*NdYliq_prev(i)*(identity - tmp_prev(i,:,:))
       ELSE
         IF (.NOT. PRESENT(dY_p)) CALL error ("ERROR: incorrect calling of calc_omega")
         dYliq_p(:,:) = - SUM(dY_p(1:Nspecm,:,:), DIM=1)
@@ -53,7 +56,7 @@ CONTAINS
         normal_p = dYliq_p/SPREAD(tmp, DIM=2, NCOPIES=dim) - dYliq_prev *SPREAD(tmp_p*NdYliq_p/tmp**2, DIM=2, NCOPIES=dim)
         tmp_p1 = Dyadic_product(normal_p, normal_prev, nwlt, dim)
         tmp_p2 = Dyadic_product(normal_prev, normal_p, nwlt, dim) ! Transpose tmp_p1
-        FORALL (i = 1:nwlt) omega(i,:,:) = sigma(1,2)*NdYliq_p(i)*(identity - tmp_prev(i,:,:)) - NdYliq_prev(i)*(tmp_p1(i,:,:) + tmp_p2(i,:,:))
+        FORALL (i = 1:nwlt) omega(i,:,:) = amplitude*sigma(1,2)*NdYliq_p(i)*(identity - tmp_prev(i,:,:)) - NdYliq_prev(i)*(tmp_p1(i,:,:) + tmp_p2(i,:,:))
         ! CALL PRINT_MINMAX_ARRAY(tmp,'regular.tmp')
         ! CALL PRINT_MINMAX_ARRAY(NdYliq_prev,'NdYliq_prev')
         ! CALL PRINT_MINMAX_ARRAY_2D_ANY(dY_p,'dY_p',dim)
@@ -165,5 +168,5 @@ CONTAINS
       CALL reallocate_matrix(omega_g,nwlt,dim,dim)
     END SUBROUTINE surface_tension_pre_process
 
-    
+
 END MODULE surface_tension

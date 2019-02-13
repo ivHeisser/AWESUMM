@@ -29,7 +29,7 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver
-  USE equations_compressible
+  USE multi_component_phase
   USE freundBC 
 
   !
@@ -156,7 +156,7 @@ CONTAINS
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt,iter)
     USE variable_mapping
-    USE equations_compressible_utils
+    USE multi_component_phase_utils
     USE penalization
     USE parallel 
     IMPLICIT NONE

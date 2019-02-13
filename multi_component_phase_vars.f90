@@ -1,4 +1,4 @@
-MODULE equations_compressible_vars
+MODULE multi_component_phase_vars
 
   USE precision
   USE share_consts
@@ -55,10 +55,12 @@ MODULE equations_compressible_vars
   REAL (pr), ALLOCATABLE, DIMENSION (:,:)   :: Ca_in
   REAL (pr), ALLOCATABLE, DIMENSION (:)     :: Z_rho, Z_P, Z_T, dens_ratio
   REAL (pr), ALLOCATABLE, DIMENSION (:)     :: S_l1 ! Factors in the sound formula
-  REAL (pr), ALLOCATABLE, DIMENSION (:)     :: pressure_prev, sound_prev, Temp_prev, Temp_p, Cv_mix_prev, Cv_mix_p, rho_mix
+  REAL (pr), ALLOCATABLE, DIMENSION (:)     :: pressure_prev,pressure_p, sound_prev, Temp_prev, Temp_p, Cv_mix_prev, Cv_mix_p, rho_mix
   REAL (pr), ALLOCATABLE, DIMENSION (:,:)   :: rho_prev, rho_p, YAll_prev, YAll_p
   REAL (pr), ALLOCATABLE, DIMENSION (:,:,:) :: grad_YAll_prev
   REAL (pr), ALLOCATABLE, DIMENSION (:,:)   :: sigma
+  REAL (pr), ALLOCATABLE, DIMENSION (:,:)   :: Y_inj
+  REAL (pr), ALLOCATABLE, DIMENSION (:)     :: rho_inj
   INTEGER,   ALLOCATABLE, DIMENSION (:)     :: spc_name, spc_phase, spc_EOS
   REAL (pr) :: Re, Fr, Ma, Eu=1, Ec_cp, Ec_cv, Ec_R
   REAL (pr) :: p0, T0, grav_coeff
@@ -74,7 +76,7 @@ MODULE equations_compressible_vars
   INTEGER :: case_component
   ! Private variables
   REAL (pr) :: MAreport, CFLreport, CFLnonl, CFLconv, CFLacou, CFLvisc, CFLthrm, CFLspec, CFLvort, CFLmods, maxsos, minsos  ! ERIC: why are these global in the module?
-
+  REAL (pr) :: obj_radius = 0.1, delta_in = 0.001, delta_f = 0.001
   INTEGER :: methpd
   INTEGER :: dervFlux
   LOGICAL :: ComboIMEXRK
@@ -98,7 +100,7 @@ MODULE equations_compressible_vars
   INTEGER :: adaptDivU = 0, adaptOmega = 0, adaptDivDivOmega = 0, adaptdpdx = 0
   LOGICAL :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.
   REAL (pr) :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
-  REAL (pr) :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, specYScale=1.0_pr, prsScale=1.0_pr, dpdxScale=1.0_pr, tempScale=1.0_pr
+  REAL (pr) :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, dpdxScale=1.0_pr, tempScale=1.0_pr
   REAL (pr) :: divUScale=1.0_pr, OmegaScale=1.0_pr, DivDivOmegaScale=1.0_pr
   LOGICAL :: saveMagVort = .FALSE., saveComVort = .FALSE., saveMagVel = .FALSE., saveNormS = .FALSE., saveGradY = .FALSE., savebuoys = .FALSE., savetmp = .FALSE.  !!!!
   LOGICAL :: saveQCrit = .FALSE., saveDivU = .FALSE., saveOmega = .FALSE., saveDivDivOmega = .FALSE., savedpdx  = .FALSE.
@@ -112,4 +114,4 @@ MODULE equations_compressible_vars
   REAL (pr) :: delta = 0.001
   ! REAL(pr) :: level_set_delta, level_set_alpha, level_set_beta
   LOGICAL  :: divTflag = .FALSE.
-END MODULE equations_compressible_vars
+END MODULE multi_component_phase_vars

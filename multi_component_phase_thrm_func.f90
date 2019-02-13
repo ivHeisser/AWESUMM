@@ -1,4 +1,4 @@
-MODULE equations_compressible_thrm_func
+MODULE multi_component_phase_thrm_func
 ! This module is designed to calculate thermodynamic properties of medium
 ! Here a new model can be added for:
 !       * density,
@@ -9,16 +9,18 @@ MODULE equations_compressible_thrm_func
   USE share_kry
   USE pde
   USE variable_mapping
-  USE equations_compressible_vars
-  USE equations_compressible_utils
+  USE multi_component_phase_vars
+  USE multi_component_phase_utils
   USE print_array
   PUBLIC :: &
     Read_species, &
     Function_EOS, &
     calc_pressure, &
     calc_pressure_drhs, &
+    calc_pressure_diag, &
     calc_sound_mix, &
     calc_temperature, &
+    calc_temperature_diag, &
     Density, &
     Density_liq_for_particular_spc, &
     Density_gas_for_particular_spc
@@ -211,12 +213,11 @@ CONTAINS
 !       * pressure_prev
 !       * Temp_p
 !--******************************************************************
-  SUBROUTINE calc_pressure_drhs (prs_p, ulocal_prev, ulocal_p, CALC_YALL_PREV, CALC_YALL_P, is_D)
+  SUBROUTINE calc_pressure_drhs (prs_p, ulocal_prev, ulocal_p, CALC_YALL_PREV, CALC_YALL_P)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt, ne), INTENT (IN)           :: ulocal_prev, ulocal_p
     LOGICAL,                         INTENT (IN), OPTIONAL :: CALC_YALL_PREV, CALC_YALL_P
-    INTEGER,                         INTENT (IN), OPTIONAL :: is_D
-    REAL (pr), DIMENSION (nwlt)                            :: prs_p, rho_m_p, R_gas_prev, R_gas_p, dtmp, tmp_dP, tmp_dT
+    REAL (pr), DIMENSION (nwlt)                            :: prs_p, rho_m_p, R_gas_prev, R_gas_p
     REAL (pr), DIMENSION (nwlt,Nspec)                      :: drho_dT, drho_dP
     LOGICAL                                                :: simple_model
     simple_model = case_component.EQ.3 .AND. ANY(spc_EOS.EQ.1) !only ideal gas
@@ -233,7 +234,7 @@ CONTAINS
       rho_prev = Density(pressure_prev, Temp_prev, nwlt, is_gas=.TRUE., is_liq=.TRUE.)
       drho_dP  = Density(pressure_prev, Temp_prev, nwlt, is_gas=.TRUE., is_liq=.TRUE., is_D=1)
       drho_dT  = Density(pressure_prev, Temp_prev, nwlt, is_gas=.TRUE., is_liq=.TRUE., is_D=2)
-      prs_p(:) = SUM(YAll_p/rho_prev,DIM=2) - SUM(YAll_prev*drho_dT/rho_prev**2,DIM=2)*Temp_p + rho_m_p/rho_mix**2/ &
+      prs_p(:) = (SUM(YAll_p/rho_prev,DIM=2) - SUM(YAll_prev*drho_dT/rho_prev**2,DIM=2)*Temp_p + rho_m_p/rho_mix**2)/ &
                  SUM(YAll_prev*drho_dP/rho_prev**2,DIM=2)
     END IF
 
@@ -258,7 +259,7 @@ CONTAINS
     END IF
   END SUBROUTINE calc_pressure_drhs
 !--******************************************************************
-! calc_pressure_drhs_diag calculates:
+! calc_pressure_diag calculates:
 !       * diagonal value of pressure
 ! Next GLOBAL vars are calculated:
 !       * rho_mix
@@ -267,33 +268,33 @@ CONTAINS
 ! Requirement. Next vars MUST be calculated BEFORE calc_pressure_drhs function:
 !       * Temp_prev
 !       * pressure_prev
-!       * Temp_p
+!       * Cv_mix_prev
 !--******************************************************************
 
-  SUBROUTINE calc_pressure_drhs_diag (prs_p_diag, ulocal_prev, CALC_YALL_PREV)
+  SUBROUTINE calc_pressure_diag (prs_p_diag, ulocal_prev, CALC_YALL_PREV)
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt, ne), INTENT (IN)           :: ulocal_prev
     REAL (pr), DIMENSION (nwlt, ne), INTENT (INOUT)        :: prs_p_diag
     LOGICAL,                         INTENT (IN), OPTIONAL :: CALC_YALL_PREV
     REAL (pr), DIMENSION (nwlt)                            :: tmp_dP, tmp_dT, tmp
     REAL (pr), DIMENSION (nwlt,dim)                        :: v
-    REAL (pr), DIMENSION (nwlt,Nspec)                      :: drho_dT, drho_dP, Cv_mix_prev
+    REAL (pr), DIMENSION (nwlt,Nspec)                      :: drho_dT, drho_dP
     ! LOGICAL                                                :: simple_model
     INTEGER                                                :: i
     ! simple_model = case_component.EQ.3 .AND. ANY(spc_EOS.EQ.1) !only ideal gas
     rho_mix = ulocal_prev(:,n_den)
-    v = ulocal_prev(:,n_mom(1):n_mom(dim))/rho_mix
+    v = ulocal_prev(:,n_mom(1):n_mom(dim))/SPREAD(rho_mix,DIM=2,NCOPIES=dim)
     IF (ISPRESENT(CALC_YALL_PREV)) CALL calc_YAll(ulocal_prev, YAll_prev)
-    CALL fraction_avg1 (Cv_mix_prev, cv_in, YAll_prev)
+    ! CALL fraction_avg1 (Cv_mix_prev, cv_in, YAll_prev)
 
     rho_prev = Density(pressure_prev, Temp_prev, nwlt, is_gas=.TRUE., is_liq=.TRUE.)
     drho_dP  = Density(pressure_prev, Temp_prev, nwlt, is_gas=.TRUE., is_liq=.TRUE., is_D=1)
     drho_dT  = Density(pressure_prev, Temp_prev, nwlt, is_gas=.TRUE., is_liq=.TRUE., is_D=2)
-    tmp      = 1.0_pr/ (rho_mix* Cv_mix_prev)
+    tmp      = 1.0_pr/ (rho_mix*Cv_mix_prev)
     tmp_dP   = SUM(YAll_prev*drho_dP/rho_prev**2,DIM=2)
     tmp_dT   = SUM(YAll_prev*drho_dT/rho_prev**2,DIM=2)
     ! dP/drho
-    prs_p_diag(:,n_den) =(1.0_pr/rho_mix**2 - SUM(YAll_prev/rho_prev,DIM=2)/rmo_mix - (0.5_pr*SUM(v**2,DIM=2)*tmp)*tmp_dT)/tmp_dP
+    prs_p_diag(:,n_den) =(1.0_pr/rho_mix**2 - SUM(YAll_prev/rho_prev,DIM=2)/rho_mix - (0.5_pr*SUM(v**2,DIM=2)*tmp)*tmp_dT)/tmp_dP
     ! dP/drhov_i
     DO i=1,dim
       prs_p_diag(:,n_mom(i)) = -( -v(:,i)*tmp )*tmp_dT/tmp_dP
@@ -302,35 +303,23 @@ CONTAINS
     prs_p_diag(:,n_eng) = - (  tmp )*tmp_dT/tmp_dP
     ! dP_rhoY^k
     DO i=1,Nspecm
-      prs_p_diag(:,n_spc(i)) =(1.0_pr/rho_prev(:,i)/rmo_mix - (  - Temp_prev*tmp*cv_in(i)  )*(  YAll_prev(:,i)*drho_dT(:,i)/rho_prev(:,i)**2)  )/tmp_dP
+      prs_p_diag(:,n_spc(i)) =(1.0_pr/rho_prev(:,i)/rho_mix - (  - Temp_prev*tmp*cv_in(i)  )*(  YAll_prev(:,i)*drho_dT(:,i)/rho_prev(:,i)**2)  )/tmp_dP
       ! prs_p_diag(:,n_spc(i)) =(1.0_pr/rho_prev(:,i)/rmo_mix - (  - (ulocal_prev(:,n_eng)-0.5_pr*rho_mix*SUM(v**2,DIM=2)*cv_in(i))/ (rho_mix* Cv_mix_prev(:))**2   )*(  YAll_prev(:,i)*drho_dT(:,i)/rho_prev(:,i)**2)  )/tmp_dP
     END DO
 
 
-    ! IF (simple_model) THEN !only ideal gas
-    !   prs_p(:) = (R_gas_prev/Cv_mix_prev)/Eu
-    ! ELSE                          ! gas - liquid
-    !   prs_p = - SUM(YAll_prev*drho_dT/rho_prev**2, DIM=2)/(rho_mix*Cv_mix_prev*SUM(YAll_prev*drho_dP/rho_prev**2, DIM=2))
-    ! END IF
-
     IF (debug_eq_compr) THEN
-      IF (par_rank.EQ.0) PRINT*,'<><><> debug calc_pressure_drhs'
-      IF (par_rank.EQ.0) PRINT*,'CALC_YALL_PREV=', ISPRESENT(CALC_YALL_PREV), ' CALC_YALL_P=', ISPRESENT(CALC_YALL_P), ' DIAG=',ISPRESENT(CALC_DIAG)
-      IF (.NOT.simple_model) CALL PRINT_MINMAX_ARRAY_2D_ANY (rho_prev(:,:), 'rho_prev', Nliq)
-      IF (simple_model) CALL PRINT_MINMAX_ARRAY        (R_gas_prev, 'R_gas_prev')
+      IF (par_rank.EQ.0) PRINT*,'<><><> debug calc_pressure_diag'
+      IF (par_rank.EQ.0) PRINT*,'CALC_YALL_PREV=', ISPRESENT(CALC_YALL_PREV)
+      CALL PRINT_MINMAX_ARRAY_2D_ANY (rho_prev(:,:), 'rho_prev', Nliq)
       CALL PRINT_MINMAX_ARRAY_2D_ANY (YAll_prev, 'YAll_prev', Nspec)
       CALL PRINT_MINMAX_ARRAY        (Temp_prev, 'Temp_prev')
       CALL PRINT_MINMAX_ARRAY        (pressure_prev, 'pressure_prev')
-      CALL PRINT_MINMAX_ARRAY        (prs_p, 'prs_p')
-      IF (NOTPRESENT(CALC_DIAG)) THEN
-        IF (simple_model) CALL PRINT_MINMAX_ARRAY        (R_gas_p, 'R_gas_p')
-        CALL PRINT_MINMAX_ARRAY_2D_ANY (YAll_p, 'YAll_p', Nspec)
-      ELSE
-        CALL PRINT_MINMAX_ARRAY        (Cv_mix_prev, 'R_gas_p')
-      END IF
-      IF (par_rank.EQ.0) PRINT*,'<><><> END debug calc_pressure_drhs DIAG=',ISPRESENT(CALC_DIAG)
+      CALL PRINT_MINMAX_ARRAY        (Cv_mix_prev, 'R_gas_p')
+
+      IF (par_rank.EQ.0) PRINT*,'<><><> END debug calc_pressure_diag'
     END IF
-  END SUBROUTINE calc_pressure_drhs_diag
+  END SUBROUTINE calc_pressure_diag
 
 !--******************************************************************
 ! calc_temperature calculates:
@@ -402,26 +391,27 @@ CONTAINS
 !--******************************************************************
 
 
-  SUBROUTINE calc_temperature_diag(Temp_diag, ulocal_prev, CALC_CV_PREV, CALC_YALL_PREV, CALC_TEMPERATURE)
+  SUBROUTINE calc_temperature_diag(Temp_diag, ulocal_prev, CALC_CV_PREV, CALC_YALL_PREV, CALC_TEMP)
     IMPLICIT NONE
-    REAL (pr), DIMENSION (nwlt,ne), INTENT (INOUT) :: Temp_diag
+    REAL (pr), DIMENSION (nwlt,ne) :: Temp_diag
     REAL (pr), DIMENSION (nwlt,ne), INTENT (IN)    :: ulocal_prev
-    LOGICAL,   OPTIONAL,            INTENT (IN)    :: CALC_CV_PREV, CALC_YALL_PREV, CALC_TEMPERATURE ! allow calculate cv, YAll, Temp_prev
-    REAL (pr), DIMENSION(nwlt)     :: Cv_mix_prev, tmp
+    LOGICAL,   OPTIONAL,            INTENT (IN)    :: CALC_CV_PREV, CALC_YALL_PREV, CALC_TEMP ! allow calculate cv, YAll, Temp_prev
+    REAL (pr), DIMENSION(nwlt)     :: tmp
     REAL (pr), DIMENSION(nwlt,dim) :: v
+    INTEGER :: i
 
     rho_mix = ulocal_prev(:,n_den)
-    v       = ulocal_prev(:,n_mom(1:dim))/ulocal_prev(:,n_den)
+    v       = ulocal_prev(:,n_mom(1:dim))/SPREAD(ulocal_prev(:,n_den),DIM=2,NCOPIES=dim)
     IF (ISPRESENT(CALC_YALL_PREV))   THEN
       CALL fraction_avg1 (Cv_mix_prev, cv_in, YAll_prev, U_LOCAL=ulocal_prev)
     ELSEIF (ISPRESENT(CALC_CV_PREV)) THEN
       CALL fraction_avg1 (Cv_mix_prev, cv_in, YAll_prev)
     END IF
-    IF (ISPRESENT(CALC_TEMPERATURE)) CALL calc_temperature(Temp_prev, ulocal_prev)
+    IF (ISPRESENT(CALC_TEMP)) CALL calc_temperature(Temp_prev, ulocal_prev,CALC_CV_PREV=CALC_CV_PREV, CALC_YALL_PREV=CALC_YALL_PREV)
+    tmp = 1.0_pr/(rho_mix*Cv_mix_prev)
     ! dT_rho
-    Temp_diag(:,n_den) = 0.5_pr*SUM(v**2,DIM=2)/ (rho_mix* Cv_mix_prev(:))
+    Temp_diag(:,n_den) = 0.5_pr*SUM(v**2,DIM=2)*tmp
     ! dT_rhov_i
-    tmp = 1.0_pr/(rho_mix*Cv_mix_prev(:))
     DO i=1,dim
       Temp_diag(:,n_mom(i)) = - v(:,i)*tmp
     END DO
@@ -473,18 +463,9 @@ CONTAINS
     INTEGER,                       INTENT(IN), OPTIONAL :: is_D
     LOGICAL,                       INTENT(IN), OPTIONAL :: is_gas, is_liq
     INTEGER                                             :: l
-    ! IF (.NOT.PRESENT(is_D) .AND. .NOT.PRESENT(is_p)) THEN
-    !   IF (Ngas>0) FORALL (l = 1:Ngas)       rho(:,l) = Density_gas_for_particular_spc (Press, Temp, l)
-    !   IF (Nliq>0) FORALL (l = Ngas+1:Nspec) rho(:,l) = Density_liq_for_particular_spc (Press, Temp, l)
-    ! ELSEIF (PRESENT(is_D)) THEN
-    !   IF (Ngas>0) FORALL (l = 1:Ngas)       rho(:,l) = Density_gas_for_particular_spc (Press, Temp, l, is_D)
-    !   IF (Nliq>0) FORALL (l = Ngas+1:Nspec) rho(:,l) = Density_liq_for_particular_spc (Press, Temp, l, is_D)
-    ! ELSE
-    !   CALL error ("error in Density")
-    ! END IF
+
     IF (ISPRESENT(is_gas) .AND. Ngas>0)  FORALL (l = 1:Ngas)       rho(:,l) = Density_gas_for_particular_spc (Press, Temp, l, is_D)
     IF (ISPRESENT(is_liq) .AND. Nliq>0)  FORALL (l = Ngas+1:Nspec) rho(:,l) = Density_liq_for_particular_spc (Press, Temp, l, is_D)
-    ! IF (NOTPRESENT(is_gas) .AND. NOTPRESENT(is_liq)) CALL error ("error in Density function. Define is_gas and is_liq!") !delete or comment
   END FUNCTION Density
 !--*****************************************************************************
 ! Density_liq_for_particular_spc calculates density for the liquid "l"
@@ -639,4 +620,4 @@ CONTAINS
 
 
 
-END MODULE equations_compressible_thrm_func
+END MODULE multi_component_phase_thrm_func
