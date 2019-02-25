@@ -107,6 +107,7 @@ MODULE equations_compressible
   REAL (pr), DIMENSION(:,:), ALLOCATABLE, PUBLIC :: Vprim, Vprim_p !primitive variables and their perturbations
   REAL (pr), DIMENSION(:,:), ALLOCATABLE, PUBLIC :: Flux !public flux needed to pass to RANS modules
 
+  LOGICAL :: eqn_comp_debug
 
   ! Function lists - All functions must be explicitly listed either public or
   ! public for clarity
@@ -278,6 +279,9 @@ CONTAINS
 
     L_distw = 1.0_pr
     call input_real    ('L_distw',L_distw,'default',         '   L_distw: length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.')
+
+    eqn_comp_debug = .TRUE.
+    call input_logical ('eqn_comp_debug',eqn_comp_debug,'default',         'eqn_comp_debug: T to print out some deubg results.')
 
     ! Sanity checks
     fail = .FALSE.
@@ -2261,9 +2265,11 @@ CONTAINS
     maxnwlt = nwlt
     minnwlt = -nwlt
     CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
+    IF (eqn_comp_debug) THEN
     CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
     minnwlt=-minnwlt
     MAreport = maxMa
+    END IF
     IF (convcfl) THEN
        cfl_out = MAX(cfl_out, CFLconv)
     ELSE
@@ -2285,6 +2291,7 @@ CONTAINS
        PRINT *, 'n_mvec = ', fullnwlt,       '  n%      = ', npert
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
+       IF (eqn_comp_debug) &
        PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
        PRINT *, '**********************************************************'
     END IF

@@ -5,22 +5,29 @@ MODULE compressible_mean_vars
 
   INTEGER,              PROTECTED :: &
     n_den_avg   = 0, &       ! Density Reynolds Average
+    n_den_flt   = 0, &   ! Density Reynolds Fluctuation root mean square
     n_den_flt_rms   = 0, &   ! Density Reynolds Fluctuation root mean square
     n_eng_avg   = 0, &       ! Energy Reynolds Average
+    n_eng_flt   = 0, &      ! Energy Reynolds Fluctuation root mean square
     n_eng_flt_rms   = 0, &      ! Energy Reynolds Fluctuation root mean square
     n_prs_avg   = 0, &       ! Pressure Reynolds Average
+    n_prs_flt   = 0, &   ! Pressure Reynolds Fluctuation root mean square
     n_prs_flt_rms   = 0, &   ! Pressure Reynolds Fluctuation root mean square
     n_temp_avg   = 0, &      ! Temperature Reynolds Average
+    n_temp_flt   = 0, &! Temperature Reynolds Fluctuation root mean square
     n_temp_flt_rms   = 0  ! Temperature Reynolds Fluctuation root mean square
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom_avg(:), &          ! Momentum vector Reynolds Average
     n_mom_flt(:), &          ! Momemtum vector Reynolds Fluctuation components
     n_spc_avg(:), &          ! Species mass fraction array
+    n_spc_flt(:), &      ! Species mass fraction array
     n_spc_flt_rms(:), &      ! Species mass fraction array
     n_stress_avg(:)          ! Reynolds stresses
 
   INTEGER, PRIVATE :: adaptmom_avg = 0, adaptden_avg = 0, adapteng_avg = 0, adaptspc_avg = 0, adaptprs_avg = 0, adapttmp_avg = 0
-  INTEGER, PRIVATE :: adaptmom_flt = 0, adaptden_flt = 0, adapteng_flt = 0, adaptspc_flt = 0, adaptprs_flt = 0, adapttmp_flt = 0
+  INTEGER, PRIVATE :: adaptmom_flt = 0 
+  INTEGER, PRIVATE :: adaptden_flt = 0, adapteng_flt = 0, adaptspc_flt = 0, adaptprs_flt = 0, adapttmp_flt = 0      ! these flags for root mean square variables
+  INTEGER, PRIVATE :: adaptden_flt_ = 0, adapteng_flt_ = 0, adaptspc_flt_ = 0, adaptprs_flt_ = 0, adapttmp_flt_ = 0 ! these flags for original fluctuating variables
   INTEGER, PRIVATE :: adaptmom_flt_sclcoeff_Spatial = 0, adaptden_flt_sclcoeff_Spatial = 0, adapteng_flt_sclcoeff_Spatial = 0, adaptspc_flt_sclcoeff_Spatial = 0, adaptprs_flt_sclcoeff_Spatial = 0, adapttmp_flt_sclcoeff_Spatial = 0
   INTEGER, ALLOCATABLE, PRIVATE :: adaptstress_avg(:)
 
@@ -77,7 +84,8 @@ CONTAINS
     call input_logical ('restart_ReyFlt',restart_ReyFlt,'default',       '   restart_ReyFlt: restart Reynolds averaging fluctuations') 
 
     call input_integer ('adaptden_avg',adaptden_avg,'default',         'adapt on density avg: 0 - off, 1 - const scale, 2 - dynamic scale')
-    call input_integer ('adaptden_flt',adaptden_flt,'default',         'adapt on density flt: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptden_flt',adaptden_flt,'default',         'adapt on density flt rms: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptden_flt_',adaptden_flt_,'default',         'adapt on density flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_integer ('adaptden_flt_sclcoeff_Spatial',adaptden_flt_sclcoeff_Spatial,'default',         'adapt on density flt with sclcoeff_Spatial: 0 - off, 1 - on')
     call input_real    ('denScale_avg',denScale_avg,'default',         '   denScale_avg: scale/coefficient for density avg')
     call input_real    ('denScale_flt',denScale_flt,'default',         '   denScale_flt: scale/coefficient for density flt')
@@ -93,7 +101,8 @@ CONTAINS
     call input_real    ('momScale_flt_LES',momScale_flt_LES,'default',           '   momScale_flt_LES: scale/coefficient for momentum flt')
 
     call input_integer ('adapteng_avg',adapteng_avg,'default',         'adapt on total engery avg: 0 - off, 1 - const scale, 2 - dynamic scale')
-    call input_integer ('adapteng_flt',adapteng_flt,'default',         'adapt on total engery flt: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adapteng_flt',adapteng_flt,'default',         'adapt on total engery flt rms: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adapteng_flt_',adapteng_flt_,'default',         'adapt on total engery flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_integer ('adapteng_flt_sclcoeff_Spatial',adapteng_flt_sclcoeff_Spatial,'default',         'adapt on total engery flt with sclcoeff_Spatial: 0 - off, 1 - on')
     call input_real    ('engScale_avg',engScale_avg,'default',         '   engScale_avg: scale/coefficient for total energy avg')
     call input_real    ('engScale_flt',engScale_flt,'default',         '   engScale_flt: scale/coefficient for total energy flt')
@@ -101,7 +110,8 @@ CONTAINS
     call input_real    ('engScale_flt_LES',engScale_flt_LES,'default',           '   engScale_flt_LES: scale/coefficient for total energy flt')
 
     call input_integer ('adaptspc_avg',adaptspc_avg,'default',         'adapt on species avg: 0 - off, 1 - const scale, 2 - dynamic scale')
-    call input_integer ('adaptspc_flt',adaptspc_flt,'default',         'adapt on species flt: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptspc_flt',adaptspc_flt,'default',         'adapt on species flt rms: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptspc_flt_',adaptspc_flt_,'default',         'adapt on species flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_integer ('adaptspc_flt_sclcoeff_Spatial',adaptspc_flt_sclcoeff_Spatial,'default',         'adapt on species flt with sclcoeff_Spatial: 0 - off, 1 - on')
     call input_real   ('spcScale_avg',specScale_avg,'default',         '   specScale_avg: scale/coefficient for species avg')
     call input_real   ('spcScale_flt',specScale_flt,'default',         '   specScale_flt: scale/coefficient for species flt')
@@ -109,7 +119,8 @@ CONTAINS
     call input_real   ('spcScale_flt_LES',specScale_flt_LES,'default',           '   specScale_flt_LES: scale/coefficient for species flt')
 
     call input_integer ('adaptprs_avg',adaptprs_avg,'default',         'adapt on pressure avg: 0 - off, 1 - const scale, 2 - dynamic scale')
-    call input_integer ('adaptprs_flt',adaptprs_flt,'default',         'adapt on pressure flt: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptprs_flt',adaptprs_flt,'default',         'adapt on pressure flt rms: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adaptprs_flt_',adaptprs_flt_,'default',         'adapt on pressure flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_integer ('adaptprs_flt_sclcoeff_Spatial',adaptprs_flt_sclcoeff_Spatial,'default',         'adapt on pressure flt with sclcoeff_Spatial : 0 - off, 1 - on')
     call input_real    ('prsScale_avg',prsScale_avg,'default',         '   prsScale_avg: scale/coefficient for pressure avg')
     call input_real    ('prsScale_flt',prsScale_flt,'default',         '   prsScale_flt: scale/coefficient for pressure flt')
@@ -117,7 +128,8 @@ CONTAINS
     call input_real    ('prsScale_flt_LES',prsScale_flt_LES,'default',         '   prsScale_flt_RANS: scale/coefficient for pressure flt')
 
     call input_integer ('adapttmp_avg',adapttmp_avg,'default',         'adapt on temperature avg: 0 - off, 1 - const scale, 2 - dynamic scale')
-    call input_integer ('adapttmp_flt',adapttmp_flt,'default',         'adapt on temperature flt: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adapttmp_flt',adapttmp_flt,'default',         'adapt on temperature flt rms: 0 - off, 1 - const scale, 2 - dynamic scale')
+    call input_integer ('adapttmp_flt_',adapttmp_flt_,'default',         'adapt on temperature flt: 0 - off, 1 - const scale, 2 - dynamic scale')
     call input_integer ('adapttmp_flt_sclcoeff_Spatial',adapttmp_flt_sclcoeff_Spatial,'default',         'adapt on temperature flt with sclcoeff_Spatial: 0 - off, 1 - on')
     call input_real  ('tempScale_avg',tempScale_avg,'default',         '   tempScale_avg: scale/coefficient for temperature avg')
     call input_real  ('tempScale_flt',tempScale_flt,'default',         '   tempScale_flt: scale/coefficient for temperature flt')
@@ -151,12 +163,17 @@ CONTAINS
     IF ( adaptspc_avg .LT. 0 .OR. adaptspc_avg .GT. 2 )     fail = .TRUE. 
     IF ( adaptprs_avg .LT. 0 .OR. adaptprs_avg .GT. 2 )     fail = .TRUE. 
     IF ( adapttmp_avg .LT. 0 .OR. adapttmp_avg .GT. 2 )     fail = .TRUE. 
-    IF ( adaptden_flt .LT. 0 .OR. adaptden_flt .GT. 2 )     fail = .TRUE. 
     IF ( adaptmom_flt .LT. 0 .OR. adaptmom_flt .GT. 2 )     fail = .TRUE. 
+    IF ( adaptden_flt .LT. 0 .OR. adaptden_flt .GT. 2 )     fail = .TRUE. 
     IF ( adapteng_flt .LT. 0 .OR. adapteng_flt .GT. 2 )     fail = .TRUE. 
     IF ( adaptspc_flt .LT. 0 .OR. adaptspc_flt .GT. 2 )     fail = .TRUE. 
     IF ( adaptprs_flt .LT. 0 .OR. adaptprs_flt .GT. 2 )     fail = .TRUE. 
     IF ( adapttmp_flt .LT. 0 .OR. adapttmp_flt .GT. 2 )     fail = .TRUE. 
+    IF ( adaptden_flt_ .LT. 0 .OR. adaptden_flt_ .GT. 2 )     fail = .TRUE. 
+    IF ( adapteng_flt_ .LT. 0 .OR. adapteng_flt_ .GT. 2 )     fail = .TRUE. 
+    IF ( adaptspc_flt_ .LT. 0 .OR. adaptspc_flt_ .GT. 2 )     fail = .TRUE. 
+    IF ( adaptprs_flt_ .LT. 0 .OR. adaptprs_flt_ .GT. 2 )     fail = .TRUE. 
+    IF ( adapttmp_flt_ .LT. 0 .OR. adapttmp_flt_ .GT. 2 )     fail = .TRUE. 
     IF ( fail ) THEN
        IF (par_rank .EQ. 0) PRINT *, "ERROR: bad value for one of the adapt flags.  Pleach check that all are between 0 and 2.  Exiting..."
        CALL parallel_finalize()
@@ -210,6 +227,8 @@ CONTAINS
         ! Density FLT root mean square
         tmp_adapt = (adaptden_flt .GT. 0) 
         tmp2_adapt= (adaptden_flt_sclcoeff_Spatial .GT. 0) 
+        CALL register_var( 'Density_rho_FLT  ',  integrated=.FALSE.,  adapt=(/(adaptden_flt_ .GT. 0),(adaptden_flt_ .GT. 0)/),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
         CALL register_var( 'Density_rho_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
 
@@ -226,6 +245,8 @@ CONTAINS
         ! Energy FLT root mean square
         tmp_adapt = (adapteng_flt .GT. 0) .AND. .NOT. adaptengonly
         tmp2_adapt= (adapteng_flt_sclcoeff_Spatial .GT. 0) .AND. .NOT. adaptengonly 
+        CALL register_var( 'E_Total_FLT  ',  integrated=.FALSE.,  adapt=(/(adapteng_flt_ .GT. 0),(adapteng_flt_ .GT. 0)/),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
         CALL register_var( 'E_Total_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
 
@@ -235,6 +256,9 @@ CONTAINS
         IF (Nspec>1) THEN
           DO l=1,Nspecm      
               WRITE (specnum,'(I8)') l          
+              WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_FLT  '
+              CALL register_var( specname,  integrated=.FALSE.,  adapt=(/(adaptspc_flt_ .GT. 0),(adaptspc_flt_ .GT. 0)/),   interpolate=(/.TRUE.,.TRUE./), &
+                  exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
               WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_FLT_MS  '
               CALL register_var( specname,  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
                   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
@@ -256,6 +280,8 @@ CONTAINS
         ! Pressure FLT mean square
         tmp_adapt = (adaptprs_flt .GT. 0) 
         tmp2_adapt= (adaptprs_flt_sclcoeff_Spatial .GT. 0) 
+        CALL register_var( 'Pressure_FLT  ',  integrated=.FALSE.,  adapt=(/(adaptprs_flt_ .GT. 0),(adaptprs_flt_ .GT. 0)/),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
         CALL register_var( 'Pressure_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
       END IF ! saveReyAvgFlt
@@ -274,6 +300,8 @@ CONTAINS
         ! Temperature FLT mean square
         tmp_adapt = (adapttmp_flt .GT. 0) 
         tmp2_adapt= (adapttmp_flt_sclcoeff_Spatial .GT. 0) 
+        CALL register_var( 'Temperature_FLT  ',  integrated=.FALSE.,  adapt=(/(adapttmp_flt_ .GT. 0),(adapttmp_flt_ .GT. 0)/),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
         CALL register_var( 'Temperature_FLT_MS  ',  integrated=.FALSE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg, adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
       END IF ! saveReyAvgFlt
@@ -320,13 +348,15 @@ CONTAINS
     IF (ALLOCATED(n_mom_avg)) DEALLOCATE(n_mom_avg)
     IF (ALLOCATED(n_mom_flt)) DEALLOCATE(n_mom_flt)
     IF (ALLOCATED(n_spc_avg)) DEALLOCATE(n_spc_avg)
+    IF (ALLOCATED(n_spc_flt)) DEALLOCATE(n_spc_flt)
     IF (ALLOCATED(n_spc_flt_rms)) DEALLOCATE(n_spc_flt_rms)
     ALLOCATE( n_mom_avg(dim) )
     ALLOCATE( n_mom_flt(dim) )
-    IF( Nspec .GT. 1 ) ALLOCATE(n_spc_avg(Nspecm), n_spc_flt_rms(Nspecm))  ! Only allocate species fields if the total number of species is greater than one
+    IF( Nspec .GT. 1 ) ALLOCATE(n_spc_avg(Nspecm), n_spc_flt(Nspecm), n_spc_flt_rms(Nspecm))  ! Only allocate species fields if the total number of species is greater than one
 
     ! Integrated Variables - Reynolds averaging 
     n_den_avg                     = get_index('Density_rho_AVG') 
+    n_den_flt                     = get_index('Density_rho_FLT') 
     n_den_flt_rms                 = get_index('Density_rho_FLT_MS') 
     n_mom_avg(1)                  = get_index('X_Momentum_AVG') 
     IF( dim .GE. 2 )n_mom_avg(2)  = get_index('Y_Momentum_AVG') 
@@ -335,39 +365,49 @@ CONTAINS
     IF( dim .GE. 2 )n_mom_flt(2)  = get_index('Y_Momentum_FLT') 
     IF( dim .GE. 3 )n_mom_flt(3)  = get_index('Z_Momentum_FLT') 
     n_eng_avg = get_index('E_Total_AVG') 
+    n_eng_flt = get_index('E_Total_FLT') 
     n_eng_flt_rms = get_index('E_Total_FLT_MS') 
     IF (Nspec>1) THEN
       DO i=1,Nspecm
         WRITE (specnum,'(I8)') l          
         WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_AVG '
         n_spc_avg(i) = get_index(specname) 
+        WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_FLT '
+        n_spc_flt(i) = get_index(specname) 
         WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'_FLT_MS '
         n_spc_flt_rms(i) = get_index(specname) 
       END DO
     END IF
 
     IF (adaptden_avg .GT. 0) scaleCoeff(n_den_avg)    = denScale_avg
+    IF (adaptden_flt_ .GT. 0) scaleCoeff(n_den_flt)    = denScale_flt
     IF (adaptden_flt .GT. 0) scaleCoeff(n_den_flt_rms)    = denScale_flt
 
     IF (adaptmom_avg .GT. 0) scaleCoeff(n_mom_avg(1):n_mom_avg(dim))    = momScale_avg
     IF (adaptmom_flt .GT. 0) scaleCoeff(n_mom_flt(1):n_mom_flt(dim))    = momScale_flt
 
     IF (adapteng_avg .GT. 0) scaleCoeff(n_eng_avg)    = engScale_avg
+    IF (adapteng_flt_ .GT. 0) scaleCoeff(n_eng_flt)    = engScale_flt
     IF (adapteng_flt .GT. 0) scaleCoeff(n_eng_flt_rms)    = engScale_flt
 
     IF (adaptspc_avg .GT. 0 .AND. Nspec .GT. 1) scaleCoeff(n_spc_avg(1):n_spc_avg(Nspecm)) = specScale_avg
+    IF (adaptspc_flt_ .GT. 0 .AND. Nspec .GT. 1) scaleCoeff(n_spc_flt(1):n_spc_flt(Nspecm)) = specScale_flt
     IF (adaptspc_flt .GT. 0 .AND. Nspec .GT. 1) scaleCoeff(n_spc_flt_rms(1):n_spc_flt_rms(Nspecm)) = specScale_flt
 
     ! Pressure
     n_prs_avg                  = get_index('Pressure_AVG') 
+    n_prs_flt                  = get_index('Pressure_FLT') 
     n_prs_flt_rms               = get_index('Pressure_FLT_MS') 
     IF (adaptprs_avg .GT. 0) scaleCoeff(n_prs_avg)    = prsScale_avg
+    IF (adaptprs_flt_ .GT. 0) scaleCoeff(n_prs_flt)    = prsScale_flt
     IF (adaptprs_flt .GT. 0) scaleCoeff(n_prs_flt_rms)    = prsScale_flt
 
     ! Temperature
     n_temp_avg                  = get_index('Temperature_AVG') 
+    n_temp_flt                  = get_index('Temperature_FLT') 
     n_temp_flt_rms               = get_index('Temperature_FLT_MS') 
     IF (adapttmp_avg .GT. 0) scaleCoeff(n_temp_avg)    = tempScale_avg
+    IF (adapttmp_flt_ .GT. 0) scaleCoeff(n_temp_flt)    = tempScale_flt
     IF (adapttmp_flt .GT. 0) scaleCoeff(n_temp_flt_rms)    = tempScale_flt
 
     ! Reynolds stresses 
@@ -441,16 +481,19 @@ CONTAINS
       IF (saveReyAvgFlt ) THEN 
         IF ( ( (restart_ReyAvg .OR. IC_restart_mode==0) .OR. restart_ReyFlt ) .AND. first_call) THEN 
         
-          ! Density FLT root mean square
+          ! Density FLT (root mean square)
+          u(:,n_den_flt) = 0.0_pr 
           u(:,n_den_flt_rms) = 0.0_pr 
           ! Momentum FLT 
           DO i = 1,dim
             u(:,n_mom_flt(i)) = 0.0_pr !u(:,n_mom(i)) - u(:,n_mom_avg(i))
           END DO
-          ! Energy FLT root mean square
+          ! Energy FLT (root mean square)
+          u(:,n_eng_flt) = 0.0_pr 
           u(:,n_eng_flt_rms) = 0.0_pr 
-          ! Species FLT root mean square
+          ! Species FLT (root mean square)
           DO i=1,Nspecm
+            u(:,n_spc_flt(i)) = 0.0_pr
             u(:,n_spc_flt_rms(i)) = 0.0_pr
           END DO
 
@@ -475,7 +518,8 @@ CONTAINS
 
       IF (saveReyAvgFlt ) THEN
 
-        ! Density FLT root mean square
+        ! Density FLT (root mean square)
+        u(:,n_den_flt)     = u(:,n_den) - u(:,n_den_avg)
         u(:,n_den_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_den_flt_rms)**2 + ( relax_avg ) * (u(:,n_den) - u(:,n_den_avg))**2 )
 
         ! Momentum FLT
@@ -483,11 +527,13 @@ CONTAINS
           u(:,n_mom_flt(i)) = u(:,n_mom(i)) - u(:,n_mom_avg(i))
         END DO
 
-        ! Energy FLT root mean square
+        ! Energy FLT (root mean square)
+        u(:,n_eng_flt)     = u(:,n_eng) - u(:,n_eng_avg)
         u(:,n_eng_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_eng_flt_rms)**2 + ( relax_avg ) * (u(:,n_eng) - u(:,n_eng_avg))**2 )
 
-        ! Species FLT root mean square
+        ! Species FLT (root mean square)
         DO i=1,Nspecm
+          u(:,n_spc_flt(i))     = u(:,n_spc(i)) - u(:,n_spc_avg(i))
           u(:,n_spc_flt_rms(i)) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_spc_flt_rms(i))**2 + ( relax_avg ) * (u(:,n_spc(i)) - u(:,n_spc_avg(i)))**2 )
         END DO
 
@@ -505,7 +551,8 @@ CONTAINS
 
       IF (saveReyAvgFlt ) THEN
         IF ( ( (restart_ReyAvg .OR. IC_restart_mode==0) .OR. restart_ReyFlt ) .AND. first_call) THEN 
-          ! Pressure FLT mean square
+          ! Pressure FLT (root mean square)
+          u(:,n_prs_flt) = 0.0_pr 
           u(:,n_prs_flt_rms) = 0.0_pr 
         END IF
       END IF ! saveReyAvgFlt
@@ -514,7 +561,8 @@ CONTAINS
       u(:,n_prs_avg) = ( 1.0_pr - relax_avg ) * u(:,n_prs_avg) + ( relax_avg ) * u(:,n_prs) 
 
       IF (saveReyAvgFlt ) THEN
-        ! Pressure FLT mean square
+        ! Pressure FLT (root mean square)
+        u(:,n_prs_flt)     = u(:,n_prs) - u(:,n_prs_avg)
         u(:,n_prs_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_prs_flt_rms)**2 + ( relax_avg ) * (u(:,n_prs) - u(:,n_prs_avg))**2 )
       END IF ! saveReyAvgFlt
 
@@ -531,7 +579,8 @@ CONTAINS
 
       IF (saveReyAvgFlt ) THEN
         IF ( ( (restart_ReyAvg .OR. IC_restart_mode==0) .OR. restart_ReyFlt ) .AND. first_call) THEN 
-          ! Temperature FLT mean square
+          ! Temperature FLT (root mean square)
+          u(:,n_temp_flt) = 0.0_pr 
           u(:,n_temp_flt_rms) = 0.0_pr 
         END IF
       END IF ! saveReyAvgFlt
@@ -540,7 +589,8 @@ CONTAINS
       u(:,n_temp_avg) = ( 1.0_pr - relax_avg ) * u(:,n_temp_avg) + ( relax_avg ) * u(:,n_temp) 
 
       IF (saveReyAvgFlt ) THEN
-        ! Temperature FLT mean square
+        ! Temperature FLT (root mean square)
+        u(:,n_temp_flt)     = u(:,n_temp) - u(:,n_temp_avg)
         u(:,n_temp_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_temp_flt_rms)**2 + ( relax_avg ) * (u(:,n_temp) - u(:,n_temp_avg))**2 )
       END IF ! saveReyAvgFlt
       
@@ -643,6 +693,14 @@ CONTAINS
               CALL parallel_global_sum( REALMAXVAL=scl(ie) )
             END DO
 
+            tmpmax=MAXVAL ( u_loc(1:nlocal,n_den_flt) )
+            tmpmin=MINVAL ( u_loc(1:nlocal,n_den_flt) )
+            CALL parallel_global_sum(REALMAXVAL=tmpmax)
+            CALL parallel_global_sum(REALMINVAL=tmpmin)
+            mean(n_den_flt)= 0.5_pr*(tmpmax+tmpmin)
+            scl(n_den_flt)= MAXVAL ( ABS( u_loc(1:nlocal,n_den_flt) - mean(n_den_flt) ) )
+            CALL parallel_global_sum( REALMAXVAL=scl(n_den_flt) )
+
             tmpmax=MAXVAL ( u_loc(1:nlocal,n_den_flt_rms) )
             tmpmin=MINVAL ( u_loc(1:nlocal,n_den_flt_rms) )
             CALL parallel_global_sum(REALMAXVAL=tmpmax)
@@ -650,6 +708,14 @@ CONTAINS
             mean(n_den_flt_rms)= 0.5_pr*(tmpmax+tmpmin)
             scl(n_den_flt_rms)= MAXVAL ( ABS( u_loc(1:nlocal,n_den_flt_rms) - mean(n_den_flt_rms) ) )
             CALL parallel_global_sum( REALMAXVAL=scl(n_den_flt_rms) )
+
+            tmpmax=MAXVAL ( u_loc(1:nlocal,n_eng_flt) )
+            tmpmin=MINVAL ( u_loc(1:nlocal,n_eng_flt) )
+            CALL parallel_global_sum(REALMAXVAL=tmpmax)
+            CALL parallel_global_sum(REALMINVAL=tmpmin)
+            mean(n_eng_flt)= 0.5_pr*(tmpmax+tmpmin)
+            scl(n_eng_flt)= MAXVAL ( ABS( u_loc(1:nlocal,n_eng_flt) - mean(n_eng_flt) ) )
+            CALL parallel_global_sum( REALMAXVAL=scl(n_eng_flt) )
 
             tmpmax=MAXVAL ( u_loc(1:nlocal,n_eng_flt_rms) )
             tmpmin=MINVAL ( u_loc(1:nlocal,n_eng_flt_rms) )
@@ -661,7 +727,13 @@ CONTAINS
 
             IF (Nspec > 1) THEN
               DO i = 1,Nspecm
-                 scl(n_spc_flt_rms(i)) = 1.0_pr
+                 tmpmax=MAXVAL ( u_loc(1:nlocal,n_spc_flt(i)) )
+                 tmpmin=MINVAL ( u_loc(1:nlocal,n_spc_flt(i)) )
+                 CALL parallel_global_sum(REALMAXVAL=tmpmax)
+                 CALL parallel_global_sum(REALMINVAL=tmpmin)
+                 mean(n_spc_flt(i))= 0.5_pr*(tmpmax+tmpmin)
+                 scl(n_spc_flt(i))= MAXVAL ( ABS( u_loc(1:nlocal,n_spc_flt(i)) - mean(n_spc_flt(i)) ) )
+                 CALL parallel_global_sum( REALMAXVAL=scl(n_spc_flt(i)) )
                  tmpmax=MAXVAL ( u_loc(1:nlocal,n_spc_flt_rms(i)) )
                  tmpmin=MINVAL ( u_loc(1:nlocal,n_spc_flt_rms(i)) )
                  CALL parallel_global_sum(REALMAXVAL=tmpmax)
@@ -672,6 +744,13 @@ CONTAINS
               END DO
             END IF
             IF (saveReyAvgPrs) THEN
+              tmpmax=MAXVAL ( u_loc(1:nlocal,n_prs_flt) )
+              tmpmin=MINVAL ( u_loc(1:nlocal,n_prs_flt) )
+              CALL parallel_global_sum(REALMAXVAL=tmpmax)
+              CALL parallel_global_sum(REALMINVAL=tmpmin)
+              mean(n_prs_flt)= 0.5_pr*(tmpmax+tmpmin)
+              scl(n_prs_flt)= MAXVAL ( ABS( u_loc(1:nlocal,n_prs_flt) - mean(n_prs_flt) ) )
+              CALL parallel_global_sum( REALMAXVAL=scl(n_prs_flt) )
               tmpmax=MAXVAL ( u_loc(1:nlocal,n_prs_flt_rms) )
               tmpmin=MINVAL ( u_loc(1:nlocal,n_prs_flt_rms) )
               CALL parallel_global_sum(REALMAXVAL=tmpmax)
@@ -681,6 +760,13 @@ CONTAINS
               CALL parallel_global_sum( REALMAXVAL=scl(n_prs_flt_rms) )
             END IF
             IF (savetmp .AND. saveReyAvgTmp) THEN
+              tmpmax=MAXVAL ( u_loc(1:nlocal,n_temp_flt) )
+              tmpmin=MINVAL ( u_loc(1:nlocal,n_temp_flt) )
+              CALL parallel_global_sum(REALMAXVAL=tmpmax)
+              CALL parallel_global_sum(REALMINVAL=tmpmin)
+              mean(n_temp_flt)= 0.5_pr*(tmpmax+tmpmin)
+              scl(n_temp_flt)= MAXVAL ( ABS( u_loc(1:nlocal,n_temp_flt) - mean(n_temp_flt) ) )
+              CALL parallel_global_sum( REALMAXVAL=scl(n_temp_flt) )
               tmpmax=MAXVAL ( u_loc(1:nlocal,n_temp_flt_rms) )
               tmpmin=MINVAL ( u_loc(1:nlocal,n_temp_flt_rms) )
               CALL parallel_global_sum(REALMAXVAL=tmpmax)
@@ -713,16 +799,31 @@ CONTAINS
         END IF
 
         IF (saveReyAvgFlt) THEN
-          IF ( adaptden_flt .EQ. 1 ) scl(n_den_flt_rms) = 1.0_pr 
+          IF ( adaptden_flt .EQ. 1 ) THEN 
+             scl(n_den_flt_rms) = 1.0_pr 
+          END IF
+          IF ( adaptden_flt_ .EQ. 1 ) THEN 
+             scl(n_den_flt) = 1.0_pr 
+          END IF
           IF ( adaptmom_flt .EQ. 1 ) THEN
              DO i = 1,dim
                 scl(n_mom_flt(i)) = 1.0_pr
              END DO
           END IF
-          IF ( adapteng_flt .EQ. 1 ) scl(n_eng_flt_rms) = 1.0_pr 
+          IF ( adapteng_flt .EQ. 1 ) THEN 
+             scl(n_eng_flt_rms) = 1.0_pr 
+          END IF
+          IF ( adapteng_flt_ .EQ. 1 ) THEN 
+             scl(n_eng_flt) = 1.0_pr 
+          END IF
           IF ( adaptspc_flt .EQ. 1 ) THEN
              DO i = 1,Nspecm
                 scl(n_spc_flt_rms(i)) = 1.0_pr
+             END DO
+          END IF
+          IF ( adaptspc_flt_ .EQ. 1 ) THEN
+             DO i = 1,Nspecm
+                scl(n_spc_flt(i)) = 1.0_pr
              END DO
           END IF
         END IF !saveReyAvgFlt
@@ -731,7 +832,12 @@ CONTAINS
       IF (saveReyAvgPrs) THEN
         IF ( adaptprs_avg .EQ. 1 ) scl(n_prs_avg) = 1.0_pr 
         IF (saveReyAvgFlt) THEN 
-          IF ( adaptprs_flt .EQ. 1 ) scl(n_prs_flt_rms) = 1.0_pr 
+          IF ( adaptprs_flt .EQ. 1 ) THEN 
+            scl(n_prs_flt_rms) = 1.0_pr 
+          END IF
+          IF ( adaptprs_flt_ .EQ. 1 ) THEN 
+            scl(n_prs_flt) = 1.0_pr 
+          END IF
         END IF
       END IF !saveReyAvgPrs
 
@@ -739,7 +845,12 @@ CONTAINS
       IF (saveReyAvgTmp) THEN
         IF ( adapttmp_avg .EQ. 1 ) scl(n_temp_avg) = 1.0_pr 
         IF (saveReyAvgFlt) THEN 
-          IF ( adapttmp_flt .EQ. 1 ) scl(n_temp_flt_rms) = 1.0_pr 
+          IF ( adapttmp_flt .EQ. 1 ) THEN 
+            scl(n_temp_flt_rms) = 1.0_pr 
+          END IF
+          IF ( adapttmp_flt_ .EQ. 1 ) THEN 
+            scl(n_temp_flt) = 1.0_pr 
+          END IF
         END IF
       END IF !saveReyAvgTmp
       END IF ! savetmp
@@ -828,23 +939,33 @@ CONTAINS
     ALLOCATE(sclcoeff_hybrid(1:n_var,0:1))
     sclcoeff_hybrid = 1.0_pr
 
+    IF (adaptden_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_den_flt,0)    = denScale_flt_RANS
+    IF (adaptden_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_den_flt,1)    = denScale_flt_LES
     IF (adaptden_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_den_flt_rms,0)    = denScale_flt_RANS
     IF (adaptden_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_den_flt_rms,1)    = denScale_flt_LES
 
     IF (adaptmom_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_mom_flt(1):n_mom_flt(dim),0)    = momScale_flt_RANS
     IF (adaptmom_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_mom_flt(1):n_mom_flt(dim),1)    = momScale_flt_LES
 
+    IF (adapteng_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_eng_flt,0)    = engScale_flt_RANS
+    IF (adapteng_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_eng_flt,1)    = engScale_flt_LES
     IF (adapteng_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_eng_flt_rms,0)    = engScale_flt_RANS
     IF (adapteng_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_eng_flt_rms,1)    = engScale_flt_LES
 
+    IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt(1):n_spc_flt(Nspecm),0) = specScale_flt_RANS
+    IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt(1):n_spc_flt(Nspecm),1) = specScale_flt_LES
     IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt_rms(1):n_spc_flt_rms(Nspecm),0) = specScale_flt_RANS
     IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt_rms(1):n_spc_flt_rms(Nspecm),1) = specScale_flt_LES
 
     ! Pressure
+    IF (adaptprs_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_prs_flt,0)    = prsScale_flt_RANS
+    IF (adaptprs_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_prs_flt,1)    = prsScale_flt_LES
     IF (adaptprs_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_prs_flt_rms,0)    = prsScale_flt_RANS
     IF (adaptprs_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_prs_flt_rms,1)    = prsScale_flt_LES
 
     ! Temperature
+    IF (adapttmp_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_temp_flt,0)    = tempScale_flt_RANS
+    IF (adapttmp_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_temp_flt,1)    = tempScale_flt_LES
     IF (adapttmp_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_temp_flt_rms,0)    = tempScale_flt_RANS
     IF (adapttmp_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_temp_flt_rms,1)    = tempScale_flt_LES
   END SUBROUTINE setup_sclcoeff_Spatial

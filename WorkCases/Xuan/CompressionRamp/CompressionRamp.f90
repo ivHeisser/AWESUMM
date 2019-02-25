@@ -1768,7 +1768,7 @@ END SUBROUTINE user_initial_conditions
 
     temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
 
-       IF (user_debug) THEN
+       !IF (user_debug) THEN
          tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
          tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -1783,7 +1783,7 @@ END SUBROUTINE user_initial_conditions
            i = MAXLOC( temp(:), DIM=1)
            WRITE(*, '(1X, 1A, E12.4, 1A, 3(E12.4))') 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
          END IF
-      END IF
+      !END IF
 
     IF (adiabaticBtm .OR. inviscidTop) THEN
        !pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
@@ -1913,6 +1913,10 @@ END SUBROUTINE user_initial_conditions
     ELSE 
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
+
+    temp(:) = MAX(floor, temp(:))
+    ulocal(:,n_den) = MAX(floor, ulocal(:,n_den))
+    ulocal(:,n_eng) = 0.5_pr*SUM(ulocal(:,n_mom(1:dim))**2,DIM=2)/ulocal(:,n_den) + temp(:)*ulocal(:,n_den)*cv_in(Nspec)*F_compress
 
   END SUBROUTINE user_project
 
@@ -2382,8 +2386,10 @@ END SUBROUTINE user_initial_conditions
           local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
        END IF
        mom_inav        = 0.0_pr
+       IF (user_debug) THEN
        CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
        IF( par_rank == 0 ) PRINT *, 'delta_min = ', delta_min
+       END IF
 
        !Bulk averaged values
        rho_m        = SUM(u(:,n_den)*dA)
@@ -3460,6 +3466,7 @@ END SUBROUTINE user_initial_conditions
       CALL error( 'Dimension is invalid. It should be either 2D or 3D' )
     END IF
 
+    IF (user_debug) THEN
 !    y_plus_sum = SUM( y_plus(:) )
 !    CALL parallel_global_sum( REAL = y_plus_sum )
 !    IF(par_rank .EQ. 0) PRINT *, 'y_plus_sum from y_plus field: ', y_plus_sum
@@ -3478,6 +3485,7 @@ END SUBROUTINE user_initial_conditions
 !      OPEN (unit = 631, file = TRIM(file_gen)//'forcewrite', status = 'unknown')
 !      forcewrite_flag = .FALSE.
 !    END IF
+    END IF
 
   END SUBROUTINE u_tau_y_plus_sfield
 

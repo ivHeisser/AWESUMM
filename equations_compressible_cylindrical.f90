@@ -2229,9 +2229,11 @@ CONTAINS
     maxnwlt = nwlt
     !minnwlt = -nwlt
     CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
-    !CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
-    !minnwlt=-minnwlt
-    !MAreport = maxMa
+    IF (eqn_comp_debug) THEN
+    CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
+    minnwlt=-minnwlt
+    MAreport = maxMa
+    END IF
     IF (convcfl) THEN
        cfl_out = MAX(cfl_out, CFLconv)
     ELSE
@@ -2254,7 +2256,8 @@ CONTAINS
        PRINT *, 'n_mvec = ', fullnwlt,       '  n%      = ', npert
        PRINT *, 'nwlt   = ', nwlt,           '  eps     = ', eps
        PRINT *, 'nwlt_mx= ', maxnwlt,        '  nwlt_av = ', avgnwlt
-       !PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
+       IF (eqn_comp_debug) &
+       PRINT *, 'nwlt_mn= ', minnwlt,        '  p_size  = ', par_size
        PRINT *, '**********************************************************'
     END IF
 
