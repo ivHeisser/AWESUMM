@@ -500,6 +500,8 @@ CONTAINS
         END IF
       END IF ! saveReyAvgFlt
 
+      IF(flag == 1) THEN
+
       ! Density AVG
       u(:,n_den_avg) = ( 1.0_pr - relax_avg ) * u(:,n_den_avg) + ( relax_avg ) * u(:,n_den)
 
@@ -539,6 +541,8 @@ CONTAINS
 
       END IF ! saveReyAvgFlt
 
+      END IF ! flag
+
     END IF ! saveReyAvgInt
 
     ! <p> - pressrue
@@ -557,6 +561,8 @@ CONTAINS
         END IF
       END IF ! saveReyAvgFlt
 
+      IF(flag == 1) THEN
+
       ! Pressure AVG
       u(:,n_prs_avg) = ( 1.0_pr - relax_avg ) * u(:,n_prs_avg) + ( relax_avg ) * u(:,n_prs) 
 
@@ -565,6 +571,8 @@ CONTAINS
         u(:,n_prs_flt)     = u(:,n_prs) - u(:,n_prs_avg)
         u(:,n_prs_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_prs_flt_rms)**2 + ( relax_avg ) * (u(:,n_prs) - u(:,n_prs_avg))**2 )
       END IF ! saveReyAvgFlt
+
+      END IF ! flag
 
     END IF ! saveReyAvgPrs
 
@@ -584,6 +592,8 @@ CONTAINS
           u(:,n_temp_flt_rms) = 0.0_pr 
         END IF
       END IF ! saveReyAvgFlt
+ 
+      IF(flag == 1) THEN
 
       ! Temperature AVG
       u(:,n_temp_avg) = ( 1.0_pr - relax_avg ) * u(:,n_temp_avg) + ( relax_avg ) * u(:,n_temp) 
@@ -593,6 +603,8 @@ CONTAINS
         u(:,n_temp_flt)     = u(:,n_temp) - u(:,n_temp_avg)
         u(:,n_temp_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_temp_flt_rms)**2 + ( relax_avg ) * (u(:,n_temp) - u(:,n_temp_avg))**2 )
       END IF ! saveReyAvgFlt
+
+      END IF ! flag
       
     END IF ! saveReyAvgTmp
     END IF ! savetmp
@@ -614,6 +626,8 @@ CONTAINS
         END IF
       END IF !restart_ReyAvg
 
+      IF(flag == 1) THEN
+
       ! Reynolds stresses
         u(:,n_stress_avg(1)) =  ( 1.0_pr - relax_avg ) * u(:,n_stress_avg(1)) + ( relax_avg ) * u(:,n_mom(1))*u(:,n_mom(1))/u(:,n_den) 
       IF( dim .GE. 2 ) THEN
@@ -625,6 +639,8 @@ CONTAINS
         u(:,n_stress_avg(5)) =  ( 1.0_pr - relax_avg ) * u(:,n_stress_avg(5)) + ( relax_avg ) * u(:,n_mom(2))*u(:,n_mom(3))/u(:,n_den) 
         u(:,n_stress_avg(6)) =  ( 1.0_pr - relax_avg ) * u(:,n_stress_avg(6)) + ( relax_avg ) * u(:,n_mom(3))*u(:,n_mom(3))/u(:,n_den) 
       END IF
+
+      END IF ! flag
 
     END IF ! saveReyStrRsv
 

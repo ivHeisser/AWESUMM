@@ -123,7 +123,7 @@ MODULE user_case
 
   REAL (pr) :: a = kappa*b
 
-  LOGICAL :: init_user
+  LOGICAL :: init_user, stats_grids_levels
 
 CONTAINS
 
@@ -336,7 +336,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: distance
     REAL (pr) :: delta_min
 
-    REAL (pr) :: tmp1, tmp2 
+    REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
     REAL (pr) :: d_thick, delta_trans 
     INTEGER :: nwlt_total, nwlt_max
 
@@ -347,6 +347,8 @@ CONTAINS
 
     !REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
     REAL (pr), DIMENSION(nlocal) :: temp, local_sutherland
+    REAL (pr), DIMENSION(nlocal) :: temp_avg, temp_flt, den_avg, den_flt
+    REAL (pr), DIMENSION(nlocal,dim) :: vel_avg, vel_flt
 
     LOGICAL, SAVE :: init_flag = .TRUE.
 
@@ -427,6 +429,157 @@ CONTAINS
      !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
      END IF
      END IF
+
+   IF (init_user) THEN
+
+     IF (dim .EQ. 3) THEN
+       n_int_soln = n_integrated - 1
+     ELSE IF (dim .EQ. 2) THEN
+       n_int_soln = n_integrated
+     END IF
+
+     IF (init_flag) THEN
+
+        nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
+        ALLOCATE(xx_phys((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)),n_int_soln))
+        xx_phys=0.0_pr
+
+        IF (par_rank .EQ. 0) THEN 
+           OPEN(537, FILE='solutions_2d.dat', STATUS='OLD', FORM='UNFORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
+           IF (io /= 0) THEN
+              print *, 'io = ', io
+              CALL error( 'Error occurs when opening coords_2d.dat' ) 
+           END IF
+           READ(537) nxyz0(1:2)
+           print *, 'Reading 2D solutions ...'
+           print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1-prd(1:2) at j_mx: ', nxyz_j_mx(1:2)+1-prd(1:2)
+           IF (nxyz0(1)/=(nxyz_j_mx(1)+1-prd(1)) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1-prd(2))) &
+                 CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
+
+           DO ie = 1,n_int_soln
+             READ(537)((xx_phys(i+(nxyz_j_mx(1)+1-prd(1))*(j-1),ie),i=1,(nxyz_j_mx(1)+1-prd(1))),j=1,(nxyz_j_mx(2)+1-prd(2)))
+           END DO
+           CLOSE(537, STATUS='KEEP')
+
+        END IF
+        DO ie = 1,n_int_soln
+          CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2))),ie), LENGTH = (nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)) )
+        END DO
+
+     IF (saveReyAvgInt .AND. saveReyAvgFlt) THEN
+
+     !< rho >_old, (u_i)"_old, {T}_old, T"_old
+     den_avg(:) = u(:,n_den_avg)
+     DO idim = 1,dim
+     vel_avg(:,idim) = u(:,n_mom_avg(idim))/u(:,n_den_avg)
+     vel_flt(:,idim) = u(:,n_mom(idim))/u(:,n_den) - vel_avg(:,idim)
+     END DO
+     temp_avg(:) = ( u(:,n_eng_avg)-0.5_pr*SUM(u(:,n_mom_avg(1:dim))*u(:,n_mom_avg(1:dim)),DIM=2)/u(:,n_den_avg)) /cv_in(Nspec) * gamm(1)*1.5_pr**2 / u(:,n_den_avg) !mean temperature
+     temp_flt(:) = u(:,n_temp) - temp_avg(:)
+     CALL print_extrema(temp_flt(:), nlocal, ' temp_flt ')
+
+     !new average variables from RANS
+     DO proc = par_rank, par_rank !0, par_size-1
+        DO j = 1, j_mx
+           DO face_type = 0, 3**dim - 1
+              DO wlt_type = MIN(j-1,1),2**dim-1
+                 CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                 IF(ii > 0) THEN
+
+                    DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                       CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                       u(i,n_den_avg)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom_avg(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
+                       IF (dim .EQ. 3) u(i,n_mom_avg(3))   = 0.0_pr 
+                       u(i,n_eng_avg)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+                       !IF ( sgsmodel == compressible_SA ) u(i,n_var_MT_avg)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                       c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                       i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                       u(i,n_den_avg)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom_avg(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
+                       IF (dim .EQ. 3) u(i,n_mom_avg(3))   = 0.0_pr 
+                       u(i,n_eng_avg)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+                       !IF ( sgsmodel == compressible_SA ) u(i,n_var_MT_avg)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                    END DO
+
+                 END IF
+              END DO
+           END DO
+        END DO
+     END DO
+
+     DO idim = 1,dim
+     vel_avg(:,idim) = u(:,n_mom_avg(idim))/u(:,n_den_avg)
+     END DO
+     u(:,n_temp_avg) = ( u(:,n_eng_avg)-0.5_pr*SUM(u(:,n_mom_avg(1:dim))*u(:,n_mom_avg(1:dim)),DIM=2)/u(:,n_den_avg)) /cv_in(Nspec) / F_compress / u(:,n_den_avg) !mean temperature
+
+     !Morkovin's scaling (Note: only for outer layer wall-normal scale, because
+     !innter layer scale, i.e. y+ is not local for mapping and rescaling)
+     !sqrt(rho_avg/rho_wall)/u_tau*(u_i)' = const.
+     DO idim = 1,dim
+     vel_flt(:,idim) = sqrt(den_avg(:)/1.36_pr)/0.052_pr*vel_flt(:,idim) / (sqrt(u(:,n_den_avg)/2.42_pr)/0.0379_pr)
+     END DO
+
+     !strong Reynolds analogy
+     !WHERE(ABS(u(:,n_map(2))) > 0.8_pr) ! near walls
+     !temp_flt(:)      = temp_flt(:)
+     !ELSEWHERE
+     !temp_flt(:)      = -0.8_pr*(gamm(1)-1.0_pr)*Ma**2*vel_flt(:,1)/vel_avg(:,1)*u(:,n_temp_avg) !T" = -b*(gamma-1)*M^2*((u_i)"/{u_i})*{T}
+     !END WHERE
+     !temp(:)          = MAX(0.5_pr, u(:,n_temp_avg)+temp_flt(:))
+     !temp_flt(:)      = temp(:) - u(:,n_temp_avg)
+     !den_flt(:)       = -temp_flt(:)/u(:,n_temp_avg)*u(:,n_den_avg)
+
+     temp(:)          = u(:,n_temp_avg)+temp_flt(:)
+     den_flt(:)       = -temp_flt(:)/u(:,n_temp_avg)*u(:,n_den_avg)
+     u(:,n_den)       = u(:,n_den_avg) + den_flt(:)
+     DO idim = 1,dim
+     u(:,n_mom(idim)) = u(:,n_den)*( vel_avg(:,idim) + vel_flt(:,idim))
+     END DO
+     u(:,n_eng)       = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * temp(:)
+     u(:,n_var_MT)    = u(:,n_var_MT)*0.5_pr ! reduce mutil that is from IC of a low Re case
+
+     !u(:,n_den) = u(:,n_den_avg)
+     !u(:,n_mom(1:dim)) = u(:,n_mom_avg(1:dim)) + u(:,n_mom_flt(1:dim))
+     !u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * u(:,n_temp_avg)
+     !u(:,n_var_MT) = u(:,n_var_MT)*0.2_pr ! reduce mutil that is from IC of a low Re case
+
+     ELSE
+
+     CALL error('Mean and fluctuating variables are required for this intialization')
+
+     END IF ! saveReyAvgInt
+
+     init_flag = .FALSE.
+     END IF ! init_flag
+   END IF !init_user
+
+   CALL print_extrema(u(:,n_den), nlocal, ' rho ')
+   temp(:) = ( u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1:dim))*u(:,n_mom(1:dim)),DIM=2)/u(:,n_den)) /cv_in(Nspec) / F_compress / u(:,n_den) !mean temperature
+
+         tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
+         tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( temp(:), DIM=1)
+           WRITE(*, '(1X, 1A, E12.4, 1A, 3(E12.4))'), 'temp min =', tmp1, ' at', u(i, n_map(1:dim))
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( temp(:), DIM=1)
+           WRITE(*, '(1X, 1A, E12.4, 1A, 3(E12.4))'), 'temp max =', tmp2, ' at', u(i, n_map(1:dim))
+         END IF
+
+   u(:,n_eng)       = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * MAX(0.5_pr, temp(:))
 
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
@@ -1140,6 +1293,7 @@ END SUBROUTINE user_initial_conditions
     USE penalization
     USE variable_mapping
     USE vector_util_mod
+    USE db_tree
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER, INTENT (IN) :: j_mn_
@@ -1160,6 +1314,129 @@ END SUBROUTINE user_initial_conditions
 
     LOGICAL :: test_forcewrite
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
+
+    INTEGER :: k, face_type, wlt_type
+    INTEGER, DIMENSION(1:j_mx, 1:4) :: nwlt_j
+    REAL (pr), DIMENSION(4) :: j_avg
+    REAL (pr) :: tmp
+
+    CHARACTER (LEN = 12) :: DATE_TIME_ZONE(3)
+    INTEGER      :: DATE_TIME(8)           ! Date and Time   
+    INTEGER      :: io_status
+
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
+#endif
+
+    IF(stats_grids_levels) THEN
+
+      nwlt_j = 0
+      DO proc = par_rank, par_rank !0, par_size-1
+         DO j = 1, j_mx
+            DO face_type = 0, 3**dim - 1
+                  DO wlt_type = MIN(j-1,1),2**dim-1
+                     CALL DB_get_initial_type_level_node (proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+
+                  IF(ii > 0) THEN
+
+                     DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                        CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                        ! sampling four cubes at different wall distances in which numbers of grid points on
+                        ! every level are counted
+                        IF ((x(i,1) .GT. -0.1_pr .AND. x(i,1) .LT. 0.1_pr) .AND. (x(i,3) .GT. -0.1_pr .AND. x(i,3) .LT. 0.1_pr)) THEN
+                          IF      (u(i,n_map(2)) .GT. -1.0_pr .AND. u(i,n_map(2)) .LT. -0.9_pr) THEN
+                             nwlt_j(j, 1) = nwlt_j(j, 1) + 1
+                          ELSE IF (u(i,n_map(2)) .GT. -0.8_pr .AND. u(i,n_map(2)) .LT. -0.7_pr) THEN
+                             nwlt_j(j, 2) = nwlt_j(j, 2) + 1
+                          ELSE IF (u(i,n_map(2)) .GT. -0.5_pr .AND. u(i,n_map(2)) .LT. -0.4_pr) THEN
+                             nwlt_j(j, 3) = nwlt_j(j, 3) + 1
+                          ELSE IF (u(i,n_map(2)) .GT. -0.2_pr .AND. u(i,n_map(2)) .LT. -0.1_pr) THEN
+                             nwlt_j(j, 4) = nwlt_j(j, 4) + 1
+                          END IF
+                        END IF
+                        CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                        c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                        i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                        IF ((x(i,1) .GT. -0.1_pr .AND. x(i,1) .LT. 0.1_pr) .AND. (x(i,3) .GT. -0.1_pr .AND. x(i,3) .LT. 0.1_pr)) THEN
+                          IF      (u(i,n_map(2)) .GT. -1.0_pr .AND. u(i,n_map(2)) .LT. -0.9_pr) THEN
+                             nwlt_j(j, 1) = nwlt_j(j, 1) + 1
+                          ELSE IF (u(i,n_map(2)) .GT. -0.8_pr .AND. u(i,n_map(2)) .LT. -0.7_pr) THEN
+                             nwlt_j(j, 2) = nwlt_j(j, 2) + 1
+                          ELSE IF (u(i,n_map(2)) .GT. -0.5_pr .AND. u(i,n_map(2)) .LT. -0.4_pr) THEN
+                             nwlt_j(j, 3) = nwlt_j(j, 3) + 1
+                          ELSE IF (u(i,n_map(2)) .GT. -0.2_pr .AND. u(i,n_map(2)) .LT. -0.1_pr) THEN
+                             nwlt_j(j, 4) = nwlt_j(j, 4) + 1
+                          END IF
+                        END IF
+                        CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                     END DO
+
+                  END IF
+
+                  END DO
+            END DO
+         END DO
+      END DO
+      DO i = 1, 4
+        CALL parallel_vector_sum( INTEGER = nwlt_j(1:j_mx,i), LENGTH = j_mx)
+      END DO
+      j_avg = 0.0_pr
+      DO i = 1, 4
+        tmp = 0.0_pr
+        DO j = 1, j_mx
+          j_avg(i) = j_avg(i) + REAL(nwlt_j(j,i),pr)*REAL(j,pr)
+          tmp = tmp + REAL(nwlt_j(j,i),pr)
+        END DO
+        IF (tmp .NE. 0) THEN
+          j_avg(i) = j_avg(i) / tmp
+        ELSE
+          j_avg(i) = 4.0_pr ! no grid points are included in this cube, then assuming a basic level j = 4 at the neighbourhood around this cube
+        END IF
+      END DO
+
+      IF ( par_rank.EQ.0 ) THEN
+         OPEN (UNIT=UNIT_USER_STATS, FILE=file_name_user_stats,  FORM='formatted', STATUS='old', POSITION='APPEND', IOSTAT=io_status)
+         IF( io_status.EQ.0 ) THEN 
+            IF ( startup_flag .EQ. 0) THEN
+              CALL DATE_AND_TIME( DATE_TIME_ZONE(1), DATE_TIME_ZONE(2), DATE_TIME_ZONE(3), DATE_TIME )
+              WRITE (UNIT_USER_STATS, FMT='(A, I6, 2A, 2(I2.2,A), I4.4, A, I6, 2A, 3(I2.2,A), I3.3)') & 
+                                                        '% Run on ', par_size, ' CPUs', &
+                                                        '     on ',DATE_TIME(2),'/',DATE_TIME(3),'/',DATE_TIME(1),' (UTC:',DATE_TIME(4),')', & 
+                                                        '     at ',DATE_TIME(5),':',DATE_TIME(6),':',DATE_TIME(7),'.',     DATE_TIME(8) 
+              ! new log file for a (0) new run
+              ! or for a (3) restart with initial conditions
+              IF ( (IC_restart_mode .EQ. 0) .OR. (IC_restart_mode .EQ. 3) ) THEN
+                !WRITE (UNIT=UNIT_USER_STATS, ADVANCE='YES', FMT='("% t,  dt,  j_avg_1, j_avg_2, j_avg_3, j_avg_4")') 
+                WRITE (UNIT=UNIT_USER_STATS, ADVANCE='YES', FMT='("% t,  dt, No. cube, nwlt(lev=1), ..., nwlt(lev=j_mx), j_avg")') 
+              END IF
+            ELSE IF ( startup_flag .EQ. 1) THEN
+              !WRITE (UNIT=UNIT_USER_STATS,ADVANCE='NO', &
+              !     FMT='(es11.4,1x, es10.4,1x)') t, dt
+              !DO i=1,3
+              !   WRITE (UNIT=UNIT_USER_STATS, ADVANCE='NO', FMT='(es11.4,1x)') j_avg(i)
+              !END DO
+              !WRITE (UNIT=UNIT_USER_STATS, ADVANCE='YES', FMT='(es11.4,1x)') j_avg(4)
+              DO i=1,4
+                WRITE (UNIT=UNIT_USER_STATS,ADVANCE='NO', &
+                     FMT='(es11.4,1x, es10.4,1x, I4,1x)') t, dt, i
+                DO j=1,j_mx
+                  WRITE (UNIT=UNIT_USER_STATS, ADVANCE='NO', FMT='(I8,1x)') nwlt_j(j,i)
+                END DO
+                WRITE (UNIT=UNIT_USER_STATS, ADVANCE='YES', FMT='(es11.4,1x)') j_avg(i)
+              END DO
+            END IF ! startup_flag
+            CLOSE (UNIT_USER_STATS)
+         ELSE
+            CALL error('user_stats log file cannot open properly.')
+         END IF ! io_status
+      END IF
+
+    END IF !stats_grids_levels
 
     IF( dim .EQ. 3 .AND. additional_planes_active ) THEN
  
@@ -1335,6 +1612,9 @@ END SUBROUTINE user_initial_conditions
 
     init_user = .FALSE.
     call input_logical ('init_user',init_user,'default', 'init_user: T to initialize user defined variables fields' )
+
+    stats_grids_levels = .FALSE.
+    call input_logical ('stats_grids_levels',stats_grids_levels,'default', 'stats_grids_levels: T to collect statistics of grid levels within different sampling cubes' )
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -1849,7 +2129,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nwlt,dim) :: cfl
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr)                  :: min_h
-    REAL (pr) :: min_w, max_w
+    REAL (pr) :: min_w, max_w, tmp1, tmp2
     REAL (pr) :: inv_vortex_timescale, cfl_vortex
 
     use_default = .FALSE.
@@ -1861,10 +2141,20 @@ END SUBROUTINE user_initial_conditions
 
 
     IF(dim .EQ. 3) THEN
-       min_w = MINVAL(ulocal(:,n_mom(3))/ulocal(:,n_den))
-       max_w = MAXVAL(ulocal(:,n_mom(3))/ulocal(:,n_den))
+       min_w = MINVAL(ulocal(:,n_mom(3))/ulocal(:,n_den)); tmp1 = min_w
+       max_w = MAXVAL(ulocal(:,n_mom(3))/ulocal(:,n_den)); tmp2 = max_w
        CALL parallel_global_sum(REALMINVAL=min_w)
        CALL parallel_global_sum(REALMAXVAL=max_w)
+
+       IF (tmp1 == min_w) THEN
+         i = MINLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
+         PRINT *, 'min_w at', u(i, n_map(1:dim))
+       END IF
+
+       IF (tmp2 == max_w) THEN
+         i = MAXLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
+         PRINT *, 'max_w at', u(i, n_map(1:dim))
+       END IF
     END IF
 
     IF (par_rank.EQ.0) THEN
