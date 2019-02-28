@@ -336,11 +336,13 @@ CONTAINS
   END FUNCTION user_rhs
 
   ! find Jacobian of Right Hand Side of the problem
-  FUNCTION user_Drhs (u, u_prev_timestep_loc, meth)
+  ! u_prime = u(n+1)-u(n) - perturbations
+  ! u_prev_timestep_loc = u(n) - previous time step
+  FUNCTION user_Drhs (u_prime, u_prev_timestep_loc, meth)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
 	!u_prev_timestep passed local to cast it into 2dim array to work with vector derivatives
-    REAL (pr), DIMENSION (ng,ne) :: u, u_prev_timestep_loc
+    REAL (pr), DIMENSION (ng,ne) :: u_prime, u_prev_timestep_loc
     REAL (pr), DIMENSION (n) :: user_Drhs
 
  
@@ -360,7 +362,7 @@ CONTAINS
     END IF
     IF (IMEXswitch .GE. 0) THEN
 
-       CALL c_diff_fast(u, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne , 1, ne )
+       CALL c_diff_fast(u_prime, du(1:ne,:,:), d2u(1:ne,:,:), j_lev, ng, meth, 01, ne , 1, ne )
 
        DO ie = n_var_temp, n_var_temp
           shift = ng*(ie-1)
