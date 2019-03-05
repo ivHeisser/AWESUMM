@@ -1395,7 +1395,7 @@ END SUBROUTINE user_initial_conditions
         IF (tmp .NE. 0) THEN
           j_avg(i) = j_avg(i) / tmp
         ELSE
-          j_avg(i) = 4.0_pr ! no grid points are included in this cube, then assuming a basic level j = 4 at the neighbourhood around this cube
+          j_avg(i) = 3.0_pr ! no grid points are included in this cube, then assuming a basic level j = 4 at the neighbourhood around this cube
         END IF
       END DO
 
