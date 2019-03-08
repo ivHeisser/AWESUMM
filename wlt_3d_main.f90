@@ -469,6 +469,7 @@ PROGRAM wavelet_transform
      !* Start grid adaptation criteria
      !***********************************************************
 
+
      !
      ! Adapt to grid based on j_mn_init from the input file and j_lev from the
      ! restart file
@@ -868,7 +869,6 @@ PROGRAM wavelet_transform
         ! adapt to new grid with values of u still in db from above
         ! inverse trans at end of adapt grid and get values back into u
         !
-
         CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
                 adj_type, scl ,new_grid)
 
