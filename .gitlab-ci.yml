@@ -1,0 +1,14 @@
+#
+# Documentation stage
+#
+pages:
+  stage: deploy
+  script:
+    - mkdir -p .public
+    - cp -r wiki/* .public
+    - mv .public public   
+  artifacts:
+    paths:
+      - public
+  only:
+    - master
