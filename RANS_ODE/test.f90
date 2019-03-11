@@ -28,8 +28,8 @@ program main
   !  print *, i, wgh
   !end do
 
-  call read_input_ransode
-  call setup_lh_bounds
+  !call read_input_ransode
+  !call setup_lh_bounds
 
   !allocate(utest(npt), dutest(npt), duexact(npt))
   !allocate(d2utest(npt), d2uexact(npt))
@@ -63,13 +63,14 @@ program main
   call u_eqn_preprocess(temp_ode, npt, 1) !re-calc rho and mu
   call u_eqn(tmp_vec, u_ode, npt, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
 
-  ! re-calculate the case with different boundary conditions at the el
-  call odes_initial(u_ode, temp_ode, npt, 1)
-  call newton(u_ode, temp_ode, npt)
+  !! re-calculate the case with different boundary conditions at the el
+  !call odes_initial(u_ode, temp_ode, npt, 1)
+  !call newton(u_ode, temp_ode, npt)
 
-  !post-process
-  call u_eqn_preprocess(temp_ode, npt, 1) !re-calc rho and mu
-  call u_eqn(tmp_vec, u_ode, npt, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
+  !!post-process
+  !call u_eqn_preprocess(temp_ode, npt, 1) !re-calc rho and mu
+  !call u_eqn(tmp_vec, u_ode, npt, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
+
   open(2, file='solns_ode.dat', status='unknown')
   write(2, '(A, 1x, 6(A, 1x, es15.7, 1x))') '%', 'tau_w', tau_w, 'u_tau', u_tau, 'Re_tau', Re_tau, 'rho_w', rho_ode(1), 'temp_w', temp_ode(1), 'dTdy_w', dTdy_w
   write(2, '(A)') '% y      y^+      u      u^+      temp    rho     mu_t'

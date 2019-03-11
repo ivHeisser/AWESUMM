@@ -9,7 +9,7 @@ subroutine ddy(u, du, nlocal)
 
   do i = 1,nlocal
     du(i) = 0.0_pr
-    do k = lh_diff_ode(0, i-1), lh_diff_ode(1, i-1)
+    do k = lh_diff_ode(1, 0, i-1), lh_diff_ode(1, 1, i-1)
       du(i) = du(i) + u(i+k)*wgh_df_ode(k,i-1)
     end do
   end do

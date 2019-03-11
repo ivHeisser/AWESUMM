@@ -20,7 +20,7 @@ subroutine read_input_odes()
   Prt   = 0.72_pr
   Prt_t = 0.90_pr
   kapp = 0.41
-  A_p  = 17
+  A_p  = 17.0_pr
   sutherland_const = 0.376599_pr
   c_p  = 1.0_pr/(gamm-1.0_pr)/Ma**2
 
@@ -76,7 +76,7 @@ subroutine u_eqn_preprocess(temp, nlocal, flag)
   if (flag == 1) then
 
   dTdy_w = 0.0_pr
-  do k = lh_diff_ode(0,0), lh_diff_ode(1,0)
+  do k = lh_diff_ode(1,0,0), lh_diff_ode(1,1,0)
      dTdy_w = dTdy_w + temp(1+k)*wgh_df_ode(k,0) !d_y(T) at the wall
   end do
 
@@ -103,7 +103,7 @@ subroutine u_eqn(g_u, ulocal, nlocal, flag)
   if (flag == 1) then
 
   tau_w = 0.0_pr
-  do k = lh_diff_ode(0,0), lh_diff_ode(1,0)
+  do k = lh_diff_ode(1,0,0), lh_diff_ode(1,1,0)
      tau_w = tau_w + ulocal(1+k)*wgh_df_ode(k,0) !d_y(u) at the wall
   end do
   tau_w = mu_ode(1)/Re*tau_w
@@ -142,9 +142,9 @@ subroutine u_Deqn(diag_l, diag_m, diag_h, ulocal, nlocal)
   call ddy( (mu_ode(:)/Re + mu_t_ode(:)), du, nlocal)
   !middel of the domain
   do i = 2,nlocal-1
-    diag_l(i) = du(i)*wgh_df_ode(lh_diff_ode(0,i-1),i-1) + (mu_ode(i)/Re + mu_t_ode(i))*wgh_d2f_ode(lh_diff_ode(0,i-1),i-1)
+    diag_l(i) = du(i)*wgh_df_ode(lh_diff_ode(1,0,i-1),i-1) + (mu_ode(i)/Re + mu_t_ode(i))*wgh_d2f_ode(lh_diff_ode(2,0,i-1),i-1)
     diag_m(i) = du(i)*wgh_df_ode(0,i-1) + (mu_ode(i)/Re + mu_t_ode(i))*wgh_d2f_ode(0,i-1)
-    diag_h(i) = du(i)*wgh_df_ode(lh_diff_ode(1,i-1),i-1) + (mu_ode(i)/Re + mu_t_ode(i))*wgh_d2f_ode(lh_diff_ode(1,i-1),i-1)
+    diag_h(i) = du(i)*wgh_df_ode(lh_diff_ode(1,1,i-1),i-1) + (mu_ode(i)/Re + mu_t_ode(i))*wgh_d2f_ode(lh_diff_ode(2,1,i-1),i-1)
   end do
 end subroutine u_Deqn
 
@@ -182,7 +182,7 @@ subroutine temp_eqn(g_temp, temp, ulocal, dudy, nlocal)
   integer :: k
 
   tau_w = 0.0_pr
-  do k = lh_diff_ode(0,0), lh_diff_ode(1,0)
+  do k = lh_diff_ode(1,0,0), lh_diff_ode(1,1,0)
      tau_w = tau_w + ulocal(1+k)*wgh_df_ode(k,0) !d_y(u) at the wall
   end do
   tau_w = mu_ode(1)/Re*tau_w
@@ -224,9 +224,9 @@ subroutine temp_Deqn(diag_l, diag_m, diag_h, temp, ulocal, dudy, nlocal)
   call ddy( (mu_ode(:)/Prt/Re*c_p + mu_t_ode(:)/Prt_t*c_p), du, nlocal)
   !middel of the domain
   do i = 2,nlocal-1
-     diag_l(i) = diag_l(i) + du(i)*wgh_df_ode(lh_diff_ode(0,i-1),i-1) + (mu_ode(i)/Re/Prt*c_p + mu_t_ode(i)/Prt_t*c_p)*wgh_d2f_ode(lh_diff_ode(0,i-1),i-1)
+     diag_l(i) = diag_l(i) + du(i)*wgh_df_ode(lh_diff_ode(1,0,i-1),i-1) + (mu_ode(i)/Re/Prt*c_p + mu_t_ode(i)/Prt_t*c_p)*wgh_d2f_ode(lh_diff_ode(2,0,i-1),i-1)
      diag_m(i) = diag_m(i) + du(i)*wgh_df_ode(0,i-1) + (mu_ode(i)/Re/Prt*c_p + mu_t_ode(i)/Prt_t*c_p)*wgh_d2f_ode(0,i-1)
-     diag_h(i) = diag_h(i) + du(i)*wgh_df_ode(lh_diff_ode(1,i-1),i-1) + (mu_ode(i)/Re/Prt*c_p + mu_t_ode(i)/Prt_t*c_p)*wgh_d2f_ode(lh_diff_ode(1,i-1),i-1)
+     diag_h(i) = diag_h(i) + du(i)*wgh_df_ode(lh_diff_ode(1,1,i-1),i-1) + (mu_ode(i)/Re/Prt*c_p + mu_t_ode(i)/Prt_t*c_p)*wgh_d2f_ode(lh_diff_ode(2,1,i-1),i-1)
   end do
 end subroutine temp_Deqn
 
@@ -241,10 +241,10 @@ subroutine temp_BC(diag_l, diag_m, diag_h, g_temp, nlocal)
   if(tempBC_flag == 1) then ! adiabatic, i.e. Neumann BC
 
   if(allocated(tmp_vec)) deallocate(tmp_vec)
-  k = lh_diff_ode(1,0)-lh_diff_ode(0,0)+1
+  k = lh_diff_ode(1,1,0)-lh_diff_ode(1,0,0)+1
   allocate(tmp_vec(k))
   i = 1
-  do k = lh_diff_ode(0,0), lh_diff_ode(1,0)
+  do k = lh_diff_ode(1,0,0), lh_diff_ode(1,1,0)
     tmp_vec(i) = wgh_df_ode(k,0)
     i = i+1
   end do

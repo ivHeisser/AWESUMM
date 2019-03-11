@@ -9,7 +9,7 @@ subroutine d2dy(u, d2u, nlocal)
 
   do i = 1,nlocal
     d2u(i) = 0.0_pr
-    do k = lh_diff_ode(0, i-1), lh_diff_ode(1, i-1)
+    do k = lh_diff_ode(2, 0, i-1), lh_diff_ode(2, 1, i-1)
       d2u(i) = d2u(i) + u(i+k)*wgh_d2f_ode(k,i-1)
     end do
   end do

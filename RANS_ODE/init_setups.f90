@@ -10,7 +10,7 @@ module init_setups
   real(pr), allocatable, dimension(:), public :: x_ode  ! physical grids with clustering
   real(pr), allocatable, dimension(:), public :: curv_jac ! curvilinear jacobian -- analytical here
   real(pr), allocatable, dimension(:,:), protected :: wgh_df_ode, wgh_d2f_ode
-  integer, allocatable, dimension(:,:), protected :: lh_diff_ode
+  integer, allocatable, dimension(:,:,:), protected :: lh_diff_ode
  
 contains
 
@@ -71,7 +71,7 @@ end subroutine read_input_ransode
 
 subroutine setup_lh_bounds()
   implicit none
-  integer :: k, i, ii_l, ii_h, i_l, i_h, nd_assym, nd_assym_bnd
+  integer :: k, i, ii_l, ii_h, i_l(1:2), i_h(1:2), nd_assym, nd_assym_bnd, nd2_assym, nd2_assym_bnd
   interface 
      function wgh_ddy(i,n_l,n_h,h)
        USE precision
@@ -87,13 +87,16 @@ subroutine setup_lh_bounds()
 
   nd_assym = 2*n_order+1
   nd_assym_bnd = 2*n_order+1
+  nd2_assym = 2*n_order+2
+  nd2_assym_bnd = 2*n_order+2
 
   IF (.NOT.ALLOCATED(lh_diff_ode) ) &
-       ALLOCATE(lh_diff_ode(0:1,0:npt-1))
+       ALLOCATE(lh_diff_ode(1:2,0:1,0:npt-1))
        ALLOCATE(wgh_df_ode(-2*n_order-1:2*n_order+1,0:npt-1))
        ALLOCATE(wgh_d2f_ode(-2*n_order-1:2*n_order+1,0:npt-1))
 
   DO i = 0,npt-1
+    !---------------------- 2-nd derivative in x-direction ---------------
     ii_l =-MIN(i,n_order)
     ii_h = ii_l+2*n_order
     ii_h = MIN(ii_h, (npt-1-i))
@@ -117,27 +120,53 @@ subroutine setup_lh_bounds()
        PRINT *, 'ii_l >= ii_h'
     END IF
     
-    lh_diff_ode(0,i) = ii_l
-    lh_diff_ode(1,i) = ii_h
+    lh_diff_ode(1,0,i) = ii_l
+    lh_diff_ode(1,1,i) = ii_h
 
-    !print *, i, lh_diff_ode(0:1,i)
+    !---------------------- 2-nd derivative in x-direction ---------------
+    ii_l =-MIN(i,n_order)
+    ii_h = ii_l+2*n_order
+    ii_h = MIN(ii_h, (npt-1-i))
+    ii_l = ii_h-2*n_order
+    IF( ii_l > -n_order ) ii_h = ii_h+1
+    IF( ii_h < n_order ) ii_l = ii_l-1
+    ii_l = MAX(ii_l,-i) 
+    ii_h = MIN(ii_h,(npt-1-i)) 
+    IF(ii_l+ii_h<0) &
+         ii_l = MIN(MAX(ii_l,-ii_h-nd2_assym),ii_h-2)
+    IF(ii_l+ii_h>0) &
+         ii_h = MAX(MIN(ii_h,-ii_l+nd2_assym),ii_l+2)
+    IF(ii_l+ii_h < 0 .AND. ii_h == 0 ) &
+         ii_l = MIN(MAX(ii_l,-nd2_assym_bnd,-i),ii_h-2)
+    IF(ii_l+ii_h > 0 .AND. ii_l == 0 ) &
+         ii_h = MAX(MIN(ii_h,nd2_assym_bnd,(npt-1-i)),ii_l+2)
+    lh_diff_ode(2,0,i) = ii_l
+    lh_diff_ode(2,1,i) = ii_h
+
+    !write(*, '(5(I4, 1X))'), i, lh_diff_ode(1,0:1,i), lh_diff_ode(2,0:1,i)
   END DO
 
   DO i = 0,npt-1
-    i_l  = lh_diff_ode(0, i)
-    i_h  = lh_diff_ode(1, i)
+    i_l(1)  = lh_diff_ode(1,0,i)
+    i_h(1)  = lh_diff_ode(1,1,i)
 
-    DO k = i_l,i_h
-       wgh_df_ode(k,i)  = wgh_ddy(k, i_l, i_h, h_ode)
+    DO k = i_l(1),i_h(1)
+       wgh_df_ode(k,i)  = wgh_ddy(k, i_l(1), i_h(1), h_ode)
        if(curv_flag == 1) then
          wgh_df_ode(k,i) = wgh_df_ode(k,i)*curv_jac(i+1)
        end if
-       wgh_d2f_ode(k,i) = wgh_d2dy(k, i_l, i_h, h_ode)
+    END DO
+
+    i_l(2)  = lh_diff_ode(2,0,i)
+    i_h(2)  = lh_diff_ode(2,1,i)
+
+    DO k = i_l(2),i_h(2)
+       wgh_d2f_ode(k,i) = wgh_d2dy(k, i_l(2), i_h(2), h_ode)
        if(curv_flag == 1) then
          wgh_d2f_ode(k,i) = wgh_d2f_ode(k,i)*curv_jac(i+1)**2
        end if
     END DO
-    !write(*,'(I4, 10(es15.7))') i, wgh_df_ode(i_l:i_h,i), wgh_d2f_ode(i_l:i_h,i) 
+    !write(*,'(I4, 10(es15.7))') i, wgh_df_ode(i_l(1):i_h(1),i), wgh_d2f_ode(i_l(2):i_h(2),i) 
   END DO
 
 end subroutine setup_lh_bounds
