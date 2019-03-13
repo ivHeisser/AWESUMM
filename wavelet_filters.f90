@@ -1604,15 +1604,15 @@ CONTAINS
     ! test filter
     CALL mdl_filt( u_g_mdl_testfilt_mask, utmp(1:nwlt,1:n_filt) , scl(1:n_filt) , n_filt, type_test )
     
-    tmp1 = SUM(u_g_mdl_gridfilt_mask(1:nwlt))
-    tmp2 = SUM(u_g_mdl_testfilt_mask(1:nwlt))
-    CALL parallel_global_sum( REAL=tmp1 )
-    CALL parallel_global_sum( REAL=tmp2 )
-    IF (par_rank.EQ.0.AND.verb_level.GT.0) THEN
-       PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', tmp1
-       PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', tmp2
-       PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
-    END IF
+    !tmp1 = SUM(u_g_mdl_gridfilt_mask(1:nwlt))
+    !tmp2 = SUM(u_g_mdl_testfilt_mask(1:nwlt))
+    !CALL parallel_global_sum( REAL=tmp1 )
+    !CALL parallel_global_sum( REAL=tmp2 )
+    !IF (par_rank.EQ.0.AND.verb_level.GT.0) THEN
+    !   PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_gridfilt_mask) = ', tmp1
+    !   PRINT *, 'in make_mdl_filts, SUM(u_g_mdl_testfilt_mask) = ', tmp2
+    !   PRINT *, 'nwlt, nwlt_saved',nwlt, nwlt_saved
+    !END IF
     
   END SUBROUTINE make_mdl_filts
 

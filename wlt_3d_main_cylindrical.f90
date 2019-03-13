@@ -35,6 +35,7 @@ PROGRAM wavelet_transform
   USE sizes
   USE user_case
   USE SGS_incompressible
+  USE SGS_compressible
   USE URANS_compressible_cyl
   USE hyperbolic_solver_cyl
   USE penalization
@@ -297,11 +298,12 @@ PROGRAM wavelet_transform
           !(IC_restart .OR. (IC_from_file .AND. IC_file_fmt == 0)) )
 
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
-        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
         IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
         ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
-        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
+        CALL test_alloc( io_status, 'coordgrad in main', nwlt )
+        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian in main', nwlt )
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
 
@@ -385,7 +387,7 @@ PROGRAM wavelet_transform
 
      CALL user_post_process
 
-     IF(flag == 1) THEN
+     IF(flag == 1 .AND. ( sgsmodel .NE. 0 .OR. sgsmodel_compress .NE. sgsmodel_compress_none) ) THEN
         IF (BTEST(verb_level,3)) PRINT *,'Finding mdl filter masks '
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
@@ -395,7 +397,12 @@ PROGRAM wavelet_transform
            PRINT *,'SUM(u_g_mdl_testfilt_mask) ', SUM(u_g_mdl_testfilt_mask)
            PRINT *,'SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)',SUM(u_g_mdl_gridfilt_mask-u_g_mdl_testfilt_mask)
         END IF
-        IF(sgsmodel >0 .AND. sgsmodel <= sgsmodel_max) CALL sgs_model_setup( nwlt )
+        !O+G: need to design better - SGS incompressible, SGS compressible, RANS compressible, and hybrid compressible RANS-SCALES 
+        IF ( sgsmodel .NE. 0 .AND. sgsmodel <= sgsmodel_max) THEN
+           CALL sgs_model_setup( nwlt )
+        ELSE IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
+           CALL sgs_compress_model_setup( nwlt )
+        END IF
         IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_model_setup( nwlt )
         CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
      END IF
@@ -515,12 +522,12 @@ PROGRAM wavelet_transform
      END IF
      
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-        IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
-        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
         IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
         ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
-        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-!        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+        CALL test_alloc( io_status, 'coordgrad in main', nwlt )
+        IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian in main', nwlt )
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
 
@@ -622,12 +629,12 @@ PROGRAM wavelet_transform
      !--- Analytical Initial Conditions or IC from a data file
 
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
-        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
         IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
         ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
-        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-!        curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+        CALL test_alloc( io_status, 'coordgrad in main', nwlt )
+        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian in main', nwlt )
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
 
@@ -897,12 +904,12 @@ PROGRAM wavelet_transform
         END IF
 
         IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-           IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
-           ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
            IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
            ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
-           CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-           !curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+           CALL test_alloc( io_status, 'coordgrad in main', nwlt )
+           IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+           ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+           CALL test_alloc( io_status, 'Jacobian in main', nwlt )
            curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
         END IF 
 
@@ -1127,12 +1134,12 @@ PROGRAM wavelet_transform
   CALL timer_start(1)
 
   IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-     IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
-     ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
      IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
      ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
-     CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-     !curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+     CALL test_alloc( io_status, 'coordgrad in main', nwlt )
+     IF ( ALLOCATED( curvilinear_jacobian ) )  DEALLOCATE( curvilinear_jacobian )
+     ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+     CALL test_alloc( io_status, 'Jacobian in main', nwlt )
      curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
   END IF 
 
@@ -1187,7 +1194,7 @@ PROGRAM wavelet_transform
      !
      ! Setup up any model filter masks needed 
      !
-     IF(  sgsmodel >= 1  .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
+     IF(  ( sgsmodel >= 1 .OR. sgsmodel_compress > sgsmodel_compress_none ) .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
@@ -1238,7 +1245,12 @@ PROGRAM wavelet_transform
         CALL URANS_compressible_model_setup( nwlt )
 
      END IF
-
+     IF(sgsmodel_compress /= sgsmodel_compress_none ) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- Compressible SGS model step ---------------------'
+        CALL sgs_compress_model_setup( nwlt )
+        CALL user_sgs_force(u, nwlt) 
+     END IF
      !
      ! Calculate hyperbolic module variables
      ! 
@@ -1621,12 +1633,12 @@ PROGRAM wavelet_transform
      END IF
 
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
-        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
         IF ( ALLOCATED( curvilinear_coordgrad ) ) DEALLOCATE( curvilinear_coordgrad )
         ALLOCATE(curvilinear_coordgrad(dim,nwlt,dim), STAT=io_status)
-        CALL test_alloc( io_status, 'Jacobian Mapping in main', nwlt )
-        !curvilinear_jacobian = form_curvilinear_jacobian(user_mapping(nwlt,t),nwlt)
+        CALL test_alloc( io_status, 'coordgrad in main', nwlt )
+        IF ( ALLOCATED( curvilinear_jacobian ) ) DEALLOCATE( curvilinear_jacobian )
+        ALLOCATE(curvilinear_jacobian(dim,dim,nwlt), STAT=io_status)
+        CALL test_alloc( io_status, 'Jacobian in main', nwlt )
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
 

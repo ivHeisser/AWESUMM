@@ -2,7 +2,7 @@ module odes
   USE precision
   USE init_setups
   implicit none
-  real(pr) :: ux_el, uz_el, p_el, temp_el
+  real(pr) :: u_el(1:3), p_el, temp_el
   real(pr) :: Re, Ma, gamm, c_p, Prt, Prt_t, sutherland_const, kapp, A_p
   real (pr) :: Re_tau_init
   real(pr) :: tau_w, u_tau, Re_tau, dTdy_w
@@ -41,13 +41,13 @@ subroutine odes_initial(ulocal, temp, nlocal, flag)
   if (flag == 0) then
 
   !information from exchange layer
-  ux_el   = 0.5_pr
-  uz_el   = 0.0_pr
+  u_el(1)   = 0.5_pr
+  u_el(2:3)   = 0.0_pr
   p_el    = 1.0_pr
   temp_el = 1.0_pr
 
   !initialization
-  !ulocal(:) = 0.0_pr + x_ode(:)*(sqrt(ux_el**2+uz_el**2)-0.0_pr)/(x_ode(nlocal)-0.0_pr)
+  !ulocal(:) = 0.0_pr + x_ode(:)*(sqrt(sum(u_el(1:3)**2))-0.0_pr)/(x_ode(nlocal)-0.0_pr)
   temp(:)   = temp_el
 
   !spalding profile
@@ -60,7 +60,7 @@ subroutine odes_initial(ulocal, temp, nlocal, flag)
   
   else if (flag == 1) then ! re-calculate the case with different boundary conditions at the el
 
-  ulocal(nlocal) = sqrt(ux_el**2+uz_el**2)*1.01_pr
+  ulocal(nlocal) = sqrt(sum(u_el(1:3)**2))*1.01_pr
   temp(nlocal)   = 0.99_pr
 
   end if
@@ -118,8 +118,8 @@ subroutine u_eqn(g_u, ulocal, nlocal, flag)
   y_p_ode(:) = sqrt(rho_ode(1)*tau_w)*x_ode(:)*Re/mu_ode(1)
   mu_t_ode(:)= kapp*x_ode(:)*sqrt(rho_ode(:)*tau_w)*(1-exp(-y_p_ode(:)/A_p))**2
 
-  ux_el = ulocal(nlocal)
-  uz_el = 0.0_pr
+  u_el(1) = ulocal(nlocal)
+  u_el(2:3) = 0.0_pr
   
   end if !flag
 

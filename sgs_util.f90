@@ -16,6 +16,11 @@ MODULE SGS_util
   LOGICAL   :: adaptk, deltaMij
   REAL (pr) :: Mcoeff                                      ! Mij = Mcoeff * |S>2eps| Sij>2eps - (|S|Sij )>2eps
 
+  !========================  Specific parameters for sgsmodel_compress ===================
+  LOGICAL, PUBLIC :: use_comp_eddy_visc = .FALSE.
+  REAL (pr), ALLOCATABLE, DIMENSION(:), PUBLIC  :: mu_turb, kk_turb, bD_turb   ! Eddy viscosity for any appropriate LES models 
+  !=======================================================================================
+
   !========================  Model specific parameters ===================================
   !OLEG: ???? ask Xuan if we need them as global variables or can have public in SA model
   !Xuan: Variabes indices included here should be here because they are acutally used for both KOME and SA as well as the user case files

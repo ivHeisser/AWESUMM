@@ -2201,6 +2201,11 @@ CONTAINS
        props3(:) = props3(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*kk_in(l) !kk
        props4(:) = props4(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*cv_in(l) !cv
     END DO
+    IF ( use_comp_eddy_visc ) THEN
+       props1 = props1 + mu_turb 
+       props2 = props2 + kk_turb  
+       IF(Nspec.GT.1) props3 = props3 + bD_turb 
+    END IF
     ! ERIC: and check kinevisc and division by density and cv, see below
     IF (kinevisc .GT. 0) THEN
        CALL buffkine (den_array(:), ulocal(:,n_den), ng)  
