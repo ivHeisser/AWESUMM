@@ -207,7 +207,6 @@ CONTAINS
     USE wlt_trns_mod       ! delta_from_mask
     USE curvilinear
     USE parallel
-    USE equations_compressible_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     
@@ -302,7 +301,6 @@ CONTAINS
   !
   SUBROUTINE sgs_compress_additional_vars( t_local, flag )
     USE field
-    USE equations_compressible_vars
     IMPLICIT NONE
 
     REAL (pr), INTENT (IN) ::  t_local
@@ -365,7 +363,6 @@ CONTAINS
   SUBROUTINE calc_eddy_viscosity( u_in ) 
     USE equations_compressible 
     USE variable_mapping 
-    USE equations_compressible_vars
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
 

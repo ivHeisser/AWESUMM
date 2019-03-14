@@ -57,7 +57,6 @@ CONTAINS
   SUBROUTINE calc_AMD_eddy_visc( mu_t_out, kk_t_out, bd_t_out, u_in ) 
     USE equations_compressible 
     USE variable_mapping 
-    USE equations_compressible_vars
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
     REAL (pr), DIMENSION(nwlt),               INTENT (OUT)   :: mu_t_out, kk_t_out, bd_t_out 

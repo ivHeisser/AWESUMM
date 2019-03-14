@@ -316,7 +316,6 @@ CONTAINS
     USE wlt_trns_mod       ! delta_from_mask
     USE curvilinear
     USE parallel
-    USE equations_compressible_vars
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     
@@ -352,7 +351,6 @@ CONTAINS
 
   SUBROUTINE keqn_compress_pre_process( u_int, nlocal )
     USE variable_mapping 
-    USE equations_compressible_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal
     REAL (pr), DIMENSION( nlocal,n_integrated ), INTENT(INOUT) :: u_int
@@ -481,7 +479,7 @@ CONTAINS
        !ENERGY
        !F(:,jshift+1) =  F(:,jshift+1) + (cp_field + R_field)*q_k(:,j) 
        F(:,jshift+1) =  F(:,jshift+1) + R_field*q_k(:,j)  ! From subtraction of dk/dt to get resolved energy field, Cp*q already accounted for by eddy viscosity 
-       F(:,jshift+1) =  F(:,jshift+1) + u_tau(:,j)
+       !F(:,jshift+1) =  F(:,jshift+1) + u_tau(:,j) ! Xuan - u_i*tau_ij is moved to equations_compressible.f90, since this term may be retained in the total energy equation for all LES models.
 
        !KSGS  
        F(:,jshift+2) =  F(:,jshift+2) +  f_correlation(:,j)  ! check the divergence of this term for stability
@@ -563,7 +561,6 @@ CONTAINS
 
   SUBROUTINE keqn_compress_additional_vars( t_local, flag )
     USE field
-    USE equations_compressible_vars
     IMPLICIT NONE
 
     REAL (pr), INTENT (IN) ::  t_local
