@@ -1,10 +1,11 @@
 module odes
   USE precision
   USE init_setups
+  USE equations_compressible 
   implicit none
-  real(pr) :: u_el(1:3), p_el, temp_el
-  real(pr) :: Re, Ma, gamm, c_p, Prt, Prt_t, sutherland_const, kapp, A_p
-  real (pr) :: Re_tau_init
+  real(pr) :: u_el(1:3), u_el_mag, p_el, temp_el
+  real(pr), PRIVATE :: Re, Ma, gamma, c_p, Prt, Prt_t, kapp, A_p, temp_w!, sutherland_const
+  real(pr) :: Re_tau_init
   real(pr) :: tau_w, u_tau, Re_tau, dTdy_w
   real(pr), allocatable, dimension(:) :: rho_ode, mu_ode, mu_t_ode, y_p_ode
   integer :: tempBC_flag ! temperature BC type: 0 - isothermal, 1 - adiabatic
@@ -12,21 +13,32 @@ module odes
 contains
 
 subroutine read_input_odes()
+  USE input_file_reader
   implicit none
 
-  Re   = 1.0e05_pr !1.25e04_pr
-  Ma   = 0.875_pr !0.3_pr
-  gamm = 1.4_pr
-  Prt   = 0.72_pr
-  Prt_t = 0.90_pr
-  kapp = 0.41
-  A_p  = 17.0_pr
-  sutherland_const = 0.376599_pr
-  c_p  = 1.0_pr/(gamm-1.0_pr)/Ma**2
+  Re    = mu_in(Nspec) !1.0e05_pr !1.25e04_pr
+  gamma = gamm(1) !1.4_pr
+  Prt   = cp_in(Nspec)/R_in(Nspec)/Re/kk_in(Nspec) !0.72_pr
 
-  Re_tau_init = 3000.0_pr
+  Ma     = sqrt(1.0_pr/F_compress/gamma) !0.875_pr !0.3_pr
+  c_p    = R_in(Nspec)/(gamma-1.0_pr)/Ma**2 !1.0_pr/(gamma-1.0_pr)/Ma**2
 
-  tempBC_flag = 1
+  !Prt_t = 0.90_pr
+  !kapp  = 0.41
+  !A_p   = 17.0_pr
+  !sutherland_const = 0.376599_pr
+
+  call input_real ('Prt_t',Prt_t,'stop', 'Prt_t: turbulent Pradtl number for the RANS ODEs')
+  call input_real ('kapp', kapp, 'stop', 'kapp: Von Karman number for the RANS ODEs')
+  call input_real ('A_p',  A_p,  'stop', 'A_p: parameter in the eddy visocisty formula for the RANS ODEs')
+
+  !Re_tau_init = 3000.0_pr
+  call input_real ('Re_tau_init', Re_tau_init, 'stop', 'Re_tau_init: initial guess of Re_tau for the first initiailization of velocity in the RANS ODEs solver')
+
+  !tempBC_flag = 0
+  !IF(tempBC_flag == 0) temp_w = 1.0_pr
+  call input_integer ('tempBC_flag', tempBC_flag, 'stop', 'tempBC_flag: temperature BC type for the RANS ODEs, 0 - isothermal, 1 - adiabatic')
+  IF(tempBC_flag == 0) call input_real ('temp_w',  temp_w,  'stop', 'temp_w: dimensionless wall temperature for the RANS ODEs')
 
 end subroutine read_input_odes
 
@@ -35,20 +47,25 @@ subroutine odes_initial(ulocal, temp, nlocal, flag)
   implicit none
   integer :: nlocal, flag
   real(pr), dimension(nlocal) :: ulocal, temp
-  real(pr) :: y_plus, u_plus
+  real(pr) :: y_plus, u_plus, ulocal_rescale
   integer :: i
 
   if (flag == 0) then
 
   !information from exchange layer
-  u_el(1)   = 0.5_pr
-  u_el(2:3)   = 0.0_pr
-  p_el    = 1.0_pr
-  temp_el = 1.0_pr
+  !u_el(1)   = 0.5_pr
+  !u_el(2:3) = 0.0_pr
+  !p_el      = 1.0_pr
+  !temp_el   = 1.0_pr
 
   !initialization
   !ulocal(:) = 0.0_pr + x_ode(:)*(sqrt(sum(u_el(1:3)**2))-0.0_pr)/(x_ode(nlocal)-0.0_pr)
-  temp(:)   = temp_el
+
+  if (tempBC_flag == 0) then
+    temp(:)   = temp_el*x_ode(:)/length_curv_ode + temp_w*(length_curv_ode-x_ode(:))/length_curv_ode
+  else if (tempBC_flag == 1) then
+    temp(:)   = temp_el
+  end if
 
   !spalding profile
   ulocal = 0.0_pr
@@ -57,11 +74,18 @@ subroutine odes_initial(ulocal, temp, nlocal, flag)
     CALL newton_iteration(u_plus, y_plus, func, dfunc, Re_tau_init)
     ulocal(i) = u_plus*Re_tau_init/Re
   end do
+
+  ulocal_rescale   = u_el_mag/ulocal(nlocal)
+  ulocal(1:nlocal) = ulocal(1:nlocal)*ulocal_rescale 
   
   else if (flag == 1) then ! re-calculate the case with different boundary conditions at the el
 
-  ulocal(nlocal) = sqrt(sum(u_el(1:3)**2))*1.01_pr
-  temp(nlocal)   = 0.99_pr
+  !temp(nlocal)   = temp_el
+  temp(1:nlocal)  = temp(1:nlocal) + (temp_el - temp(nlocal))*x_ode(1:nlocal)/length_curv_ode
+
+  !ulocal(nlocal) = u_el_mag !sqrt(sum(u_el(1:3)**2))*1.01_pr
+  ulocal_rescale  = u_el_mag/ulocal(nlocal)
+  ulocal(1:nlocal)= ulocal(1:nlocal)*ulocal_rescale 
 
   end if
   
@@ -73,12 +97,14 @@ subroutine u_eqn_preprocess(temp, nlocal, flag)
   real(pr), dimension(nlocal), intent(in) :: temp
   integer :: k
   
-  if (flag == 1) then
+  if (flag == 0) then !post-process
 
   dTdy_w = 0.0_pr
   do k = lh_diff_ode(1,0,0), lh_diff_ode(1,1,0)
      dTdy_w = dTdy_w + temp(1+k)*wgh_df_ode(k,0) !d_y(T) at the wall
   end do
+
+  else if (flag == 1) then !first newton interation
 
   if(allocated(rho_ode)) deallocate(rho_ode)
   allocate(rho_ode(1:nlocal))
@@ -100,7 +126,19 @@ subroutine u_eqn(g_u, ulocal, nlocal, flag)
   real(pr), dimension(nlocal) :: g_u
   integer :: k
 
-  if (flag == 1) then
+  if (flag == 0) then !post-process
+
+  tau_w = 0.0_pr
+  do k = lh_diff_ode(1,0,0), lh_diff_ode(1,1,0)
+     tau_w = tau_w + ulocal(1+k)*wgh_df_ode(k,0) !d_y(u) at the wall
+  end do
+  tau_w = mu_ode(1)/Re*tau_w
+  u_tau = sqrt(tau_w/rho_ode(1))
+  Re_tau= rho_ode(1)*u_tau*Re/mu_ode(1)
+
+  return
+
+  else if (flag == 1) then !first newton iteration
 
   tau_w = 0.0_pr
   do k = lh_diff_ode(1,0,0), lh_diff_ode(1,1,0)
@@ -115,17 +153,18 @@ subroutine u_eqn(g_u, ulocal, nlocal, flag)
   if(allocated(mu_t_ode)) deallocate(mu_t_ode)
   allocate(mu_t_ode(1:nlocal))
 
+  !u_el(1) = ulocal(nlocal)
+  !u_el(2:3) = 0.0_pr
+
+  end if !flag
+
   y_p_ode(:) = sqrt(rho_ode(1)*tau_w)*x_ode(:)*Re/mu_ode(1)
   mu_t_ode(:)= kapp*x_ode(:)*sqrt(rho_ode(:)*tau_w)*(1-exp(-y_p_ode(:)/A_p))**2
-
-  u_el(1) = ulocal(nlocal)
-  u_el(2:3) = 0.0_pr
-  
-  end if !flag
 
   call ddy(ulocal, du, nlocal)
   flux(:) = (mu_ode(:)/Re + mu_t_ode(:))*du(:)
   call ddy(flux, g_u, nlocal)
+
 end subroutine u_eqn
 
 subroutine u_Deqn(diag_l, diag_m, diag_h, ulocal, nlocal)
@@ -186,8 +225,6 @@ subroutine temp_eqn(g_temp, temp, ulocal, dudy, nlocal)
      tau_w = tau_w + ulocal(1+k)*wgh_df_ode(k,0) !d_y(u) at the wall
   end do
   tau_w = mu_ode(1)/Re*tau_w
-  u_tau = sqrt(tau_w/rho_ode(1))
-  Re_tau= rho_ode(1)*u_tau*Re/mu_ode(1)
 
   y_p_ode(:) = sqrt(rho_ode(1)*tau_w)*x_ode(:)*Re/mu_ode(1)
   mu_t_ode(:)= kapp*x_ode(:)*sqrt(rho_ode(:)*tau_w)*(1-exp(-y_p_ode(:)/A_p))**2

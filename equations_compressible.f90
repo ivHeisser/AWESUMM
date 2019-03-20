@@ -834,7 +834,7 @@ CONTAINS
     Vprim(:,dim+Nspec+1) = p(:)
     IF(NS) THEN 
        !For C-N, user_rhs is called only once. The primitive derivatives are only calculated in pre_process functions.
-       IF ( time_integration_method .NE. TIME_INT_Crank_Nicholson ) THEN
+       IF ( (time_integration_method .NE. TIME_INT_Crank_Nicholson) .OR. (sgsmodel_compress /= sgsmodel_compress_none)) THEN
        CALL c_diff_fast(Vprim(:,dim+Nspec), gradVprim(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
        ELSE
        gradVprim(1:dim+Nspec,:,:) = gradV(1:dim+Nspec,:,:) 
@@ -2367,6 +2367,7 @@ CONTAINS
   SUBROUTINE  compressible_post_process
     USE field
     IMPLICIT NONE
+    IF (boundY .AND. Nspec>1 ) &
     CALL compressible_pre_process
   END SUBROUTINE compressible_post_process
 

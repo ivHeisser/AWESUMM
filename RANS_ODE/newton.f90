@@ -8,11 +8,13 @@ contains
 
 subroutine read_input_newton()
   USE precision
+  USE input_file_reader
   implicit none
  
   !relax_f(1:2) = (/0.3,0.1/)
-  write(*,*) 'Please enter relaxation factors for u and temp eqns, respectively'
-  read(*,*) relax_f(1:2)
+  !write(*,*) 'Please enter relaxation factors for u and temp eqns, respectively'
+  !read(*,*) relax_f(1:2)
+  call input_real_vector ('relax_factors',relax_f(1:2),2,'stop',' relaxation factors for u and temp ODEs, respectively')
 
   maxit = 1000
   !write(*,*) 'Please enter maxit'
@@ -34,8 +36,8 @@ subroutine newton(ulocal, temp, nlocal)
   integer :: i
   real(pr):: l2_error(1:2), scl(1:2), res(1:2)
 
-  open(11, file='residual.log', status='unknown', position='append')
-  write(11, '(A, A, A)') 'Initial residual ', ' Iter. No. ', '  l2_error(du)'
+  !open(11, file='residual.log', status='unknown', position='append')
+  !write(11, '(A, A, A)') 'Initial residual ', ' Iter. No. ', '  l2_error(du)'
   !Iteration
   do i = 1, maxit
     call u_eqn_preprocess(temp, nlocal, i)
@@ -62,10 +64,10 @@ subroutine newton(ulocal, temp, nlocal)
     l2_error(2) = sqrt(sum(dtemp(:)**2)/nlocal)/scl(2)
     res(2) = sqrt(sum(g_temp(:)**2)/nlocal)/scl(1)
 
-    write(11, '(es15.7, I4, es15.7)') sum(res(1:2))/2.0_pr, i, sum(l2_error(1:2))/2.0_pr
+    !write(11, '(es15.7, I4, es15.7)') sum(res(1:2))/2.0_pr, i, sum(l2_error(1:2))/2.0_pr
     if ( sum(l2_error(1:2))/2.0_pr .le. tol ) exit
   end do
-  close(11)
+  !close(11)
 
 end subroutine newton
 

@@ -82,6 +82,12 @@ endif
 %.cc.o : C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 
+# Define rule to make .f90 files in RANS_ODE/
+%.ode.o : RANS_ODE/%.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+
+RANS_ODE_OBJ = wgh_ddy.ode.o wgh_d2dy.ode.o init_setups.ode.o ddy.ode.o d2dy.ode.o spalding.ode.o odes.ode.o thomas.ode.o newton.ode.o wall_model.ode.o
+
 # Database related flags to be passed to the makefiles in subdirectories
 #  db_tree is the default one for visualization and other postprocessing
 #  which will initialize db_tree regardless of the main database used.
@@ -262,6 +268,7 @@ OBJ     =  ${SHARED_OBJ} \
 		sgs_util.o freundBC.o equations_compressible.o equations_compressible_utils.o compressible_mean_vars.o disturbance_func.o\
 		sgs_incompressible.o sgs_compressible_AMD.o sgs_compressible_SM.o sgs_compressible_keqn.o sgs_compressible.o\
 		URANS_compressible_KOME.o URANS_compressible_SA.o URANS_compressible.o synthetic_turb_generator.o\
+		$(RANS_ODE_OBJ) wmles_compressible.o\
 		hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		lagrangian.o nonlinear_solver.o\
 		$(DATA_STRUCT_SPECIFIC_VT) \

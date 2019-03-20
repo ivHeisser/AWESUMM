@@ -19,6 +19,14 @@ MODULE SGS_util
   !========================  Specific parameters for sgsmodel_compress ===================
   LOGICAL, PUBLIC :: use_comp_eddy_visc = .FALSE.
   REAL (pr), ALLOCATABLE, DIMENSION(:), PUBLIC  :: mu_turb, kk_turb, bD_turb   ! Eddy viscosity for any appropriate LES models 
+
+! Model numbers
+  INTEGER, PARAMETER :: sgsmodel_compress_RBEVM  = -1 ! 2 - Residual based eddy viscosity model (Oberai 2014), not ready 
+  INTEGER, PUBLIC :: sgsmodel_compress = 0
+  INTEGER, PARAMETER :: sgsmodel_compress_none   = 0 ! 0 - none 
+  INTEGER, PARAMETER :: sgsmodel_compress_fixSM  = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
+  INTEGER, PARAMETER :: sgsmodel_compress_AMD    = 2 ! 2 - Anisotropic Minimum Dissipation (Rozema 2015) 
+  INTEGER, PARAMETER :: sgsmodel_compress_ksgs   = 3 ! 3 - Dynamic k-equation (Chai 2012) 
   !=======================================================================================
 
   !========================  Model specific parameters ===================================

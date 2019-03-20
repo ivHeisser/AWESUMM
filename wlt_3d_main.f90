@@ -1205,31 +1205,6 @@ PROGRAM wavelet_transform
     CALL aux_db_timer()
 #endif
      !
-     ! Calculate any SGS model forcing
-     ! 
-     IF(sgsmodel > 0 .AND. sgsmodel <= sgsmodel_max) THEN
-        !-- SGS model step
-        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- SGS model step ---------------------'
-        CALL sgs_model_setup( nwlt )
-        IF(SGS_TimeIntegrationType /= 1 ) THEN
-           CALL user_sgs_force(u, nwlt) 
-        ELSE IF(SGS_TimeIntegrationType == 1 .AND.  N_SGS_TimeIntegration < n_integrated ) THEN
-           CALL user_sgs_force(u, nwlt) 
-           sgs_mdl_force(:,1:N_SGS_TimeIntegration) = 0.0_pr
-        END IF
-     ELSE IF(sgsmodel > sgsmodel_max) THEN
-        !-- SGS model step
-        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- URANS compressible model step ---------------------'
-        CALL URANS_compressible_model_setup( nwlt )
-
-     END IF
-     IF(sgsmodel_compress /= sgsmodel_compress_none ) THEN
-        !-- SGS model step
-        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- Compressible SGS model step ---------------------'
-        CALL sgs_compress_model_setup( nwlt )
-        CALL user_sgs_force(u, nwlt) 
-     END IF
-     !
      ! Calculate hyperbolic module variables
      ! 
      IF(hypermodel /= 0) THEN
@@ -1290,6 +1265,32 @@ PROGRAM wavelet_transform
 #endif
      
      CALL user_pre_process(1)
+
+     !
+     ! Calculate any SGS model forcing
+     ! 
+     IF(sgsmodel > 0 .AND. sgsmodel <= sgsmodel_max) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- SGS model step ---------------------'
+        CALL sgs_model_setup( nwlt )
+        IF(SGS_TimeIntegrationType /= 1 ) THEN
+           CALL user_sgs_force(u, nwlt) 
+        ELSE IF(SGS_TimeIntegrationType == 1 .AND.  N_SGS_TimeIntegration < n_integrated ) THEN
+           CALL user_sgs_force(u, nwlt) 
+           sgs_mdl_force(:,1:N_SGS_TimeIntegration) = 0.0_pr
+        END IF
+     ELSE IF(sgsmodel > sgsmodel_max) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- URANS compressible model step ---------------------'
+        CALL URANS_compressible_model_setup( nwlt )
+
+     END IF
+     IF(sgsmodel_compress /= sgsmodel_compress_none ) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- Compressible SGS model step ---------------------'
+        CALL sgs_compress_model_setup( nwlt )
+        CALL user_sgs_force(u, nwlt) 
+     END IF
 
      !--Calculate cfl
      CALL timer_reset(8); CALL timer_start(8)

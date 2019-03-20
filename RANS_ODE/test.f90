@@ -3,73 +3,86 @@ program main
   USE init_setups
   USE odes
   USE newton_iter
+  USE wall_model_ODEs
   implicit none
   integer :: n_l, n_h, i
   real(pr) :: wgh, l2(2)
 
   !real(pr), allocatable, dimension(:) :: utest, dutest, d2utest, duexact, d2uexact
 
-  real(pr), allocatable, dimension(:) :: u_ode, temp_ode
-  real(pr), allocatable, dimension(:) :: tmp_vec
+  !real(pr), allocatable, dimension(:) :: u_ode, temp_ode
+  !real(pr), allocatable, dimension(:) :: tmp_vec
 
-  !interface 
-  !   function wgh_ddy(i,n_l,n_h,h)
-  !     USE precision
-  !     integer :: k, n_l, n_h
-  !     real(pr) :: wgh_ddy, h
-  !   end function
-  !end interface
+  real(pr) :: u_el_les(1:3), p_el_les, T_el_les, tau_w_les, gradT_w_les, mu_w_les, rho_w_les
 
-  !n_l = -2 !-1 !0
-  !n_h = 0 !1 !2
+  !!$interface 
+  !!$   function wgh_ddy(i,n_l,n_h,h)
+  !!$     USE precision
+  !!$     integer :: k, n_l, n_h
+  !!$     real(pr) :: wgh_ddy, h
+  !!$   end function
+  !!$end interface
 
-  !do i = n_l, n_h
-  !  wgh = wgh_ddy(i, n_l, n_h, 2.0_pr)
-  !  print *, i, wgh
-  !end do
+  !!$n_l = -2 !-1 !0
+  !!$n_h = 0 !1 !2
+
+  !!$do i = n_l, n_h
+  !!$  wgh = wgh_ddy(i, n_l, n_h, 2.0_pr)
+  !!$  print *, i, wgh
+  !!$end do
 
   !call read_input_ransode
   !call setup_lh_bounds
 
-  !allocate(utest(npt), dutest(npt), duexact(npt))
-  !allocate(d2utest(npt), d2uexact(npt))
-  !utest(:) = sin(x_ode(:))
-  !duexact(:) = cos(x_ode(:))
-  !call ddy(utest, dutest, npt)
-  !d2uexact(:) = -sin(x_ode(:))
-  !call d2dy(utest, d2utest, npt)
+  !!$allocate(utest(npt), dutest(npt), duexact(npt))
+  !!$allocate(d2utest(npt), d2uexact(npt))
+  !!$utest(:) = sin(x_ode(:))
+  !!$duexact(:) = cos(x_ode(:))
+  !!$call ddy(utest, dutest, npt)
+  !!$d2uexact(:) = -sin(x_ode(:))
+  !!$call d2dy(utest, d2utest, npt)
 
-  !open(1, file='test.dat', status='unknown')
-  !l2 = 0.0_pr
-  !do i = 1,npt
-  !  write(1,'(5(es15.7))') x_ode(i), duexact(i), dutest(i), d2uexact(i), d2utest(i)
-  !  l2(1) = l2(1) + (duexact(i)-dutest(i))**2
-  !  l2(2) = l2(2) + (d2uexact(i)-d2utest(i))**2
-  !end do
-  !l2(:) = sqrt(l2(:)/npt)
-  !print *, 'l2 error: ', l2(1:2)
-  !close(1)
+  !!$open(1, file='test.dat', status='unknown')
+  !!$l2 = 0.0_pr
+  !!$do i = 1,npt
+  !!$  write(1,'(5(es15.7))') x_ode(i), duexact(i), dutest(i), d2uexact(i), d2utest(i)
+  !!$  l2(1) = l2(1) + (duexact(i)-dutest(i))**2
+  !!$  l2(2) = l2(2) + (d2uexact(i)-d2utest(i))**2
+  !!$end do
+  !!$l2(:) = sqrt(l2(:)/npt)
+  !!$print *, 'l2 error: ', l2(1:2)
+  !!$close(1)
 
-  allocate(u_ode(npt), temp_ode(npt))
-  allocate(tmp_vec(npt))
+  !allocate(u_ode(npt), temp_ode(npt))
+  !allocate(tmp_vec(npt))
 
-  call read_input_odes()
-  call read_input_newton()
+  !call read_input_odes()
+  !call read_input_newton()
 
-  call odes_initial(u_ode, temp_ode, npt, 0)
-  call newton(u_ode, temp_ode, npt)
-
-  !post-process
-  call u_eqn_preprocess(temp_ode, npt, 1) !re-calc rho and mu
-  call u_eqn(tmp_vec, u_ode, npt, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
-
-  !! re-calculate the case with different boundary conditions at the el
-  !call odes_initial(u_ode, temp_ode, npt, 1)
+  !call odes_initial(u_ode, temp_ode, npt, 0)
   !call newton(u_ode, temp_ode, npt)
 
   !!post-process
-  !call u_eqn_preprocess(temp_ode, npt, 1) !re-calc rho and mu
+  !call u_eqn_preprocess(temp_ode, npt, 0) !re-calc rho and mu
   !call u_eqn(tmp_vec, u_ode, npt, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
+
+  !!! re-calculate the case with different boundary conditions at the el
+  !!call odes_initial(u_ode, temp_ode, npt, 1)
+  !!call newton(u_ode, temp_ode, npt)
+
+  !!!post-process
+  !!call u_eqn_preprocess(temp_ode, npt, 0) !re-calc rho and mu
+  !!call u_eqn(tmp_vec, u_ode, npt, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
+
+  u_el_les = (/0.5_pr, 0.0_pr, 0.0_pr/)
+  p_el_les = 1.0_pr
+  T_el_les = 1.0_pr
+  call wall_model_eq(u_el_les, p_el_les, T_el_les, tau_w_les, gradT_w_les, mu_w_les, rho_w_les)
+
+  u_el_les = (/0.51_pr, 0.0_pr, 0.0_pr/)
+  p_el_les = 1.0_pr
+  T_el_les = 0.99_pr
+  call wall_model_eq(u_el_les, p_el_les, T_el_les, tau_w_les, gradT_w_les, mu_w_les, rho_w_les)
 
   open(2, file='solns_ode.dat', status='unknown')
   write(2, '(A, 1x, 6(A, 1x, es15.7, 1x))') '%', 'tau_w', tau_w, 'u_tau', u_tau, 'Re_tau', Re_tau, 'rho_w', rho_ode(1), 'temp_w', temp_ode(1), 'dTdy_w', dTdy_w

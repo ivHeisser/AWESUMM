@@ -57,15 +57,18 @@ CONTAINS
   SUBROUTINE calc_AMD_eddy_visc( mu_t_out, kk_t_out, bd_t_out, u_in ) 
     USE equations_compressible 
     USE variable_mapping 
+    USE curvilinear
+    USE curvilinear_mesh
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_in
     REAL (pr), DIMENSION(nwlt),               INTENT (OUT)   :: mu_t_out, kk_t_out, bd_t_out 
 
-    REAL(pr), DIMENSION(nwlt,dim) :: v 
-    REAL(pr), DIMENSION(dim,nwlt,dim) :: dv_comp, dv_phys, S_ij_nonsymm 
+    REAL(pr), DIMENSION(nwlt,dim) :: v, h_phys
+    !REAL(pr), DIMENSION(dim,nwlt,dim) :: dv_comp 
+    REAL(pr), DIMENSION(dim,nwlt,dim) :: dv_phys, S_ij_nonsymm 
     REAL (pr), DIMENSION(dim,nwlt) :: h_arr
-    REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
-    REAL (pr), DIMENSION(nwlt)               :: smod
+    !REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
+    !REAL (pr), DIMENSION(nwlt)               :: smod
     REAL (pr), DIMENSION(nwlt)               :: cp_field
     INTEGER :: i,j,l
 
@@ -76,31 +79,43 @@ CONTAINS
     CALL get_all_local_h (h_arr)
 
 
-    ! Calculate modulus of strain rate
+    !! Calculate modulus of strain rate
     DO i = 1,dim
        v(1:nwlt,i) = u_in(1:nwlt,n_mom(i)) / u_in(1:nwlt,n_den)
     END DO
     ! Calculate derivatives of velocity on the computational grid
     ! ERIC: control over the order should absolutely be reserved to the user (or otherwise controlled)
-    CALL c_diff_fast(v(:,1:dim), dv_comp(1:dim,:,:), S_ij_nonsymm(1:dim,:,:), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.TRUE.)
+    !CALL c_diff_fast(v(:,1:dim), dv_comp(1:dim,:,:), S_ij_nonsymm(1:dim,:,:), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.TRUE.)
     CALL c_diff_fast(v(:,1:dim), dv_phys(1:dim,:,:), S_ij_nonsymm(1:dim,:,:), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.FALSE.)
-    ! ERIC: should this be traceless?
-    CALL Sij( v, nwlt, s_ij, smod, .FALSE.) 
-    ! map from symmetric tensor to i,j indices
-    S_ij_nonsymm(1,:,1) = s_ij(:,1)
-    S_ij_nonsymm(1,:,2) = s_ij(:,4)
-    S_ij_nonsymm(1,:,3) = s_ij(:,5)
-    S_ij_nonsymm(2,:,1) = s_ij(:,4)
-    S_ij_nonsymm(2,:,2) = s_ij(:,2)
-    S_ij_nonsymm(2,:,3) = s_ij(:,6)
-    S_ij_nonsymm(3,:,1) = s_ij(:,5)
-    S_ij_nonsymm(3,:,2) = s_ij(:,6)
-    S_ij_nonsymm(3,:,3) = s_ij(:,3)
+    !! ERIC: should this be traceless?
+    !CALL Sij( v, nwlt, s_ij, smod, .FALSE.) 
+    !! map from symmetric tensor to i,j indices
+    !S_ij_nonsymm(1,:,1) = s_ij(:,1)
+    !S_ij_nonsymm(1,:,2) = s_ij(:,4)
+    !S_ij_nonsymm(1,:,3) = s_ij(:,5)
+    !S_ij_nonsymm(2,:,1) = s_ij(:,4)
+    !S_ij_nonsymm(2,:,2) = s_ij(:,2)
+    !S_ij_nonsymm(2,:,3) = s_ij(:,6)
+    !S_ij_nonsymm(3,:,1) = s_ij(:,5)
+    !S_ij_nonsymm(3,:,2) = s_ij(:,6)
+    !S_ij_nonsymm(3,:,3) = s_ij(:,3)
+
+    IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+
+      DO i = 1, dim
+      h_phys (:, i) = h_arr(i, :) * SQRT( SUM(curvilinear_coordgrad(1:dim,i,:)**2, DIM=1 ) )
+      END DO
+
+    ELSE 
+      h_phys (:, 1:dim) = h_arr(1:dim, :) 
+    END IF !transform_dir
 
     v(:,:) = 0.0_pr
     DO i = 1,dim
       DO j = 1,dim
-        v(:,i) = v(:,i) + h_arr(j,:) * dv_comp(i,:,j)  ! Calculate intermediate term 
+       !v(:,i) = v(:,i) + h_arr(j,:) * dv_comp(i,:,j)  ! Calculate intermediate term 
+        v(:,i) = v(:,i) + h_phys(:,j) * dv_phys(i,:,j)  ! Calculate intermediate term 
+        S_ij_nonsymm(i,:,j) = 0.5_pr*(dv_phys(i,:,j) + dv_phys(j,:,i))
       END DO
     END DO
 
