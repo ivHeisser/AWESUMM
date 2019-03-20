@@ -2528,7 +2528,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: a_total, rho_wav, rho_m, volume_total, vel_bulk
     REAL (pr), DIMENSION(2) :: tau_wall
     INTEGER,   DIMENSION(2) :: pts_total
-    REAL (pr), DIMENSION(nwlt,dim) :: v
+    !REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
 
     REAL (pr) ::  mom_inav, rho_inav
@@ -2536,7 +2536,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1) :: rho_inav_vec
 
     REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2, tmp1_old, tmp2_old
-    REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
+    !REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
@@ -2585,20 +2585,20 @@ END SUBROUTINE user_initial_conditions
     CALL cpu_time(tmp1)
     IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
-    DO i = 1,dim
-       v(:,i) = u(:,n_mom(i))/u(:,n_den)
-    END DO
-    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
-    s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
+    !DO i = 1,dim
+    !   v(:,i) = u(:,n_mom(i))/u(:,n_den)
+    !END DO
+    !CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+    !s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
 
     !IF(MOD(it,21)==0   ) THEN
     IF(.TRUE.   ) THEN
-       ! variable viscosity
-       IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-          temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
-          ! mu_in*(1.0_pr+sutherland_const)/(temp(:)+sutherland_const)*(temp(:))**(1.5_pr)
-          local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
-       END IF
+       !! variable viscosity
+       !IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+       !   temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
+       !   ! mu_in*(1.0_pr+sutherland_const)/(temp(:)+sutherland_const)*(temp(:))**(1.5_pr)
+       !   local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+       !END IF
        mom_inav        = 0.0_pr
        IF (user_debug) THEN
        CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
