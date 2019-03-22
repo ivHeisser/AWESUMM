@@ -316,9 +316,10 @@ CONTAINS
     REAL (pr) :: d_thick, delta_trans 
     INTEGER :: nwlt_total, nwlt_max
 
-    INTEGER :: n_cycles
+    INTEGER :: n_cycles, shift
     REAL (pr) :: phase_loc
-    REAL (pr), DIMENSION(18) :: fourier_coeffs 
+    !REAL (pr), DIMENSION(18) :: fourier_coeffs 
+    REAL (pr), DIMENSION(84) :: cheb_coeffs 
     REAL (pr), DIMENSION(nlocal) :: signal, d_signal
 
     !REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
@@ -637,25 +638,74 @@ CONTAINS
      IF ( use_os_ic ) THEN
         !******** Orr - Sommerfeld Solution from fourier modes *************
 
-        !DO k = 1,2049
-        !   READ(20,'(E12.5)') eigenfcn_real(k) 
+        !!DO k = 1,2049
+        !!   READ(20,'(E12.5)') eigenfcn_real(k) 
+        !!END DO
+        !!DO k = 1,2049
+        !!   READ(20,'(E12.5)') eigenfcn_imag(k) 
+        !!END DO
+
+
+        !! eigenfunction indice, valid on all j_level <= j_mx (where ny = 2049 at j_mx), ERIC: needs to be reconciled as a more general expression, rather than point-by-point lookup
+        !!iy_loc = INT((x(:,2)-xyzlimits(1,2))/(xyzlimits(2,2)-xyzlimits(1,2))*2048.0_pr) + 1  
+
+
+        !!u_pert(:) = eigenfcn_real(iy_loc)*COS(-x(:,1)) - eigenfcn_imag(iy_loc)*SIN(-x(:,1))
+        !!CALL c_diff_fast(u_pert(:), du(:,:,:), d2u(:,:,:), j_lev, nlocal, 1, 10, 1, 1, 1)
+        !!u(:,n_mom(1)) = u(:,n_mom(1)) + 0.085_pr*du(1,:,2)    ! %8.5 turbulence level
+        !!u(:,n_mom(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.085_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
+        !n_cycles = 0
+        !IF ( par_rank .EQ. 0 ) THEN 
+        !   OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+        !   READ(20,'(I20)') n_cycles
+        !END IF
+        !CALL parallel_global_sum( INTEGER = n_cycles )
+        !!PRINT *, 'cycles', n_cycles
+        !d_signal(:) = 0.0_pr
+        !! Real Part
+        !DO i = 0,n_cycles - 1
+        !        fourier_coeffs(:) = 0.0_pr
+        !        IF ( par_rank .EQ. 0 ) READ(20,'(18(E20.12))') fourier_coeffs(:)
+        !        CALL parallel_vector_sum( REAL = fourier_coeffs(1:18), LENGTH = 18 )
+        !        phase_loc = fourier_coeffs(18);
+        !        signal(:) = 0.0_pr
+        !        signal = signal + fourier_coeffs(1);
+        !        !PRINT *, 'a_0', fourier_coeffs(1);
+        !        DO j = 1,8
+        !                signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
+        !                d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * COS(- x_phys(:,1)); 
+        !                signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
+        !                d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * COS(- x_phys(:,1));
+        !        END DO
+        !        u(:,n_mom(2)) = u(:,n_mom(2)) + 0.02_pr*signal(:)*SIN(- x_phys(:,1)) 
         !END DO
-        !DO k = 1,2049
-        !   READ(20,'(E12.5)') eigenfcn_imag(k) 
+        !! Imaginary Part
+        !DO i = 0,n_cycles - 1
+        !        fourier_coeffs(:) = 0.0_pr
+        !        IF ( par_rank .EQ. 0 ) READ(20,'(18(E20.12))') fourier_coeffs(:)
+        !        CALL parallel_vector_sum( REAL = fourier_coeffs(1:18), LENGTH = 18 )
+        !        phase_loc = fourier_coeffs(18);
+        !        signal(:) = 0.0_pr
+        !        signal = signal + fourier_coeffs(1);
+        !        !PRINT *, 'a_0', fourier_coeffs(1);
+        !        DO j = 1,8
+        !                signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
+        !                d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(- x_phys(:,1)); 
+        !                signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
+        !                d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(- x_phys(:,1)); 
+        !        END DO
+        !        u(:,n_mom(2)) = u(:,n_mom(2)) + 0.02_pr*signal(:)*COS(- x_phys(:,1))
         !END DO
+        !u(:,n_mom(1)) = u(:,n_mom(1)) + 0.02_pr * d_signal(:)    ! %8.5 turbulence level
+        !IF( par_rank .EQ. 0 )CLOSE(20)
 
-
-        ! eigenfunction indice, valid on all j_level <= j_mx (where ny = 2049 at j_mx), ERIC: needs to be reconciled as a more general expression, rather than point-by-point lookup
-        !iy_loc = INT((x(:,2)-xyzlimits(1,2))/(xyzlimits(2,2)-xyzlimits(1,2))*2048.0_pr) + 1  
-
-
-        !u_pert(:) = eigenfcn_real(iy_loc)*COS(-x(:,1)) - eigenfcn_imag(iy_loc)*SIN(-x(:,1))
-        !CALL c_diff_fast(u_pert(:), du(:,:,:), d2u(:,:,:), j_lev, nlocal, 1, 10, 1, 1, 1)
-        !u(:,n_mom(1)) = u(:,n_mom(1)) + 0.085_pr*du(1,:,2)    ! %8.5 turbulence level
-        !u(:,n_mom(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.085_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
+        !******** Orr - Sommerfeld Solution from chebyshev expansion *************
+        !Re = 72,000 is 1.5 times as large as the bulk flow Re of a channel flow with a laminar velocity profile.
+        !This is because the dimensionless Orr-Sommerfeld equation uses U_max as the reference velocity, which is 1.5*U_bulk as in the laminar profile.
+        !Re = 48,000 is the used bulk flow Re as an estimation for Re_tau = 2000.
         n_cycles = 0
         IF ( par_rank .EQ. 0 ) THEN 
-           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+           OPEN (20, FILE='eig_chebcoeffs_Re72000_alpha0p04.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
            READ(20,'(I20)') n_cycles
         END IF
         CALL parallel_global_sum( INTEGER = n_cycles )
@@ -663,43 +713,56 @@ CONTAINS
         d_signal(:) = 0.0_pr
         ! Real Part
         DO i = 0,n_cycles - 1
-                fourier_coeffs(:) = 0.0_pr
-                IF ( par_rank .EQ. 0 ) READ(20,'(18(E20.12))') fourier_coeffs(:)
-                CALL parallel_vector_sum( REAL = fourier_coeffs(1:18), LENGTH = 18 )
-                phase_loc = fourier_coeffs(18);
+                cheb_coeffs(:) = 0.0
+                IF ( par_rank .EQ. 0 ) THEN 
+                   DO j = 1,12
+                     shift = (j-1)*7
+                     READ(20,*) cheb_coeffs(shift+1:shift+7)
+                   END DO
+                END IF
+                CALL parallel_vector_sum( REAL = cheb_coeffs(1:84), LENGTH = 84 )
                 signal(:) = 0.0_pr
-                signal = signal + fourier_coeffs(1);
-                !PRINT *, 'a_0', fourier_coeffs(1);
-                DO j = 1,8
-                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * COS(- x_phys(:,1)); 
-                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * COS(- x_phys(:,1));
+                DO j = 1,84
+                        signal   = signal   + cheb_coeffs(j)*COS((j-1)*ACOS(x_phys(:,2)));
+                        WHERE(x_phys(:,2) == 1.0_pr) !on the top wall
+                        d_signal = d_signal + cheb_coeffs(j)*real((j-1)**2,pr)*COS(0.04_pr*x_phys(:,1)); 
+                        ELSE WHERE(x_phys(:,2) == - 1.0_pr) !on the bottom wall
+                        d_signal = d_signal + cheb_coeffs(j)*real(-(j-1)**2,pr)*COS((j-1)*pi)*COS(0.04_pr*x_phys(:,1)); 
+                        ELSE WHERE(ABS(x_phys(:,2)) /= 1.0_pr)
+                        d_signal = d_signal + cheb_coeffs(j)*SIN((j-1)*ACOS(x_phys(:,2)))*(j-1)/SQRT(1.0_pr-x_phys(:,2)**2)*COS(0.04_pr*x_phys(:,1)); 
+                        END  WHERE
                 END DO
-                u(:,n_mom(2)) = u(:,n_mom(2)) + 0.02_pr*signal(:)*SIN(- x_phys(:,1)) 
+                u(:,n_mom(2)) = u(:,n_mom(2)) + 0.001_pr*signal(:)*SIN(-0.04_pr*x_phys(:,1))*0.04_pr
         END DO
         ! Imaginary Part
         DO i = 0,n_cycles - 1
-                fourier_coeffs(:) = 0.0_pr
-                IF ( par_rank .EQ. 0 ) READ(20,'(18(E20.12))') fourier_coeffs(:)
-                CALL parallel_vector_sum( REAL = fourier_coeffs(1:18), LENGTH = 18 )
-                phase_loc = fourier_coeffs(18);
+                cheb_coeffs(:) = 0.0
+                IF ( par_rank .EQ. 0 ) THEN 
+                   DO j = 1,12
+                     shift = (j-1)*7
+                     READ(20,*) cheb_coeffs(shift+1:shift+7)
+                   END DO
+                END IF
+                CALL parallel_vector_sum( REAL = cheb_coeffs(1:84), LENGTH = 84 )
                 signal(:) = 0.0_pr
-                signal = signal + fourier_coeffs(1);
-                !PRINT *, 'a_0', fourier_coeffs(1);
-                DO j = 1,8
-                        signal   = signal   + fourier_coeffs( 2 * j     )                 * COS( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal - fourier_coeffs( 2 * j     ) * j * phase_loc * SIN( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(- x_phys(:,1)); 
-                        signal   = signal   + fourier_coeffs( 2 * j + 1 )                 * SIN( j * phase_loc * x_phys(:,2));
-                        d_signal = d_signal + fourier_coeffs( 2 * j + 1 ) * j * phase_loc * COS( j * phase_loc * x_phys(:,2)) * ( -1.0_pr )*SIN(- x_phys(:,1)); 
+                DO j = 1,84
+                        signal   = signal   + cheb_coeffs(j)*COS((j-1)*ACOS(x_phys(:,2)));
+                        WHERE(x_phys(:,2) == 1.0_pr) !on the top wall
+                        d_signal = d_signal + cheb_coeffs(j)*real((j-1)**2,pr) * (-1.0_pr) * SIN(0.04_pr*x_phys(:,1)); 
+                        ELSE WHERE(x_phys(:,2) == - 1.0_pr) !on the bottom wall
+                        d_signal = d_signal + cheb_coeffs(j)*real(-(j-1)**2,pr)*COS((j-1)*pi) * (-1.0_pr) * SIN(0.04_pr*x_phys(:,1)); 
+                        ELSE WHERE(ABS(x_phys(:,2)) /= 1.0_pr)
+                        d_signal = d_signal + cheb_coeffs(j)*SIN((j-1)*ACOS(x_phys(:,2)))*(j-1)/SQRT(1.0_pr-x_phys(:,2)**2) * (-1.0_pr) * SIN(0.04_pr*x_phys(:,1)); 
+                        END  WHERE
                 END DO
-                u(:,n_mom(2)) = u(:,n_mom(2)) + 0.02_pr*signal(:)*COS(- x_phys(:,1))
+                u(:,n_mom(2)) = u(:,n_mom(2)) + 0.001_pr*signal(:)*(-1.0_pr)*COS(0.04_pr*x_phys(:,1))*0.04_pr
         END DO
-        u(:,n_mom(1)) = u(:,n_mom(1)) + 0.02_pr * d_signal(:)    ! %8.5 turbulence level
+        u(:,n_mom(1)) = u(:,n_mom(1)) + 0.001_pr * d_signal(:)    ! %the number 0.001 controls the turbulence level
         IF( par_rank .EQ. 0 )CLOSE(20)
+
         !******** Orr - Sommerfeld Solution *************
 
-     END IF
+     END IF !use_os_ic
 
      IF ( use_smooth_noise_ic ) THEN
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 23423, DEFINE_Z = 1.0_pr )
@@ -708,11 +771,11 @@ CONTAINS
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 23423, DEFINE_Y = 0.20_pr ) ! - Xuan
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 234463, DEFINE_Y = -0.20_pr ) !- Xuan
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
+     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.10_pr )
+     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.10_pr )
      IF( dim .EQ. 3 ) THEN
-        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
-        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
+        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.10_pr )
+        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.10_pr )
      !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
      !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
      END IF
@@ -1459,12 +1522,12 @@ END SUBROUTINE user_initial_conditions
      !pi=4.0_pr*ATAN(1.0_pr) !already defined in share_consts
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-     xyzlimits(1,1) = -2.0_pr*pi
-     xyzlimits(2,1) = 2.0_pr*pi
+     xyzlimits(1,1) =-12.5_pr !-2.0_pr*pi
+     xyzlimits(2,1) = 12.5_pr !2.0_pr*pi
 
      IF (dim .EQ. 3) THEN
-        xyzlimits(1,dim) = -2.0_pr/3.0_pr*pi
-        xyzlimits(2,dim) = 2.0_pr/3.0_pr*pi
+        xyzlimits(1,dim) =-5.0_pr !-2.0_pr/3.0_pr*pi
+        xyzlimits(2,dim) = 5.0_pr !2.0_pr/3.0_pr*pi
      END IF
 
     IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
@@ -1909,12 +1972,17 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: props, psi
-    INTEGER (pr) :: i
+    REAL (pr) :: tmp1, tmp2
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
     CALL compressible_pre_process() 
+    CALL CPU_TIME(tmp1)
     IF( user_WMLES ) CALL wmles_comp_pre_process(user_mapping(x,nwlt,t), meth)
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    CALL parallel_global_sum( REALMAXVAL = tmp2)
+    IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for wmles_comp_pre_process at the longest proc:', tmp2
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
     CALL compressible_gradU_pre_process(nwlt, n_integrated, .FALSE., .FALSE.)
