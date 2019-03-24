@@ -15,30 +15,42 @@ module init_setups
 contains
 
 subroutine read_input_ransode()
+#ifndef TESTMODE
   USE parallel
   USE input_file_reader
+#endif
   implicit none
   integer :: i
 
+#ifdef TESTMODE
   !npt = 11
-  !write(*,*) 'Please enter no. of grid points'
-  !read(*,*) npt
+  write(*,*) 'Please enter no. of grid points'
+  read(*,*) npt
+#else
   call input_integer ('npt_odes',npt,'stop', 'npt_odes: number of grid points for the RANS ODEs')
+#endif
 
   n_order = 1
   !-----SANITY CHECK-----
   if(n_order .ne. 1) then
+#ifdef TESTMODE
+     print *, 'ERROR: the current solver for RANS ODEs should only use second order centered finite difference derivatives'
+#else
      if(par_rank .eq. 0) print *, 'ERROR: the current solver for RANS ODEs should only use second order centered finite difference derivatives'
      call parallel_finalize
+#endif
      stop
   end if
 
   length_ode = 1.0_pr
   h_ode = length_ode/(real(npt,pr)-1.0_pr)
 
-  !write(*,*) 'Please enter curv_flag: 0 - off, 1 - on '
-  !read(*,*) curv_flag
+#ifdef TESTMODE
+  write(*,*) 'Please enter curv_flag: 0 - off, 1 - on '
+  read(*,*) curv_flag
+#else
   call input_integer ('curv_flag',curv_flag,'stop', 'curv_flag: options for the curvilinear mesh for the RANS ODEs, 0 - off, 1 - on')
+#endif
 
   if(allocated(xx_ode)) deallocate(xx_ode)
   allocate(xx_ode(npt))
@@ -50,15 +62,18 @@ subroutine read_input_ransode()
   end do
 
   if(curv_flag == 1) then
+#ifdef TESTMODE
     !length_curv_ode = 8.0_pr*atan(1.0_pr)
     !mesh_param_ode = 0.5_pr
-    !write(*,*) 'Please enter length_curv_ode'
-    !read(*,*) length_curv_ode
+    write(*,*) 'Please enter length_curv_ode'
+    read(*,*) length_curv_ode
+    write(*,*) 'Please enter mesh_param_ode'
+    read(*,*) mesh_param_ode
+#else
     call input_real ('length_curv_ode',length_curv_ode,'stop', 'length_curv_ode: curvilinear domain length of the RANS ODEs')
-
-    !write(*,*) 'Please enter mesh_param_ode'
-    !read(*,*) mesh_param_ode
     call input_real ('mesh_param_ode',mesh_param_ode,'stop', 'mesh_param_ode: curvilinear mesh clustering parameter for the RANS ODEs')
+#endif
+
 
     if(allocated(curv_jac)) deallocate(curv_jac)
     allocate(curv_jac(npt))
@@ -75,6 +90,11 @@ subroutine read_input_ransode()
   else
     x_ode(:) = xx_ode(:)
   end if
+#ifdef TESTMODE
+  PRINT *, 'dx_ode(1) ', x_ode(2) - x_ode(1)
+#else
+  IF (par_rank .EQ. 0) PRINT *, 'dx_ode(1) ', x_ode(2) - x_ode(1)
+#endif
 end subroutine read_input_ransode
 
 subroutine setup_lh_bounds()

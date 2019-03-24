@@ -14,6 +14,7 @@ program main
   !real(pr), allocatable, dimension(:) :: tmp_vec
 
   real(pr) :: u_el_les(1:3), p_el_les, T_el_les, tau_w_les, gradT_w_les, mu_w_les, rho_w_les
+  real(pr) :: u_tau_local, Re_tau_local
 
   !!$interface 
   !!$   function wgh_ddy(i,n_l,n_h,h)
@@ -64,7 +65,7 @@ program main
 
   !!post-process
   !call u_eqn_preprocess(temp_ode, npt, 0) !re-calc rho and mu
-  !call u_eqn(tmp_vec, u_ode, npt, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
+  !call u_eqn(tmp_vec, u_ode, npt, u_tau_local, Re_tau_local, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
 
   !!! re-calculate the case with different boundary conditions at the el
   !!call odes_initial(u_ode, temp_ode, npt, 1)
@@ -72,7 +73,7 @@ program main
 
   !!!post-process
   !!call u_eqn_preprocess(temp_ode, npt, 0) !re-calc rho and mu
-  !!call u_eqn(tmp_vec, u_ode, npt, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
+  !!call u_eqn(tmp_vec, u_ode, npt, u_tau_local, Re_tau_local, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
 
   u_el_les = (/0.5_pr, 0.0_pr, 0.0_pr/)
   p_el_les = 1.0_pr
@@ -85,10 +86,10 @@ program main
   call wall_model_eq(u_el_les, p_el_les, T_el_les, tau_w_les, gradT_w_les, mu_w_les, rho_w_les)
 
   open(2, file='solns_ode.dat', status='unknown')
-  write(2, '(A, 1x, 6(A, 1x, es15.7, 1x))') '%', 'tau_w', tau_w, 'u_tau', u_tau, 'Re_tau', Re_tau, 'rho_w', rho_ode(1), 'temp_w', temp_ode(1), 'dTdy_w', dTdy_w
+  write(2, '(A, 1x, 6(A, 1x, es15.7, 1x))') '%', 'tau_w', tau_w, 'u_tau', sqrt(tau_w/rho_ode(1)), 'Re_tau', sqrt(rho_ode(1)*tau_w)*Re/mu_ode(1), 'rho_w', rho_ode(1), 'temp_w', temp_ode(1), 'dTdy_w', dTdy_w
   write(2, '(A)') '% y      y^+      u      u^+      temp    rho     mu_t'
   do i = 1,npt
-    write(2,'(7(es15.7))') x_ode(i), y_p_ode(i), u_ode(i), u_ode(i)/u_tau, temp_ode(i), rho_ode(i), mu_t_ode(i)
+    write(2,'(7(es15.7))') x_ode(i), y_p_ode(i), u_ode(i), u_ode(i)/sqrt(tau_w/rho_ode(1)), temp_ode(i), rho_ode(i), mu_t_ode(i)
   end do
   close(2)
 end program

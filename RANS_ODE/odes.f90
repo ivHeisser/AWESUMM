@@ -1,45 +1,79 @@
 module odes
   USE precision
   USE init_setups
+#ifndef TESTMODE
   USE equations_compressible 
+#endif
   implicit none
   real(pr) :: u_el(1:3), u_el_mag, p_el, temp_el
+#ifdef TESTMODE
+  real(pr), PRIVATE :: Ma, gamma, c_p, Prt, Prt_t, kapp, A_p, temp_w, sutherland_const
+  real(pr), PUBLIC  :: Re
+#else
   real(pr), PRIVATE :: Re, Ma, gamma, c_p, Prt, Prt_t, kapp, A_p, temp_w!, sutherland_const
-  real(pr) :: Re_tau_init
-  real(pr) :: tau_w, u_tau, Re_tau, dTdy_w
+#endif
+  real(pr), PRIVATE :: Re_tau_init
+  real(pr) :: tau_w, dTdy_w 
   real(pr), allocatable, dimension(:) :: rho_ode, mu_ode, mu_t_ode, y_p_ode
   integer :: tempBC_flag ! temperature BC type: 0 - isothermal, 1 - adiabatic
+  logical :: ransodes_debug
 
 contains
 
 subroutine read_input_odes()
+#ifndef TESTMODE
   USE input_file_reader
+  USE parallel
+#endif
   implicit none
 
-  Re    = mu_in(Nspec) !1.0e05_pr !1.25e04_pr
+#ifdef TESTMODE
+  Re    = 1.0e05_pr !1.25e04_pr
+  gamma = 1.4_pr
+  Prt   = 0.72_pr
+  Ma    = 0.875_pr !0.3_pr
+  c_p   = 1.0_pr/(gamma-1.0_pr)/Ma**2
+#else
+  Re    = 1.0_pr/mu_in(Nspec) !1.0e05_pr !1.25e04_pr
   gamma = gamm(1) !1.4_pr
   Prt   = cp_in(Nspec)/R_in(Nspec)/Re/kk_in(Nspec) !0.72_pr
-
   Ma     = sqrt(1.0_pr/F_compress/gamma) !0.875_pr !0.3_pr
   c_p    = R_in(Nspec)/(gamma-1.0_pr)/Ma**2 !1.0_pr/(gamma-1.0_pr)/Ma**2
+#endif
 
-  !Prt_t = 0.90_pr
-  !kapp  = 0.41
-  !A_p   = 17.0_pr
-  !sutherland_const = 0.376599_pr
+#ifndef TESTMODE
+  if (par_rank .EQ. 0) then
+    print *, 'Re ', Re
+    print *, 'gamma ', gamma
+    print *, 'Prt ', Prt
+    print *, 'Ma ', Ma
+    print *, 'c_p ', c_p
+  end if
+#endif
 
+#ifdef TESTMODE
+  Prt_t = 0.90_pr
+  kapp  = 0.41
+  A_p   = 17.0_pr
+  sutherland_const = 0.376599_pr
+  Re_tau_init = 3000.0_pr
+#else
   call input_real ('Prt_t',Prt_t,'stop', 'Prt_t: turbulent Pradtl number for the RANS ODEs')
   call input_real ('kapp', kapp, 'stop', 'kapp: Von Karman number for the RANS ODEs')
   call input_real ('A_p',  A_p,  'stop', 'A_p: parameter in the eddy visocisty formula for the RANS ODEs')
-
-  !Re_tau_init = 3000.0_pr
   call input_real ('Re_tau_init', Re_tau_init, 'stop', 'Re_tau_init: initial guess of Re_tau for the first initiailization of velocity in the RANS ODEs solver')
+#endif
 
-  !tempBC_flag = 0
-  !IF(tempBC_flag == 0) temp_w = 1.0_pr
+#ifdef TESTMODE
+  tempBC_flag = 0
+  IF(tempBC_flag == 0) temp_w = 1.0_pr
+#else
   call input_integer ('tempBC_flag', tempBC_flag, 'stop', 'tempBC_flag: temperature BC type for the RANS ODEs, 0 - isothermal, 1 - adiabatic')
   IF(tempBC_flag == 0) call input_real ('temp_w',  temp_w,  'stop', 'temp_w: dimensionless wall temperature for the RANS ODEs')
 
+  ransodes_debug = .FALSE.
+  call input_logical ('ransodes_debug', ransodes_debug, 'default', 'ransodes_debug: debug the RANS ODEs module.')
+#endif
 end subroutine read_input_odes
 
 subroutine odes_initial(ulocal, temp, nlocal, flag)
@@ -118,12 +152,13 @@ subroutine u_eqn_preprocess(temp, nlocal, flag)
 
 end subroutine u_eqn_preprocess
 
-subroutine u_eqn(g_u, ulocal, nlocal, flag)
+subroutine u_eqn(g_u, ulocal, nlocal, u_tau, Re_tau, flag)
   implicit none
   integer, intent(in) :: nlocal, flag
   real(pr), dimension(nlocal), intent(in) :: ulocal
   real(pr), dimension(nlocal) :: du, flux
   real(pr), dimension(nlocal) :: g_u
+  real(pr) :: u_tau, Re_tau
   integer :: k
 
   if (flag == 0) then !post-process

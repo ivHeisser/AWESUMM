@@ -7,6 +7,7 @@ MODULE wmles_compressible
   USE parallel
   USE SGS_util ! sgsmodel, sgsmodel_max
   USE equations_compressible
+  USE wall_model_ODEs
   USE share_kry
   USE curvilinear 
   USE curvilinear_mesh 
@@ -38,11 +39,11 @@ CONTAINS
     INTEGER :: shift, idim
 
     user_WMLES = .FALSE.
-    call input_logical ('user_MWLES',user_WMLES,'default','user_WMLES: if T activates wall-modeled LES method')
+    CALL input_logical ('user_WMLES',user_WMLES,'default','user_WMLES: if T activates wall-modeled LES method')
 
     IF (user_WMLES) THEN 
-       call input_real ('el_hgt',el_hgt,'stop', 'el_hgt: height of the exchange layer for the WMLES module')
-       call input_integer_vector ('wmles_surfaces',wmles_surf_input(1:2*dim),2*dim,'stop', 'wmles_surfaces in xmin, xmax, ymin, ..., 0 - inactive, 1 - active')
+       CALL input_real ('el_hgt',el_hgt,'stop', 'el_hgt: height of the exchange layer for the WMLES module')
+       CALL input_integer_vector ('wmles_surfaces',wmles_surf_input(1:2*dim),2*dim,'stop', 'wmles_surfaces in xmin, xmax, ymin, ..., 0 - inactive, 1 - active')
        DO idim = 1,dim
           shift = (idim - 1)*2
           wmles_surfaces(1:2,idim) = wmles_surf_input(shift+1:shift+2)
@@ -50,6 +51,9 @@ CONTAINS
        IF (ANY(wmles_surfaces(1:2,1) == 1) .OR. ANY(wmles_surfaces(1:2,3) == 1)) THEN
          CALL error('Currently the WMLES module only supports the top and/or bottom wall(s) as the wall modeled surface(s). More general setup is not ready.')
        END IF
+
+       CALL wall_model_read_input()
+
     END IF
 
     saveCfyPlus = .FALSE.
@@ -135,7 +139,6 @@ CONTAINS
 
   SUBROUTINE wmles_comp_pre_process(mapping_function, meth)
     USE variable_mapping
-    USE wall_model_ODEs
     IMPLICIT NONE
     REAL (pr), DIMENSION(1:nwlt,1:dim)             :: x_phys
     INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, i_bnd, i_cls, meth
@@ -206,15 +209,22 @@ CONTAINS
                         i_cls = MINLOC(dist_el(1:nwlt),DIM=1)
 
                         du_el(1:dim) = 0.0_pr
-                        DO idim = 1,idim
+                        DO idim = 1,dim
                           du_el(1:dim) = du_el(1:dim) + gradV(1:dim,i_cls,idim)*(coord_el(idim)-x_phys(i_cls,idim))
                         END DO
                         u_el_local(1:dim) = u(i_cls,n_mom(1:dim))/u(i_cls,n_den) + du_el(1:dim)
                         p_el_local = u(i_cls,n_prs) + SUM(gradV(dim+Nspec+1,i_cls,1:dim)*(coord_el(1:dim)-x_phys(i_cls,1:dim)),DIM=1)
                         T_el_local = u(i_cls,n_temp) + SUM(gradV(dim+1,i_cls,1:dim)*(coord_el(1:dim)-x_phys(i_cls,1:dim)),DIM=1)
+
+                        IF(ransodes_debug) THEN
+                          WRITE (*, '(I8, 1x, A)'), par_rank, 'some of the following return variables from wall_model_eq are NaN. Stop ...'
+                          WRITE (*, '(A, 7(1x, es15.7))') 'gradV_cls, du_el, x_phys_cls', gradV(1, i_cls, 2), du_el(:), x_phys(i_cls,:)
+                          WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, u_el_total', u(i_cls,n_mom(1:dim))/u(i_cls,n_den), u_el_local(1:dim)
+                        END IF
                         
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
+
                         CALL wall_model_eq(u_el_para, p_el_local, T_el_local, tau_w_local, gradT_w, mu_w, rho_w)
                         tau_w_vec(1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is determined by the derivative with respect to the wall distance coordinate, not the global y coordinate
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
@@ -255,7 +265,7 @@ CONTAINS
                         i_cls = MINLOC(dist_el(1:nwlt),DIM=1)
 
                         du_el(1:dim) = 0.0_pr
-                        DO idim = 1,idim
+                        DO idim = 1,dim
                           du_el(1:dim) = du_el(1:dim) + gradV(1:dim,i_cls,idim)*(coord_el(idim)-x_phys(i_cls,idim))
                         END DO
                         u_el_local(1:dim) = u(i_cls,n_mom(1:dim))/u(i_cls,n_den) + du_el(1:dim)
@@ -264,6 +274,7 @@ CONTAINS
                         
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
+
                         CALL wall_model_eq(u_el_para, p_el_local, T_el_local, tau_w_local, gradT_w, mu_w, rho_w)
                         tau_w_vec(1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is determined by the derivative with respect to the wall distance coordinate, not the global y coordinate
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated

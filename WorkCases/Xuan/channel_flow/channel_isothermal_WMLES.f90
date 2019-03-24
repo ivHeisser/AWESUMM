@@ -1422,7 +1422,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_read_input()
     CALL compressible_mean_read_input()
     CALL sgs_compress_read_input()
-    CALL wmles_read_input()
     CALL freund_read_input()  
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
@@ -1503,6 +1502,7 @@ END SUBROUTINE user_initial_conditions
     DEALLOCATE( YR )
     DEALLOCATE( gammR )
 
+    CALL wmles_read_input()
 
     IF (par_rank.EQ.0) THEN
             print *, 'f_comp',F_compress
@@ -1975,10 +1975,14 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: tmp1, tmp2
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
+    INTEGER :: flag_local
+
+    flag_local = 0
+    IF (PRESENT(flag)) flag_local = flag
 
     CALL compressible_pre_process() 
     CALL CPU_TIME(tmp1)
-    IF( user_WMLES ) CALL wmles_comp_pre_process(user_mapping(x,nwlt,t), meth)
+    IF( user_WMLES .AND. flag_local == 1 ) CALL wmles_comp_pre_process(user_mapping(x,nwlt,t), meth)
     CALL CPU_TIME(tmp2)
     tmp2 = tmp2 - tmp1
     CALL parallel_global_sum( REALMAXVAL = tmp2)

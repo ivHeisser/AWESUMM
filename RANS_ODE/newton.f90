@@ -8,13 +8,18 @@ contains
 
 subroutine read_input_newton()
   USE precision
+#ifndef TESTMODE
   USE input_file_reader
+#endif
   implicit none
  
+#ifdef TESTMODE
   !relax_f(1:2) = (/0.3,0.1/)
-  !write(*,*) 'Please enter relaxation factors for u and temp eqns, respectively'
-  !read(*,*) relax_f(1:2)
+  write(*,*) 'Please enter relaxation factors for u and temp eqns, respectively'
+  read(*,*) relax_f(1:2)
+#else
   call input_real_vector ('relax_factors',relax_f(1:2),2,'stop',' relaxation factors for u and temp ODEs, respectively')
+#endif
 
   maxit = 1000
   !write(*,*) 'Please enter maxit'
@@ -32,6 +37,7 @@ subroutine newton(ulocal, temp, nlocal)
   real(pr), dimension(nlocal) :: ulocal, temp
   real(pr), dimension(nlocal) :: dulocal, dtemp
   real(pr), dimension(nlocal) :: dudy, g_u, g_temp, diag_l, diag_m, diag_h
+  real(pr) :: u_tau_local, Re_tau_local
 
   integer :: i
   real(pr):: l2_error(1:2), scl(1:2), res(1:2)
@@ -41,7 +47,7 @@ subroutine newton(ulocal, temp, nlocal)
   !Iteration
   do i = 1, maxit
     call u_eqn_preprocess(temp, nlocal, i)
-    call u_eqn(g_u, ulocal, nlocal, i)
+    call u_eqn(g_u, ulocal, nlocal, u_tau_local, Re_tau_local, i)
     call u_Deqn(diag_l, diag_m, diag_h, ulocal, nlocal)
     call u_BC(diag_l, diag_m, diag_h, g_u, nlocal)
 
