@@ -18,13 +18,14 @@ SUBROUTINE wall_model_read_input()
        CALL read_input_newton()
 END SUBROUTINE wall_model_read_input
 
-SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, tau_w_local, gradT_w_local, mu_w_local, rho_w_local)
+SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w_local, gradT_w_local, mu_w_local, rho_w_local)
 #ifndef TESTMODE
   USE parallel
+  USE io_3D_vars
 #endif
   implicit none
 
-  real(pr), intent(in) :: u_el_local(1:3), p_el_local, T_el_local
+  real(pr), intent(in) :: u_el_local(1:3), p_el_local, T_el_local, Re_tau_input
   real(pr) :: tau_w_local, gradT_w_local, mu_w_local, rho_w_local
   real(pr) :: u_tau_local, Re_tau_local
   integer, save :: head_flag = 0
@@ -40,6 +41,11 @@ SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, tau_w_local, gradT_
     allocate(u_ode(npt), temp_ode(npt))
     allocate(tmp_vec(npt))
 
+#ifndef TESTMODE
+    if (IC_restart_mode .NE. 0) then
+       Re_tau_init = Re_tau_input
+    end if
+#endif
   end if
   
   call odes_initial(u_ode, temp_ode, npt, head_flag)

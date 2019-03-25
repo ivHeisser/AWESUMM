@@ -16,7 +16,8 @@ MODULE wmles_compressible
   IMPLICIT NONE
 
   LOGICAL  :: user_WMLES
-  REAL(pr) :: el_hgt ! height of the exchange layer
+  REAL(pr) :: el_hgt   ! height of the exchange layer
+  REAL(pr) :: l_Re_tau ! length scale of the wall-point Re_tau (n_var_yPlus) for a specific case, usually the BL thickness
   INTEGER, DIMENSION(2,3) :: wmles_surfaces
 
   PUBLIC :: &
@@ -51,6 +52,9 @@ CONTAINS
        IF (ANY(wmles_surfaces(1:2,1) == 1) .OR. ANY(wmles_surfaces(1:2,3) == 1)) THEN
          CALL error('Currently the WMLES module only supports the top and/or bottom wall(s) as the wall modeled surface(s). More general setup is not ready.')
        END IF
+
+       l_Re_tau = 1.0_pr
+       CALL input_real ('l_Re_tau',l_Re_tau,'default', 'l_Re_tau: length scale of the wall-point Re_tau (n_var_yPlus) for a specific case')
 
        CALL wall_model_read_input()
 
@@ -225,10 +229,10 @@ CONTAINS
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
 
-                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, tau_w_local, gradT_w, mu_w, rho_w)
+                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w, mu_w, rho_w)
                         tau_w_vec(1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is determined by the derivative with respect to the wall distance coordinate, not the global y coordinate
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
-                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w)*1.0_pr/mu_w*mu_in(Nspec) ! local Re_tau with the length scale being the case reference length scale
+                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w)*l_Re_tau/mu_w*mu_in(Nspec) ! local Re_tau
 
                         !Correct wall velocity algebraically by imposing tau_ij*n_j = tau_w_i
                         CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(1:dim)/mu_w*mu_in(Nspec), u(i_bnd,n_mom(1:dim))/u(i_bnd,n_den), gradV(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
@@ -275,10 +279,10 @@ CONTAINS
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
 
-                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, tau_w_local, gradT_w, mu_w, rho_w)
+                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w, mu_w, rho_w)
                         tau_w_vec(1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is determined by the derivative with respect to the wall distance coordinate, not the global y coordinate
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
-                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w)*1.0_pr/mu_w*mu_in(Nspec) ! local Re_tau with the length scale being the case reference length scale
+                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w)*l_Re_tau/mu_w*mu_in(Nspec) ! local Re_tau
 
                         !Correct wall velocity algebraically by imposing tau_ij*n_j = tau_w_i
                         CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(1:dim)/mu_w*mu_in(Nspec), u(i_bnd,n_mom(1:dim))/u(i_bnd,n_den), gradV(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))

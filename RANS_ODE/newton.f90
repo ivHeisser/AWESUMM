@@ -42,8 +42,10 @@ subroutine newton(ulocal, temp, nlocal)
   integer :: i
   real(pr):: l2_error(1:2), scl(1:2), res(1:2)
 
-  !open(11, file='residual.log', status='unknown', position='append')
-  !write(11, '(A, A, A)') 'Initial residual ', ' Iter. No. ', '  l2_error(du)'
+#ifdef TESTMODE
+  open(11, file='residual.log', status='unknown', position='append')
+  write(11, '(A, A, A)') 'Initial residual ', ' Iter. No. ', '  l2_error(du)'
+#endif
   !Iteration
   do i = 1, maxit
     call u_eqn_preprocess(temp, nlocal, i)
@@ -70,10 +72,14 @@ subroutine newton(ulocal, temp, nlocal)
     l2_error(2) = sqrt(sum(dtemp(:)**2)/nlocal)/scl(2)
     res(2) = sqrt(sum(g_temp(:)**2)/nlocal)/scl(1)
 
-    !write(11, '(es15.7, I4, es15.7)') sum(res(1:2))/2.0_pr, i, sum(l2_error(1:2))/2.0_pr
+#ifdef TESTMODE
+    write(11, '(es15.7, I4, es15.7)') sum(res(1:2))/2.0_pr, i, sum(l2_error(1:2))/2.0_pr
+#endif
     if ( sum(l2_error(1:2))/2.0_pr .le. tol ) exit
   end do
-  !close(11)
+#ifdef TESTMODE
+  close(11)
+#endif
 
 end subroutine newton
 

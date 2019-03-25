@@ -8,11 +8,11 @@ module spalding
 
 contains
 
-  SUBROUTINE newton_iteration(x, y, f, df, Re_tau_init)
+  SUBROUTINE newton_iteration(x, y, f, df, Re_tau)
     use precision
     IMPLICIT NONE
     REAL (pr), INTENT(IN) :: y
-    REAL (pr) :: Re_tau_init
+    REAL (pr) :: Re_tau
     REAL (pr) :: x, xn, tol, floor, pi, g, yn
     INTEGER :: maxit, i
     INTERFACE 
@@ -34,8 +34,8 @@ contains
     maxit = 1000
 
     !coles's law
-    pi = (kappa/2.0_pr)*(u_plus_mx - 1.0_pr/kappa*(log(Re_tau_init)+a))
-    g = (1.0_pr+6.0_pr*pi)*(y/Re_tau_init)**2 - (1.0_pr+4.0_pr*pi)*(y/Re_tau_init)**3
+    pi = (kappa/2.0_pr)*(u_plus_mx - 1.0_pr/kappa*(log(Re_tau)+a))
+    g = (1.0_pr+6.0_pr*pi)*(y/Re_tau)**2 - (1.0_pr+4.0_pr*pi)*(y/Re_tau)**3
     yn = y * exp(g) ! y^+ * exp(g) = f(u^+)
 
     DO i = 1, maxit

@@ -12,7 +12,7 @@ module odes
 #else
   real(pr), PRIVATE :: Re, Ma, gamma, c_p, Prt, Prt_t, kapp, A_p, temp_w!, sutherland_const
 #endif
-  real(pr), PRIVATE :: Re_tau_init
+  real(pr), PUBLIC :: Re_tau_init
   real(pr) :: tau_w, dTdy_w 
   real(pr), allocatable, dimension(:) :: rho_ode, mu_ode, mu_t_ode, y_p_ode
   integer :: tempBC_flag ! temperature BC type: 0 - isothermal, 1 - adiabatic
@@ -28,10 +28,10 @@ subroutine read_input_odes()
   implicit none
 
 #ifdef TESTMODE
-  Re    = 1.0e05_pr !1.25e04_pr
+  Re    = 4.84e04_pr !1.0e05_pr !1.25e04_pr
   gamma = 1.4_pr
   Prt   = 0.72_pr
-  Ma    = 0.875_pr !0.3_pr
+  Ma    = 0.3_pr !0.875_pr !
   c_p   = 1.0_pr/(gamma-1.0_pr)/Ma**2
 #else
   Re    = 1.0_pr/mu_in(Nspec) !1.0e05_pr !1.25e04_pr
@@ -56,7 +56,7 @@ subroutine read_input_odes()
   kapp  = 0.41
   A_p   = 17.0_pr
   sutherland_const = 0.376599_pr
-  Re_tau_init = 3000.0_pr
+  Re_tau_init = 380.00_pr !3000.0_pr
 #else
   call input_real ('Prt_t',Prt_t,'stop', 'Prt_t: turbulent Pradtl number for the RANS ODEs')
   call input_real ('kapp', kapp, 'stop', 'kapp: Von Karman number for the RANS ODEs')

@@ -14,7 +14,7 @@ program main
   !real(pr), allocatable, dimension(:) :: tmp_vec
 
   real(pr) :: u_el_les(1:3), p_el_les, T_el_les, tau_w_les, gradT_w_les, mu_w_les, rho_w_les
-  real(pr) :: u_tau_local, Re_tau_local
+  real(pr) :: u_tau_local, Re_tau_local, Re_tau_dummy = 0.0_pr
 
   !!$interface 
   !!$   function wgh_ddy(i,n_l,n_h,h)
@@ -75,15 +75,16 @@ program main
   !!call u_eqn_preprocess(temp_ode, npt, 0) !re-calc rho and mu
   !!call u_eqn(tmp_vec, u_ode, npt, u_tau_local, Re_tau_local, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
 
-  u_el_les = (/0.5_pr, 0.0_pr, 0.0_pr/)
+  u_el_les = (/1.5930896E-01_pr, 0.0_pr, 0.0_pr/)
   p_el_les = 1.0_pr
   T_el_les = 1.0_pr
-  call wall_model_eq(u_el_les, p_el_les, T_el_les, tau_w_les, gradT_w_les, mu_w_les, rho_w_les)
+  call wall_model_read_input
+  call wall_model_eq(u_el_les, p_el_les, T_el_les, Re_tau_dummy, tau_w_les, gradT_w_les, mu_w_les, rho_w_les)
 
-  u_el_les = (/0.51_pr, 0.0_pr, 0.0_pr/)
-  p_el_les = 1.0_pr
-  T_el_les = 0.99_pr
-  call wall_model_eq(u_el_les, p_el_les, T_el_les, tau_w_les, gradT_w_les, mu_w_les, rho_w_les)
+  !u_el_les = (/0.51_pr, 0.0_pr, 0.0_pr/)
+  !p_el_les = 1.0_pr
+  !T_el_les = 0.99_pr
+  !call wall_model_eq(u_el_les, p_el_les, T_el_les, tau_w_les, gradT_w_les, mu_w_les, rho_w_les)
 
   open(2, file='solns_ode.dat', status='unknown')
   write(2, '(A, 1x, 6(A, 1x, es15.7, 1x))') '%', 'tau_w', tau_w, 'u_tau', sqrt(tau_w/rho_ode(1)), 'Re_tau', sqrt(rho_ode(1)*tau_w)*Re/mu_ode(1), 'rho_w', rho_ode(1), 'temp_w', temp_ode(1), 'dTdy_w', dTdy_w
