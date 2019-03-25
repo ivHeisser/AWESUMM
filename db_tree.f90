@@ -2000,6 +2000,8 @@ CONTAINS
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER :: wlt_type, face_type, proc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim)   :: face
     INTEGER  :: i, ii, j, k, idim, step, id, ixyz(1:dim), &
          num1,    &          ! total number of points tested
          num2,    &          ! all points j <= j_zone
@@ -2076,7 +2078,9 @@ CONTAINS
     IF (.NOT. coordzone_inside) THEN
 
     !Xuan: this way is very expensive if j_zone is large
-    !But for coordzone outside of a box, j_zone should not be large
+    !But for coordzone outside of a box, this is accecptable for 1D and 2D cases
+    IF (dim .LT. 3) THEN
+
     DO i =1, dim
        i_p(i) = i_p(i-1)*i_p(i)
     END DO
@@ -2097,13 +2101,140 @@ CONTAINS
        END IF
     END DO
 
+    ELSE IF (dim .EQ. 3) THEN
+      DO idim = 1, dim
+        ixyzzone(1,idim) = int( (i_p(idim)-1)* MAX(0.0_pr, (xyzzone(1,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
+        ixyzzone(2,idim) = int( (i_p(idim)-1)* MIN(1.0_pr, (xyzzone(2,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
+      END DO
+      IF (par_rank .EQ. 0) PRINT *, 'coordzone outside a box with limit indices on level j_zn: low/high bounds'
+      IF (par_rank .EQ. 0) PRINT *, ixyzzone(1,1:dim), ixyzzone(2,1:dim)
+
+      i_p_face(0) = 1
+      DO i=1,dim
+         i_p_face(i) = i_p_face(i-1)*3
+      END DO
+      DO face_type = 0, 3**dim - 1
+         face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+         IF( face(1) == -1 ) THEN                !the minimum x 9 blocks
+
+           DO k = 0, i_p(3) - 1
+             DO j = 0, i_p(2) - 1
+               DO i = 0, ixyzzone(1,1)-1
+                 ixyz(1) = step*i
+                 ixyz(2) = step*j
+                 ixyz(3) = step*k
+                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+                 ixyz = ixyz / 2**(j_mx-j_out)
+                 IF (proc.EQ.par_rank) THEN
+                    CALL set_id(ixyz,j_out,pos_adj,end_list)
+                    num2 = num2 + 1
+                 END IF
+               END DO
+             END DO
+           END DO
+
+         ELSE IF( face(1) == 1) THEN             !the maximum x 9 blocks
+
+           DO k = 0, i_p(3) - 1
+             DO j = 0, i_p(2) - 1
+               DO i = ixyzzone(2,1)+1, i_p(1) - 1
+                 ixyz(1) = step*i
+                 ixyz(2) = step*j
+                 ixyz(3) = step*k
+                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+                 ixyz = ixyz / 2**(j_mx-j_out)
+                 IF (proc.EQ.par_rank) THEN
+                    CALL set_id(ixyz,j_out,pos_adj,end_list)
+                    num2 = num2 + 1
+                 END IF
+               END DO
+             END DO
+           END DO
+
+         ELSE IF( ABS(face(1)) /= 1 .AND. face(2) == -1) THEN             !the minimum y 3 blocks excluding min/max x blocks
+
+           DO k = 0, i_p(3) - 1
+             DO j = 0, ixyzzone(1,2) - 1 
+               DO i = ixyzzone(1,1), ixyzzone(2,1)
+                 ixyz(1) = step*i
+                 ixyz(2) = step*j
+                 ixyz(3) = step*k
+                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+                 ixyz = ixyz / 2**(j_mx-j_out)
+                 IF (proc.EQ.par_rank) THEN
+                    CALL set_id(ixyz,j_out,pos_adj,end_list)
+                    num2 = num2 + 1
+                 END IF
+               END DO
+             END DO
+           END DO
+
+         ELSE IF( ABS(face(1)) /= 1 .AND. face(2) == 1) THEN             !the maximum y 3 blocks excluding min/max x blocks
+
+           DO k = 0, i_p(3) - 1
+             DO j = ixyzzone(2,2) + 1, i_p(2) - 1
+               DO i = ixyzzone(1,1), ixyzzone(2,1)
+                 ixyz(1) = step*i
+                 ixyz(2) = step*j
+                 ixyz(3) = step*k
+                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+                 ixyz = ixyz / 2**(j_mx-j_out)
+                 IF (proc.EQ.par_rank) THEN
+                    CALL set_id(ixyz,j_out,pos_adj,end_list)
+                    num2 = num2 + 1
+                 END IF
+               END DO
+             END DO
+           END DO
+
+         ELSE IF( ABS(face(1)) /= 1 .AND. ABS(face(2) /= 1) .AND. face(3) == -1 ) THEN             !the minimum 1 block excluding min/max x and y blocks
+
+           DO k = 0, ixyzzone(1,3) - 1
+             DO j = ixyzzone(1,2), ixyzzone(2,2) 
+               DO i = ixyzzone(1,1), ixyzzone(2,1)
+                 ixyz(1) = step*i
+                 ixyz(2) = step*j
+                 ixyz(3) = step*k
+                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+                 ixyz = ixyz / 2**(j_mx-j_out)
+                 IF (proc.EQ.par_rank) THEN
+                    CALL set_id(ixyz,j_out,pos_adj,end_list)
+                    num2 = num2 + 1
+                 END IF
+               END DO
+             END DO
+           END DO
+
+         ELSE IF( ABS(face(1)) /= 1 .AND. ABS(face(2) /= 1) .AND. face(3) == 1 ) THEN             !the maximax 1 block excluding min/max x and y blocks
+
+           DO k = ixyzzone(2,3) + 1, i_p(3) - 1
+             DO j = ixyzzone(1,2), ixyzzone(2,2) 
+               DO i = ixyzzone(1,1), ixyzzone(2,1)
+                 ixyz(1) = step*i
+                 ixyz(2) = step*j
+                 ixyz(3) = step*k
+                 CALL DB_get_proc_by_coordinates (ixyz, j_mx, proc)
+                 ixyz = ixyz / 2**(j_mx-j_out)
+                 IF (proc.EQ.par_rank) THEN
+                    CALL set_id(ixyz,j_out,pos_adj,end_list)
+                    num2 = num2 + 1
+                 END IF
+               END DO
+             END DO
+           END DO
+
+         END IF ! face
+      END DO ! face_type
+
+    END IF ! dim 
+
     ELSE  ! coordzone_inside
 
     DO idim = 1, dim
-      ixyzzone(1,idim) = int( i_p(idim)* MAX(0.0_pr, (xyzzone(1,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
-      ixyzzone(2,idim) = int( i_p(idim)* MIN(1.0_pr, (xyzzone(2,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) ) - 1
+      ixyzzone(1,idim) = int( (i_p(idim)-1)* MAX(0.0_pr, (xyzzone(1,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
+      ixyzzone(2,idim) = int( (i_p(idim)-1)* MIN(1.0_pr, (xyzzone(2,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
     END DO
-    IF (par_rank .EQ. 0) PRINT *, 'coordzone_inside limit indices on level j_zn: low/high bounds'
+    IF (par_rank .EQ. 0) PRINT *, 'coordzone inside a box with limit indices on level j_zn: low/high bounds'
     IF (par_rank .EQ. 0) PRINT *, ixyzzone(1,1:dim), ixyzzone(2,1:dim)
     IF (dim .EQ. 3) THEN
       DO k = ixyzzone(1,3), ixyzzone(2,3)

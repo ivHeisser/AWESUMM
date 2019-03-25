@@ -20,6 +20,9 @@ MODULE wmles_compressible
   REAL(pr) :: l_Re_tau ! length scale of the wall-point Re_tau (n_var_yPlus) for a specific case, usually the BL thickness
   INTEGER, DIMENSION(2,3) :: wmles_surfaces
 
+  REAL(pr), ALLOCATABLE, DIMENSION(:), PRIVATE :: gradT_w, mu_w, rho_w
+  REAL(pr), ALLOCATABLE, DIMENSION(:,:), PRIVATE :: tau_w_vec
+
   PUBLIC :: &
           wmles_read_input, &
           wmles_compressible_setup_pde, &
@@ -149,11 +152,10 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
 
-    REAL (pr), DIMENSION(1:nwlt,1:dim)             :: du_diag, d2u_diag
     REAL (pr), DIMENSION(1:dim)                    :: normal_dir, tang_dir, para_dir
     REAL (pr), DIMENSION(1:nwlt)                   :: dist_el
-    REAL (pr), DIMENSION(1:dim)                    :: coord_el, du_el, u_el_local, u_el_para, tau_w_vec, u_w
-    REAL (pr) :: p_el_local, T_el_local, tau_w_local, gradT_w, mu_w, rho_w, tmp
+    REAL (pr), DIMENSION(1:dim)                    :: coord_el, du_el, u_el_local, u_el_para
+    REAL (pr) :: p_el_local, T_el_local, tau_w_local
 
     INTERFACE
        FUNCTION mapping_function ( xlocal, nlocal, t_local )
@@ -167,7 +169,13 @@ CONTAINS
        END FUNCTION mapping_function
     END INTERFACE
 
-    CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nwlt, meth, meth, 10)
+    IF(ALLOCATED(gradT_w)) DEALLOCATE(gradT_w)
+    IF(ALLOCATED(mu_w)) DEALLOCATE(mu_w)
+    IF(ALLOCATED(rho_w)) DEALLOCATE(rho_w)
+    ALLOCATE(gradT_w(1:nwlt),mu_w(1:nwlt),rho_w(1:nwlt))
+
+    IF(ALLOCATED(tau_w_vec)) DEALLOCATE(tau_w_vec)
+    ALLOCATE(tau_w_vec(1:nwlt,1:dim))
 
     x_phys(:,1:dim) = u(:,n_map(1:dim))
     IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
@@ -221,7 +229,7 @@ CONTAINS
                         T_el_local = u(i_cls,n_temp) + SUM(gradV(dim+1,i_cls,1:dim)*(coord_el(1:dim)-x_phys(i_cls,1:dim)),DIM=1)
 
                         IF(ransodes_debug) THEN
-                          WRITE (*, '(I8, 1x, A)'), par_rank, 'some of the following return variables from wall_model_eq are NaN. Stop ...'
+                          !WRITE (*, '(I8, 1x, A)'), par_rank, 'some of the following return variables from wall_model_eq are NaN. Stop ...'
                           WRITE (*, '(A, 7(1x, es15.7))') 'gradV_cls, du_el, x_phys_cls', gradV(1, i_cls, 2), du_el(:), x_phys(i_cls,:)
                           WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, u_el_total', u(i_cls,n_mom(1:dim))/u(i_cls,n_den), u_el_local(1:dim)
                         END IF
@@ -229,20 +237,10 @@ CONTAINS
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
 
-                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w, mu_w, rho_w)
-                        tau_w_vec(1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is determined by the derivative with respect to the wall distance coordinate, not the global y coordinate
-                        u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
-                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w)*l_Re_tau/mu_w*mu_in(Nspec) ! local Re_tau
-
-                        !Correct wall velocity algebraically by imposing tau_ij*n_j = tau_w_i
-                        CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(1:dim)/mu_w*mu_in(Nspec), u(i_bnd,n_mom(1:dim))/u(i_bnd,n_den), gradV(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
-
-                        !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=gradT_w. It assumes that diagonal term is correct and there is no coupling
-                        tmp = u(i_bnd,n_temp) - (normal_dir(1)*gradV(dim+1,i_bnd,1) + normal_dir(2)*gradV(dim+1,i_bnd,2) - gradT_w)/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
-
-                        u(i_bnd,n_den) = p_el/R_in(Nspec)/tmp
-                        u(i_bnd,n_mom(1:dim)) = u(i_bnd,n_den)*u_w(1:dim)
-                        u(i_bnd,n_eng) = 0.5_pr*u(i_bnd,n_den)*SUM(u_w(1:dim)**2) + tmp * cv_in(Nspec) * F_compress * u(i_bnd,n_den) !Calculate total energy 
+                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd))
+                        tau_w_vec(i_bnd,1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate
+                        u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
+                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)*mu_in(Nspec) ! local Re_tau
 
                    END DO
                 END DO
@@ -279,20 +277,10 @@ CONTAINS
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
 
-                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w, mu_w, rho_w)
-                        tau_w_vec(1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is determined by the derivative with respect to the wall distance coordinate, not the global y coordinate
-                        u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
-                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w)*l_Re_tau/mu_w*mu_in(Nspec) ! local Re_tau
-
-                        !Correct wall velocity algebraically by imposing tau_ij*n_j = tau_w_i
-                        CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(1:dim)/mu_w*mu_in(Nspec), u(i_bnd,n_mom(1:dim))/u(i_bnd,n_den), gradV(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
-
-                        !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=gradT_w. It assumes that diagonal term is correct and there is no coupling
-                        tmp = u(i_bnd,n_temp) - (normal_dir(1)*gradV(dim+1,i_bnd,1) + normal_dir(2)*gradV(dim+1,i_bnd,2) - gradT_w)/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
-
-                        u(i_bnd,n_den) = p_el/R_in(Nspec)/tmp
-                        u(i_bnd,n_mom(1:dim)) = u(i_bnd,n_den)*u_w(1:dim)
-                        u(i_bnd,n_eng) = 0.5_pr*u(i_bnd,n_den)*SUM(u_w(1:dim)**2) + tmp * cv_in(Nspec) * F_compress * u(i_bnd,n_den) !Calculate total energy 
+                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd))
+                        tau_w_vec(i_bnd,1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate
+                        u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
+                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)*mu_in(Nspec) ! local Re_tau
 
                    END DO
                 END DO
@@ -454,7 +442,87 @@ CONTAINS
           END IF
        END IF
     END DO
+
   END SUBROUTINE wmles_comp_rhs
+
+  SUBROUTINE wmles_comp_pre_project_BC(u_integrated, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
+    REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_integrated
+
+    INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, i_bnd
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim)   :: face
+
+    REAL (pr), DIMENSION(1:dim)                    :: normal_dir, tang_dir
+    REAL (pr), DIMENSION(1:nwlt,1:dim)             :: du_diag, d2u_diag
+    REAL (pr), DIMENSION(1:dim)                    :: u_w
+
+    CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nwlt, meth, meth, 10)
+    DO j = 1, j_lev
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN                !bottom wall
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                      i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                        normal_dir = 0.0_pr
+                        tang_dir = 0.0_pr
+                        tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                        tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                        normal_dir(1) = - tang_dir(2)
+                        normal_dir(2) =   tang_dir(1)
+
+                        !Correct wall velocity algebraically by imposing tau_ij*n_j = tau_w_i
+                        CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(i_bnd,1:dim)/mu_w(i_bnd)*mu_in(Nspec), u_integrated(i_bnd,n_mom(1:dim))/u_integrated(i_bnd,n_den), gradVprim(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
+
+                        !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=gradT_w. It assumes that diagonal term is correct and there is no coupling
+                        Vprim(i_bnd,dim+1) = Vprim(i_bnd,dim+1) - (normal_dir(1)*gradVprim(dim+1,i_bnd,1) + normal_dir(2)*gradVprim(dim+1,i_bnd,2) - gradT_w(i_bnd))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+
+                        u_integrated(i_bnd,n_den) = p_el/R_in(Nspec)/Vprim(i_bnd,dim+1)
+                        u_integrated(i_bnd,n_mom(1:dim)) = u_integrated(i_bnd,n_den)*u_w(1:dim)
+                        u_integrated(i_bnd,n_eng) = 0.5_pr*u_integrated(i_bnd,n_den)*SUM(u_w(1:dim)**2) + Vprim(i_bnd,dim+1) * cv_in(Nspec) * F_compress * u_integrated(i_bnd,n_den) !Calculate total energy 
+
+                   END DO
+                END DO
+             END DO
+          ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 ) THEN            !top wall
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                      i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                        normal_dir = 0.0_pr
+                        tang_dir = 0.0_pr
+                        tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                        tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                        normal_dir(1) =   tang_dir(2)
+                        normal_dir(2) = - tang_dir(1)
+
+                        !Correct wall velocity algebraically by imposing tau_ij*n_j = tau_w_i
+                        CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(i_bnd,1:dim)/mu_w(i_bnd)*mu_in(Nspec), u_integrated(i_bnd,n_mom(1:dim))/u_integrated(i_bnd,n_den), gradVprim(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
+
+                        !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=gradT_w. It assumes that diagonal term is correct and there is no coupling
+                        Vprim(i_bnd,dim+1) = Vprim(i_bnd,dim+1) - (normal_dir(1)*gradVprim(dim+1,i_bnd,1) + normal_dir(2)*gradVprim(dim+1,i_bnd,2) - gradT_w(i_bnd))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+
+                        u_integrated(i_bnd,n_den) = p_el/R_in(Nspec)/Vprim(i_bnd,dim+1)
+                        u_integrated(i_bnd,n_mom(1:dim)) = u_integrated(i_bnd,n_den)*u_w(1:dim)
+                        u_integrated(i_bnd,n_eng) = 0.5_pr*u_integrated(i_bnd,n_den)*SUM(u_w(1:dim)**2) + Vprim(i_bnd,dim+1) * cv_in(Nspec) * F_compress * u_integrated(i_bnd,n_den) !Calculate total energy 
+
+                   END DO
+                END DO
+             END DO
+          END IF
+       END DO
+    END DO
+
+  END SUBROUTINE wmles_comp_pre_project_BC 
 
   SUBROUTINE wmles_comp_Drhs(wmles_Drhs, u_p, u_prev, meth )
     IMPLICIT NONE

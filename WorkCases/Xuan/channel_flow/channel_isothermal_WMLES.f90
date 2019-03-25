@@ -121,7 +121,7 @@ MODULE user_case
 
   REAL (pr) :: a = kappa*b
 
-  LOGICAL :: init_user, stats_grids_levels
+  LOGICAL :: init_user, stats_grids_levels, user_debug
 
 CONTAINS
 
@@ -1043,24 +1043,48 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
+    REAL (pr), DIMENSION (ng,ne) :: u_integrated_aux
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
+    INTEGER :: i
+    REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
+
     CALL compressible_primitive(u_integrated, meth)
 
-    CALL compressible_rhs ( user_rhs, u_integrated, meth) 
-    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated, meth) 
-    IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated, meth)
+    u_integrated_aux = u_integrated
+    IF(user_WMLES) CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
+
+    CALL compressible_rhs ( user_rhs, u_integrated_aux, meth) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
+    IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
+
+      IF (user_debug) THEN
+         tmp1 = MINVAL(u_integrated_aux(:,n_den)); tmp1_old = tmp1
+         tmp2 = MAXVAL(u_integrated_aux(:,n_den)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( u_integrated_aux(:,n_den), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho min', tmp1, ' at', u(i, n_map(1:dim))
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( u_integrated_aux(:,n_den), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho max', tmp2, ' at', u(i, n_map(1:dim))
+         END IF
+      END IF
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
-    CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .FALSE.)
+    CALL compressible_gradConserv(u_integrated_aux, ng, ne, 0, .FALSE., .FALSE.)
 
-    IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
-    IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
+    IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated_aux ) 
+    IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated_aux, j_lev ) 
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
       !hyper_mask = set_hyper_mask(ng) 
-       CALL hyperbolic(u_integrated,ng,user_rhs)
+       CALL hyperbolic(u_integrated_aux,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
 
@@ -1462,6 +1486,9 @@ END SUBROUTINE user_initial_conditions
 
     stats_grids_levels = .FALSE.
     call input_logical ('stats_grids_levels',stats_grids_levels,'default', 'stats_grids_levels: T to collect statistics of grid levels within different sampling cubes' )
+
+    user_debug = .FALSE.
+    call input_logical ('user_debug',user_debug,'default', 'user_debug: T to print debug info in the user_case' )
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -1751,12 +1778,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           PRINT *, 'rho min at', u(i, n_map(1:dim))
+           WRITE(*, '(A, 3(1x, es15.7))'), 'rho min at', u(i, n_map(1:dim))
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           PRINT *, 'rho max at', u(i, n_map(1:dim))
+           WRITE(*, '(A, 3(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim))
          END IF
 
          IF(par_rank == 0) THEN 
@@ -1924,12 +1951,12 @@ END SUBROUTINE user_initial_conditions
 
        IF (tmp1 == min_w) THEN
          i = MINLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
-         PRINT *, 'min_w at', u(i, n_map(1:dim))
+         WRITE(*, '(A, 3(1x, es15.7))'), 'min_w at', u(i, n_map(1:dim))
        END IF
 
        IF (tmp2 == max_w) THEN
          i = MAXLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
-         PRINT *, 'max_w at', u(i, n_map(1:dim))
+         WRITE(*, '(A, 3(1x, es15.7))'), 'max_w at', u(i, n_map(1:dim))
        END IF
     END IF
 

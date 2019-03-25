@@ -392,8 +392,8 @@ CONTAINS
       IF(Nspec>1) bD_turb(:) = mu_turb(:) / Sc_t_in
     END IF
 
-    CALL print_extrema ( mu_turb, nwlt, "mu_turb" )
-    CALL print_extrema ( kk_turb, nwlt, "kk_turb" )
+    !CALL print_extrema ( mu_turb, nwlt, "mu_turb" )
+    !CALL print_extrema ( kk_turb, nwlt, "kk_turb" )
     IF(Nspec>1)CALL print_extrema ( bD_turb, nwlt, "bd_turb" )
 
   END SUBROUTINE calc_eddy_viscosity
