@@ -80,13 +80,13 @@ CONTAINS
 
 
     !! Calculate modulus of strain rate
-    DO i = 1,dim
-       v(1:nwlt,i) = u_in(1:nwlt,n_mom(i)) / u_in(1:nwlt,n_den)
-    END DO
+    !DO i = 1,dim
+    !   v(1:nwlt,i) = u_in(1:nwlt,n_mom(i)) / u_in(1:nwlt,n_den)
+    !END DO
     ! Calculate derivatives of velocity on the computational grid
     ! ERIC: control over the order should absolutely be reserved to the user (or otherwise controlled)
     !CALL c_diff_fast(v(:,1:dim), dv_comp(1:dim,:,:), S_ij_nonsymm(1:dim,:,:), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.TRUE.)
-    CALL c_diff_fast(v(:,1:dim), dv_phys(1:dim,:,:), S_ij_nonsymm(1:dim,:,:), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.FALSE.)
+    !CALL c_diff_fast(v(:,1:dim), dv_phys(1:dim,:,:), S_ij_nonsymm(1:dim,:,:), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.FALSE.)
     !! ERIC: should this be traceless?
     !CALL Sij( v, nwlt, s_ij, smod, .FALSE.) 
     !! map from symmetric tensor to i,j indices
@@ -99,6 +99,8 @@ CONTAINS
     !S_ij_nonsymm(3,:,1) = s_ij(:,5)
     !S_ij_nonsymm(3,:,2) = s_ij(:,6)
     !S_ij_nonsymm(3,:,3) = s_ij(:,3)
+
+    dv_phys(1:dim,:,1:dim) = gradV(1:dim,:,1:dim) !gradV is evaluated in compressible_pre_process. Accordingly sgs_force who calls this subroutine calculating eddy visc should be called later than user_pre_process
 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
 

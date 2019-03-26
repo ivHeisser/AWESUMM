@@ -1055,6 +1055,23 @@ END SUBROUTINE user_initial_conditions
     u_integrated_aux = u_integrated
     IF(user_WMLES) CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
 
+      IF (user_debug) THEN
+         tmp1 = MINVAL(u_integrated_aux(:,n_den)); tmp1_old = tmp1
+         tmp2 = MAXVAL(u_integrated_aux(:,n_den)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( u_integrated_aux(:,n_den), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho min after wmles project BC', tmp1, ' at', u(i, n_map(1:dim))
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( u_integrated_aux(:,n_den), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho max after wmles project BC', tmp2, ' at', u(i, n_map(1:dim))
+         END IF
+      END IF
+
     CALL compressible_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
@@ -1067,12 +1084,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u_integrated_aux(:,n_den), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho min', tmp1, ' at', u(i, n_map(1:dim))
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho min after wmles rhs', tmp1, ' at', u(i, n_map(1:dim))
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u_integrated_aux(:,n_den), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho max', tmp2, ' at', u(i, n_map(1:dim))
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho max after wmles rhs', tmp2, ' at', u(i, n_map(1:dim))
          END IF
       END IF
 
@@ -1771,6 +1788,7 @@ END SUBROUTINE user_initial_conditions
 
        END IF
 
+       IF(.NOT. user_debug) THEN
          tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
          tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -1785,10 +1803,12 @@ END SUBROUTINE user_initial_conditions
            i = MAXLOC( u(:,n_den), DIM=1)
            WRITE(*, '(A, 3(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim))
          END IF
+       END IF
 
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
              PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
+             IF(.NOT. user_debug) &
              PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
              PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau        ', Re_tau

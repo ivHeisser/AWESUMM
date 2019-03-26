@@ -157,6 +157,10 @@ CONTAINS
     REAL (pr), DIMENSION(1:dim)                    :: coord_el, du_el, u_el_local, u_el_para
     REAL (pr) :: p_el_local, T_el_local, tau_w_local
 
+    INTEGER,   DIMENSION(1:nwlt)                   :: nan_flag
+    LOGICAL   :: nan_logic
+    LOGICAL, SAVE :: first_call = .TRUE.
+
     INTERFACE
        FUNCTION mapping_function ( xlocal, nlocal, t_local )
          USE curvilinear
@@ -176,6 +180,9 @@ CONTAINS
 
     IF(ALLOCATED(tau_w_vec)) DEALLOCATE(tau_w_vec)
     ALLOCATE(tau_w_vec(1:nwlt,1:dim))
+
+    nan_flag = 0
+    nan_logic = .FALSE.
 
     x_phys(:,1:dim) = u(:,n_map(1:dim))
     IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
@@ -228,19 +235,21 @@ CONTAINS
                         p_el_local = u(i_cls,n_prs) + SUM(gradV(dim+Nspec+1,i_cls,1:dim)*(coord_el(1:dim)-x_phys(i_cls,1:dim)),DIM=1)
                         T_el_local = u(i_cls,n_temp) + SUM(gradV(dim+1,i_cls,1:dim)*(coord_el(1:dim)-x_phys(i_cls,1:dim)),DIM=1)
 
-                        IF(ransodes_debug) THEN
-                          !WRITE (*, '(I8, 1x, A)'), par_rank, 'some of the following return variables from wall_model_eq are NaN. Stop ...'
-                          WRITE (*, '(A, 7(1x, es15.7))') 'gradV_cls, du_el, x_phys_cls', gradV(1, i_cls, 2), du_el(:), x_phys(i_cls,:)
-                          WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, u_el_total', u(i_cls,n_mom(1:dim))/u(i_cls,n_den), u_el_local(1:dim)
-                        END IF
-                        
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
 
-                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd))
+                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd), nan_flag(i_bnd))
                         tau_w_vec(i_bnd,1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
                         u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
+
+                        IF(ransodes_debug) THEN
+                        IF(nan_flag(i_bnd) == 1) THEN
+                          WRITE (*, '(A, 6(1x, es15.7))') 'coord_el, coord_cls', coord_el(1:dim), x_phys(i_cls,1:dim) 
+                          WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, gradV_cls', u(i_cls,n_mom(1:dim))/u(i_cls,n_den), gradV(1:dim,i_cls,2)
+                          WRITE (*, '(A, 6(1x, es15.7))') 'u_el, du_el', u_el_local(1:dim), du_el(1:dim) 
+                        END IF
+                        END IF
 
                    END DO
                 END DO
@@ -277,10 +286,27 @@ CONTAINS
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
 
-                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd))
+                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd), nan_flag(i_bnd))
                         tau_w_vec(i_bnd,1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
                         u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
+
+                        IF(ransodes_debug) THEN
+                        IF(nan_flag(i_bnd) == 1) THEN
+                          WRITE (*, '(A, 6(1x, es15.7))') 'coord_el, coord_cls', coord_el(1:dim), x_phys(i_cls,1:dim) 
+                          WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, gradV_cls', u(i_cls,n_mom(1:dim))/u(i_cls,n_den), gradV(1:dim,i_cls,2)
+                          WRITE (*, '(A, 6(1x, es15.7))') 'u_el, du_el', u_el_local(1:dim), du_el(1:dim) 
+                          IF(first_call) THEN
+                            OPEN(250, file='x_phys_debug.log', status='unknown')
+                            DO i = 1, nwlt
+                               IF(x_phys(i,1) == -1.2500000E+01 .AND. x_phys(i,3) == -4.5312500E+00) WRITE(*, '(A, 1x, es15.7)') 'y at (x,z)|i_cls', x_phys(i,2)
+                               WRITE(250, '(3(1x, es15.7))') x_phys(i,1:dim)
+                            END DO
+                            first_call = .FALSE. 
+                            CLOSE(250)
+                          END IF
+                        END IF
+                        END IF
 
                    END DO
                 END DO
@@ -288,6 +314,14 @@ CONTAINS
           END IF
        END DO
     END DO
+
+    IF(ANY(nan_flag(:) == 1)) nan_logic = .TRUE.
+    CALL parallel_global_sum ( LOGICALOR = nan_logic )
+    IF(nan_logic) THEN
+      IF(par_rank .EQ. 0) PRINT *, 'The wall_model RANS solver returns NaN. Stop ...'
+      CALL parallel_finalize
+      STOP
+    END IF
 
   END SUBROUTINE wmles_comp_pre_process
 

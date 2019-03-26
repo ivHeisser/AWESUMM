@@ -18,7 +18,7 @@ SUBROUTINE wall_model_read_input()
        CALL read_input_newton()
 END SUBROUTINE wall_model_read_input
 
-SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w_local, gradT_w_local, mu_w_local, rho_w_local)
+SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w_local, gradT_w_local, mu_w_local, rho_w_local, nan_flag)
 #ifndef TESTMODE
   USE parallel
   USE io_3D_vars
@@ -28,6 +28,7 @@ SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w
   real(pr), intent(in) :: u_el_local(1:3), p_el_local, T_el_local, Re_tau_input
   real(pr) :: tau_w_local, gradT_w_local, mu_w_local, rho_w_local
   real(pr) :: u_tau_local, Re_tau_local
+  integer  :: nan_flag
   integer, save :: head_flag = 0
 
   u_el(1:3) = u_el_local(1:3)
@@ -68,15 +69,12 @@ SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w
 #else
      write (*, '(I8, 1x, A)'), 'some of the following return variables from wall_model_eq are NaN. Stop ...'
 #endif
-     write (*, '(A, 5(1x, es15.7))') 'u_el, p_el, T_el', u_el_local(1:3), p_el_local, T_el_local
+     write (*, '(A, 6(1x, es15.7))') 'u_el, p_el, T_el, Re_tau_in', u_el_local(1:3), p_el_local, T_el_local, Re_tau_input
      write (*, '(A, 4(1x, es15.7))') 'tau_w, gradT_w, mu_w, rho_w', tau_w_local, gradT_w_local, mu_w_local, rho_w_local
 #ifndef TESTMODE
   end if
 #endif
-#ifndef TESTMODE
-     call parallel_finalize
-#endif
-     stop
+  nan_flag = 1
   end if
 
   head_flag = 1
