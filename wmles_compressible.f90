@@ -240,7 +240,7 @@ CONTAINS
                         CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd))
                         tau_w_vec(i_bnd,1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
-                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)*mu_in(Nspec) ! local Re_tau
+                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
 
                    END DO
                 END DO
@@ -280,7 +280,7 @@ CONTAINS
                         CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd))
                         tau_w_vec(i_bnd,1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
-                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)*mu_in(Nspec) ! local Re_tau
+                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
 
                    END DO
                 END DO
@@ -480,7 +480,7 @@ CONTAINS
                         normal_dir(2) =   tang_dir(1)
 
                         !Correct wall velocity algebraically by imposing tau_ij*n_j = tau_w_i
-                        CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(i_bnd,1:dim)/mu_w(i_bnd)*mu_in(Nspec), u_integrated(i_bnd,n_mom(1:dim))/u_integrated(i_bnd,n_den), gradVprim(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
+                        CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(i_bnd,1:dim)/mu_w(i_bnd)/mu_in(Nspec), u_integrated(i_bnd,n_mom(1:dim))/u_integrated(i_bnd,n_den), gradVprim(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
 
                         !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=gradT_w. It assumes that diagonal term is correct and there is no coupling
                         Vprim(i_bnd,dim+1) = Vprim(i_bnd,dim+1) - (normal_dir(1)*gradVprim(dim+1,i_bnd,1) + normal_dir(2)*gradVprim(dim+1,i_bnd,2) - gradT_w(i_bnd))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
@@ -506,7 +506,7 @@ CONTAINS
                         normal_dir(2) = - tang_dir(1)
 
                         !Correct wall velocity algebraically by imposing tau_ij*n_j = tau_w_i
-                        CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(i_bnd,1:dim)/mu_w(i_bnd)*mu_in(Nspec), u_integrated(i_bnd,n_mom(1:dim))/u_integrated(i_bnd,n_den), gradVprim(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
+                        CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(i_bnd,1:dim)/mu_w(i_bnd)/mu_in(Nspec), u_integrated(i_bnd,n_mom(1:dim))/u_integrated(i_bnd,n_den), gradVprim(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
 
                         !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=gradT_w. It assumes that diagonal term is correct and there is no coupling
                         Vprim(i_bnd,dim+1) = Vprim(i_bnd,dim+1) - (normal_dir(1)*gradVprim(dim+1,i_bnd,1) + normal_dir(2)*gradVprim(dim+1,i_bnd,2) - gradT_w(i_bnd))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))

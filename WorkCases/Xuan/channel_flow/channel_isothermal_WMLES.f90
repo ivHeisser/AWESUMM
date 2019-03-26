@@ -771,11 +771,11 @@ CONTAINS
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 23423, DEFINE_Y = 0.20_pr ) ! - Xuan
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 234463, DEFINE_Y = -0.20_pr ) !- Xuan
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.10_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.10_pr )
+     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
+     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
      IF( dim .EQ. 3 ) THEN
-        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.10_pr )
-        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.10_pr )
+        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
+        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
      !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
      !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
      END IF
@@ -1549,13 +1549,13 @@ END SUBROUTINE user_initial_conditions
      !pi=4.0_pr*ATAN(1.0_pr) !already defined in share_consts
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-     xyzlimits(1,1) =-12.5_pr !-2.0_pr*pi
-     xyzlimits(2,1) = 12.5_pr !2.0_pr*pi
+     !xyzlimits(1,1) =-12.5_pr !-2.0_pr*pi
+     !xyzlimits(2,1) = 12.5_pr !2.0_pr*pi
 
-     IF (dim .EQ. 3) THEN
-        xyzlimits(1,dim) =-5.0_pr !-2.0_pr/3.0_pr*pi
-        xyzlimits(2,dim) = 5.0_pr !2.0_pr/3.0_pr*pi
-     END IF
+     !IF (dim .EQ. 3) THEN
+     !   xyzlimits(1,dim) =-5.0_pr !-2.0_pr/3.0_pr*pi
+     !   xyzlimits(2,dim) = 5.0_pr !2.0_pr/3.0_pr*pi
+     !END IF
 
     IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
       n_additional_planes = 19 ! An odd number

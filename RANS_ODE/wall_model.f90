@@ -61,18 +61,22 @@ SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w
   mu_w_local    = mu_ode(1)
   rho_w_local   = rho_ode(1)
 
-  if (ransodes_debug) then
   if (isnan(tau_w_local) .or. isnan(gradT_w_local) .or. isnan(mu_w_local) .or. isnan(rho_w_local)) then
 #ifndef TESTMODE
+  if (ransodes_debug) then
      write (*, '(I8, 1x, A)'), par_rank, 'some of the following return variables from wall_model_eq are NaN. Stop ...'
+#else
+     write (*, '(I8, 1x, A)'), 'some of the following return variables from wall_model_eq are NaN. Stop ...'
 #endif
      write (*, '(A, 5(1x, es15.7))') 'u_el, p_el, T_el', u_el_local(1:3), p_el_local, T_el_local
      write (*, '(A, 4(1x, es15.7))') 'tau_w, gradT_w, mu_w, rho_w', tau_w_local, gradT_w_local, mu_w_local, rho_w_local
 #ifndef TESTMODE
+  end if
+#endif
+#ifndef TESTMODE
      call parallel_finalize
 #endif
      stop
-  end if
   end if
 
   head_flag = 1

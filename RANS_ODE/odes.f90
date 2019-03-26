@@ -16,7 +16,9 @@ module odes
   real(pr) :: tau_w, dTdy_w 
   real(pr), allocatable, dimension(:) :: rho_ode, mu_ode, mu_t_ode, y_p_ode
   integer :: tempBC_flag ! temperature BC type: 0 - isothermal, 1 - adiabatic
+#ifndef TESTMODE
   logical :: ransodes_debug
+#endif
 
 contains
 
