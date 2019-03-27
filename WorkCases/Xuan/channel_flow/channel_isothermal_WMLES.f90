@@ -310,8 +310,6 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
 
-    REAL (pr) :: delta_min
-
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
     REAL (pr) :: d_thick, delta_trans 
     INTEGER :: nwlt_total, nwlt_max
@@ -345,8 +343,6 @@ CONTAINS
        IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
 
     x_phys(:,:) = user_mapping(x, nlocal, t )
-
-  IF (par_rank .EQ. 0) print *, 'delta_min = ', delta_min
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
 
