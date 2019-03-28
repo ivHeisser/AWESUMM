@@ -1,3 +1,21 @@
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#define TREE_NODE_POINTER_STYLE_C
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#define TREE_NODE_POINTER_STYLE_F
+#else
+#error Please define correct TREE_VERSION
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
+
 MODULE wmles_compressible
   USE precision
   USE wlt_vars
@@ -23,9 +41,10 @@ MODULE wmles_compressible
   REAL(pr), ALLOCATABLE, DIMENSION(:), PRIVATE :: gradT_w, mu_w, rho_w
   REAL(pr), ALLOCATABLE, DIMENSION(:,:), PRIVATE :: tau_w_vec
 
-  INTEGER, ALLOCATABLE, DIMENSION(:)       :: nn_bnd    !nn_bnd(1:par_size) contains # wall points on each processor with par_rank from 1 to par_size
-  INTEGER, ALLOCATABLE, DIMENSION(:,:,:)   :: ixyz_clsn !coordinate indices of all points closest to their el counterparts (called closest points) evaluated for all wall points of a processor: ixyz_clsn(1:nn_bnd_max,1:dim,1:par_size) 
-  REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: func_clsn !function values of all points closest to their el counterparts (called closest points) evaluated for all wall points of a processor: func_clsn(1:nn_bnd_max,1:nfunc,1:par_size)
+  INTEGER, ALLOCATABLE, DIMENSION(:)        , PRIVATE :: nn_bnd   !nn_bnd(1:par_size) contains # wall points on each processor with par_rank from 1 to par_size
+  INTEGER, ALLOCATABLE, DIMENSION(:,:,:)    , PRIVATE :: ixyz_cls !coord indices of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: ixyz_cls(1:nn_bnd_max,1:dim,1:par_size) 
+  REAL (pr), ALLOCATABLE, DIMENSION(:,:,:)  , PRIVATE :: func_cls !func values of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: func_cls(1:nn_bnd_max,1:nfunc,1:par_size)
+  REAL (pr), ALLOCATABLE, DIMENSION(:,:,:,:), PRIVATE :: dfunc_cls!func grad values of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: dfunc_cls(1:nn_bnd_max,1:nfunc,1:dim,1:par_size)
 
   PUBLIC :: &
           wmles_read_input, &
@@ -152,24 +171,7 @@ CONTAINS
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION(1:nwlt,1:dim)             :: x_phys
-    INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, i_bnd, i_cls, meth
-    INTEGER, DIMENSION(0:dim) :: i_p_face
-    INTEGER, DIMENSION(dim)   :: face
-
-    REAL (pr), DIMENSION(1:dim)                    :: normal_dir, tang_dir, para_dir
-    !REAL (pr), DIMENSION(1:nwlt)                   :: dist_el
-    !REAL (pr), DIMENSION(1:dim)                    :: coord_el
-    REAL (pr), DIMENSION(1:dim)                    :: du_el, u_el_local, u_el_para
-    REAL (pr) :: p_el_local, T_el_local, tau_w_local
-
-    INTEGER, DIMENSION(1:nwlt,1:dim)             :: ixyz_cls
-    INTEGER, DIMENSION(1:dim)                    :: ixyz_w
-    INTEGER :: ixyz_1d, nfunc
-
-    INTEGER,   DIMENSION(1:nwlt)                   :: nan_flag
-    LOGICAL   :: nan_logic
-    LOGICAL, SAVE :: first_call = .TRUE.
-
+    INTEGER :: flag
 
     INTERFACE
        FUNCTION mapping_function ( xlocal, nlocal, t_local )
@@ -182,17 +184,6 @@ CONTAINS
          REAL (pr), DIMENSION (nlocal,dim) :: mapping_function
        END FUNCTION mapping_function
     END INTERFACE
-
-    IF(ALLOCATED(gradT_w)) DEALLOCATE(gradT_w)
-    IF(ALLOCATED(mu_w)) DEALLOCATE(mu_w)
-    IF(ALLOCATED(rho_w)) DEALLOCATE(rho_w)
-    ALLOCATE(gradT_w(1:nwlt),mu_w(1:nwlt),rho_w(1:nwlt))
-
-    IF(ALLOCATED(tau_w_vec)) DEALLOCATE(tau_w_vec)
-    ALLOCATE(tau_w_vec(1:nwlt,1:dim))
-
-    nan_flag = 0
-    nan_logic = .FALSE.
 
     x_phys(:,1:dim) = u(:,n_map(1:dim))
     IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
@@ -209,8 +200,46 @@ CONTAINS
        END DO
     END IF
 
+    CALL calc_wall_model_BC(x_phys, -1) ! bottom wall
+
+    CALL calc_wall_model_BC(x_phys, 1) ! bottom wall
+
+  END SUBROUTINE wmles_comp_pre_process
+
+  SUBROUTINE calc_wall_model_BC(x_phys, flag)
+    INTEGER, INTENT(IN) :: flag
+    REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN) :: x_phys
+    INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, i_bnd, i_cls, meth
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim)   :: face
+
+    REAL (pr), DIMENSION(1:dim)                    :: normal_dir, tang_dir, para_dir
+    REAL (pr), DIMENSION(1:dim)                    :: coord_el
+    REAL (pr), DIMENSION(1:dim)                    :: du_el, u_el_local, u_el_para
+    REAL (pr) :: p_el_local, T_el_local, tau_w_local
+
+    INTEGER, DIMENSION(1:nwlt,1:dim)             :: ixyz_cls_l
+    INTEGER, DIMENSION(1:dim)                    :: ixyz_w
+    INTEGER :: ixyz_1d, ii_bnd
+
+    INTEGER,   DIMENSION(1:nwlt)                   :: nan_flag
+    LOGICAL   :: nan_logic
+    LOGICAL, SAVE :: first_call = .TRUE.
+
+    IF(ALLOCATED(gradT_w)) DEALLOCATE(gradT_w)
+    IF(ALLOCATED(mu_w)) DEALLOCATE(mu_w)
+    IF(ALLOCATED(rho_w)) DEALLOCATE(rho_w)
+    ALLOCATE(gradT_w(1:nwlt),mu_w(1:nwlt),rho_w(1:nwlt))
+
+    IF(ALLOCATED(tau_w_vec)) DEALLOCATE(tau_w_vec)
+    ALLOCATE(tau_w_vec(1:nwlt,1:dim))
+
+    nan_flag = 0
+    nan_logic = .FALSE.
+
     ii_bnd = 0
-    ixyz_cls = 0
+    ixyz_cls_l = 0
+
     i_p(0) = 1
     DO i=1,dim
        i_p(i) = i_p(i-1)*(1+nxyz(i))
@@ -222,7 +251,7 @@ CONTAINS
        END DO
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN                !bottom wall
+          IF( face(2) == flag .AND. wmles_surfaces(min(flag+2,2),2) == 1 ) THEN                ! if flag = -1, then bottom wall; if flag = 1, then top wal
              DO wlt_type = MIN(j-1,1),2**dim-1
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -233,7 +262,7 @@ CONTAINS
                       ixyz_w(1:dim) = ixyz_w(1:dim)*2**(j_mx - j_lev)              !3D indices at j_mx
 
                       ii_bnd = ii_bnd + 1                                                                                
-                      ixyz_cls(ii_bnd, 1:dim) = user_set_ixyz_cls(ixyz_w(1:dim)) !set indices of the point closest to the el point corresponding to the wall point ixyz_w
+                      ixyz_cls_l(ii_bnd, 1:dim) = user_set_ixyz_cls(ixyz_w(1:dim), flag) !set indices of the point closest to the el point corresponding to the wall point ixyz_w
                    END DO                                                                                       
                 END DO                                                                                          
              END DO
@@ -241,38 +270,10 @@ CONTAINS
        END DO
     END DO
 
-    IF(ALLOCATED(nn_bnd)) DEALLOCATE(nn_bnd)
-    ALLOCATE(nn_bnd(par_size))
-    nn_bnd = 0
-    nn_bnd(par_rank) = ii_bnd
-    CALL parallel_vector_sum( INTEGER=nn_bnd, LENGTH=par_size )
-    nn_bnd_max = MAXVAL(nn_bnd(1:par_size))
-    
-    IF(ALLOCATED(ixyz_clsn)) DEALLOCATE(ixyz_clsn)
-    ALLOCATE(ixyz_clsn(1:nn_bnd_max,1:dim,1:par_size))
-    ixyz_clsn = 0
-
-    IF(ALLOCATED(func_clsn)) DEALLOCATE(func_clsn)
-    ALLOCATE( func_clsn(1:nn_bnd_max,1:nfunc,1:par_size) )
-    func_clsn = 0.0_pr
-
-    IF(1:nn_bnd(par_rank) /= 0) THEN ! a processor with wall points
-      ixyz_clsn(1:nn_bnd(par_rank),1:dim,par_rank) = ixyz_cls(1:nn_bnd(par_rank),1:dim)
-    END IF 
-    DO i = 1,par_rank
-      DO idim = 1,dim
-        CALL parallel_vector_sum( INTEGER=ixyz_clsn(1:nn_bnd_max,idim,i), LENGTH=nn_bnd_max)
-      END DO
-    END DO
-
-    CALL funcs_on_el_closest_points(nfunc)
+    ! get func_cls and dfunc_cls for the bottom wall
+    CALL get_funcs_on_el_closest_points(x_phys, ii_bnd, ixyz_cls_l(1:ii_bnd,1:dim))
 
     ii_bnd = 0
-    ixyz_cls = 0
-    i_p(0) = 1
-    DO i=1,dim
-       i_p(i) = i_p(i-1)*(1+nxyz(i))
-    END DO
     DO j = 1, j_lev
        i_p_face(0) = 1
        DO i=1,dim
@@ -280,27 +281,7 @@ CONTAINS
        END DO
        DO face_type = 0, 3**dim - 1
           face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 ) THEN            !top wall
-             DO wlt_type = MIN(j-1,1),2**dim-1
-                DO j_df = j, j_lev
-                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                      i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                   END DO
-                END DO
-             END DO
-          END IF
-       END DO
-    END DO
-
-
-    DO j = 1, j_lev
-       i_p_face(0) = 1
-       DO i=1,dim
-          i_p_face(i) = i_p_face(i-1)*3
-       END DO
-       DO face_type = 0, 3**dim - 1
-          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-          IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN                !bottom wall
+          IF( face(2) == flag .AND. wmles_surfaces(min(flag+2,2),2) == 1 ) THEN                ! if flag = -1, then bottom wall; if flag = 1, then top wal
              DO wlt_type = MIN(j-1,1),2**dim-1
                 DO j_df = j, j_lev
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -310,24 +291,20 @@ CONTAINS
                         tang_dir = 0.0_pr
                         tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
                         tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
-                        normal_dir(1) = - tang_dir(2)
-                        normal_dir(2) =   tang_dir(1)
+                        normal_dir(1) = flag * tang_dir(2)
+                        normal_dir(2) =-flag *  tang_dir(1)
 
-                        !!EL point coordinates
-                        !coord_el(1:dim) = x_phys(i_bnd,1:dim) + el_hgt*normal_dir(1:dim)
-                        !DO i = 1, nwlt
-                        !  dist_el(i) = SUM((x_phys(i,1:dim)-coord_el(1:dim))**2, DIM=1)
-                        !END DO
-                        !!closest point to the EL point
-                        !i_cls = MINLOC(dist_el(1:nwlt),DIM=1)
+                        !EL point coordinates
+                        coord_el(1:dim) = x_phys(i_bnd,1:dim) + el_hgt*normal_dir(1:dim)
 
+                        ii_bnd = ii_bnd + 1                                                                                
                         du_el(1:dim) = 0.0_pr
                         DO idim = 1,dim
-                          du_el(1:dim) = du_el(1:dim) + gradV(1:dim,i_cls,idim)*(coord_el(idim)-x_phys(i_cls,idim))
+                          du_el(1:dim) = du_el(1:dim) + dfunc_cls(ii_bnd,1:dim,idim,par_rank)*(coord_el(idim)-func_cls(ii_bnd,dim+2+idim,par_rank))
                         END DO
-                        u_el_local(1:dim) = u(i_cls,n_mom(1:dim))/u(i_cls,n_den) + du_el(1:dim)
-                        p_el_local = u(i_cls,n_prs) + SUM(gradV(dim+Nspec+1,i_cls,1:dim)*(coord_el(1:dim)-x_phys(i_cls,1:dim)),DIM=1)
-                        T_el_local = u(i_cls,n_temp) + SUM(gradV(dim+1,i_cls,1:dim)*(coord_el(1:dim)-x_phys(i_cls,1:dim)),DIM=1)
+                        u_el_local(1:dim) = func_cls(ii_bnd,1:dim,par_rank) + du_el(1:dim)
+                        p_el_local = func_cls(ii_bnd,dim+1,par_rank) + SUM(dfunc_cls(ii_bnd,dim+1,1:dim,par_rank)*(coord_el(1:dim)-func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank)),DIM=1)
+                        T_el_local = func_cls(ii_bnd,dim+2,par_rank) + SUM(dfunc_cls(ii_bnd,dim+2,1:dim,par_rank)*(coord_el(1:dim)-func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank)),DIM=1)
 
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
@@ -337,70 +314,22 @@ CONTAINS
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
                         u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
 
-                        IF(ransodes_debug) THEN
-                        IF(nan_flag(i_bnd) == 1) THEN
-                          WRITE (*, '(A, 6(1x, es15.7))') 'coord_el, coord_cls', coord_el(1:dim), x_phys(i_cls,1:dim) 
-                          WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, gradV_cls', u(i_cls,n_mom(1:dim))/u(i_cls,n_den), gradV(1:dim,i_cls,2)
-                          WRITE (*, '(A, 6(1x, es15.7))') 'u_el, du_el', u_el_local(1:dim), du_el(1:dim) 
-                        END IF
-                        END IF
-
-                   END DO
-                END DO
-             END DO
-          ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 ) THEN            !top wall
-             DO wlt_type = MIN(j-1,1),2**dim-1
-                DO j_df = j, j_lev
-                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                      i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                        normal_dir = 0.0_pr
-                        tang_dir = 0.0_pr
-                        tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
-                        tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
-                        normal_dir(1) =   tang_dir(2)
-                        normal_dir(2) = - tang_dir(1)
-
-                        !!EL point coordinates
-                        !coord_el(1:dim) = x_phys(i_bnd,1:dim) + el_hgt*normal_dir(1:dim)
-                        !DO i = 1, nwlt
-                        !  dist_el(i) = SUM((x_phys(i,1:dim)-coord_el(1:dim))**2, DIM=1)
-                        !END DO
-                        !!closest point to the EL point
-                        !i_cls = MINLOC(dist_el(1:nwlt),DIM=1)
-
-                        du_el(1:dim) = 0.0_pr
-                        DO idim = 1,dim
-                          du_el(1:dim) = du_el(1:dim) + gradV(1:dim,i_cls,idim)*(coord_el(idim)-x_phys(i_cls,idim))
-                        END DO
-                        u_el_local(1:dim) = u(i_cls,n_mom(1:dim))/u(i_cls,n_den) + du_el(1:dim)
-                        p_el_local = u(i_cls,n_prs) + SUM(gradV(dim+Nspec+1,i_cls,1:dim)*(coord_el(1:dim)-x_phys(i_cls,1:dim)),DIM=1)
-                        T_el_local = u(i_cls,n_temp) + SUM(gradV(dim+1,i_cls,1:dim)*(coord_el(1:dim)-x_phys(i_cls,1:dim)),DIM=1)
-                        
-                        u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
-                        para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
-
-                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd), nan_flag(i_bnd))
-                        tau_w_vec(i_bnd,1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate
-                        u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
-                        u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
-
-                        IF(ransodes_debug) THEN
-                        IF(nan_flag(i_bnd) == 1) THEN
-                          WRITE (*, '(A, 6(1x, es15.7))') 'coord_el, coord_cls', coord_el(1:dim), x_phys(i_cls,1:dim) 
-                          WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, gradV_cls', u(i_cls,n_mom(1:dim))/u(i_cls,n_den), gradV(1:dim,i_cls,2)
-                          WRITE (*, '(A, 6(1x, es15.7))') 'u_el, du_el', u_el_local(1:dim), du_el(1:dim) 
-                          !IF(first_call) THEN
-                          !  OPEN(250, file='x_phys_debug.log', status='unknown')
-                          !  DO i = 1, nwlt
-                          !     !IF(x_phys(i,1) == -1.2500000E+01 .AND. x_phys(i,3) == -4.5312500E+00) WRITE(*, '(A, 1x, es15.7)') 'y at (x,z)|i_cls', x_phys(i,2)
-                          !     WRITE(250, '(A, I8, 3(1x, es15.7))') 'par_rank', par_rank, x_phys(i,1:dim)
-                          !  END DO
-                          !  first_call = .FALSE. 
-                          !  CLOSE(250)
-                          !END IF
-                        END IF
-                        END IF
+                        !IF(ransodes_debug) THEN
+                        !IF(nan_flag(i_bnd) == 1) THEN
+                        !  WRITE (*, '(A, 6(1x, es15.7))') 'coord_el, coord_cls', coord_el(1:dim), x_phys(i_cls,1:dim) 
+                        !  WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, gradV_cls', u(i_cls,n_mom(1:dim))/u(i_cls,n_den), gradV(1:dim,i_cls,2)
+                        !  WRITE (*, '(A, 6(1x, es15.7))') 'u_el, du_el', u_el_local(1:dim), du_el(1:dim) 
+                        !  !IF(first_call) THEN
+                        !  !  OPEN(250, file='x_phys_debug.log', status='unknown')
+                        !  !  DO i = 1, nwlt
+                        !  !     !IF(x_phys(i,1) == -1.2500000E+01 .AND. x_phys(i,3) == -4.5312500E+00) WRITE(*, '(A, 1x, es15.7)') 'y at (x,z)|i_cls', x_phys(i,2)
+                        !  !     WRITE(250, '(A, I8, 3(1x, es15.7))') 'par_rank', par_rank, x_phys(i,1:dim)
+                        !  !  END DO
+                        !  !  first_call = .FALSE. 
+                        !  !  CLOSE(250)
+                        !  !END IF
+                        !END IF
+                        !END IF
 
                    END DO
                 END DO
@@ -409,14 +338,14 @@ CONTAINS
        END DO
     END DO
 
-    DO i = 1, nwlt
-      IF(ABS(x_phys(i,1)- (-1.2500000E+01_pr)) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,2)- 9.4541380E-01_pr) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,3)- (-1.0937500E+00_pr)) .LT. 6.0e-06_pr ) &
-        WRITE(*,'(A, 3(1x, es15.7), A, I8)') 'Find point', x_phys(i,1:dim), ' at par_rank', par_rank
-      IF(ABS(x_phys(i,1)- (-1.2500000E+01_pr)) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,2)- 9.8532398E-01_pr) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,3)- (-1.0937500E+00_pr)) .LT. 6.0e-06_pr ) &
-        WRITE(*,'(A, 3(1x, es15.7), A, I8)') 'Find point', x_phys(i,1:dim), ' at par_rank', par_rank
-      IF(ABS(x_phys(i,1)- (-1.2500000E+01_pr)) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,2)- 1.0000000E+00_pr) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,3)- (-1.0937500E+00_pr)) .LT. 6.0e-06_pr ) &
-        WRITE(*,'(A, 3(1x, es15.7), A, I8)') 'Find point', x_phys(i,1:dim), ' at par_rank', par_rank
-    END DO
+    !DO i = 1, nwlt
+    !  IF(ABS(x_phys(i,1)- (-1.2500000E+01_pr)) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,2)- 9.4541380E-01_pr) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,3)- (-1.0937500E+00_pr)) .LT. 6.0e-06_pr ) &
+    !    WRITE(*,'(A, 3(1x, es15.7), A, I8)') 'Find point', x_phys(i,1:dim), ' at par_rank', par_rank
+    !  IF(ABS(x_phys(i,1)- (-1.2500000E+01_pr)) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,2)- 9.8532398E-01_pr) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,3)- (-1.0937500E+00_pr)) .LT. 6.0e-06_pr ) &
+    !    WRITE(*,'(A, 3(1x, es15.7), A, I8)') 'Find point', x_phys(i,1:dim), ' at par_rank', par_rank
+    !  IF(ABS(x_phys(i,1)- (-1.2500000E+01_pr)) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,2)- 1.0000000E+00_pr) .LT. 6.0e-06_pr .AND. ABS(x_phys(i,3)- (-1.0937500E+00_pr)) .LT. 6.0e-06_pr ) &
+    !    WRITE(*,'(A, 3(1x, es15.7), A, I8)') 'Find point', x_phys(i,1:dim), ' at par_rank', par_rank
+    !END DO
 
     IF(ANY(nan_flag(:) == 1)) nan_logic = .TRUE.
     CALL parallel_global_sum ( LOGICALOR = nan_logic )
@@ -426,56 +355,153 @@ CONTAINS
       STOP
     END IF
 
-  END SUBROUTINE wmles_comp_pre_process
+  END SUBROUTINE calc_wall_model_BC
 
-  SUBROUTINE funcs_on_el_closest_points(nfunc)
+  SUBROUTINE get_funcs_on_el_closest_points(x_phys, ii_bnd, ixyz_cls_l)
+    USE db_tree
     IMPLICIT NONE
-    INTEGER, INTENT :: nfunc
-    INTEGER :: par, ip, i
+    INTEGER, INTENT(IN)i :: ii_bnd, ixyz_cls_l(1:ii_bnd,1:dim)
+    REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN) :: x_phys
+    INTEGER :: par, proc, i, ip, ie, i_cls, i_field, ixyz_field(dim), nfunc
+    INTEGER :: face_type, ii, j, wlt_type
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(1+dim, nwlt) :: ixyz2i
+
     INTEGER, ALLOCATABLE, DIMENSION(:)           :: np_cls    !np_cls(1:par_size) contains # closest points on each processor distributed from a certain processor with wall points
-    INTEGER, ALLOCATABLE, DIMENSION(:,:)         :: ixyz_clsp !coordinate indices of closest points on each processor distributed from a certain processor with wall points: ixyz_clsn(1:nn_bnd_max,1:dim) 
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:)       :: func_clsp !function values of closest points on each processor distributed from a certain processor with wall points: func_clsn(1:nn_bnd_max,1:nfunc)
+
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
+#endif
+
+    !------------------------generate a map between ixyz at j_mx and i in 1:nwlt------------------------
+         i_field = 0
+         DO j = 1, j_mx
+            DO face_type = 0, 3**dim - 1
+               DO wlt_type = MIN(j-1,1),2**dim-1
+                  CALL DB_get_initial_type_level_node(par_rank,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                  IF(ii > 0) THEN
+
+                     i_field = i_field + 1
+                     DO WHILE (is_ok(c_pointer))
+#ifdef  TREE_NODE_POINTER_STYLE_C
+                        CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, ixyz2i(1,i_field)) ! indx for inverse mapping
+                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz2i(2:1+dim,i_field) )
+
+                        CALL DB_get_next_type_level_node(par_rank,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                        c_pointer = c_pointer1
+#elif  defined TREE_NODE_POINTER_STYLE_F
+                        ixyz2i(1,i_field) = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz2i(2:1+dim,i_field) )
+
+                        CALL DB_get_next_type_level_node (c_pointer)
+#endif 
+                     END DO
+
+                  END IF
+               END DO
+            END DO
+         END DO
+
+         IF (ransodes_debug) THEN
+            !---SANITY CHECK---
+            IF ( i_field /= nwlt) THEN
+               PRINT *, par_rank, 'ERROR: total number of grids is not equal to nwlt when assigning ixyz2i'
+               CALL parallel_finalize()
+               STOP
+            END IF
+         END IF !ransodes_debug
+    !---------------------------------------------------------------------------------------------------
+
+
+    ! nn_bnd: see decleration on the top
+    IF(ALLOCATED(nn_bnd)) DEALLOCATE(nn_bnd)
+    ALLOCATE(nn_bnd(par_size))
+    nn_bnd = 0
+    nn_bnd(par_rank) = ii_bnd
+    CALL parallel_vector_sum( INTEGER=nn_bnd, LENGTH=par_size )
+    nn_bnd_max = MAXVAL(nn_bnd(1:par_size))
     
+    ! ixyz_cls: see decleration on the top
+    IF(ALLOCATED(ixyz_cls)) DEALLOCATE(ixyz_cls)
+    ALLOCATE(ixyz_cls(1:nn_bnd_max,1:dim,1:par_size))
+    ixyz_cls = 0
+
+    IF(1:nn_bnd(par_rank) /= 0) THEN ! a processor with wall points
+      ixyz_cls(1:nn_bnd(par_rank),1:dim,par_rank) = ixyz_cls_l(1:nn_bnd(par_rank),1:dim)
+    END IF 
+    DO i = 1,par_size
+      DO idim = 1,dim
+        CALL parallel_vector_sum( INTEGER=ixyz_cls(1:nn_bnd_max,idim,i), LENGTH=nn_bnd_max)
+      END DO
+    END DO
+
+    nfunc = dim+2
+    ! func_cls: see decleration on the top
+    ! 1:nfunc+dim -- u(1:dim), p, T & x_phys(1:dim)
+    IF(ALLOCATED(func_cls)) DEALLOCATE(func_cls)
+    ALLOCATE( func_cls(1:nn_bnd_max,1:nfunc+dim,1:par_size) )
+    func_cls = 0.0_pr
+
+    ! dfunc_cls: see decleration on the top
+    ! 1:nfunc -- u(1:dim), p & T
+    IF(ALLOCATED(dfunc_cls)) DEALLOCATE(dfunc_cls)
+    ALLOCATE( dfunc_cls(1:nn_bnd_max,1:nfunc,1:dim,1:par_size) )
+    dfunc_cls = 0.0_pr
+ 
+    IF (ransodes_debug) THEN
     IF(ALLOCATED(np_cls)) DEALLOCATE(np_cls)
     ALLOCATE(np_cls(par_size))
-    nn_bnd = 0
-
-    IF(ALLOCATED(ixyz_clsp)) DEALLOCATE(ixyz_clsp)
-    ALLOCATE( ixyz_clsp(MAXVAL(nn_bnd(1:par_size)), 1:dim) )
-    ixyz_clsp = 0
-
-    IF(ALLOCATED(func_clsp)) DEALLOCATE(func_clsp)
-    ALLOCATE( func_clsp(MAXVAL(nn_bnd(1:par_size)), 1:nfunc) )
-    func_clsp = 0.0_pr
+    np_cls = 0
+    END IF !ransodes_debug
 
     DO par = 1,par_size
        IF (nn_bnd(par) /= 0) THEN
           ip = 0
           DO i = 1, nn_bnd(par)
-             CALL DB_get_proc_by_coordinates(ixyz_clsn(i,1:dim,par), j_mx, proc)
+             CALL DB_get_proc_by_coordinates(ixyz_cls(i,1:dim,par), j_mx, proc)
              IF (proc == par_rank) THEN
                 ip = ip + 1
-                ixyz_clsp(ip,1:dim,par_rank) = ixyz_clsn(i,1:dim,par)
+                !find i_cls in 1:nwlt mapping from ixyz at j_mx
+                DO i_field = 1,nwlt
+                  IF(ALL(ixyz_cls(i,1:dim,par)==ixyz2i(2:1+dim,i_field)) i_cls = ixyz2i(1,i_field)
+                END DO
+                func_cls(i,1:dim,par) = u(i_cls,n_mom(1:dim))/u(i_cls,n_den)  !u_i
+                func_cls(i,dim+1,par) = u(i_cls,n_prs)                        !p
+                func_cls(i,dim+2,par) = u(i_cls,n_temp)                       !T
+                DO idim = 1,dim
+                func_cls(i,dim+2+idim,par) = x_phys(i_cls,idim)               !x_phys
+                dfunc_cls(i,1:dim,idim,par)  = gradV(1:dim,i_cls,idim)        !grad(u_i)
+                END DO
+                dfunc_cls(i,dim+1,1:dim,par) = gradV(dim+Nspec+1,i_cls,1:dim) !grad(p)
+                dfunc_cls(i,dim+2,1:dim,par) = gradV(dim+1,i_cls,1:dim)       !grad(T)
              END IF
           END DO
-          np_cls(par_rank) = ip
-          CALL parallel_vector_sum( INTEGER=np_cls, LENGTH=par_size )
-          !---SANITY CHECK---
-          IF (SUM(np_cls(1:par_size)) /= nn_bnd(par)) THEN
-             IF(par_rank .EQ. 0) PRINT *, 'ERROR: sum of distributed closest points from a certatin proc is not equal to total num of wall points of this proc'
-             CALL parallel_finalize()
-             STOP
-          END IF
-
-          DO i = 1, np_cls(par_rank)
-             !ixyz_clsp(1:np_cls(par_rank), 1:dim) -> ifunc in 1:nwlt -> u(ifunc, 1:nfunc) -> func_clsp(1:np_cls(par_rank), 1:nfunc)
-          END DO
-          !parallel_gather -> func_clsn(1:nn_bnd(par), 1:nfunc, par)
-             
-          END DO
+          IF (ransodes_debug) THEN
+             np_cls(par_rank) = ip
+             CALL parallel_vector_sum( INTEGER=np_cls, LENGTH=par_size )
+             !---SANITY CHECK---
+             IF (SUM(np_cls(1:par_size)) /= nn_bnd(par)) THEN
+                IF(par_rank .EQ. 0) PRINT *, 'ERROR: sum of distributed closest points from a certatin proc is not equal to total num of wall points of this proc'
+                CALL parallel_finalize()
+                STOP
+             END IF
+          END IF !ransodes_debug
        END IF
     END DO
-  END SUBROUTINE funcs_on_el_closest_points
+
+    DO par = 1,par_size
+      DO ie = 1,nfunc+dim
+         CALL parallel_vector_sum( REAL=func_cls(1:nn_bnd_max,ie,par), LENGTH=nn_bnd_max)
+      END DO
+      DO ie = 1,nfunc
+         DO idim = 1,dim
+         CALL parallel_vector_sum( REAL=dfunc_cls(1:nn_bnd_max,ie,idim,par), LENGTH=nn_bnd_max)
+         END DO
+      END DO
+    END DO
+  END SUBROUTINE get_funcs_on_el_closest_points
 
   SUBROUTINE tau_w_to_u_w(u_w, tau_w, u_old, du_old, du_diag, n_vec)
     IMPLICIT NONE
