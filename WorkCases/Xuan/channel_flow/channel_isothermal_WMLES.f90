@@ -123,6 +123,8 @@ MODULE user_case
 
   LOGICAL :: init_user, stats_grids_levels, user_debug
 
+  INTEGER :: iy_cls ! y index (at level j_mx) of the points closest to the el points 
+
 CONTAINS
 
   SUBROUTINE newton_iteration(x, y, f, df)
@@ -1031,6 +1033,20 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_mapping
 
+  FUNCTION user_set_ixyz_cls(ixyz_w, flag)
+    USE wlt_vars!, ONLY: dim 
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag
+    INTEGER, DIMENSION (dim), INTENT (IN) :: ixyz_w
+    INTEGER, DIMENSION (dim) :: user_set_ixyz_cls
+
+    user_set_ixyz_cls = ixyz_w
+    IF(flag == -1) THEN! bottom wall
+      user_set_ixyz_cls(2) = iy_cls
+    ELSE IF(flag == 1) THEN! top wall
+      user_set_ixyz_cls(2) = mxyz(2)*2**(j_mx-1) - iy_cls
+    END IF
+  END FUNCTION user_set_ixyz_cls
 
 
   FUNCTION user_rhs (u_integrated,scalar)
@@ -1046,47 +1062,97 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
 
+    !tmp1 = SUM(u_integrated(:,n_den))
+    !CALL parallel_global_sum( REAL = tmp1)
+    !IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of rho at beginning of user_rhs', tmp1
+    !tmp1 = SUM(u_integrated(:,n_mom(1:dim)))
+    !CALL parallel_global_sum( REAL = tmp1)
+    !IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of n_mom at beginning of user_rhs', tmp1
+    !tmp1 = SUM(u_integrated(:,n_eng))
+    !CALL parallel_global_sum( REAL = tmp1)
+    !IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of eng at beginning of user_rhs', tmp1
+
     CALL compressible_primitive(u_integrated, meth)
 
     u_integrated_aux = u_integrated
     IF(user_WMLES) CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
 
       IF (user_debug) THEN
-         tmp1 = MINVAL(u_integrated_aux(:,n_den)); tmp1_old = tmp1
-         tmp2 = MAXVAL(u_integrated_aux(:,n_den)); tmp2_old = tmp2
-         CALL parallel_global_sum( REALMINVAL = tmp1 )
-         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+         tmp1 = SUM(u_integrated_aux(:,n_den))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of rho after wmles project BC', tmp1
 
-         IF (tmp1_old == tmp1) THEN
-           i = MINLOC( u_integrated_aux(:,n_den), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho min after wmles project BC', tmp1, ' at', u(i, n_map(1:dim))
-         END IF
+         tmp1 = SUM(u_integrated_aux(:,n_mom(1)))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of mom_1 after wmles project BC', tmp1
 
-         IF (tmp2_old == tmp2) THEN
-           i = MAXLOC( u_integrated_aux(:,n_den), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho max after wmles project BC', tmp2, ' at', u(i, n_map(1:dim))
-         END IF
+         tmp1 = SUM(u_integrated_aux(:,n_eng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of eng after wmles project BC', tmp1
+
+         !tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
+         !tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
+         !CALL parallel_global_sum( REALMINVAL = tmp1 )
+         !CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         !IF (tmp1_old == tmp1) THEN
+         !  i = MINLOC( Vprim(:,dim+1), DIM=1)
+         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp min after wmles project BC', tmp1, ' at', u(i, n_map(1:dim))
+         !END IF
+
+         !IF (tmp2_old == tmp2) THEN
+         !  i = MAXLOC( Vprim(:,dim+1), DIM=1)
+         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp max after wmles project BC', tmp2, ' at', u(i, n_map(1:dim))
+         !END IF
       END IF
 
+    !Redo primitive variables and their gradients calculations because u_integrated_aux is modified in wmles_comp_pre_project_BC
+    CALL compressible_primitive(u_integrated_aux, meth)
     CALL compressible_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
+      IF (user_debug) THEN
+         tmp1 = SUM(user_rhs((n_den-1)*ng+1:(n_den-1)+ng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_rho after sgs rhs', tmp1
+
+         tmp1 = SUM(user_rhs((n_mom(1)-1)*ng+1:(n_mom(1)-1)+ng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_mom_1 after sgs rhs', tmp1
+
+         tmp1 = SUM(user_rhs((n_eng-1)*ng+1:(n_eng-1)+ng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_eng after sgs rhs', tmp1
+       END IF
+
     IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
 
       IF (user_debug) THEN
-         tmp1 = MINVAL(u_integrated_aux(:,n_den)); tmp1_old = tmp1
-         tmp2 = MAXVAL(u_integrated_aux(:,n_den)); tmp2_old = tmp2
-         CALL parallel_global_sum( REALMINVAL = tmp1 )
-         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+         tmp1 = SUM(user_rhs((n_den-1)*ng+1:(n_den-1)+ng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_rho after wmles rhs', tmp1
 
-         IF (tmp1_old == tmp1) THEN
-           i = MINLOC( u_integrated_aux(:,n_den), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho min after wmles rhs', tmp1, ' at', u(i, n_map(1:dim))
-         END IF
+         tmp1 = SUM(user_rhs((n_mom(1)-1)*ng+1:(n_mom(1)-1)+ng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_mom_1 after wmles rhs', tmp1
 
-         IF (tmp2_old == tmp2) THEN
-           i = MAXLOC( u_integrated_aux(:,n_den), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'rho max after wmles rhs', tmp2, ' at', u(i, n_map(1:dim))
-         END IF
+         tmp1 = SUM(user_rhs((n_eng-1)*ng+1:(n_eng-1)+ng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_eng after wmles rhs', tmp1
+
+         !tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
+         !tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
+         !CALL parallel_global_sum( REALMINVAL = tmp1 )
+         !CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         !IF (tmp1_old == tmp1) THEN
+         !  i = MINLOC( Vprim(:,dim+1), DIM=1)
+         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp min after wmles rhs', tmp1, ' at', u(i, n_map(1:dim))
+         !END IF
+
+         !IF (tmp2_old == tmp2) THEN
+         !  i = MAXLOC( Vprim(:,dim+1), DIM=1)
+         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp max after wmles rhs', tmp2, ' at', u(i, n_map(1:dim))
+         !END IF
       END IF
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
@@ -1455,6 +1521,9 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
     REAL (pr) :: dh_additional_planes
+    INTEGER :: ny_j_mx
+    REAL (pr) :: frac, R1, R2
+    REAL (pr), ALLOCATABLE, DIMENSION(:) :: xx_l, x_l
 
     CALL compressible_read_input()
     CALL compressible_mean_read_input()
@@ -1583,6 +1652,23 @@ END SUBROUTINE user_initial_conditions
       xyz_planes(1,:) = 0.0_pr
       xyz_planes(2,:) = 0.0_pr
     END IF
+
+    ! below is calculation of iy_cls
+    R1 = xyzlimits(1,2)
+    R2 = xyzlimits(2,2)
+    ny_j_mx = mxyz(2)*2**(j_mx-1)
+    ALLOCATE(xx_l(ny_j_mx+1))
+    ALLOCATE( x_l(ny_j_mx+1))
+    DO i = 1, ny_j_mx+1
+      xx_l(i) = (R2 - R1)/real(ny_j_mx,pr)*real((i-1),pr) + R1
+    END DO
+
+    DO i = 1, ny_j_mx+1
+      frac = (xx_l(i) - R1) / (R2 - R1)
+      x_l(i) = (0.5 + 0.5*TANH(mesh_cluster_param * (frac - 0.5))/ (TANH(0.5*mesh_cluster_param) + 1.0e-10)) * (R2 - R1) + R1
+    END DO
+    iy_cls = MINLOC(ABS(x_l(:)-(R1 + el_hgt)), DIM=1) - 1
+    IF(par_rank .EQ. 0) PRINT *, 'y index (at level j_mx) of the points closest to the el points', iy_cls
 
   END SUBROUTINE user_read_input
 
@@ -2025,7 +2111,7 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_pre_process() 
     CALL CPU_TIME(tmp1)
-    IF( user_WMLES .AND. flag_local == 1 ) CALL wmles_comp_pre_process(user_mapping(x,nwlt,t), meth)
+    IF( user_WMLES .AND. flag_local == 1 ) CALL wmles_comp_pre_process(user_mapping, user_set_ixyz_cls)
     CALL CPU_TIME(tmp2)
     tmp2 = tmp2 - tmp1
     CALL parallel_global_sum( REALMAXVAL = tmp2)
