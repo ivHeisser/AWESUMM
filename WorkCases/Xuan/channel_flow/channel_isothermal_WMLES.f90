@@ -1062,16 +1062,6 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
 
-    !tmp1 = SUM(u_integrated(:,n_den))
-    !CALL parallel_global_sum( REAL = tmp1)
-    !IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of rho at beginning of user_rhs', tmp1
-    !tmp1 = SUM(u_integrated(:,n_mom(1:dim)))
-    !CALL parallel_global_sum( REAL = tmp1)
-    !IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of n_mom at beginning of user_rhs', tmp1
-    !tmp1 = SUM(u_integrated(:,n_eng))
-    !CALL parallel_global_sum( REAL = tmp1)
-    !IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of eng at beginning of user_rhs', tmp1
-
     CALL compressible_primitive(u_integrated, meth)
 
     u_integrated_aux = u_integrated
@@ -1110,20 +1100,6 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_primitive(u_integrated_aux, meth)
     CALL compressible_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
-      IF (user_debug) THEN
-         tmp1 = SUM(user_rhs((n_den-1)*ng+1:(n_den-1)+ng))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_rho after sgs rhs', tmp1
-
-         tmp1 = SUM(user_rhs((n_mom(1)-1)*ng+1:(n_mom(1)-1)+ng))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_mom_1 after sgs rhs', tmp1
-
-         tmp1 = SUM(user_rhs((n_eng-1)*ng+1:(n_eng-1)+ng))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_eng after sgs rhs', tmp1
-       END IF
-
     IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
 
       IF (user_debug) THEN

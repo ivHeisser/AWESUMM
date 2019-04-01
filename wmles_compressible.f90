@@ -58,6 +58,8 @@ MODULE wmles_compressible
           wmles_comp_Drhs_diag
 
   PRIVATE :: & 
+          calc_wall_model_BC, &
+          get_funcs_on_el_closest_points, &
           wmles_comp_pre_project_BC_aux, &
           tau_w_to_u_w
           
@@ -627,31 +629,14 @@ CONTAINS
     !INTEGER,   DIMENSION(1:nwlt)                   :: nan_flag
     !LOGICAL   :: nan_logic
 
-         !tmp1 = SUM(gradT_w(:))
-         !CALL parallel_global_sum( REAL = tmp1)
-         !IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of gradT_w in wmles project BC', tmp1
-
-         tmp1 = SUM(gradVprim(1:dim+1,:,1:dim))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of gradVprim in wmles project BC', tmp1
-
-         !tmp1 = MINVAL(gradT_w(:)); tmp1_old = tmp1
-         !tmp2 = MAXVAL(gradT_w(:)); tmp2_old = tmp2
-         !CALL parallel_global_sum( REALMINVAL = tmp1 )
-         !CALL parallel_global_sum( REALMAXVAL = tmp2 )
-
-         !IF (tmp1_old == tmp1) THEN
-         !  i = MINLOC( gradT_w(:), DIM=1)
-         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'gradT_w min in wmles project BC', tmp1, ' at', u(i, n_map(1:dim))
-         !END IF
-
-         !IF (tmp2_old == tmp2) THEN
-         !  i = MAXLOC( gradT_w(:), DIM=1)
-         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'gradT_w max in wmles project BC', tmp2, ' at', u(i, n_map(1:dim))
-         !END IF
-
     !nan_flag = 0
     !nan_logic = .FALSE.
+
+    IF(ransodes_debug) THEN
+       tmp1 = SUM(gradVprim(1:dim+1,:,1:dim))
+       CALL parallel_global_sum( REAL = tmp1)
+       IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of gradVprim in wmles project BC', tmp1
+    END IF
 
     CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nwlt, meth, meth, 10)
     DO j = 1, j_lev
