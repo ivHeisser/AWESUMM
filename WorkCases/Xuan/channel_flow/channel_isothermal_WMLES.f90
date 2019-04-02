@@ -1062,10 +1062,11 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
 
-    CALL compressible_primitive(u_integrated, meth)
-
     u_integrated_aux = u_integrated
-    IF(user_WMLES) CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
+    CALL compressible_primitive(u_integrated_aux, meth)
+
+    IF(user_WMLES) THEN
+      CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
 
       IF (user_debug) THEN
          tmp1 = SUM(u_integrated_aux(:,n_den))
@@ -1096,8 +1097,10 @@ END SUBROUTINE user_initial_conditions
          !END IF
       END IF
 
-    !Redo primitive variables and their gradients calculations because u_integrated_aux is modified in wmles_comp_pre_project_BC
-    CALL compressible_primitive(u_integrated_aux, meth)
+      !Redo primitive variables and their gradients calculations because u_integrated_aux is modified in wmles_comp_pre_project_BC
+      CALL compressible_primitive(u_integrated_aux, meth)
+    END IF !user_WMLES
+
     CALL compressible_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
@@ -1722,6 +1725,7 @@ END SUBROUTINE user_initial_conditions
 
     !IF(MOD(it,21)==0   ) THEN
     IF(.TRUE.   ) THEN
+     IF (user_WMLES) THEN
        !! variable viscosity
        !IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
        !   temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
@@ -1767,6 +1771,7 @@ END SUBROUTINE user_initial_conditions
                 END IF
              END DO
           END DO
+     END IF ! user_WMLES
 
        !Bulk averaged values
        rho_m        = SUM(u(:,n_den)*dA)
@@ -1777,11 +1782,12 @@ END SUBROUTINE user_initial_conditions
    
        !PRINT *, 'summing on proc', par_rank
        !sum across processors
-       CALL parallel_vector_sum(REAL    = tau_wall(1:2), LENGTH = 2  )
        CALL parallel_global_sum(REAL    = rho_m                      )   
        CALL parallel_global_sum(REAL    = volume_total               )   
        CALL parallel_global_sum(REAL    = vel_bulk                   )   
+     IF (user_WMLES) THEN
        CALL parallel_vector_sum(INTEGER = pts_total(1:2), LENGTH = 2 )  !equal sized area samples
+       CALL parallel_vector_sum(REAL    = tau_wall(1:2), LENGTH = 2  )
        CALL parallel_global_sum(REAL    = a_total                    )    !area_check
 
        !SANITY CHECK
@@ -1792,6 +1798,7 @@ END SUBROUTINE user_initial_conditions
        !Wall averaging
        tau_wall(1:2) = tau_wall(1:2)/REAL(pts_total(1:2),pr)
        Re_tau        = (tau_wall(1)+tau_wall(2))/2.0_pr
+     END IF ! user_WMLES
 
        !Bulk Averaging
        rho_m    = rho_m/volume_total
@@ -1799,8 +1806,10 @@ END SUBROUTINE user_initial_conditions
 
  
         !Temporal averaging
+     IF (user_WMLES) THEN
        !wall
        Re_tau_hist(MOD(it,200)+1)     = Re_tau
+     END IF ! user_WMLES
        !bulk
        Re_bulk_hist(MOD(it,200)+1)    = vel_bulk*Re 
        Re_bulk                        = vel_bulk*Re 
@@ -1865,11 +1874,19 @@ END SUBROUTINE user_initial_conditions
 
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
-             PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
+             IF (user_WMLES) THEN
+               PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
+             ELSE IF (.NOT. user_WMLES) THEN
+               PRINT *, 'VOLUME        ', volume_total
+             END IF
              IF(.NOT. user_debug) &
-             PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
-             PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
-             PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau        ', Re_tau
+               PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
+             IF (user_WMLES) THEN
+               PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
+               PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau        ', Re_tau
+             ELSE IF (.NOT. user_WMLES) THEN
+               PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,   'Re_m          ', Re_bulk
+             END IF
              PRINT *, 'RHO_M         ', rho_m,                      'Bulk vel      ', vel_bulk
              IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
                PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
@@ -1895,7 +1912,7 @@ END SUBROUTINE user_initial_conditions
          END IF
     END IF
        Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
-       Re_tau     = SUM(Re_tau_hist    )/200.0_pr
+       IF (user_WMLES) Re_tau     = SUM(Re_tau_hist    )/200.0_pr
 
     END IF ! flag .EQ. 1
 

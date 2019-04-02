@@ -67,7 +67,7 @@ SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w
   if (ransodes_debug) then
      write (*, '(I8, 1x, A)'), par_rank, 'some of the following return variables from wall_model_eq are NaN. Stop ...'
 #else
-     write (*, '(I8, 1x, A)'), 'some of the following return variables from wall_model_eq are NaN. Stop ...'
+     write (*, '(1x, A)'), 'some of the following return variables from wall_model_eq are NaN. Stop ...'
 #endif
      write (*, '(A, 6(1x, es15.7))') 'u_el, p_el, T_el, Re_tau_in', u_el_local(1:3), p_el_local, T_el_local, Re_tau_input
      write (*, '(A, 4(1x, es15.7))') 'tau_w, gradT_w, mu_w, rho_w', tau_w_local, gradT_w_local, mu_w_local, rho_w_local

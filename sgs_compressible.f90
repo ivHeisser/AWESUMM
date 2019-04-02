@@ -234,8 +234,10 @@ CONTAINS
       CALL keqn_compress_model_setup(nlocal)
     END IF
 
+    IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
     ! Setup filter widths 
     CALL sgs_delta_setup( nlocal )
+    END IF
     
     nlocal_last = nlocal
   END SUBROUTINE  sgs_compress_model_setup

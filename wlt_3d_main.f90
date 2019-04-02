@@ -390,9 +390,10 @@ PROGRAM wavelet_transform
         !O+G: need to design better - SGS incompressible, SGS compressible, RANS compressible, and hybrid compressible RANS-SCALES 
         IF ( sgsmodel .NE. 0 .AND. sgsmodel <= sgsmodel_max) THEN
            CALL sgs_model_setup( nwlt )
-        ELSE IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
-           CALL sgs_compress_model_setup( nwlt )
+        !ELSE IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
+        !   CALL sgs_compress_model_setup( nwlt )
         END IF
+        CALL sgs_compress_model_setup( nwlt )
         IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_model_setup( nwlt )
         CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
      END IF
@@ -1285,10 +1286,11 @@ PROGRAM wavelet_transform
         CALL URANS_compressible_model_setup( nwlt )
 
      END IF
+     CALL sgs_compress_model_setup( nwlt )
      IF(sgsmodel_compress /= sgsmodel_compress_none ) THEN
         !-- SGS model step
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- Compressible SGS model step ---------------------'
-        CALL sgs_compress_model_setup( nwlt )
+        !CALL sgs_compress_model_setup( nwlt )
         CALL user_sgs_force(u, nwlt) 
      END IF
 

@@ -58,7 +58,7 @@ subroutine read_input_odes()
   kapp  = 0.41
   A_p   = 17.0_pr
   sutherland_const = 0.376599_pr
-  Re_tau_init = 563.00_pr !380.00_pr !3000.0_pr
+  Re_tau_init = 380.00_pr !563.00_pr !3000.0_pr
 #else
   call input_real ('Prt_t',Prt_t,'stop', 'Prt_t: turbulent Pradtl number for the RANS ODEs')
   call input_real ('kapp', kapp, 'stop', 'kapp: Von Karman number for the RANS ODEs')
