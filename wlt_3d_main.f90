@@ -501,7 +501,7 @@ PROGRAM wavelet_transform
      j_lev_old = j_lev
      j_mn = j_mn_init
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
-          adj_type, scl ,new_grid)
+          adj_type, scl ,new_grid, user_set_ixyz_cls)
 
 
      IF (BTEST(verb_level,2)) THEN
@@ -884,7 +884,7 @@ PROGRAM wavelet_transform
         !
 
         CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
-                adj_type, scl ,new_grid)
+                adj_type, scl ,new_grid, user_set_ixyz_cls)
 
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
@@ -1567,7 +1567,7 @@ PROGRAM wavelet_transform
 
 
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
-          adj_type, scl , new_grid)
+          adj_type, scl , new_grid, user_set_ixyz_cls)
      
      
      IF ( BTEST(verb_level,2) ) THEN

@@ -178,6 +178,7 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr), DIMENSION(1:nwlt,1:dim)             :: x_phys
     INTEGER :: idim
+    REAL (pr) :: tmp1
 
     INTERFACE
        FUNCTION mapping_function ( xlocal, nlocal, t_local )
@@ -227,6 +228,15 @@ CONTAINS
        END DO
     END IF
 
+    !DO idim = 1,dim
+    !   tmp1 = MINVAL(x_phys(:,idim))
+    !   CALL parallel_global_sum( REALMINVAL = tmp1)
+    !   IF(par_rank .EQ. 0) WRITE(*,'(A, 1x, I8, 1x, es15.7)') 'x_phys min in wmles pre-process', idim, tmp1
+    !   tmp1 = MAXVAL(x_phys(:,idim))
+    !   CALL parallel_global_sum( REALMAXVAL = tmp1)
+    !   IF(par_rank .EQ. 0) WRITE(*,'(A, 1x, I8, 1x, es15.7)') 'x_phys max in wmles pre-process', idim, tmp1
+    !END DO
+
     IF( wmles_surfaces(1,2) == 1) CALL calc_wall_model_BC(x_phys, -1, set_ixyz_cls) ! bottom wall
 
     IF( wmles_surfaces(2,2) == 1) CALL calc_wall_model_BC(x_phys,  1, set_ixyz_cls) ! top wall
@@ -238,7 +248,8 @@ CONTAINS
     INTEGER, INTENT(IN) :: flag
     REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN) :: x_phys
     INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, i_bnd, i_cls, par
-    INTEGER, DIMENSION(0:dim) :: i_p_face, i_p
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER*8, DIMENSION(0:dim) :: i_p     
     INTEGER, DIMENSION(dim)   :: face
 
     REAL (pr), DIMENSION(1:dim)                    :: normal_dir, tang_dir, para_dir
@@ -248,12 +259,15 @@ CONTAINS
 
     INTEGER, DIMENSION(1:nwlt,1:dim)             :: ixyz_cls_l
     INTEGER, DIMENSION(1:dim)                    :: ixyz_w
-    INTEGER :: ixyz_1d, ii_bnd
+    INTEGER :: ii_bnd
+    INTEGER*8 :: ixyz_1d
 
     INTEGER,   DIMENSION(1:nwlt)                   :: nan_flag
     LOGICAL   :: nan_logic
     LOGICAL, SAVE :: first_call = .TRUE.
     REAL (pr) :: tmp1, tmp2
+
+    LOGICAL   :: cls_error
 
     INTERFACE
        FUNCTION set_ixyz_cls(ixyz_w, flag)
@@ -265,16 +279,18 @@ CONTAINS
        END FUNCTION set_ixyz_cls
     END INTERFACE
 
+    cls_error = .FALSE.
+
     nan_flag = 0
     nan_logic = .FALSE.
-
-    ii_bnd = 0
-    ixyz_cls_l = 0
 
     i_p(0) = 1
     DO i=1,dim
        i_p(i) = i_p(i-1)*(1+nxyz(i))
     END DO
+
+    ii_bnd = 0
+    ixyz_cls_l = 0
     DO j = 1, j_lev
        i_p_face(0) = 1
        DO i=1,dim
@@ -307,7 +323,7 @@ CONTAINS
     CALL CPU_TIME(tmp2)
     tmp2 = tmp2 - tmp1
     CALL parallel_global_sum( REALMAXVAL = tmp2)
-    IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for get_funcs_on_el_closest_points', tmp2
+    IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for get_funcs_on_el_closest_points at the longtest proc', tmp2
 
     !IF(ransodes_debug) THEN
     !  DO par = 1,par_size
@@ -331,6 +347,8 @@ CONTAINS
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                        ii_bnd = ii_bnd + 1                                                                                
+
                         normal_dir = 0.0_pr
                         tang_dir = 0.0_pr
                         tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
@@ -340,8 +358,17 @@ CONTAINS
 
                         !EL point coordinates
                         coord_el(1:dim) = x_phys(i_bnd,1:dim) + el_hgt*normal_dir(1:dim)
+                        IF(SQRT(SUM((coord_el(1:dim)-func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1))**2)) .GT. 0.5*el_hgt) THEN
+                          ixyz_1d       = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz !1D indices at j_lev
+                          ixyz_w(1:dim) = INT(MOD(ixyz_1d-1,i_p(1:dim))/i_p(0:dim-1))  !3D indices at j_lev
+                          ixyz_w(1:dim) = ixyz_w(1:dim)*2**(j_mx - j_lev)              !3D indices at j_mx
+                          WRITE(*, '(A, 8(1x, I8))') 'par_rank, ii_bnd, ixyz_w, ixyz_cls', par_rank, ii_bnd, ixyz_w(1:dim), ixyz_cls(ii_bnd,1:dim,par_rank+1) 
+                          WRITE(*, '(A, 9(1x, es15.7))') 'x_phys, coord_el, coord_cls', x_phys(i_bnd,1:dim), coord_el(1:dim), func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1)
+                          PRINT *, '************************'
+                          cls_error = .TRUE.
+                          GOTO 421
+                        END IF
 
-                        ii_bnd = ii_bnd + 1                                                                                
                         du_el(1:dim) = 0.0_pr
                         DO idim = 1,dim
                           du_el(1:dim) = du_el(1:dim) + dfunc_cls(ii_bnd,1:dim,idim,par_rank+1)*(coord_el(idim)-func_cls(ii_bnd,dim+2+idim,par_rank+1))
@@ -360,25 +387,31 @@ CONTAINS
                         u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
 
                         IF(ransodes_debug) THEN
-                          IF(par_rank == 0 .AND. ii_bnd < 100) THEN
+                          IF(ABS(gradT_w(i_bnd)) .gt. 1.0e01_pr) THEN
                             WRITE (*, '(A, 6(1x, es15.7))') 'coord_el, coord_cls', coord_el(1:dim), func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1) 
                             WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, gradV_cls', func_cls(ii_bnd,1:dim,par_rank+1), dfunc_cls(ii_bnd,1:dim,2,par_rank+1)
                             WRITE (*, '(A, 6(1x, es15.7))') 'u_el, du_el', u_el_local(1:dim), du_el(1:dim) 
+                            WRITE (*, '(A, 6(1x, es15.7))') 'u_el_para, p_el, T_el, Re_tau', u_el_para(1:dim), p_el_local, T_el_local, u(i_bnd, n_var_yPlus)
                           END IF
-                        !IF(nan_flag(i_bnd) == 1) THEN
-                        !  WRITE (*, '(A, 6(1x, es15.7))') 'coord_el, coord_cls', coord_el(1:dim), x_phys(i_cls,1:dim) 
-                        !  WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, gradV_cls', u(i_cls,n_mom(1:dim))/u(i_cls,n_den), gradV(1:dim,i_cls,2)
-                        !  WRITE (*, '(A, 6(1x, es15.7))') 'u_el, du_el', u_el_local(1:dim), du_el(1:dim) 
-                        !  !IF(first_call) THEN
-                        !  !  OPEN(250, file='x_phys_debug.log', status='unknown')
-                        !  !  DO i = 1, nwlt
-                        !  !     !IF(x_phys(i,1) == -1.2500000E+01 .AND. x_phys(i,3) == -4.5312500E+00) WRITE(*, '(A, 1x, es15.7)') 'y at (x,z)|i_cls', x_phys(i,2)
-                        !  !     WRITE(250, '(A, I8, 3(1x, es15.7))') 'par_rank', par_rank, x_phys(i,1:dim)
-                        !  !  END DO
-                        !  !  first_call = .FALSE. 
-                        !  !  CLOSE(250)
-                        !  !END IF
-                        !END IF
+                          !IF(par_rank == 0 .AND. ii_bnd < 100) THEN
+                          !  WRITE (*, '(A, 6(1x, es15.7))') 'coord_el, coord_cls', coord_el(1:dim), func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1) 
+                          !  WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, gradV_cls', func_cls(ii_bnd,1:dim,par_rank+1), dfunc_cls(ii_bnd,1:dim,2,par_rank+1)
+                          !  WRITE (*, '(A, 6(1x, es15.7))') 'u_el, du_el', u_el_local(1:dim), du_el(1:dim) 
+                          !END IF
+                          !IF(nan_flag(i_bnd) == 1) THEN
+                          !  WRITE (*, '(A, 6(1x, es15.7))') 'coord_el, coord_cls', coord_el(1:dim), x_phys(i_cls,1:dim) 
+                          !  WRITE (*, '(A, 6(1x, es15.7))') 'u_cls, gradV_cls', u(i_cls,n_mom(1:dim))/u(i_cls,n_den), gradV(1:dim,i_cls,2)
+                          !  WRITE (*, '(A, 6(1x, es15.7))') 'u_el, du_el', u_el_local(1:dim), du_el(1:dim) 
+                          !  !IF(first_call) THEN
+                          !  !  OPEN(250, file='x_phys_debug.log', status='unknown')
+                          !  !  DO i = 1, nwlt
+                          !  !     !IF(x_phys(i,1) == -1.2500000E+01 .AND. x_phys(i,3) == -4.5312500E+00) WRITE(*, '(A, 1x, es15.7)') 'y at (x,z)|i_cls', x_phys(i,2)
+                          !  !     WRITE(250, '(A, I8, 3(1x, es15.7))') 'par_rank', par_rank, x_phys(i,1:dim)
+                          !  !  END DO
+                          !  !  first_call = .FALSE. 
+                          !  !  CLOSE(250)
+                          !  !END IF
+                          !END IF
                         END IF
 
                    END DO
@@ -397,6 +430,14 @@ CONTAINS
     !    WRITE(*,'(A, 3(1x, es15.7), A, I8)') 'Find point', x_phys(i,1:dim), ' at par_rank', par_rank
     !END DO
 
+!jump from the cls_error assignment inside the above nested loops when the distance between an el point and its closest grid points are greater than 0.5*el_hgt
+421 CALL parallel_global_sum ( LOGICALOR = cls_error )
+    IF(cls_error) THEN
+      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'The found physical coordinates of some el closest points are wrong during calculations of the wall-model BC. Stop ...'
+      CALL parallel_finalize
+      STOP
+    END IF
+
     IF(ANY(nan_flag(:) == 1)) nan_logic = .TRUE.
     CALL parallel_global_sum ( LOGICALOR = nan_logic )
     IF(nan_logic) THEN
@@ -412,10 +453,11 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ii_bnd, ixyz_cls_l(1:ii_bnd,1:dim)
     REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN) :: x_phys
-    INTEGER :: par, proc, i, idim, ip, ie, i_cls, i_field, ixyz_field(dim), nfunc, ixyz_1d
+    INTEGER :: par, proc, i, idim, ip, ie, i_cls, i_field, ixyz_field(dim), nfunc
+    INTEGER*8 :: ixyz_1d
     INTEGER :: face_type, ii, j, k, j_df, wlt_type, nn_bnd_max
     INTEGER, DIMENSION(dim) :: face
-    INTEGER, DIMENSION(0:dim) :: i_p
+    INTEGER*8, DIMENSION(0:dim) :: i_p     
     INTEGER, DIMENSION(1+dim, nwlt) :: ixyz2i
 
     INTEGER, ALLOCATABLE, DIMENSION(:) :: np_cls !np_cls(1:par_size) contains # closest points on each processor distributed from a certain processor with wall points
@@ -574,7 +616,8 @@ CONTAINS
 
     CALL parallel_global_sum ( LOGICALOR = cls_error )
     IF(cls_error) THEN
-      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'Errors occur when finding el closest points function values among processors. Stop ...'
+      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'Errors occur when finding function values of el closest points among processors. '
+      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'Most likely some closest points are not present in the adaptive mesh. Stop ...'
       CALL parallel_finalize
       STOP
     END IF
@@ -677,6 +720,25 @@ CONTAINS
           END IF
        END DO
     END DO
+
+    IF(ransodes_debug) THEN
+         tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
+         tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( Vprim(:,dim+1), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp min after wmles project BC', tmp1, ' at', u(i, n_map(1:dim))
+           WRITE(*, '(A, 3(1x,es15.7))'), 'gradT_w and du_diag(1:2) at the temp min point', gradT_w(i), du_diag(i,1:2)
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( Vprim(:,dim+1), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp max after wmles project BC', tmp2, ' at', u(i, n_map(1:dim))
+           WRITE(*, '(A, 3(1x,es15.7))'), 'gradT_w and du_diag(1:2) at the temp max point', gradT_w(i), du_diag(i,1:2)
+         END IF
+    END IF
 
     !IF(ANY(nan_flag(:) == 1)) nan_logic = .TRUE.
     !CALL parallel_global_sum ( LOGICALOR = nan_logic )

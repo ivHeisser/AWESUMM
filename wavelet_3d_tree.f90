@@ -999,7 +999,7 @@ CONTAINS
   !                 or single call during each timestep
   !***********************************************************
   SUBROUTINE adapt_grid( flag , leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj, &
-       adj_type, scl ,new_grid)
+       adj_type, scl ,new_grid, set_ixyz_seed_nodes)
     USE precision
     USE share_consts
     USE pde
@@ -1009,6 +1009,7 @@ CONTAINS
     USE db_tree          ! ..._DB
     USE debug_vars
     USE parallel         ! par_size
+    USE additional_seed_nodes ! add_seed_nodes
     IMPLICIT NONE
 
     INTEGER , INTENT (IN)     :: j_mn, j_mx
@@ -1052,6 +1053,15 @@ CONTAINS
     INTEGER, ALLOCATABLE :: tree_stats(:,:)
     INTEGER  :: ONE(1:dim)
 
+    INTERFACE
+       FUNCTION set_ixyz_seed_nodes(ixyz_w, flag)
+         USE wlt_vars!, ONLY: dim 
+         IMPLICIT NONE
+         INTEGER, INTENT (IN) :: flag
+         INTEGER, DIMENSION (dim), INTENT (IN) :: ixyz_w
+         INTEGER, DIMENSION (dim) :: set_ixyz_seed_nodes
+       END FUNCTION set_ixyz_seed_nodes
+    END INTERFACE
 
 !!$    INTEGER, SAVE :: called = 0
 !!$    called = called + 1
@@ -1302,6 +1312,12 @@ CONTAINS
        WRITE (DU,'(" ")')
     END IF
 #endif
+
+    !****************************************************************
+    !* Add seeding nodes, each of which correspods to a boundary node
+    !****************************************************************
+    CALL add_seed_nodes(set_ixyz_seed_nodes)
+
     !***********************************************************
     !* End grid adaptation criteria
     !***********************************************************    

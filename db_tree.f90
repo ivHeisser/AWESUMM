@@ -2102,6 +2102,9 @@ CONTAINS
     END DO
 
     ELSE IF (dim .EQ. 3) THEN
+
+     IF( .NOT. ( ALL(xyzzone(1,1:dim) .LT. xyzlimits(1,1:dim)) .AND. ALL(xyzzone(2,1:dim) .GT. xyzlimits(2,1:dim)) ) ) THEN
+
       DO idim = 1, dim
         ixyzzone(1,idim) = ceiling( (i_p(idim)-1)* MAX(0.0_pr, (xyzzone(1,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
         ixyzzone(2,idim) = floor  ( (i_p(idim)-1)* MIN(1.0_pr, (xyzzone(2,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
@@ -2225,6 +2228,8 @@ CONTAINS
 
          END IF ! face
       END DO ! face_type
+
+     END IF ! compare xyzzone with xyzlimits
 
     END IF ! dim 
 

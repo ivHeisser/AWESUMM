@@ -95,6 +95,7 @@ MODULE user_case
 
   LOGICAL :: use_OS_IC 
   LOGICAL :: use_smooth_noise_ic
+  REAL (pr) :: Tu
 
   !REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
@@ -121,7 +122,7 @@ MODULE user_case
 
   REAL (pr) :: a = kappa*b
 
-  LOGICAL :: init_user, stats_grids_levels, user_debug
+  LOGICAL :: init_user, stats_grids_levels, user_debug, stats_post_process
 
   INTEGER :: iy_cls ! y index (at level j_mx) of the points closest to the el points 
 
@@ -317,10 +318,12 @@ CONTAINS
     INTEGER :: nwlt_total, nwlt_max
 
     INTEGER :: n_cycles, shift
-    REAL (pr) :: phase_loc
+    REAL (pr) :: phase_loc, alpha
     !REAL (pr), DIMENSION(18) :: fourier_coeffs 
     REAL (pr), DIMENSION(84) :: cheb_coeffs 
     REAL (pr), DIMENSION(nlocal) :: signal, d_signal
+
+    REAL (pr), DIMENSION(nlocal,dim) :: u_min, u_max
 
     !REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
     REAL (pr), DIMENSION(nlocal) :: temp, local_sutherland
@@ -345,6 +348,14 @@ CONTAINS
        IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
 
     x_phys(:,:) = user_mapping(x, nlocal, t )
+    DO idim = 1,dim
+       tmp1 = MINVAL(x_phys(:,idim))
+       CALL parallel_global_sum( REALMINVAL = tmp1)
+       IF(par_rank .EQ. 0) WRITE(*,'(A, 1x, I8, 1x, es15.7)') 'x_phys min in initialization', idim, tmp1
+       tmp1 = MAXVAL(x_phys(:,idim))
+       CALL parallel_global_sum( REALMAXVAL = tmp1)
+       IF(par_rank .EQ. 0) WRITE(*,'(A, 1x, I8, 1x, es15.7)') 'x_phys max in initialization', idim, tmp1
+    END DO
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
 
@@ -703,8 +714,9 @@ CONTAINS
         !Re = 48,000 is the used bulk flow Re as an estimation for Re_tau = 2000.
         n_cycles = 0
         IF ( par_rank .EQ. 0 ) THEN 
-           OPEN (20, FILE='eig_chebcoeffs_Re72000_alpha0p04.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+           OPEN (20, FILE='eig_chebcoeffs_Re72000_alpha0p25.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
            READ(20,'(I20)') n_cycles
+           READ(20,*) alpha 
         END IF
         CALL parallel_global_sum( INTEGER = n_cycles )
         !PRINT *, 'cycles', n_cycles
@@ -723,14 +735,14 @@ CONTAINS
                 DO j = 1,84
                         signal   = signal   + cheb_coeffs(j)*COS((j-1)*ACOS(x_phys(:,2)));
                         WHERE(x_phys(:,2) == 1.0_pr) !on the top wall
-                        d_signal = d_signal + cheb_coeffs(j)*real((j-1)**2,pr)*COS(0.04_pr*x_phys(:,1)); 
+                        d_signal = d_signal + cheb_coeffs(j)*real((j-1)**2,pr)*COS(alpha*x_phys(:,1)); 
                         ELSE WHERE(x_phys(:,2) == - 1.0_pr) !on the bottom wall
-                        d_signal = d_signal + cheb_coeffs(j)*real(-(j-1)**2,pr)*COS((j-1)*pi)*COS(0.04_pr*x_phys(:,1)); 
+                        d_signal = d_signal + cheb_coeffs(j)*real(-(j-1)**2,pr)*COS((j-1)*pi)*COS(alpha*x_phys(:,1)); 
                         ELSE WHERE(ABS(x_phys(:,2)) /= 1.0_pr)
-                        d_signal = d_signal + cheb_coeffs(j)*SIN((j-1)*ACOS(x_phys(:,2)))*(j-1)/SQRT(1.0_pr-x_phys(:,2)**2)*COS(0.04_pr*x_phys(:,1)); 
+                        d_signal = d_signal + cheb_coeffs(j)*SIN((j-1)*ACOS(x_phys(:,2)))*(j-1)/SQRT(1.0_pr-x_phys(:,2)**2)*COS(alpha*x_phys(:,1)); 
                         END  WHERE
                 END DO
-                u(:,n_mom(2)) = u(:,n_mom(2)) + 0.001_pr*signal(:)*SIN(-0.04_pr*x_phys(:,1))*0.04_pr
+                u(:,n_mom(2)) = u(:,n_mom(2)) + Tu*signal(:)*SIN(-alpha*x_phys(:,1))*alpha
         END DO
         ! Imaginary Part
         DO i = 0,n_cycles - 1
@@ -746,16 +758,16 @@ CONTAINS
                 DO j = 1,84
                         signal   = signal   + cheb_coeffs(j)*COS((j-1)*ACOS(x_phys(:,2)));
                         WHERE(x_phys(:,2) == 1.0_pr) !on the top wall
-                        d_signal = d_signal + cheb_coeffs(j)*real((j-1)**2,pr) * (-1.0_pr) * SIN(0.04_pr*x_phys(:,1)); 
+                        d_signal = d_signal + cheb_coeffs(j)*real((j-1)**2,pr) * (-1.0_pr) * SIN(alpha*x_phys(:,1)); 
                         ELSE WHERE(x_phys(:,2) == - 1.0_pr) !on the bottom wall
-                        d_signal = d_signal + cheb_coeffs(j)*real(-(j-1)**2,pr)*COS((j-1)*pi) * (-1.0_pr) * SIN(0.04_pr*x_phys(:,1)); 
+                        d_signal = d_signal + cheb_coeffs(j)*real(-(j-1)**2,pr)*COS((j-1)*pi) * (-1.0_pr) * SIN(alpha*x_phys(:,1)); 
                         ELSE WHERE(ABS(x_phys(:,2)) /= 1.0_pr)
-                        d_signal = d_signal + cheb_coeffs(j)*SIN((j-1)*ACOS(x_phys(:,2)))*(j-1)/SQRT(1.0_pr-x_phys(:,2)**2) * (-1.0_pr) * SIN(0.04_pr*x_phys(:,1)); 
+                        d_signal = d_signal + cheb_coeffs(j)*SIN((j-1)*ACOS(x_phys(:,2)))*(j-1)/SQRT(1.0_pr-x_phys(:,2)**2) * (-1.0_pr) * SIN(alpha*x_phys(:,1)); 
                         END  WHERE
                 END DO
-                u(:,n_mom(2)) = u(:,n_mom(2)) + 0.001_pr*signal(:)*(-1.0_pr)*COS(0.04_pr*x_phys(:,1))*0.04_pr
+                u(:,n_mom(2)) = u(:,n_mom(2)) + Tu*signal(:)*(-1.0_pr)*COS(alpha*x_phys(:,1))*alpha
         END DO
-        u(:,n_mom(1)) = u(:,n_mom(1)) + 0.001_pr * d_signal(:)    ! %the number 0.001 controls the turbulence level
+        u(:,n_mom(1)) = u(:,n_mom(1)) + Tu * d_signal(:)    ! %the number Tu controls the turbulence level
         IF( par_rank .EQ. 0 )CLOSE(20)
 
         !******** Orr - Sommerfeld Solution *************
@@ -769,13 +781,39 @@ CONTAINS
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 23423, DEFINE_Y = 0.20_pr ) ! - Xuan
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 234463, DEFINE_Y = -0.20_pr ) !- Xuan
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
+     IF( dim .EQ. 2 ) THEN
+        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
+        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
+     END IF
      IF( dim .EQ. 3 ) THEN
+        u_min(:,1:dim) = u(:,n_mom(1:dim))
+        u_max(:,1:dim) = u(:,n_mom(1:dim))
+        CALL add_smooth_noise( u_min(:,2), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr, MINMAX_Z = -1)
+        CALL add_smooth_noise( u_max(:,2), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr, MINMAX_Z =  1)
+        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
+        !This constructs u(:,n_mom(2)) satisfying the periodic BC in the z direction
+        u(:,n_mom(2)) = u(:,n_mom(2)) - ( u_min(:,2)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,2)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
+
+        CALL add_smooth_noise( u_min(:,3), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr, MINMAX_Z = -1)
+        CALL add_smooth_noise( u_max(:,3), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr, MINMAX_Z =  1)
         CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
+        !This constructs u(:,n_mom(3)) satisfying the periodic BC in the z direction
+        u(:,n_mom(3)) = u(:,n_mom(3)) - ( u_min(:,3)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,3)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
+
+
+        u_min(:,1:dim) = u(:,n_mom(1:dim))
+        u_max(:,1:dim) = u(:,n_mom(1:dim))
+        CALL add_smooth_noise( u_min(:,2), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr, MINMAX_Z = -1)
+        CALL add_smooth_noise( u_max(:,2), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr, MINMAX_Z =  1)
+        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
+        !This constructs u(:,n_mom(2)) satisfying the periodic BC in the z direction
+        u(:,n_mom(2)) = u(:,n_mom(2)) - ( u_min(:,2)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,2)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
+
+        CALL add_smooth_noise( u_min(:,3), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr, MINMAX_Z = -1)
+        CALL add_smooth_noise( u_max(:,3), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr, MINMAX_Z =  1)
         CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
-     !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
-     !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
+        !This constructs u(:,n_mom(3)) satisfying the periodic BC in the z direction
+        u(:,n_mom(3)) = u(:,n_mom(3)) - ( u_min(:,3)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,3)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
      END IF
      END IF
 
@@ -1065,6 +1103,23 @@ END SUBROUTINE user_initial_conditions
     u_integrated_aux = u_integrated
     CALL compressible_primitive(u_integrated_aux, meth)
 
+      IF (user_debug) THEN
+         tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
+         tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( Vprim(:,dim+1), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp min before wmles project BC', tmp1, ' at', u(i, n_map(1:dim))
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( Vprim(:,dim+1), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp max before wmles project BC', tmp2, ' at', u(i, n_map(1:dim))
+         END IF
+      END IF
+
     IF(user_WMLES) THEN
       CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
 
@@ -1080,21 +1135,6 @@ END SUBROUTINE user_initial_conditions
          tmp1 = SUM(u_integrated_aux(:,n_eng))
          CALL parallel_global_sum( REAL = tmp1)
          IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of eng after wmles project BC', tmp1
-
-         !tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
-         !tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
-         !CALL parallel_global_sum( REALMINVAL = tmp1 )
-         !CALL parallel_global_sum( REALMAXVAL = tmp2 )
-
-         !IF (tmp1_old == tmp1) THEN
-         !  i = MINLOC( Vprim(:,dim+1), DIM=1)
-         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp min after wmles project BC', tmp1, ' at', u(i, n_map(1:dim))
-         !END IF
-
-         !IF (tmp2_old == tmp2) THEN
-         !  i = MAXLOC( Vprim(:,dim+1), DIM=1)
-         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp max after wmles project BC', tmp2, ' at', u(i, n_map(1:dim))
-         !END IF
       END IF
 
       !Redo primitive variables and their gradients calculations because u_integrated_aux is modified in wmles_comp_pre_project_BC
@@ -1102,36 +1142,36 @@ END SUBROUTINE user_initial_conditions
     END IF !user_WMLES
 
     CALL compressible_rhs ( user_rhs, u_integrated_aux, meth) 
+      IF (user_debug) THEN
+         tmp1 = SUM(user_rhs((n_den-1)*ng+1:(n_den-1)*ng+ng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_rho after compressible rhs', tmp1
+
+         tmp1 = SUM(user_rhs((n_mom(1)-1)*ng+1:(n_mom(1)-1)*ng+ng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_mom_1 after compressible rhs', tmp1
+
+         tmp1 = SUM(user_rhs((n_eng-1)*ng+1:(n_eng-1)*ng+ng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_eng after compressible rhs', tmp1
+      END IF
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
 
       IF (user_debug) THEN
-         tmp1 = SUM(user_rhs((n_den-1)*ng+1:(n_den-1)+ng))
+         tmp1 = SUM(user_rhs((n_den-1)*ng+1:(n_den-1)*ng+ng))
          CALL parallel_global_sum( REAL = tmp1)
          IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_rho after wmles rhs', tmp1
 
-         tmp1 = SUM(user_rhs((n_mom(1)-1)*ng+1:(n_mom(1)-1)+ng))
+         tmp1 = SUM(user_rhs((n_mom(1)-1)*ng+1:(n_mom(1)-1)*ng+ng))
          CALL parallel_global_sum( REAL = tmp1)
          IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_mom_1 after wmles rhs', tmp1
 
-         tmp1 = SUM(user_rhs((n_eng-1)*ng+1:(n_eng-1)+ng))
+         tmp1 = SUM(user_rhs((n_eng-1)*ng+1:(n_eng-1)*ng+ng))
          CALL parallel_global_sum( REAL = tmp1)
          IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_eng after wmles rhs', tmp1
 
-         !tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
-         !tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
-         !CALL parallel_global_sum( REALMINVAL = tmp1 )
-         !CALL parallel_global_sum( REALMAXVAL = tmp2 )
-
-         !IF (tmp1_old == tmp1) THEN
-         !  i = MINLOC( Vprim(:,dim+1), DIM=1)
-         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp min after wmles rhs', tmp1, ' at', u(i, n_map(1:dim))
-         !END IF
-
-         !IF (tmp2_old == tmp2) THEN
-         !  i = MAXLOC( Vprim(:,dim+1), DIM=1)
-         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp max after wmles rhs', tmp2, ' at', u(i, n_map(1:dim))
-         !END IF
+         IF(par_rank .EQ. 0) PRINT *, '********************************'
       END IF
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
@@ -1372,7 +1412,7 @@ END SUBROUTINE user_initial_conditions
 
     END IF !stats_grids_levels
 
-    IF( dim .EQ. 3 .AND. additional_planes_active ) THEN
+    IF( dim .EQ. 3 .AND. additional_planes_active .AND. stats_post_process ) THEN
  
       IF (par_rank .EQ. 0) PRINT *, 'n_additional_planes: ', n_additional_planes
       step = MAX(1,2**(j_lev-MIN(j_additional_planes,j_lev)))
@@ -1495,6 +1535,7 @@ END SUBROUTINE user_initial_conditions
   ! in read_command_line_input()
   ! 
   SUBROUTINE user_read_input()
+    USE additional_seed_nodes ! seed_nodes_read_input
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
@@ -1504,6 +1545,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: frac, R1, R2
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: xx_l, x_l
 
+    CALL seed_nodes_read_input
     CALL compressible_read_input()
     CALL compressible_mean_read_input()
     CALL sgs_compress_read_input()
@@ -1516,6 +1558,7 @@ END SUBROUTINE user_initial_conditions
     call input_real ('Ma',Ma,'stop',' Ma: Mach Number')
 
     call input_logical ('use_os_ic',use_os_ic,'stop', 'use_os_ic: use Orr-Sommerfeld solution from file for initial condition') 
+    IF(use_os_ic) call input_real ('Tu', Tu, 'stop',' Tu: intensity coefficient to contral amplitudes of the Orr-Sommerfeld velocity fluctuations')
     use_smooth_noise_ic = .FALSE.
     call input_logical ('use_smooth_noise_ic',use_smooth_noise_ic,'default', 'use_smooth_noise_ic: use smooth Gaussian perturbations for initial condition') 
     use_spalding_ic = .FALSE.
@@ -1550,6 +1593,9 @@ END SUBROUTINE user_initial_conditions
 
     user_debug = .FALSE.
     call input_logical ('user_debug',user_debug,'default', 'user_debug: T to print debug info in the user_case' )
+
+    stats_post_process = .FALSE.
+    call input_logical ('stats_post_process',stats_post_process,'default', 'stats_post_process: T to activate user_stats functionalities' )
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -1610,27 +1656,13 @@ END SUBROUTINE user_initial_conditions
      !pi=4.0_pr*ATAN(1.0_pr) !already defined in share_consts
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-     !xyzlimits(1,1) =-12.5_pr !-2.0_pr*pi
-     !xyzlimits(2,1) = 12.5_pr !2.0_pr*pi
+     xyzlimits(1,1) =-4.0_pr*pi !-2.0_pr*pi
+     xyzlimits(2,1) = 4.0_pr*pi ! 2.0_pr*pi
 
-     !IF (dim .EQ. 3) THEN
-     !   xyzlimits(1,dim) =-5.0_pr !-2.0_pr/3.0_pr*pi
-     !   xyzlimits(2,dim) = 5.0_pr !2.0_pr/3.0_pr*pi
-     !END IF
-
-    IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
-      n_additional_planes = 19 ! An odd number
-      dh_additional_planes = (xyzlimits(2,dim) - xyzlimits(1,dim))/n_additional_planes
-      IF (ALLOCATED(xyz_planes)) DEALLOCATE(xyz_planes)
-      IF (ALLOCATED(dir_planes)) DEALLOCATE(dir_planes)
-      ALLOCATE(xyz_planes(1:dim,1:n_additional_planes),dir_planes(1:n_additional_planes))
-      DO i=1,n_additional_planes
-        xyz_planes(dim, i) = REAL(-(n_additional_planes-1)/2.0_pr+(i-1),pr)*dh_additional_planes
-        dir_planes(i) = 3
-      END DO
-      xyz_planes(1,:) = 0.0_pr
-      xyz_planes(2,:) = 0.0_pr
-    END IF
+     IF (dim .EQ. 3) THEN
+        xyzlimits(1,dim) =-5.0_pr !-2.0_pr/3.0_pr*pi
+        xyzlimits(2,dim) = 5.0_pr !2.0_pr/3.0_pr*pi
+     END IF
 
     ! below is calculation of iy_cls
     R1 = xyzlimits(1,2)
@@ -1648,6 +1680,38 @@ END SUBROUTINE user_initial_conditions
     END DO
     iy_cls = MINLOC(ABS(x_l(:)-(R1 + el_hgt)), DIM=1) - 1
     IF(par_rank .EQ. 0) PRINT *, 'y index (at level j_mx) of the points closest to the el points', iy_cls
+
+    IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
+
+    IF(stats_post_process) THEN
+      n_additional_planes = 19 ! An odd number
+      dh_additional_planes = (xyzlimits(2,dim) - xyzlimits(1,dim))/n_additional_planes
+      IF (ALLOCATED(xyz_planes)) DEALLOCATE(xyz_planes)
+      IF (ALLOCATED(dir_planes)) DEALLOCATE(dir_planes)
+      ALLOCATE(xyz_planes(1:dim,1:n_additional_planes),dir_planes(1:n_additional_planes))
+      DO i=1,n_additional_planes
+        xyz_planes(dim, i) = REAL(-(n_additional_planes-1)/2.0_pr+(i-1),pr)*dh_additional_planes
+        dir_planes(i) = 3
+      END DO
+      xyz_planes(1,:) = 0.0_pr
+      xyz_planes(2,:) = 0.0_pr
+    ELSE !stats_post_process
+      n_additional_planes = 4
+      j_additional_planes = j_mx
+
+      IF (ALLOCATED(xyz_planes)) DEALLOCATE(xyz_planes)
+      IF (ALLOCATED(dir_planes)) DEALLOCATE(dir_planes)
+      ALLOCATE(xyz_planes(1:dim,1:n_additional_planes),dir_planes(1:n_additional_planes))
+      xyz_planes = 0.0_pr
+      xyz_planes(2,1) = xx_l(1)
+      xyz_planes(2,2) = xx_l(ny_j_mx + 1)
+      xyz_planes(2,3) = xx_l(1 + iy_cls)
+      xyz_planes(2,4) = xx_l(ny_j_mx + 1 - iy_cls)
+      IF(par_rank .EQ. 0) WRITE(*,'(A,4(1x, es15.7))') 'xyz_planes(2,1:4)', xyz_planes(2,1:4)
+      dir_planes(:) = 2
+    END IF !stats_post_process
+
+    END IF
 
   END SUBROUTINE user_read_input
 
@@ -1875,6 +1939,7 @@ END SUBROUTINE user_initial_conditions
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
              IF (user_WMLES) THEN
+               PRINT *, 'num pts(1)    ', pts_total(1),               'num pts(1)    ', pts_total(2)
                PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
              ELSE IF (.NOT. user_WMLES) THEN
                PRINT *, 'VOLUME        ', volume_total
@@ -2138,17 +2203,22 @@ END SUBROUTINE user_initial_conditions
   ! DEFINE_X    - specify perturbation locations on the x plane
   ! DEFINE_Y    - specify perturbation locations on the y plane
   ! DEFINE_Z    - specify perturbation locations on the z plane
-  SUBROUTINE add_smooth_noise( field, nloc, number_points, scale, seed_input, DEFINE_X, DEFINE_Y, DEFINE_Z )
+  ! MINMAX_X    - collapse field computational coordinates to the y-z plane with MIN/MAX x (-1: MIN x, 1: MAX x)
+  ! MINMAX_Y    - collapse field computational coordinates to the z-x plane with MIN/MAX y (-1: MIN y, 1: MAX y)
+  ! MINMAX_Z    - collapse field computational coordinates to the x-y plane with MIN/MAX z (-1: MIN z, 1: MAX z)
+  SUBROUTINE add_smooth_noise( field, nloc, number_points, scale, seed_input, DEFINE_X, DEFINE_Y, DEFINE_Z, MINMAX_X, MINMAX_Y, MINMAX_Z )
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nloc, number_points, seed_input
     REAL (pr), DIMENSION(nloc), INTENT(INOUT) :: field
     REAL (pr), INTENT (IN) :: scale
     REAL (pr), OPTIONAL, INTENT (IN) :: DEFINE_X, DEFINE_Y, DEFINE_Z
+    INTEGER, OPTIONAL, INTENT (IN)   :: MINMAX_X, MINMAX_Y, MINMAX_Z
 
     INTEGER :: iseedsize
     REAL (pr), DIMENSION(nwlt) :: rand_array
     INTEGER, ALLOCATABLE, DIMENSION(:) :: seed
     REAL (pr), DIMENSION(3) :: x_loc
+    REAL (pr), DIMENSION(nwlt,1:dim) :: x_aux
 
     INTEGER :: ipoint, idim, iloc
 
@@ -2177,9 +2247,21 @@ END SUBROUTINE user_initial_conditions
       IF( PRESENT(DEFINE_Y) ) x_loc(2) = DEFINE_Y
       IF( PRESENT(DEFINE_Z) ) x_loc(3) = DEFINE_Z
 
+      x_aux = x
+      IF( PRESENT(MINMAX_X) .AND. MINMAX_X ==-1) x_aux(:,1) = xyzlimits(1,1)
+      IF( PRESENT(MINMAX_X) .AND. MINMAX_X == 1) x_aux(:,1) = xyzlimits(2,1)
+      IF(dim .LE. 2) THEN
+        IF( PRESENT(MINMAX_Y) .AND. MINMAX_Y ==-1) x_aux(:,2) = xyzlimits(1,2)
+        IF( PRESENT(MINMAX_Y) .AND. MINMAX_Y == 1) x_aux(:,2) = xyzlimits(2,2)
+      END IF
+      IF(dim .LE. 3) THEN
+        IF( PRESENT(MINMAX_Z) .AND. MINMAX_Z ==-1) x_aux(:,3) = xyzlimits(1,3)
+        IF( PRESENT(MINMAX_Z) .AND. MINMAX_Z == 1) x_aux(:,3) = xyzlimits(2,3)
+      END IF
+
       ! Scale and generate point
       DO iloc = 1,nloc
-        field(iloc) = field(iloc) + ( 1.0_pr - 2.0_pr * MODULO(ipoint, 2 )) * scale * EXP( - (SUM( ( x(iloc,1:dim) - x_loc(1:dim))**2 ))/ ( 2.0_pr*MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1)))   )
+        field(iloc) = field(iloc) + ( 1.0_pr - 2.0_pr * MODULO(ipoint, 2 )) * scale * EXP( - (SUM( ( x_aux(iloc,1:dim) - x_loc(1:dim))**2 ))/ ( 2.0_pr*MINVAL(h(1,1:dim)/2.0_pr**(j_mx - 1)))   )
       END DO
     END DO
 
