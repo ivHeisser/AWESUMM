@@ -1,8 +1,26 @@
+stages:
+  - build
+  - deploy
+
+#
+# Compilation stage
+#
+compilation:
+  stage: build
+  image: alpine
+  script:
+    - pwd
+    - make clean
+  dependencies: []
+  only:
+    - ci
+
 #
 # Documentation stage
 #
 pages:
   stage: deploy
+  image: alpine
   script:
     - mkdir -p .public
     - cp -r wiki/* .public
@@ -12,4 +30,4 @@ pages:
       - public
   only:
     - trunk
- 
+
