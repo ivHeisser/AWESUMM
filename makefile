@@ -118,7 +118,7 @@ else
 # TREE_VERSION=3 - sizes are fixed in user_case_db module
 ifeq ($(DB),db_treef)
 CC_OBJ =
-DATA_STRUCT_SPECIFIC_WLT = db_tree.o additional_seed_nodes.o wavelet_3d_tree.o
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o additional_sample_nodes.o wavelet_3d_tree.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o db_tree_f.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=3
 DATA_STRUCT_SPECIFIC_VT = 
@@ -128,7 +128,7 @@ else
 # Tree DB (C++ quad tree with fixed size nodes)
 ifeq ($(DB),db_tree1)
 CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
-DATA_STRUCT_SPECIFIC_WLT = db_tree.o additional_seed_nodes.o wavelet_3d_tree.o $(CC_OBJ)
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o additional_sample_nodes.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
 DATA_STRUCT_SPECIFIC_VT = 
@@ -138,7 +138,7 @@ else
 # Tree DB (C++ variable size nodes)
 ifeq ($(DB),db_tree)
 CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
-DATA_STRUCT_SPECIFIC_WLT = db_tree.o additional_seed_nodes.o wavelet_3d_tree.o $(CC_OBJ)
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o additional_sample_nodes.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DATA_STRUCT_SPECIFIC_VT = variable_thresholding.o
 ifdef MP

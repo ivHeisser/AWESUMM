@@ -1535,7 +1535,7 @@ END SUBROUTINE user_initial_conditions
   ! in read_command_line_input()
   ! 
   SUBROUTINE user_read_input()
-    USE additional_seed_nodes ! seed_nodes_read_input
+    USE additional_sample_nodes ! sample_nodes_read_input
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
@@ -1545,7 +1545,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: frac, R1, R2
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: xx_l, x_l
 
-    CALL seed_nodes_read_input
+    CALL sample_nodes_read_input
     CALL compressible_read_input()
     CALL compressible_mean_read_input()
     CALL sgs_compress_read_input()

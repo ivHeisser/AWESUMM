@@ -495,6 +495,7 @@ CONTAINS
     nn_bnd(par_rank+1) = ii_bnd
     CALL parallel_vector_sum( INTEGER=nn_bnd, LENGTH=par_size )
     nn_bnd_max = MAXVAL(nn_bnd(1:par_size))
+    IF(par_rank .EQ. 0) PRINT *, nn_bnd(:)
     
     ! ixyz_cls: see decleration on the top
     IF(ALLOCATED(ixyz_cls)) DEALLOCATE(ixyz_cls)

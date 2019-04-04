@@ -999,7 +999,7 @@ CONTAINS
   !                 or single call during each timestep
   !***********************************************************
   SUBROUTINE adapt_grid( flag , leps , j_lev_old , j_lev_a, j_mn, j_mx, nxyz_a, ij_adj, &
-       adj_type, scl ,new_grid, set_ixyz_seed_nodes)
+       adj_type, scl ,new_grid, set_ixyz_sample_nodes)
     USE precision
     USE share_consts
     USE pde
@@ -1009,7 +1009,7 @@ CONTAINS
     USE db_tree          ! ..._DB
     USE debug_vars
     USE parallel         ! par_size
-    USE additional_seed_nodes ! add_seed_nodes
+    USE additional_sample_nodes ! add_sample_nodes
     IMPLICIT NONE
 
     INTEGER , INTENT (IN)     :: j_mn, j_mx
@@ -1054,13 +1054,13 @@ CONTAINS
     INTEGER  :: ONE(1:dim)
 
     INTERFACE
-       FUNCTION set_ixyz_seed_nodes(ixyz_w, flag)
+       FUNCTION set_ixyz_sample_nodes(ixyz_w, flag_local)
          USE wlt_vars!, ONLY: dim 
          IMPLICIT NONE
-         INTEGER, INTENT (IN) :: flag
+         INTEGER, INTENT (IN) :: flag_local
          INTEGER, DIMENSION (dim), INTENT (IN) :: ixyz_w
-         INTEGER, DIMENSION (dim) :: set_ixyz_seed_nodes
-       END FUNCTION set_ixyz_seed_nodes
+         INTEGER, DIMENSION (dim) :: set_ixyz_sample_nodes
+       END FUNCTION set_ixyz_sample_nodes
     END INTERFACE
 
 !!$    INTEGER, SAVE :: called = 0
@@ -1314,9 +1314,9 @@ CONTAINS
 #endif
 
     !****************************************************************
-    !* Add seeding nodes, each of which correspods to a boundary node
+    !* Add sampling nodes, each of which correspods to a boundary node
     !****************************************************************
-    CALL add_seed_nodes(set_ixyz_seed_nodes)
+    CALL add_sample_nodes(set_ixyz_sample_nodes)
 
     !***********************************************************
     !* End grid adaptation criteria
@@ -1497,7 +1497,7 @@ CONTAINS
          1, &                             ! it is not a restart (-1) or first initialization (0)
          COMPUTE_new_grid = (flag.EQ.0) ) ! set new_grid only for flag == 0 (for adapt to IC loop)
 
-
+    IF(par_rank .EQ. 0) PRINT *, ' check point after indices_tree in adapt_grid with nwlt_g ', nwlt_global
 
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
