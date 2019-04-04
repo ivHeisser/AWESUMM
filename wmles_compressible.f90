@@ -1,21 +1,3 @@
-!-------------------------------------------------------!
-! define whether to use C or Fortran style node pointer !
-#ifdef TREE_NODE_POINTER_STYLE_C
-#undef TREE_NODE_POINTER_STYLE_C
-#endif
-#ifdef TREE_NODE_POINTER_STYLE_F
-#undef TREE_NODE_POINTER_STYLE_F
-#endif
-#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
-#define TREE_NODE_POINTER_STYLE_C
-#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
-#define TREE_NODE_POINTER_STYLE_F
-#else
-#error Please define correct TREE_VERSION
-#endif
-! define whether to use C or Fortran style node pointer !
-!-------------------------------------------------------!
-
 MODULE wmles_compressible
   USE precision
   USE wlt_vars
