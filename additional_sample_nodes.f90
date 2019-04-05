@@ -145,7 +145,7 @@ CONTAINS
     USE db_tree_vars        ! pointer_pr
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: flag, surf_dir
-    INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, jj, lxyz, ixyz_level(dim), step
+    INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, jj, lxyz, lxyz_g, ixyz_level(dim), step
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
 
@@ -178,6 +178,7 @@ CONTAINS
 
     ii_bnd = 0
     ixyz_sample_nodes_l = 0
+    lxyz_g = 0
 
         DO j = 1, j_lev
            i_p_face(0) = 1
@@ -207,10 +208,7 @@ CONTAINS
                           END DO
                         END DO
                         lxyz = MAXVAL(ixyz_level(1:dim))
-                        IF(lxyz .GT. j_lev) THEN
-                          sanity_logic = .TRUE.
-                          GOTO 248
-                        END IF
+                        IF(lxyz .GT. lxyz_g) lxyz_g = lxyz
 
                         CALL DB_get_next_type_level_node(par_rank,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                         c_pointer = c_pointer1
@@ -229,10 +227,7 @@ CONTAINS
                           END DO
                         END DO
                         lxyz = MAXVAL(ixyz_level(1:dim))
-                        IF(lxyz .GT. j_lev) THEN
-                          sanity_logic = .TRUE.
-                          GOTO 248
-                        END IF
+                        IF(lxyz .GT. lxyz_g) lxyz_g = lxyz
 
                         CALL DB_get_next_type_level_node (c_pointer)
 #endif
@@ -244,6 +239,14 @@ CONTAINS
            END DO
         END DO
 
+    IF(lxyz_g .GT. j_lev) THEN
+      sanity_logic = .TRUE.
+    END IF
+    CALL parallel_global_sum( LOGICALOR=sanity_logic )
+
+    ! that sanity_logic is true means some sampling nodes are located at a level > j_lev, then do nothing
+    IF(.NOT. sanity_logic) THEN
+
     ! nn_bnd_sample: see decleration on the top
     IF(ALLOCATED(nn_bnd_sample)) DEALLOCATE(nn_bnd_sample)
     ALLOCATE(nn_bnd_sample(par_size))
@@ -251,6 +254,7 @@ CONTAINS
     nn_bnd_sample(par_rank+1) = ii_bnd
     CALL parallel_vector_sum( INTEGER=nn_bnd_sample, LENGTH=par_size )
     nn_bnd_max = MAXVAL(nn_bnd_sample(1:par_size))
+    IF(par_rank .EQ. 0) WRITE(*, '(A, I16)'), 'In adapt_grid, total wall point at surface ', SUM(nn_bnd_sample(:))
     
     ! ixyz_sample_nodes: see decleration on the top
     IF(ALLOCATED(ixyz_sample_nodes)) DEALLOCATE(ixyz_sample_nodes)
@@ -267,7 +271,7 @@ CONTAINS
     CALL parallel_vector_sum( INTEGER=ixyz_sample_nodes_1d(:), LENGTH=nn_bnd_max*dim*par_size)
     ixyz_sample_nodes    = RESHAPE(ixyz_sample_nodes_1d, (/nn_bnd_max,dim,par_size/))
 
-248 CALL parallel_global_sum( LOGICALOR=sanity_logic )
+    END IF ! sanity_logic
 
   END SUBROUTINE get_ixyz_sample_nodes
 
