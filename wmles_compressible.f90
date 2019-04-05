@@ -495,7 +495,6 @@ CONTAINS
     nn_bnd(par_rank+1) = ii_bnd
     CALL parallel_vector_sum( INTEGER=nn_bnd, LENGTH=par_size )
     nn_bnd_max = MAXVAL(nn_bnd(1:par_size))
-    IF(par_rank .EQ. 0) PRINT *, nn_bnd(:)
     
     ! ixyz_cls: see decleration on the top
     IF(ALLOCATED(ixyz_cls)) DEALLOCATE(ixyz_cls)
@@ -652,12 +651,6 @@ CONTAINS
 
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
 
-    !INTEGER,   DIMENSION(1:nwlt)                   :: nan_flag
-    !LOGICAL   :: nan_logic
-
-    !nan_flag = 0
-    !nan_logic = .FALSE.
-
     IF(ransodes_debug) THEN
        tmp1 = SUM(gradVprim(1:dim+1,:,1:dim))
        CALL parallel_global_sum( REAL = tmp1)
@@ -686,8 +679,6 @@ CONTAINS
                         normal_dir(2) =-flag *  tang_dir(1)
 
                         !Correct wall velocity algebraically by imposing tau_ij*n_j = tau_w_i
-                        !if(isnan(tau_w_vec(i_bnd,1)/mu_w(i_bnd)/mu_in(Nspec)) .OR. isnan(tau_w_vec(i_bnd,2)/mu_w(i_bnd)/mu_in(Nspec)) &
-                        !   .OR. isnan(tau_w_vec(i_bnd,3)/mu_w(i_bnd)/mu_in(Nspec))) nan_flag(i_bnd) = 1
                         CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(i_bnd,1:dim)/mu_w(i_bnd)/mu_in(Nspec), u_integrated(i_bnd,n_mom(1:dim))/u_integrated(i_bnd,n_den), gradVprim(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
 
                         !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=gradT_w. It assumes that diagonal term is correct and there is no coupling
@@ -722,14 +713,6 @@ CONTAINS
            WRITE(*, '(A, 3(1x,es15.7))'), 'gradT_w and du_diag(1:2) at the temp max point', gradT_w(i), du_diag(i,1:2)
          END IF
     END IF
-
-    !IF(ANY(nan_flag(:) == 1)) nan_logic = .TRUE.
-    !CALL parallel_global_sum ( LOGICALOR = nan_logic )
-    !IF(nan_logic) THEN
-    !  IF(par_rank .EQ. 0) PRINT *, 'The tau_w_to_u_w input is NaN. Stop ...'
-    !  CALL parallel_finalize
-    !  STOP
-    !END IF
 
   END SUBROUTINE wmles_comp_pre_project_BC_aux
 

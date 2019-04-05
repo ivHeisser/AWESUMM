@@ -1497,7 +1497,6 @@ CONTAINS
          1, &                             ! it is not a restart (-1) or first initialization (0)
          COMPUTE_new_grid = (flag.EQ.0) ) ! set new_grid only for flag == 0 (for adapt to IC loop)
 
-    IF(par_rank .EQ. 0) PRINT *, ' check point after indices_tree in adapt_grid with nwlt_g ', nwlt_global
 
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN

@@ -839,9 +839,6 @@ CONTAINS
     INTEGER :: iaux(nvarI_nwlt:nvarI_jD), proc_l_, proc_h_
     INTEGER, DIMENSION(dim) :: ixyz
 
-    LOGICAL   :: jdf_error
-    jdf_error = .FALSE.
-
 #ifdef INTEGER8_DEBUG_AR
     WRITE (*,'(A, I2, A, 2I)')    'indices_DB par_rank=', par_rank, ' nvarI_nwlt,nvarI_jD ', nvarI_nwlt, nvarI_jD
 #endif
@@ -952,12 +949,6 @@ CONTAINS
                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_DB )
                       ixyz = ixyz_DB/2**(j_mx-j_lev)
                       j_df = iaux(nvarI_jD)
-                      !IF(par_rank .EQ. 0)  WRITE(*, '(A, 2(I8), I16)'), 'j, j_lev c_pointer ', j, j_lev, c_pointer
-                      IF(j_df .EQ. 0) THEN
-                        WRITE(*, '(A, 3(I8), I16)'), 'par_rank, j, j_lev c_pointer ', par_rank, j, j_lev, c_pointer
-                        jdf_error = .TRUE.
-                        GOTO 992
-                      END IF
                       indx_DB(j_df,wlt_type,face_type,j)%length = indx_DB(j_df,wlt_type,face_type,j)%length + 1
                       indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%nptr = c_pointer
                       indx_DB(j_df,wlt_type,face_type,j)%p(indx_DB(j_df,wlt_type,face_type,j)%length)%i = iaux(nvarI_nwlt)
@@ -991,13 +982,6 @@ CONTAINS
           END DO
        END DO
     END DO
-
-992 CALL parallel_global_sum ( LOGICALOR = jdf_error )
-    IF(jdf_error) THEN
-      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'j_df is zero in indices_DB. Stop ...'
-      CALL parallel_finalize
-      STOP
-    END IF
 
     indx_DB(1:j_mx,0:2**dim-1,:,1:j_mx)%shift = 0 ! initialization
     DO j = 1, j_lev

@@ -73,6 +73,7 @@ CONTAINS
 #endif
 
     INTEGER  :: ierr, i, cproc, idim, par
+    LOGICAL :: sanity_logic
 
     INTERFACE
        FUNCTION set_ixyz_sample_nodes(ixyz_w, flag)
@@ -89,43 +90,47 @@ CONTAINS
       DO idim = 1,dim
 
         IF(sample_surfaces(1,idim) == 1) THEN 
-          CALL get_ixyz_sample_nodes ( -1, idim, set_ixyz_sample_nodes )
-          !---------- include all points corresponding to all surface points specified by set_ixyz_sample_nodes ------------------
-          IF( ALLOCATED(ixyz_sample_nodes) ) THEN
-             DO par = 1,par_size
-                IF (nn_bnd_sample(par) /= 0) THEN
-                DO i = 1, nn_bnd_sample(par)
-                   CALL DB_get_proc_by_coordinates(ixyz_sample_nodes(i,1:dim,par), j_mx, cproc)
-                   !CALL CPU_TIME(tmp1)
-                   IF (cproc == par_rank) THEN
-                     !CALL DB_add_node( ixyz_sample_nodes(i,1:dim,par), j_mx, ierr, c_pointer, idp(pos_adj), end_list )
-                     CALL DB_add_node( ixyz_sample_nodes(i,1:dim,par), j_mx, ierr, c_pointer, idp(pos_adj), beg_list )
-                   END IF ! cproc
-                END DO ! i
-                END IF ! nn_bnd
-             END DO !par
-          END IF
-          !PRINT *, par_rank, 'check point after DB_add_node for min surface', idim
+          CALL get_ixyz_sample_nodes ( -1, idim, set_ixyz_sample_nodes, sanity_logic)
+          ! that sanity_logic is true means some sampling nodes are located at a level > j_lev, then do nothing
+          IF ( .NOT. sanity_logic) THEN
+            !---------- include all points corresponding to all surface points specified by set_ixyz_sample_nodes ------------------
+            IF( ALLOCATED(ixyz_sample_nodes) ) THEN
+               DO par = 1,par_size
+                  IF (nn_bnd_sample(par) /= 0) THEN
+                  DO i = 1, nn_bnd_sample(par)
+                     CALL DB_get_proc_by_coordinates(ixyz_sample_nodes(i,1:dim,par), j_mx, cproc)
+                     !CALL CPU_TIME(tmp1)
+                     IF (cproc == par_rank) THEN
+                       !CALL DB_add_node( ixyz_sample_nodes(i,1:dim,par), j_mx, ierr, c_pointer, idp(pos_adj), end_list )
+                       CALL DB_add_node( ixyz_sample_nodes(i,1:dim,par), j_mx, ierr, c_pointer, idp(pos_adj), beg_list )
+                     END IF ! cproc
+                  END DO ! i
+                  END IF ! nn_bnd
+               END DO !par
+            END IF
+          END IF ! sanity_logic
         END IF
 
         IF(sample_surfaces(2,idim) == 1) THEN 
-          CALL get_ixyz_sample_nodes (  1, idim, set_ixyz_sample_nodes )
-          !---------- include all points corresponding to all surface points specified by set_ixyz_sample_nodes ------------------
-          IF( ALLOCATED(ixyz_sample_nodes) ) THEN
-             DO par = 1,par_size
-                IF (nn_bnd_sample(par) /= 0) THEN
-                DO i = 1, nn_bnd_sample(par)
-                   CALL DB_get_proc_by_coordinates(ixyz_sample_nodes(i,1:dim,par), j_mx, cproc)
-                   !CALL CPU_TIME(tmp1)
-                   IF (cproc == par_rank) THEN
-                     !CALL DB_add_node( ixyz_sample_nodes(i,1:dim,par), j_mx, ierr, c_pointer, idp(pos_adj), end_list )
-                     CALL DB_add_node( ixyz_sample_nodes(i,1:dim,par), j_mx, ierr, c_pointer, idp(pos_adj), beg_list )
-                   END IF ! cproc
-                END DO ! i
-                END IF ! nn_bnd
-             END DO !par
-          END IF
-          !PRINT *, par_rank, 'check point after DB_add_node for max surface', idim
+          CALL get_ixyz_sample_nodes (  1, idim, set_ixyz_sample_nodes, sanity_logic)
+          ! that sanity_logic is true means some sampling nodes are located at a level > j_lev, then do nothing
+          IF ( .NOT. sanity_logic) THEN
+            !---------- include all points corresponding to all surface points specified by set_ixyz_sample_nodes ------------------
+            IF( ALLOCATED(ixyz_sample_nodes) ) THEN
+               DO par = 1,par_size
+                  IF (nn_bnd_sample(par) /= 0) THEN
+                  DO i = 1, nn_bnd_sample(par)
+                     CALL DB_get_proc_by_coordinates(ixyz_sample_nodes(i,1:dim,par), j_mx, cproc)
+                     !CALL CPU_TIME(tmp1)
+                     IF (cproc == par_rank) THEN
+                       !CALL DB_add_node( ixyz_sample_nodes(i,1:dim,par), j_mx, ierr, c_pointer, idp(pos_adj), end_list )
+                       CALL DB_add_node( ixyz_sample_nodes(i,1:dim,par), j_mx, ierr, c_pointer, idp(pos_adj), beg_list )
+                     END IF ! cproc
+                  END DO ! i
+                  END IF ! nn_bnd
+               END DO !par
+            END IF
+          END IF ! sanity_logic
         END IF
 
       END DO ! idim
@@ -133,14 +138,14 @@ CONTAINS
     END IF ! additional_sample_nodes_active
   END SUBROUTINE add_sample_nodes
 
-  SUBROUTINE get_ixyz_sample_nodes(flag, surf_dir, set_ixyz_sample_nodes)
+  SUBROUTINE get_ixyz_sample_nodes(flag, surf_dir, set_ixyz_sample_nodes, sanity_logic)
     USE wlt_vars
     USE sizes
     USE db_tree
     USE db_tree_vars        ! pointer_pr
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: flag, surf_dir
-    INTEGER :: face_type, wlt_type, j, k, j_df, i, idim 
+    INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, jj, lxyz, ixyz_level(dim), step
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
 
@@ -150,6 +155,8 @@ CONTAINS
 
     INTEGER, ALLOCATABLE,   DIMENSION(:) :: ixyz_sample_nodes_1d ! 1d reshapee of ixyz_sample_nodes
     REAL (pr) :: tmp1, tmp2
+
+    LOGICAL :: sanity_logic
 
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
@@ -166,6 +173,8 @@ CONTAINS
          INTEGER, DIMENSION (dim) :: set_ixyz_sample_nodes
        END FUNCTION set_ixyz_sample_nodes
     END INTERFACE
+
+    sanity_logic = .FALSE.
 
     ii_bnd = 0
     ixyz_sample_nodes_l = 0
@@ -189,6 +198,20 @@ CONTAINS
 
                         ii_bnd = ii_bnd + 1                                                                                
                         ixyz_sample_nodes_l(ii_bnd, 1:dim) = set_ixyz_sample_nodes(ixyz_w(1:dim), flag) !set indices of the point corresponding to the surface point ixyz_w
+
+                        ixyz_level = 0
+                        DO idim = 1,dim
+                          DO jj = j_mx,1,-1
+                             step = 2**(j_mx-jj)
+                             IF(MOD(ixyz_sample_nodes_l(ii_bnd,idim),step) == 0) ixyz_level(idim) = jj
+                          END DO
+                        END DO
+                        lxyz = MAXVAL(ixyz_level(1:dim))
+                        IF(lxyz .GT. j_lev) THEN
+                          sanity_logic = .TRUE.
+                          GOTO 248
+                        END IF
+
                         CALL DB_get_next_type_level_node(par_rank,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
                         c_pointer = c_pointer1
 #elif defined TREE_NODE_POINTER_STYLE_F
@@ -197,6 +220,20 @@ CONTAINS
 
                         ii_bnd = ii_bnd + 1                                                                                
                         ixyz_sample_nodes_l(ii_bnd, 1:dim) = set_ixyz_sample_nodes(ixyz_w(1:dim), flag) !set indices of the point corresponding to the surface point ixyz_w
+
+                        ixyz_level = 0
+                        DO idim = 1,dim
+                          DO jj = j_mx,1,-1
+                             step = 2**(j_mx-jj)
+                             IF(MOD(ixyz_sample_nodes_l(ii_bnd,idim),step) == 0) ixyz_level(idim) = jj
+                          END DO
+                        END DO
+                        lxyz = MAXVAL(ixyz_level(1:dim))
+                        IF(lxyz .GT. j_lev) THEN
+                          sanity_logic = .TRUE.
+                          GOTO 248
+                        END IF
+
                         CALL DB_get_next_type_level_node (c_pointer)
 #endif
                      END DO
@@ -214,7 +251,6 @@ CONTAINS
     nn_bnd_sample(par_rank+1) = ii_bnd
     CALL parallel_vector_sum( INTEGER=nn_bnd_sample, LENGTH=par_size )
     nn_bnd_max = MAXVAL(nn_bnd_sample(1:par_size))
-    IF(par_rank .EQ. 0) PRINT *, nn_bnd_sample(:)
     
     ! ixyz_sample_nodes: see decleration on the top
     IF(ALLOCATED(ixyz_sample_nodes)) DEALLOCATE(ixyz_sample_nodes)
@@ -230,6 +266,8 @@ CONTAINS
     ixyz_sample_nodes_1d = RESHAPE(ixyz_sample_nodes,    (/nn_bnd_max*dim*par_size/))
     CALL parallel_vector_sum( INTEGER=ixyz_sample_nodes_1d(:), LENGTH=nn_bnd_max*dim*par_size)
     ixyz_sample_nodes    = RESHAPE(ixyz_sample_nodes_1d, (/nn_bnd_max,dim,par_size/))
+
+248 CALL parallel_global_sum( LOGICALOR=sanity_logic )
 
   END SUBROUTINE get_ixyz_sample_nodes
 
