@@ -1052,6 +1052,7 @@ CONTAINS
     INTEGER :: number_of_trees
     INTEGER, ALLOCATABLE :: tree_stats(:,:)
     INTEGER  :: ONE(1:dim)
+    LOGICAL :: sanity_logic
 
     INTERFACE
        FUNCTION set_ixyz_sample_nodes(ixyz_w, flag_local)
@@ -1313,11 +1314,6 @@ CONTAINS
     END IF
 #endif
 
-    !****************************************************************
-    !* Add sampling nodes, each of which correspods to a boundary node
-    !****************************************************************
-    CALL add_sample_nodes(set_ixyz_sample_nodes)
-
     !***********************************************************
     !* End grid adaptation criteria
     !***********************************************************    
@@ -1329,7 +1325,7 @@ CONTAINS
           CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
        END DO
     END DO
-    
+
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -1345,7 +1341,43 @@ CONTAINS
     ! will be added to other processors as adjacent (coord+ID)
     ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
     CALL make_list_and_inform (1, list_sig, pos_adj)
+
+    !---------------------------------------------------------------------------------------------------
+    !            ADD sampling nodes mapping from surface nodes 
+    !            PLUS one more reconstruction check and make_list_and_inform.
+    !            This part has to be inserted here because surface nodes
+    !            may change after reconstr_check and make_list_and_inform.
+    !            Also this is not conformal with the serial code since 
+    !            this is inside MULTIPROC
+    !---------------------------------------------------------------------------------------------------
+    IF(additional_sample_nodes_active .AND. par_size .GT. 1) THEN 
+
+    !CALL get_ixyz_sample_nodes ( -1, 2, set_ixyz_sample_nodes, sanity_logic)
+    !CALL get_ixyz_sample_nodes (  1, 2, set_ixyz_sample_nodes, sanity_logic)
     
+    !****************************************************************
+    !* Add sampling nodes, each of which correspods to a boundary node
+    !****************************************************************
+    CALL add_sample_nodes(set_ixyz_sample_nodes)
+
+    !------------- Performing a reconstruction check  ----------
+    ! through all the domain, including the current processor boundary zone
+    DO trnsf_type =0,n_trnsf_type
+       DO wlt_fmly = 0, n_wlt_fmly
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
+       END DO
+    END DO
+
+    ! all current processor nodes (from list_sig) marked as from other processors
+    ! will be added to other processors as adjacent (coord+ID)
+    ! start from j_mn+1 since j_mn and lower levels have been added anyway in adjacent_DB
+    CALL make_list_and_inform (1, list_sig, pos_adj)
+
+    !CALL get_ixyz_sample_nodes ( -1, 2, set_ixyz_sample_nodes, sanity_logic)
+    !CALL get_ixyz_sample_nodes (  1, 2, set_ixyz_sample_nodes, sanity_logic)
+
+    END IF ! additional_sample_nodes_active
+    !---------------------------------------------------------------------------------------------------
 
     !Oleg+Eric 10.08.2013 ??????? it appears that it is better to move domain_decompose here, after all grid is adapted on and zones are incorporated.
 
@@ -1536,6 +1568,8 @@ CONTAINS
 !!$#endif
 
 
+    !CALL get_ixyz_sample_nodes ( -1, 2, set_ixyz_sample_nodes, sanity_logic)
+    !CALL get_ixyz_sample_nodes (  1, 2, set_ixyz_sample_nodes, sanity_logic)
 
     ! rewrite/create indx_DB from the nodes of sig list of the DB
     ! (take inverse mapping, etc, from the DB)

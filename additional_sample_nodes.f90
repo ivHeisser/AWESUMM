@@ -35,10 +35,11 @@ MODULE additional_sample_nodes
 
   PUBLIC :: &
            sample_nodes_read_input, &
+           get_ixyz_sample_nodes, &
            add_sample_nodes
 
-  PRIVATE :: &
-           get_ixyz_sample_nodes
+  !PRIVATE :: &
+  !         get_ixyz_sample_nodes
 
 CONTAINS
 
@@ -254,7 +255,7 @@ CONTAINS
     nn_bnd_sample(par_rank+1) = ii_bnd
     CALL parallel_vector_sum( INTEGER=nn_bnd_sample, LENGTH=par_size )
     nn_bnd_max = MAXVAL(nn_bnd_sample(1:par_size))
-    IF(par_rank .EQ. 0) WRITE(*, '(A, I16)'), 'In adapt_grid, total wall point at surface ', SUM(nn_bnd_sample(:))
+    !IF(par_rank .EQ. 0) WRITE(*, '(A, I16)'), 'In adapt_grid, total wall points at a surface ', SUM(nn_bnd_sample(:))
     
     ! ixyz_sample_nodes: see decleration on the top
     IF(ALLOCATED(ixyz_sample_nodes)) DEALLOCATE(ixyz_sample_nodes)
