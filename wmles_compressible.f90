@@ -195,20 +195,21 @@ CONTAINS
     ALLOCATE(tau_w_vec(1:nwlt,1:dim))
     tau_w_vec=0.0_pr
 
-    x_phys(:,1:dim) = u(:,n_map(1:dim))
-    IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
-       DO idim = 1, dim
-         IF (prd(idim) == 1) THEN
-            IF (transform_dir(idim) == 0) THEN
-              x_phys(:,idim) = x(:,idim)
-            ELSE IF (transform_dir(idim) == 1) THEN
-              IF ( ANY(u(:,Jij_map(idim,idim)) .NE. 0.0_pr)) THEN ! H-type grids with periodic boundary conditions, thus u(:,n_map(:)) are not physical coords
-                x_phys = mapping_function( x, nwlt, t )
-              END IF
-            END IF
-         END IF
-       END DO
-    END IF
+    x_phys = mapping_function( x, nwlt, t )
+    !x_phys(:,1:dim) = u(:,n_map(1:dim))
+    !IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+    !   DO idim = 1, dim
+    !     IF (prd(idim) == 1) THEN
+    !        IF (transform_dir(idim) == 0) THEN
+    !          x_phys(:,idim) = x(:,idim)
+    !        ELSE IF (transform_dir(idim) == 1) THEN
+    !          IF ( ANY(u(:,Jij_map(idim,idim)) .NE. 0.0_pr)) THEN ! H-type grids with periodic boundary conditions, thus u(:,n_map(:)) are not physical coords
+    !            x_phys = mapping_function( x, nwlt, t )
+    !          END IF
+    !        END IF
+    !     END IF
+    !   END DO
+    !END IF
 
     !DO idim = 1,dim
     !   tmp1 = MINVAL(x_phys(:,idim))

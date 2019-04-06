@@ -141,7 +141,6 @@ CONTAINS
 
   SUBROUTINE get_ixyz_sample_nodes(flag, surf_dir, set_ixyz_sample_nodes, sanity_logic)
     USE wlt_vars
-    USE sizes
     USE db_tree
     USE db_tree_vars        ! pointer_pr
     IMPLICIT NONE
@@ -150,7 +149,7 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
 
-    INTEGER, DIMENSION(1:nwlt,1:dim)             :: ixyz_sample_nodes_l
+    INTEGER, ALLOCATABLE, DIMENSION(:,:)         :: ixyz_sample_nodes_l
     INTEGER, DIMENSION(1:dim)                    :: ixyz_w
     INTEGER :: ii, ii_bnd, nn_bnd_max
 
@@ -176,6 +175,45 @@ CONTAINS
     END INTERFACE
 
     sanity_logic = .FALSE.
+
+    ii_bnd = 0
+        DO j = 1, j_lev
+           i_p_face(0) = 1
+           DO i=1,dim
+              i_p_face(i) = i_p_face(i-1)*3
+           END DO
+           DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( face(surf_dir) == flag ) THEN                ! if flag = -1, then min surface; if flag = 1, then max surface
+               DO wlt_type = MIN(j-1,1),2**dim-1
+                  CALL DB_get_initial_type_level_node(par_rank,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                  IF(ii > 0) THEN
+
+                     DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                        !CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_w(1:dim) )
+
+                        ii_bnd = ii_bnd + 1                                                                                
+                        CALL DB_get_next_type_level_node(par_rank,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                        c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                        !i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz_w(1:dim) )
+
+                        ii_bnd = ii_bnd + 1                                                                                
+                        CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                     END DO
+
+                  END IF
+               END DO
+             END IF
+           END DO
+        END DO
+
+    IF(ALLOCATED(ixyz_sample_nodes_l)) DEALLOCATE(ixyz_sample_nodes_l)
+    ALLOCATE(ixyz_sample_nodes_l(ii_bnd,dim))
 
     ii_bnd = 0
     ixyz_sample_nodes_l = 0
