@@ -709,12 +709,12 @@ CONTAINS
         !IF( par_rank .EQ. 0 )CLOSE(20)
 
         !******** Orr - Sommerfeld Solution from chebyshev expansion *************
-        !Re = 72,000 is 1.5 times as large as the bulk flow Re of a channel flow with a laminar velocity profile.
+        !Re = 58,500 is 1.5 times as large as the bulk flow Re of a channel flow with a laminar velocity profile.
         !This is because the dimensionless Orr-Sommerfeld equation uses U_max as the reference velocity, which is 1.5*U_bulk as in the laminar profile.
-        !Re = 48,000 is the used bulk flow Re as an estimation for Re_tau = 2000.
+        !Re = 39,000 is the used bulk flow Re as an estimation for Re_tau = 2000.
         n_cycles = 0
         IF ( par_rank .EQ. 0 ) THEN 
-           OPEN (20, FILE='eig_chebcoeffs_Re72000_alpha0p25.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+           OPEN (20, FILE='eig_chebcoeffs_Re58500_alpha0p25.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
            READ(20,'(I20)') n_cycles
            READ(20,*) alpha 
         END IF
