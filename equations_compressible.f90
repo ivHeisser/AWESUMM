@@ -2303,7 +2303,8 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: p
     REAL (pr), DIMENSION (nwlt,3) :: props
     REAL (pr), DIMENSION (dim+Nspec+1,nwlt,dim) :: d2u
-    INTEGER, PARAMETER :: meth = HIGH_ORDER
+    !INTEGER, PARAMETER :: meth = HIGH_ORDER
+    INTEGER, PARAMETER :: meth = 6
 
     IF (boundY .AND. Nspec>1 ) THEN
        DO i=1,nwlt

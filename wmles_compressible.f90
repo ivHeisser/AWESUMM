@@ -50,7 +50,7 @@ CONTAINS
 
   SUBROUTINE wmles_read_input()
     IMPLICIT NONE
-    INTEGER, DIMENSION(2*dim)   :: wmles_surf_input  ! Temporary storage for parsing inputting zone difftype
+    INTEGER, DIMENSION(2*dim)   :: wmles_surf_input  ! Temporary storage for parsing inputting 
     INTEGER :: shift, idim
 
     user_WMLES = .FALSE.

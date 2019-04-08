@@ -190,10 +190,10 @@ CONTAINS
          ipm,              & ! -2*n_diff-1 : 2*n_diff+1
          i,                & ! 0:MAXVAL(nxyz_DB)
          j,                & ! j_mx
-         meth,             & ! 0:n_df
+         meth,             & ! 0:n_df_aux
          order,            & ! 1:2
          idim                ! 1:dim
-                             ! wgh_df_DB(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz_DB),j_mx,0:n_df,1:2,1:dim)
+                             ! wgh_df_DB(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz_DB),j_mx,0:n_df_aux,1:2,1:dim)
     INTEGER :: step
     REAL(pr) :: wgh_df_DB
 
@@ -455,7 +455,7 @@ CONTAINS
     INTEGER  :: meth, order
     INTEGER :: idim, wlt_fmly, trnsf_type, step, step2, step_j, step_jj
     INTEGER, DIMENSION(2*dim)::  ibch
-    INTEGER, DIMENSION(0:n_df) :: nDD ,ii_l, ii_h, ZERO, ONE
+    INTEGER, DIMENSION(0:n_df_aux) :: nDD ,ii_l, ii_h, ZERO, ONE
     REAL (pr) :: dxyz(1:dim)
     INTEGER:: do_reset
     INTEGER, PARAMETER :: INI = 15
@@ -564,13 +564,13 @@ CONTAINS
     !----------------- setup left and right limits for derivative stencils
     !    lh_diff(meth,diff(1/2),low_limit/high_limit(0/1),j,ix_idim,idim)
     IF (.NOT.ALLOCATED(lh_diff) ) &
-         ALLOCATE(lh_diff(0:n_df,1:2,0:1,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
+         ALLOCATE(lh_diff(0:n_df_aux,1:2,0:1,1:j_mx,0:MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)),1:dim))
  
          
-!PRINT *, '  #INT variables in (lh_diff) :: ', (n_df+1) * 2 * 2 * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim  !AR 2/10/2011!
+!PRINT *, '  #INT variables in (lh_diff) :: ', (n_df_aux+1) * 2 * 2 * j_mx * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim  !AR 2/10/2011!
 #ifdef INTEGER8_DEBUG_AR
          IF (par_rank.EQ.0) THEN
-            print_number = (n_df+1) * 2 * 2 * j_mx 
+            print_number = (n_df_aux+1) * 2 * 2 * j_mx 
             print_number = print_number * ( MAXVAL(nxyz_DB(1:dim)-prd_DB(1:dim)) + 1) * dim
             PRINT *, '  #INT variables in (lh_diff) :: ', print_number
          ENDIF
@@ -581,7 +581,7 @@ CONTAINS
        IF( BTEST(debug_level,4) ) PRINT *, 'reset lh_diff'
        lh_diff = 0
        ZERO = 0; ONE = 1
-       DO meth = 0, n_df
+       DO meth = 0, n_df_aux
           IF(meth == 0) THEN 
              nDD(meth)=1
           ELSE IF(meth == 1) THEN 
@@ -593,6 +593,8 @@ CONTAINS
           ELSE IF(meth == 4) THEN 
              nDD(meth)=1
           ELSE IF(meth == 5) THEN 
+             nDD(meth)=n_diff
+          ELSE IF(meth == 6) THEN ! special stencils for wall-adjacent points in the WMLES method
              nDD(meth)=n_diff
           END IF
        END DO
@@ -610,34 +612,59 @@ CONTAINS
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                    ii_h = (1-prd_DB(idim))*MIN(MAX(ii_h,ZERO),ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
-                      ii_l = ii_l+forward_bias
-                      ii_h = ii_h-backward_bias
+                      ii_l = ii_l+forward_bias_aux
+                      ii_h = ii_h-backward_bias_aux
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h > 0)        ! the right boundary
-                      !swapping the backward_bias <-> forward_bias 
-                      ii_l = MIN(MAX(ii_l,-ii_h-nd_assym,-ONE*i/step_jj),ii_h-ONE)           
-!OLD                      ii_l = ii_l+backward_bias !swapping the rigth boundary only
-!OLD                      ii_h = ii_h-forward_bias
-!!$                      ii_l = ii_l+forward_bias !swapping the rigth boundary only
-!!$                      ii_h = ii_h-backward_bias
+                      !swapping the backward_bias_aux <-> forward_bias_aux 
+                      ii_l = MIN(MAX(ii_l,-ii_h-nd_assym_aux,-ONE*i/step_jj),ii_h-ONE)           
+!OLD                      ii_l = ii_l+backward_bias_aux !swapping the rigth boundary only
+!OLD                      ii_h = ii_h-forward_bias_aux
+!!$                      ii_l = ii_l+forward_bias_aux !swapping the rigth boundary only
+!!$                      ii_h = ii_h-backward_bias_aux
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h == 0)                         ! right on the right boundary
-                      ii_l = MIN(MAX(ii_l,-nd_assym_bnd,-ONE*i/step_jj),ii_h-ONE)
+                      ii_l = MIN(MAX(ii_l,-nd_assym_bnd_aux,-ONE*i/step_jj),ii_h-ONE)
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l < 0 )       !  the left boundary
-                      ii_h = MAX(MIN(ii_h,-ii_l+nd_assym,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
-!!$                      ii_l = ii_l+forward_bias
-!!$                      ii_h = ii_h-backward_bias
+                      ii_h = MAX(MIN(ii_h,-ii_l+nd_assym_aux,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
+!!$                      ii_l = ii_l+forward_bias_aux
+!!$                      ii_h = ii_h-backward_bias_aux
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
-                      ii_h = MAX(MIN(ii_h,nd_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
+                      ii_h = MAX(MIN(ii_h,nd_assym_bnd_aux,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                    END WHERE
                    IF(ANY(ii_l >= ii_h)) THEN
                       PRINT *, 'ii_l >= ii_h'
                    END IF
                    WHERE ( ii_l >= ii_h )  ! recover unbiased case 
-                      ii_l = ii_l-forward_bias
-                      ii_h = ii_h+backward_bias
+                      ii_l = ii_l-forward_bias_aux
+                      ii_h = ii_h+backward_bias_aux
                    END WHERE
+
+                   ! special stencils for wall-adjacent points in the WMLES method, not using the surface points
+                   ! 2nd order one-side stencil for the first point away from the surface
+                   ! 2nd order centered stencil for the second point away from the surface
+                   IF(stencil_diff_nopnt_surf(1,idim) == 1 .AND. j/=1) THEN
+                     IF(i == step_j .AND. jj == j) THEN
+                       ii_l(n_df_aux) = 0 ! meth = n_df_aux
+                       ii_h(n_df_aux) = 2 ! meth = n_df_aux
+                     END IF
+                     IF(i == 2*step_j .AND. jj == j) THEN
+                       ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                       ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     END IF
+                   END IF
+
+                   IF(stencil_diff_nopnt_surf(2,idim) == 1 .AND. j/=1) THEN
+                     IF(i == nxyz_DB(idim)-prd_DB(idim) - step_j .AND. jj == j) THEN
+                       ii_l(n_df_aux) = -2 ! meth = n_df_aux
+                       ii_h(n_df_aux) = 0  ! meth = n_df_aux
+                     END IF
+                     IF(i == nxyz_DB(idim)-prd_DB(idim) - 2*step_j .AND. jj == j) THEN
+                       ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                       ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     END IF
+                   END IF
                    
-                   lh_diff(0:n_df,1,low_limit ,jj,i,idim) = ii_l(0:n_df)
-                   lh_diff(0:n_df,1,high_limit,jj,i,idim) = ii_h(0:n_df)
+                   lh_diff(0:n_df_aux,1,low_limit ,jj,i,idim) = ii_l(0:n_df_aux)
+                   lh_diff(0:n_df_aux,1,high_limit,jj,i,idim) = ii_h(0:n_df_aux)
                    !---------------------- 2-nd derivative in x-direction ---------------
                    ii_l =-MIN(ONE*i/step_jj,nDD)
                    ii_h = ii_l+2*nDD
@@ -648,19 +675,57 @@ CONTAINS
                    ii_l = (1-prd_DB(idim))*MAX(ii_l,-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                    ii_h = (1-prd_DB(idim))*MIN(ii_h,ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
                    WHERE(ii_l+ii_h<0) &
-                        ii_l = MIN(MAX(ii_l,-ii_h-nd2_assym),ii_h-2*ONE)
+                        ii_l = MIN(MAX(ii_l,-ii_h-nd2_assym_aux),ii_h-2*ONE)
                    WHERE(ii_l+ii_h>0) &
-                        ii_h = MAX(MIN(ii_h,-ii_l+nd2_assym),ii_l+2*ONE)
+                        ii_h = MAX(MIN(ii_h,-ii_l+nd2_assym_aux),ii_l+2*ONE)
                    WHERE(ii_l+ii_h < 0 .AND. ii_h == 0 ) &
-                        ii_l = MIN(MAX(ii_l,-nd2_assym_bnd,-ONE*i/step_jj),ii_h-2*ONE)
+                        ii_l = MIN(MAX(ii_l,-nd2_assym_bnd_aux,-ONE*i/step_jj),ii_h-2*ONE)
                    WHERE(ii_l+ii_h > 0 .AND. ii_l == 0 ) &
-                        ii_h = MAX(MIN(ii_h,nd2_assym_bnd,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+2*ONE)
+                        ii_h = MAX(MIN(ii_h,nd2_assym_bnd_aux,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+2*ONE)
+
+                   ! special stencils for wall-adjacent points in the WMLES method, not using the surface points
+                   ! 2nd order one-side stencil for the first point away from the surface
+                   ! 2nd order centered stencil for the second point away from the surface
+                   IF(stencil_diff_nopnt_surf(1,idim) == 1 .AND. j/=1) THEN
+                     IF(i == step_j .AND. jj == j) THEN
+                       ii_l(n_df_aux) = 0 ! meth = n_df_aux
+                       ii_h(n_df_aux) = 3 ! meth = n_df_aux
+                     END IF
+                     IF(i == 2*step_j .AND. jj == j) THEN
+                       ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                       ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     END IF
+                   END IF
+
+                   IF(stencil_diff_nopnt_surf(2,idim) == 1 .AND. j/=1) THEN
+                     IF(i == nxyz_DB(idim)-prd_DB(idim) - step_j .AND. jj == j) THEN
+                       ii_l(n_df_aux) = -3 ! meth = n_df_aux
+                       ii_h(n_df_aux) = 0  ! meth = n_df_aux
+                     END IF
+                     IF(i == nxyz_DB(idim)-prd_DB(idim) - 2*step_j .AND. jj == j) THEN
+                       ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                       ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     END IF
+                   END IF
+
                    lh_diff(:,2,low_limit ,jj,i,idim) = ii_l
                    lh_diff(:,2,high_limit,jj,i,idim) = ii_h
+
                 END DO
              END DO
           END DO
        END DO
+
+       IF(par_rank .EQ. 0) THEN
+       idim = 2
+       DO j = 1,j_mx
+         step_j = 2**(j_mx-j)
+         WRITE(*,'(A, 5(I8))') 'wall normal stencils near walls', j, step_j, 2*step_j, lh_diff(n_df_aux,1,low_limit ,j,step_j,idim), lh_diff(n_df_aux,1,low_limit ,j,2*step_j,idim)
+         WRITE(*,'(A, 5(I8))') 'wall normal stencils near walls', j, step_j, 2*step_j, lh_diff(n_df_aux,1,high_limit,j,step_j,idim), lh_diff(n_df_aux,1,high_limit,j,2*step_j,idim)
+         WRITE(*,'(A, 5(I8))') 'wall normal stencils near walls', j, nxyz_DB(idim)-prd_DB(idim) - step_j, nxyz_DB(idim)-prd_DB(idim) - 2*step_j, lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - step_j,2), lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - 2*step_j,2)
+         WRITE(*,'(A, 5(I8))') 'wall normal stencils near walls', j, nxyz_DB(idim)-prd_DB(idim) - step_j, nxyz_DB(idim)-prd_DB(idim) - 2*step_j, lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - step_j,2), lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - 2*step_j,2)
+       END DO
+       END IF
     END IF
     
     IF ( BTEST(debug_level,4) ) &
@@ -750,7 +815,7 @@ CONTAINS
 #ifdef INTEGER8_DEBUG_AR
        IF (par_rank.EQ.0) THEN
           print_number = (2*n_diff+1+2*n_diff+2) * (MAXVAL(nxyz_DB)+1)
-          print_number = print_number * j_mx * (n_df+1) * 2 * dim
+          print_number = print_number * j_mx * (n_df_aux+1) * 2 * dim
 #ifdef COP_1
           PRINT *, '  #REAL variables saved (wgh_df_DB) :: ', print_number
 #else
@@ -768,10 +833,10 @@ CONTAINS
   !         default is undefined and wgh_df_DB() is an allocatable array
 #else
        IF (ALLOCATED(wgh_df_DB)) DEALLOCATE( wgh_df_DB )
-       ALLOCATE(wgh_df_DB(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz_DB),j_mx,0:n_df,1:2,1:dim))
+       ALLOCATE(wgh_df_DB(-2*n_diff-1:2*n_diff+1,0:MAXVAL(nxyz_DB),j_mx,0:n_df_aux,1:2,1:dim))
        IF( BTEST(debug_level,4) ) PRINT *, 'reset wgh_df_DB'
        DO order = 1,2
-          DO meth = 0, n_df
+          DO meth = 0, n_df_aux
              DO j = 1, j_mx
                 step = 2**(j_mx-j)
                 DO idim = 1,dim

@@ -1101,7 +1101,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
 
     u_integrated_aux = u_integrated
-    CALL compressible_primitive(u_integrated_aux, meth)
+    CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others
 
       IF (user_debug) THEN
          tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
@@ -1138,7 +1138,7 @@ END SUBROUTINE user_initial_conditions
       END IF
 
       !Redo primitive variables and their gradients calculations because u_integrated_aux is modified in wmles_comp_pre_project_BC
-      CALL compressible_primitive(u_integrated_aux, meth)
+      CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others
     END IF !user_WMLES
 
     CALL compressible_rhs ( user_rhs, u_integrated_aux, meth) 

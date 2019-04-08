@@ -46,7 +46,7 @@ MODULE wlt_vars
   !                     ! use fixed resolution IC with j_IC
 
   INTEGER ::  dim
-  INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_wlt_fmly = 1, n_trnsf_type = 1
+  INTEGER, PARAMETER ::  nbhd = 1, n_df = 5, n_df_aux = 6, n_wlt_fmly = 1, n_trnsf_type = 1
   INTEGER, DIMENSION(0:n_wlt_fmly) :: n_prdct, n_updt, &            ! N predict/update
        n_prdct_resfile, n_updt_resfile                              ! ... as read from .res file (in restart)
   INTEGER                          :: maxval_n_prdct, maxval_n_updt !defined as maxval(n_prdct),maxval(n_updt) in io_3d:read_input()
@@ -55,6 +55,8 @@ MODULE wlt_vars
   INTEGER, DIMENSION(0:n_wlt_fmly,0:n_trnsf_type) ::  n_assym_prdct_resfile, n_assym_updt_resfile,n_assym_prdct_bnd_resfile,n_assym_updt_bnd_resfile
   INTEGER, DIMENSION(0:n_df) ::  nd_assym, nd_assym_bnd, nd2_assym, nd2_assym_bnd
   INTEGER, DIMENSION(0:n_df) ::  backward_bias = (/0,0,1,1,0,0/), forward_bias = (/0,0,0,0,1,1/) !Note if backward_bias=1, forward_bias=0 or vise versa
+  INTEGER, DIMENSION(0:n_df_aux) ::  nd_assym_aux, nd_assym_bnd_aux, nd2_assym_aux, nd2_assym_bnd_aux
+  INTEGER, DIMENSION(0:n_df_aux) ::  backward_bias_aux = (/0,0,1,1,0,0,0/), forward_bias_aux = (/0,0,0,0,1,1,0/) !Note if backward_bias=1, forward_bias=0 or vise versa
   INTEGER, DIMENSION(0:n_wlt_fmly) ::  wlt_backward_bias = (/0,0/), wlt_forward_bias = (/0,0/) !Note if backward_bias=1, forward_bias=0 or vise versa
   LOGICAL :: BNDzone
   ! OLEG: need to make flexible dimension and not hardwired
@@ -85,6 +87,7 @@ MODULE wlt_vars
   INTEGER :: j_additional_points, n_additional_points
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: xyz_points
 
+  INTEGER, DIMENSION(2,3) :: stencil_diff_nopnt_surf
   !--------------------------------------------------------
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
   INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)
@@ -166,6 +169,11 @@ CONTAINS
     nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
     nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
     nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+
+    nd_assym_aux =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_high/)
+    nd_assym_bnd_aux = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_high/) 
+    nd2_assym_aux =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd2_assym_high/)
+    nd2_assym_bnd_aux =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_high/)
     
   END SUBROUTINE set_max_assymetry
   
@@ -205,6 +213,11 @@ CONTAINS
       nd_assym_bnd = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high/) 
       nd2_assym =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
       nd2_assym_bnd =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
+
+      nd_assym_aux =     (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_high/)
+      nd_assym_bnd_aux = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_high/) 
+      nd2_assym_aux =    (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd2_assym_high/)
+      nd2_assym_bnd_aux =(/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_high/)
     END IF
 
   END SUBROUTINE set_max_assymetry_from_resfile

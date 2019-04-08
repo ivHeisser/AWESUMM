@@ -3694,6 +3694,9 @@ CONTAINS
     INTEGER :: i
     CHARACTER (LEN=4) :: tmp_str                             
     REAL (pr) :: IMEXgamma, IMEXdelta, xhi, xlo, xnu, fhi, flo, fnu, curerr
+
+    INTEGER, DIMENSION(2*dim)   :: nopnt_surf_input  ! Temporary storage for parsing inputting
+    INTEGER :: shift, idim
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
@@ -4111,6 +4114,13 @@ CONTAINS
 
     call input_integer ('N_diff',n_diff,'stop', &
          ' N_diff')
+
+    stencil_diff_nopnt_surf = 0
+    call input_integer_vector ('stencil_diff_nopnt_surf',nopnt_surf_input(1:2*dim),2*dim,'default', 'use special diff stencils for wall-adjacent points on surfaces at xmin, xmax, ymin, ..., 0 - inactive, 1 - active')
+    DO idim = 1,dim
+       shift = (idim - 1)*2
+       stencil_diff_nopnt_surf(1:2,idim) = nopnt_surf_input(shift+1:shift+2)
+    END DO
 
     call input_integer_vector ('IJ_ADJ',ij_adj(-1:1),3,'stop', &
          ' IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)')
