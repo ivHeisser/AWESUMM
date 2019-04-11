@@ -1123,6 +1123,21 @@ END SUBROUTINE user_initial_conditions
     IF(user_WMLES) THEN
       CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
 
+         tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
+         tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( Vprim(:,dim+1), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 2(1x, es15.7))'), 'temp min after wmles project BC', tmp1, ' at', u(i, n_map(1:dim)), ' w/ rho, prs', u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp1
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( Vprim(:,dim+1), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 2(1x, es15.7))'), 'temp max after wmles project BC', tmp2, ' at', u(i, n_map(1:dim)), ' w/ rho, prs', u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp2
+         END IF
+
       IF (user_debug) THEN
          tmp1 = SUM(u_integrated_aux(:,n_den))
          CALL parallel_global_sum( REAL = tmp1)
@@ -1254,7 +1269,76 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
 
-    !no projection for compressible flow
+    INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, i_bnd
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim)   :: face
+
+    !REAL (pr), DIMENSION (nlocal) :: p_tmp
+
+    REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
+
+    IF(user_WMLES) THEN
+      CALL wmles_comp_pre_project_BC(u, meth, slip_wall=.TRUE.) 
+    END IF
+
+    !p_tmp(:) = calc_pressure(u, nlocal, n_integrated)
+
+    !tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
+    !tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
+    !CALL parallel_global_sum( REALMINVAL = tmp1 )
+    !CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+    !IF (tmp1_old == tmp1) THEN
+    !  i = MINLOC( u(:,n_den), DIM=1)
+    !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho min', tmp1, ' at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), p_tmp(i), p_tmp(i)/tmp1
+    !END IF
+
+    !IF (tmp2_old == tmp2) THEN
+    !  i = MAXLOC( u(:,n_den), DIM=1)
+    !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho max', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), p_tmp(i), p_tmp(i)/tmp2
+    !END IF
+
+    !IF(user_WMLES) THEN
+
+    !DO j = 1, j_lev
+    !   i_p_face(0) = 1
+    !   DO i=1,dim
+    !      i_p_face(i) = i_p_face(i-1)*3
+    !   END DO
+    !   DO face_type = 0, 3**dim - 1
+    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+    !      IF( face(2) == -1 ) THEN                ! bottom wall
+    !         DO wlt_type = MIN(j-1,1),2**dim-1
+    !            DO j_df = j, j_lev
+    !               DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+    !                  i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+    !                    !u(i_bnd,n_den) = 1.0_pr
+    !                    u(i_bnd,n_mom(1:dim)) = 0.0_pr
+    !                    u(i_bnd,n_eng) = 0.5_pr*SUM(u(i_bnd,n_mom(1:dim))**2.0_pr)/u(i_bnd,n_den) + u(i_bnd,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
+
+    !               END DO
+    !            END DO
+    !         END DO
+    !      ELSE IF( face(2) == 1 ) THEN                ! top wall
+    !         DO wlt_type = MIN(j-1,1),2**dim-1
+    !            DO j_df = j, j_lev
+    !               DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+    !                  i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+    !                    !u(i_bnd,n_den) = 1.0_pr
+    !                    u(i_bnd,n_mom(1:dim)) = 0.0_pr
+    !                    u(i_bnd,n_eng) = 0.5_pr*SUM(u(i_bnd,n_mom(1:dim))**2.0_pr)/u(i_bnd,n_den) + u(i_bnd,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
+
+    !               END DO
+    !            END DO
+    !         END DO
+    !      END IF
+    !   END DO
+    !END DO
+
+    !END IF !user_WMLES
+
   END SUBROUTINE user_project
 
   !
@@ -1397,7 +1481,7 @@ END SUBROUTINE user_initial_conditions
               !WRITE (UNIT=UNIT_USER_STATS, ADVANCE='YES', FMT='(es11.4,1x)') j_avg(4)
               DO i=1,4
                 WRITE (UNIT=UNIT_USER_STATS,ADVANCE='NO', &
-                     FMT='(es11.4,1x, es10.4,1x, I4,1x)') t, dt, i
+                     FMT='(es11.4,1x, es15.7,1x, I4,1x)') t, dt, i
                 DO j=1,j_mx
                   WRITE (UNIT=UNIT_USER_STATS, ADVANCE='NO', FMT='(I8,1x)') nwlt_j(j,i)
                 END DO
@@ -1768,6 +1852,11 @@ END SUBROUTINE user_initial_conditions
     END IF
     IF (imask_obstacle) u(:,nmsk) = penal
 
+    CALL compressible_additional_vars( t_local, flag )
+    CALL compressible_cal_mean( t_local, flag )
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars( t_local, flag )
+    IF( user_WMLES) CALL wmles_compressible_additional_vars( t_local, flag)
+
     IF(flag .EQ. 1) THEN
     !Wall averaging:
 
@@ -1927,12 +2016,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           WRITE(*, '(A, 3(1x, es15.7))'), 'rho min at', u(i, n_map(1:dim))
+           WRITE(*, '(A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho min at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           WRITE(*, '(A, 3(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim))
+           WRITE(*, '(A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
          END IF
        END IF
 
@@ -1980,11 +2069,6 @@ END SUBROUTINE user_initial_conditions
        IF (user_WMLES) Re_tau     = SUM(Re_tau_hist    )/200.0_pr
 
     END IF ! flag .EQ. 1
-
-    CALL compressible_additional_vars( t_local, flag )
-    CALL compressible_cal_mean( t_local, flag )
-    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars( t_local, flag )
-    IF( user_WMLES) CALL wmles_compressible_additional_vars( t_local, flag)
 
        IF (modczn) THEN
           IF (t>tczn) THEN

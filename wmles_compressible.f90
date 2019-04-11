@@ -19,6 +19,8 @@ MODULE wmles_compressible
   REAL(pr) :: el_hgt   ! height of the exchange layer
   REAL(pr) :: l_Re_tau ! length scale of the wall-point Re_tau (n_var_yPlus) for a specific case, usually the BL thickness
   INTEGER, DIMENSION(2,3) :: wmles_surfaces
+  REAL(pr) :: t_scale       ! time scale to relax the imposed fluxes BCs
+  LOGICAL  :: t_scale_flag  ! time scale flag to relax the imposed fluxes BCs
 
   REAL(pr), ALLOCATABLE, DIMENSION(:), PRIVATE :: gradT_w, mu_w, rho_w, p_w
   REAL(pr), ALLOCATABLE, DIMENSION(:,:), PRIVATE :: tau_w_vec
@@ -69,6 +71,13 @@ CONTAINS
 
        l_Re_tau = 1.0_pr
        CALL input_real ('l_Re_tau',l_Re_tau,'default', 'l_Re_tau: length scale of the wall-point Re_tau (n_var_yPlus) for a specific case')
+
+       t_scale_flag = .FALSE.
+       CALL input_logical ('t_scale_flag',t_scale_flag,'default','t_scale_flag: if T activates relaxation operation for the imposed fluxes BC')
+
+       IF(t_scale_flag) THEN
+         CALL input_real ('t_scale', t_scale,'stop', 't_scale: time scale to relax the imposed fluxes BCs')
+       END IF
 
        CALL wall_model_read_input()
 
@@ -629,19 +638,25 @@ CONTAINS
     !IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for sync (d)func_cls at the longest proc:', tmp2
   END SUBROUTINE get_funcs_on_el_closest_points
 
-  SUBROUTINE wmles_comp_pre_project_BC(u_integrated, meth)
+  SUBROUTINE wmles_comp_pre_project_BC(u_integrated, meth, slip_wall)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
+    LOGICAL, INTENT(IN), OPTIONAL :: slip_wall
     REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_integrated
+    LOGICAL :: slip_local
 
-      IF( wmles_surfaces(1,2) == 1) CALL wmles_comp_pre_project_BC_aux(u_integrated, meth, -1)
-                                        
-      IF( wmles_surfaces(2,2) == 1) CALL wmles_comp_pre_project_BC_aux(u_integrated, meth,  1)
+    slip_local = .FALSE.
+    IF(PRESENT(slip_wall)) slip_local = slip_wall
+
+    IF( wmles_surfaces(1,2) == 1) CALL wmles_comp_pre_project_BC_aux(u_integrated, meth, -1, slip_local)
+                                      
+    IF( wmles_surfaces(2,2) == 1) CALL wmles_comp_pre_project_BC_aux(u_integrated, meth,  1, slip_local)
   END SUBROUTINE wmles_comp_pre_project_BC 
 
-  SUBROUTINE wmles_comp_pre_project_BC_aux(u_integrated, meth, flag)
+  SUBROUTINE wmles_comp_pre_project_BC_aux(u_integrated, meth, flag, slip_wall)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth, flag
+    LOGICAL, INTENT(IN) :: slip_wall
     REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_integrated
     INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, i_bnd
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -658,6 +673,8 @@ CONTAINS
        CALL parallel_global_sum( REAL = tmp1)
        IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of gradVprim in wmles project BC', tmp1
     END IF
+
+    IF(.NOT. t_scale_flag) t_scale = dt
 
     CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nwlt, meth, meth, 10)
     DO j = 1, j_lev
@@ -684,11 +701,23 @@ CONTAINS
                         CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(i_bnd,1:dim)/mu_w(i_bnd)/mu_in(Nspec), u_integrated(i_bnd,n_mom(1:dim))/u_integrated(i_bnd,n_den), gradVprim(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim))
 
                         !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=gradT_w. It assumes that diagonal term is correct and there is no coupling
-                        Vprim(i_bnd,dim+1) = Vprim(i_bnd,dim+1) - (normal_dir(1)*gradVprim(dim+1,i_bnd,1) + normal_dir(2)*gradVprim(dim+1,i_bnd,2) - gradT_w(i_bnd))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+                        tmp1 = Vprim(i_bnd,dim+1) - (normal_dir(1)*gradVprim(dim+1,i_bnd,1) + normal_dir(2)*gradVprim(dim+1,i_bnd,2) - gradT_w(i_bnd))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
 
-                        u_integrated(i_bnd,n_den) = p_w(i_bnd)/R_in(Nspec)/Vprim(i_bnd,dim+1)
-                        u_integrated(i_bnd,n_mom(1:dim)) = u_integrated(i_bnd,n_den)*u_w(1:dim)
-                        u_integrated(i_bnd,n_eng) = 0.5_pr*u_integrated(i_bnd,n_den)*SUM(u_w(1:dim)**2) + Vprim(i_bnd,dim+1) * cv_in(Nspec) * F_compress * u_integrated(i_bnd,n_den) !Calculate total energy 
+                        !Relaxation operation (soft BC) for the primitive wall values
+                        Vprim(i_bnd,1:dim)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,1:dim) + dt/t_scale*u_w(1:dim)
+                        Vprim(i_bnd,dim+1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+1) + dt/t_scale*tmp1
+                        Vprim(i_bnd,dim+Nspec+1) = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+Nspec+1) + dt/t_scale*p_w(i_bnd)
+
+                        IF (slip_wall) THEN
+                           !below is true because normal_dir(3) = 0
+                           tmp1 = Vprim(i_bnd,1)*tang_dir(1)+Vprim(i_bnd,2)*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
+                           Vprim(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+                           Vprim(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                        END IF !slip_wall
+
+                        u_integrated(i_bnd,n_den) = Vprim(i_bnd,dim+Nspec+1)/R_in(Nspec)/Vprim(i_bnd,dim+1)
+                        u_integrated(i_bnd,n_mom(1:dim)) = u_integrated(i_bnd,n_den)*Vprim(i_bnd,1:dim)
+                        u_integrated(i_bnd,n_eng) = 0.5_pr*u_integrated(i_bnd,n_den)*SUM(Vprim(i_bnd,1:dim)**2) + Vprim(i_bnd,dim+1) * cv_in(Nspec) * F_compress * u_integrated(i_bnd,n_den) !Calculate total energy 
 
                    END DO
                 END DO

@@ -1326,6 +1326,38 @@ CONTAINS
        END DO
     END DO
 
+#ifndef MULTIPROC
+    !---------------------------------------------------------------------------------------------------
+    !            ADD sampling nodes mapping from surface nodes 
+    !            PLUS one more reconstruction check and make_list_and_inform.
+    !            This part has to be inserted here because surface nodes
+    !            may change after reconstr_check.
+    !---------------------------------------------------------------------------------------------------
+    IF(additional_sample_nodes_active .AND. par_size .EQ. 1) THEN 
+
+    !CALL get_ixyz_sample_nodes ( -1, 2, set_ixyz_sample_nodes, sanity_logic)
+    !CALL get_ixyz_sample_nodes (  1, 2, set_ixyz_sample_nodes, sanity_logic)
+    
+    !****************************************************************
+    !* Add sampling nodes, each of which correspods to a boundary node
+    !****************************************************************
+    CALL add_sample_nodes(set_ixyz_sample_nodes)
+
+    !------------- Performing a reconstruction check  ----------
+    ! through all the domain, including the current processor boundary zone
+    DO trnsf_type =0,n_trnsf_type
+       DO wlt_fmly = 0, n_wlt_fmly
+          CALL reconstr_check_DB (wlt_fmly, trnsf_type, pos_sig, pos_adj)!, par_rank, par_rank)
+       END DO
+    END DO
+
+    !CALL get_ixyz_sample_nodes ( -1, 2, set_ixyz_sample_nodes, sanity_logic)
+    !CALL get_ixyz_sample_nodes (  1, 2, set_ixyz_sample_nodes, sanity_logic)
+
+    END IF ! additional_sample_nodes_active
+    !---------------------------------------------------------------------------------------------------
+#endif
+
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
        WRITE (DU,'(" ")')
@@ -1347,8 +1379,6 @@ CONTAINS
     !            PLUS one more reconstruction check and make_list_and_inform.
     !            This part has to be inserted here because surface nodes
     !            may change after reconstr_check and make_list_and_inform.
-    !            Also this is not conformal with the serial code since 
-    !            this is inside MULTIPROC
     !---------------------------------------------------------------------------------------------------
     IF(additional_sample_nodes_active .AND. par_size .GT. 1) THEN 
 
