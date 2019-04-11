@@ -2230,9 +2230,9 @@ END SUBROUTINE user_initial_conditions
 
         ! Profile at y = 0.0
         OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_Y0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
-        WRITE(UNIT=431, FMT='(A)') '# X Y Cf P'
+        WRITE(UNIT=431, FMT='(A)') '# X Y Cf P Intermittency'
         DO i = 1, nx_plane
-          WRITE(UNIT=431, FMT='(1X, 4(E20.10))') (x_phys_plane(i, 1, k), k=1,2), plane_avg(i, 1, n_var_cf_avg), plane_avg(i, 1, n_prs_avg)
+          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_plane(i, 1, k), k=1,2), plane_avg(i, 1, n_var_cf_avg), plane_avg(i, 1, n_prs_avg), plane_avg(i, 1, n_interm)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
