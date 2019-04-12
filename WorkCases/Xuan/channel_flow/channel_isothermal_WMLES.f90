@@ -1839,10 +1839,10 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
     INTEGER, DIMENSION(nwlt)  :: iloc
-    REAL (pr) :: a_total, rho_m, volume_total, vel_bulk!, rho_wav
+    REAL (pr) :: a_total, rho_m, volume_total, vel_bulk, rho_wav
     REAL (pr), DIMENSION(2) :: tau_wall
     INTEGER,   DIMENSION(2) :: pts_total
-    !REAL (pr), DIMENSION(nwlt,dim) :: v
+    REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
     INTEGER :: j_wall    !minimum j_level at the wall
 
@@ -1882,15 +1882,17 @@ END SUBROUTINE user_initial_conditions
     !  IF(additional_lines_active) j_wall = j_additional_lines
     !END IF
 
-    !DO i = 1,dim
-    !   v(:,i) = u(:,n_mom(i))/u(:,n_den)
-    !END DO
-    !CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
-    !s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
+    IF(.NOT. user_WMLES) THEN
+    DO i = 1,dim
+       v(:,i) = u(:,n_mom(i))/u(:,n_den)
+    END DO
+    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+    s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
+    END IF ! user_WMLES
 
     !IF(MOD(it,21)==0   ) THEN
     IF(.TRUE.   ) THEN
-     IF (user_WMLES) THEN
+     !IF (user_WMLES) THEN
        !! variable viscosity
        !IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
        !   temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
@@ -1914,8 +1916,13 @@ END SUBROUTINE user_initial_conditions
                             i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                             pts_total(1) = pts_total(1) + 1
-                            tau_wall(1)  = tau_wall(1) + u(i_bnd,n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf))
                             a_total = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
+                            IF (user_WMLES) THEN
+                               tau_wall(1)  = tau_wall(1) + u(i_bnd,n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf))
+                            ELSE
+                               rho_wav      = rho_wav + u(i_bnd,n_den) 
+                               tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,4)
+                            END IF
 
                          END DO
                       END DO
@@ -1927,8 +1934,13 @@ END SUBROUTINE user_initial_conditions
                             i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                             pts_total(2) = pts_total(2) + 1
-                            tau_wall(2)  = tau_wall(2) + u(i_bnd, n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf))
                             a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
+                            IF (user_WMLES) THEN
+                               tau_wall(2)  = tau_wall(2) + u(i_bnd, n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf))
+                            ELSE
+                               rho_wav      = rho_wav + u(i_bnd,n_den) 
+                               tau_wall(2)  = tau_wall(2) + S_ij(i_bnd,4)
+                            END IF
 
                          END DO
                       END DO
@@ -1936,7 +1948,7 @@ END SUBROUTINE user_initial_conditions
                 END IF
              END DO
           END DO
-     END IF ! user_WMLES
+     !END IF ! user_WMLES
 
        !Bulk averaged values
        rho_m        = SUM(u(:,n_den)*dA)
@@ -1950,10 +1962,11 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_global_sum(REAL    = rho_m                      )   
        CALL parallel_global_sum(REAL    = volume_total               )   
        CALL parallel_global_sum(REAL    = vel_bulk                   )   
-     IF (user_WMLES) THEN
        CALL parallel_vector_sum(INTEGER = pts_total(1:2), LENGTH = 2 )  !equal sized area samples
        CALL parallel_vector_sum(REAL    = tau_wall(1:2), LENGTH = 2  )
        CALL parallel_global_sum(REAL    = a_total                    )    !area_check
+       IF(.NOT. user_WMLES) &
+       CALL parallel_global_sum(REAL    = rho_wav                    )   
 
        !SANITY CHECK
        IF(pts_total(1) .NE. pts_total(2) .AND. par_rank ==0) THEN
@@ -1962,7 +1975,15 @@ END SUBROUTINE user_initial_conditions
 
        !Wall averaging
        tau_wall(1:2) = tau_wall(1:2)/REAL(pts_total(1:2),pr)
+     IF (user_WMLES) THEN
        Re_tau        = (tau_wall(1)+tau_wall(2))/2.0_pr
+     ELSE
+       rho_wav       = rho_wav/REAL( SUM(pts_total)  ,pr) 
+       IF (tau_wall(1)-tau_wall(2) .GE. 0) THEN
+         Re_tau        =   SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
+       ELSE
+         Re_tau        = - SQRT(rho_wav * (tau_wall(2)-tau_wall(1))/2.0_pr * Re)
+       END IF
      END IF ! user_WMLES
 
        !Bulk Averaging
@@ -1971,10 +1992,10 @@ END SUBROUTINE user_initial_conditions
 
  
         !Temporal averaging
-     IF (user_WMLES) THEN
+     !IF (user_WMLES) THEN
        !wall
        Re_tau_hist(MOD(it,200)+1)     = Re_tau
-     END IF ! user_WMLES
+     !END IF ! user_WMLES
        !bulk
        Re_bulk_hist(MOD(it,200)+1)    = vel_bulk*Re 
        Re_bulk                        = vel_bulk*Re 
@@ -2039,20 +2060,20 @@ END SUBROUTINE user_initial_conditions
 
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
-             IF (user_WMLES) THEN
-               PRINT *, 'num pts(1)    ', pts_total(1),               'num pts(1)    ', pts_total(2)
+             !IF (user_WMLES) THEN
+               PRINT *, 'num pts(1)           ', pts_total(1),        '      num pts(1)          ', pts_total(2)
                PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
-             ELSE IF (.NOT. user_WMLES) THEN
-               PRINT *, 'VOLUME        ', volume_total
-             END IF
+             !ELSE IF (.NOT. user_WMLES) THEN
+             !  PRINT *, 'VOLUME        ', volume_total
+             !END IF
              IF(.NOT. user_debug) &
                PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
-             IF (user_WMLES) THEN
+             !IF (user_WMLES) THEN
                PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
                PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau        ', Re_tau
-             ELSE IF (.NOT. user_WMLES) THEN
-               PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,   'Re_m          ', Re_bulk
-             END IF
+             !ELSE IF (.NOT. user_WMLES) THEN
+             !  PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,   'Re_m          ', Re_bulk
+             !END IF
              PRINT *, 'RHO_M         ', rho_m,                      'Bulk vel      ', vel_bulk
              IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
                PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
@@ -2078,7 +2099,8 @@ END SUBROUTINE user_initial_conditions
          END IF
     END IF
        Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
-       IF (user_WMLES) Re_tau     = SUM(Re_tau_hist    )/200.0_pr
+       !IF (user_WMLES) Re_tau     = SUM(Re_tau_hist    )/200.0_pr
+       Re_tau     = SUM(Re_tau_hist    )/200.0_pr
 
     END IF ! flag .EQ. 1
 
