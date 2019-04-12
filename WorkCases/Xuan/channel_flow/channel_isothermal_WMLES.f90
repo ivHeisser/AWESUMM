@@ -908,30 +908,34 @@ END SUBROUTINE user_initial_conditions
        STOP
     END IF 
 
-    !DO ie = 1, ne_local
-    !   shift = nlocal*(ie-1)
-    !   !--Go through all Boundary points that are specified
-    !   i_p_face(0) = 1
-    !   DO i=1,dim
-    !      i_p_face(i) = i_p_face(i-1)*3
-    !   END DO
-    !   DO face_type = 0, 3**dim - 1
-    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-    !         CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-    !         IF(nloc > 0 ) THEN 
-    !            IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
-    !               IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
-    !                  Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
-    !               ELSE IF(ie == n_eng) THEN
-    !                  ! For multi species implementation, will need to average for cv
-    !                  Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
-    !               END IF
-    !            END IF
-    !         END IF
-    !      END IF
-    !   END DO
-    !END DO
+    IF (.NOT. user_WMLES) THEN
+
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
+                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                   ELSE IF(ie == n_eng) THEN
+                      ! For multi species implementation, will need to average for cv
+                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                   END IF
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+
+    END IF !user_WMLES
 
   END SUBROUTINE user_algebraic_BC
 
@@ -956,29 +960,33 @@ END SUBROUTINE user_initial_conditions
 
     denshift = nlocal*(n_den-1)
 
-    !DO ie = 1, ne_local
-    !   shift = nlocal*(ie-1)
-    !   !--Go through all Boundary points that are specified
-    !   i_p_face(0) = 1
-    !   DO i=1,dim
-    !      i_p_face(i) = i_p_face(i-1)*3
-    !   END DO
-    !   DO face_type = 0, 3**dim - 1
-    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-    !         CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-    !         IF(nloc > 0 ) THEN 
-    !            IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
-    !               IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
-    !                  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-    !               ELSE IF(ie == n_eng) THEN
-    !                  Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
-    !               END IF
-    !            END IF
-    !         END IF
-    !      END IF
-    !   END DO
-    !END DO
+    IF (.NOT. user_WMLES) THEN
+
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
+                   IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   ELSE IF(ie == n_eng) THEN
+                      Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+                   END IF
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+
+    END IF !user_WMLES
 
   END SUBROUTINE user_algebraic_BC_diag
 
@@ -1003,31 +1011,35 @@ END SUBROUTINE user_initial_conditions
 
     denshift=nlocal*(n_den-1)
 
-    !DO ie = 1, ne_local
-    !   shift = nlocal*(ie-1)
-    !   !--Go through all Boundary points that are specified
-    !   i_p_face(0) = 1
-    !   DO i=1,dim
-    !      i_p_face(i) = i_p_face(i-1)*3
-    !   END DO
-    !   DO face_type = 0, 3**dim - 1
-    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !      IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-    !         CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
-    !         IF(nloc > 0 ) THEN 
-    !            IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
-    !               IF(ie == n_mom(1)) THEN
-    !                  rhs(shift+iloc(1:nloc)) = 0.0_pr 
-    !               ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
-    !                  rhs(shift+iloc(1:nloc)) = 0.0_pr 
-    !               ELSE IF(ie == n_eng) THEN
-    !                  rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
-    !               END IF
-    !            END IF
-    !         END IF
-    !      END IF
-    !   END DO
-    !END DO
+    IF (.NOT. user_WMLES) THEN
+
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
+                   IF(ie == n_mom(1)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr 
+                   ELSE IF(ie == n_eng) THEN
+                      rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+                   END IF
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+
+    END IF !user_WMLES
 
   END SUBROUTINE user_algebraic_BC_rhs
 
