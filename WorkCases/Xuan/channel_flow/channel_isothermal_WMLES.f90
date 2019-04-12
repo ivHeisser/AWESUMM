@@ -1130,12 +1130,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( Vprim(:,dim+1), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 2(1x, es15.7))'), 'temp min after wmles project BC', tmp1, ' at', u(i, n_map(1:dim)), ' w/ rho, prs', u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp1
-         END IF
-
-         IF (tmp2_old == tmp2) THEN
-           i = MAXLOC( Vprim(:,dim+1), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 2(1x, es15.7))'), 'temp max after wmles project BC', tmp2, ' at', u(i, n_map(1:dim)), ' w/ rho, prs', u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp2
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp min ', tmp1, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp1
+         END IF                                                                                                                                                    
+                                                                                                                                                                   
+         IF (tmp2_old == tmp2) THEN                                                                                                                                
+           i = MAXLOC( Vprim(:,dim+1), DIM=1)                                                                                                                      
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp max ', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp2
          END IF
 
       IF (user_debug) THEN
@@ -1780,19 +1780,19 @@ END SUBROUTINE user_initial_conditions
       xyz_planes(1,:) = 0.0_pr
       xyz_planes(2,:) = 0.0_pr
     ELSE !stats_post_process
-      n_additional_planes = 4
-      j_additional_planes = j_mx
+      !n_additional_planes = 4
+      !j_additional_planes = j_mx
 
-      IF (ALLOCATED(xyz_planes)) DEALLOCATE(xyz_planes)
-      IF (ALLOCATED(dir_planes)) DEALLOCATE(dir_planes)
-      ALLOCATE(xyz_planes(1:dim,1:n_additional_planes),dir_planes(1:n_additional_planes))
-      xyz_planes = 0.0_pr
-      xyz_planes(2,1) = xx_l(1)
-      xyz_planes(2,2) = xx_l(ny_j_mx + 1)
-      xyz_planes(2,3) = xx_l(1 + iy_cls)
-      xyz_planes(2,4) = xx_l(ny_j_mx + 1 - iy_cls)
-      IF(par_rank .EQ. 0) WRITE(*,'(A,4(1x, es15.7))') 'xyz_planes(2,1:4)', xyz_planes(2,1:4)
-      dir_planes(:) = 2
+      !IF (ALLOCATED(xyz_planes)) DEALLOCATE(xyz_planes)
+      !IF (ALLOCATED(dir_planes)) DEALLOCATE(dir_planes)
+      !ALLOCATE(xyz_planes(1:dim,1:n_additional_planes),dir_planes(1:n_additional_planes))
+      !xyz_planes = 0.0_pr
+      !xyz_planes(2,1) = xx_l(1)
+      !xyz_planes(2,2) = xx_l(ny_j_mx + 1)
+      !xyz_planes(2,3) = xx_l(1 + iy_cls)
+      !xyz_planes(2,4) = xx_l(ny_j_mx + 1 - iy_cls)
+      !IF(par_rank .EQ. 0) WRITE(*,'(A,4(1x, es15.7))') 'xyz_planes(2,1:4)', xyz_planes(2,1:4)
+      !dir_planes(:) = 2
     END IF !stats_post_process
 
     END IF
@@ -1864,11 +1864,11 @@ END SUBROUTINE user_initial_conditions
     IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
     j_wall = j_mn !j_lev !
-    IF( dim .EQ. 3) THEN
-      IF(additional_planes_active) j_wall = j_additional_planes
-    ELSEIF( dim .EQ. 2) THEN
-      IF(additional_lines_active) j_wall = j_additional_lines
-    END IF
+    !IF( dim .EQ. 3) THEN
+    !  IF(additional_planes_active) j_wall = j_additional_planes
+    !ELSEIF( dim .EQ. 2) THEN
+    !  IF(additional_lines_active) j_wall = j_additional_lines
+    !END IF
 
     !DO i = 1,dim
     !   v(:,i) = u(:,n_mom(i))/u(:,n_den)
