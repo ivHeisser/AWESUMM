@@ -124,7 +124,7 @@ subroutine setup_lh_bounds()
        ALLOCATE(wgh_d2f_ode(-2*n_order-1:2*n_order+1,0:npt-1))
 
   DO i = 0,npt-1
-    !---------------------- 2-nd derivative in x-direction ---------------
+    !---------------------- 1-st derivative in x-direction ---------------
     ii_l =-MIN(i,n_order)
     ii_h = ii_l+2*n_order
     ii_h = MIN(ii_h, (npt-1-i))

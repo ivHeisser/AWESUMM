@@ -56,7 +56,10 @@ CONTAINS
     INTEGER :: shift, idim
 
     user_WMLES = .FALSE.
+
+    IF(sgsmodel_compress /= sgsmodel_compress_none) THEN
     CALL input_logical ('user_WMLES',user_WMLES,'default','user_WMLES: if T activates wall-modeled LES method')
+    END IF
 
     IF (user_WMLES) THEN 
        CALL input_real ('el_hgt',el_hgt,'stop', 'el_hgt: height of the exchange layer for the WMLES module')
