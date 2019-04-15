@@ -5,12 +5,13 @@ MODULE synthetic_turb_generator
   USE precision
   USE equations_compressible
   USE URANS_compressible 
+  USE SGS_util
   USE field
   USE error_handling
 
   LOGICAL, PROTECTED :: STG_flag
   REAL (pr), PRIVATE :: alpha_stg, beta_stg
-  INTEGER, PRIVATE :: n_modes
+  INTEGER, PRIVATE :: n_modes, stg_ransmodel
 
   PUBLIC :: STG_read_input, STG_aux_vec_fluc
 
@@ -30,6 +31,7 @@ CONTAINS
     call input_logical    ('STG_flag',STG_flag,'default',       '   STG_flag: T to turn on synthetic turbulence generator (STG)') 
 
     IF (STG_flag) THEN
+
     alpha_stg=0.025_pr
     call input_real    ('alpha_stg',alpha_stg,'default',       '   alpha_stg: parameter for wave number geometric series in STG module') 
     beta_stg=0.5_pr
@@ -37,7 +39,15 @@ CONTAINS
 
     n_modes=401
     call input_integer    ('n_modes',n_modes,'default',       '   n_modes: total number of Fourier modes in STG module') 
+
+    stg_ransmodel = compressible_SA
+    call input_integer    ('stg_ransmodel',stg_ransmodel,'default',       '   stg_ransmodel: RANS variable inflow profiles for STG module') 
+    !----------SANITY CHECK----------
+    IF (stg_ransmodel /= compressible_SA) THEN
+      CALL error('stg_ransmodel /= compressible_SA! Currently the STG module has only implemented required RANS variable inflow profiles for the S-A model')
     END IF
+
+    END IF !STG_flag
     
   END SUBROUTINE STG_read_input
 
@@ -241,10 +251,10 @@ CONTAINS
     floor = 1.0e-12
 
     IF (header_flag) THEN
-      IF (sgsmodel == compressible_SA) THEN
+      IF (stg_ransmodel == compressible_SA) THEN
         CALL bnd_coords_input(R1, R2, n_profile, bnd_profileNUTB,'profiles_RANS_nu_t')
+        CALL bnd_coords_input(R1, R2, n_profile, bnd_profileuv,'profiles_RANS_uv')
       END IF
-      CALL bnd_coords_input(R1, R2, n_profile, bnd_profileuv,'profiles_RANS_uv')
       header_flag = .FALSE.
     END IF
     
@@ -258,7 +268,7 @@ CONTAINS
     turb_diss(:) = 0.0_pr
     l_e(:) = 0.0_pr
     l_eta(:) = 0.0_pr
-    IF (sgsmodel .EQ. compressible_SA) THEN
+    IF (stg_ransmodel .EQ. compressible_SA) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
           DO i=1,dim
@@ -272,9 +282,14 @@ CONTAINS
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                             IF(distw_t(i_bnd) .LE. R2) THEN
                                imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
                                tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, distw_t(i_bnd)) !nu_tb: eddy viscosity
                                tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
+                             ELSE
+                               tmp1 = bnd_profileNUTB(n_profile,2)
+                               tmp2 = bnd_profileuv(n_profile,2)
+                             END IF
                                !turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
                                !turb_diss(i_bnd) = tmp2**2/tmp1 ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
                                turb_k(i_bnd) = ABS(tmp2)/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
