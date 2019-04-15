@@ -1091,11 +1091,16 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION (dim) :: user_set_ixyz_cls
 
     user_set_ixyz_cls = ixyz_w
+
+    IF(user_WMLES) THEN
+
     IF(flag == -1) THEN! bottom wall
       user_set_ixyz_cls(2) = iy_cls
     ELSE IF(flag == 1) THEN! top wall
       user_set_ixyz_cls(2) = mxyz(2)*2**(j_mx-1) - iy_cls
     END IF
+
+    END IF ! user_WMLES
   END FUNCTION user_set_ixyz_cls
 
 
@@ -1113,7 +1118,11 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
 
     u_integrated_aux = u_integrated
-    CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others
+    IF(user_WMLES) THEN
+      CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others
+    ELSE
+      CALL compressible_primitive(u_integrated_aux, meth) 
+    END IF
 
       IF (user_debug) THEN
          tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
@@ -1760,6 +1769,8 @@ END SUBROUTINE user_initial_conditions
         xyzlimits(2,dim) = 5.0_pr !2.0_pr/3.0_pr*pi
      END IF
 
+    IF(user_WMLES) THEN
+
     ! below is calculation of iy_cls
     R1 = xyzlimits(1,2)
     R2 = xyzlimits(2,2)
@@ -1776,6 +1787,8 @@ END SUBROUTINE user_initial_conditions
     END DO
     iy_cls = MINLOC(ABS(x_l(:)-(R1 + el_hgt)), DIM=1) - 1
     IF(par_rank .EQ. 0) PRINT *, 'y index (at level j_mx) of the points closest to the el points', iy_cls
+
+    END IF ! user_WMLES
 
     IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
 

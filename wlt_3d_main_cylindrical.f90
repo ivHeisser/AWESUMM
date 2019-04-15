@@ -1438,6 +1438,15 @@ PROGRAM wavelet_transform
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
      IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
+     !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+        ELSE
+           CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+        END IF
+     END IF
 
      CALL user_scalar_vars( 1) !update any user defined scalar variables
 

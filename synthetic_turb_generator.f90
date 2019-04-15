@@ -11,7 +11,7 @@ MODULE synthetic_turb_generator
 
   LOGICAL, PROTECTED :: STG_flag
   REAL (pr), PRIVATE :: alpha_stg, beta_stg
-  INTEGER, PRIVATE :: n_modes, stg_ransmodel
+  INTEGER, PROTECTED :: n_modes, stg_ransmodel
 
   PUBLIC :: STG_read_input, STG_aux_vec_fluc
 
@@ -321,6 +321,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: l_cut
     REAL (pr), DIMENSION(1:nlocal,1:dim) :: h_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
+    REAL (pr), DIMENSION(1:nlocal) :: h_max
 
     INTEGER:: i
 
@@ -335,6 +336,8 @@ CONTAINS
     ELSE 
       h_phys (:, 1:dim) = h_arr(1:dim, :) 
     END IF !transform_dir
+
+    h_max(:) = MAXVAL(h_phys(:,1:dim), DIM=2)
 
     DO i = 1,nlocal
       l_cut(i) = 2.0_pr * MIN( MAX(h_phys(i,2), h_phys(i,dim), 0.3_pr*h_max(i)) + 0.1*distw_t(i), h_max(i) )

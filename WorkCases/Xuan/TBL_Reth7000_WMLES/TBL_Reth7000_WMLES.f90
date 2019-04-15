@@ -49,6 +49,8 @@ MODULE user_case
   USE equations_compressible
   USE freundBC 
   USE URANS_compressible 
+  USE sgs_compressible
+  USE wmles_compressible
   USE synthetic_turb_generator
   USE VT                      ! Spatial Adaptive Epsilon
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
@@ -124,7 +126,7 @@ MODULE user_case
   REAL (pr), DIMENSION(:), ALLOCATABLE :: user_mu_turb   ! Eddy viscosity
   REAL (pr) :: user_pr_turb, user_sc_turb, user_van_driest, user_cs
 
-  LOGICAL :: init_user
+  LOGICAL :: init_user, user_debug, stats_post_process
   !LOGICAL :: slipBC    
   LOGICAL :: adiabatic !adiabatic BC imposed in algebraic_BC
   LOGICAL :: viscousTop
@@ -144,6 +146,8 @@ MODULE user_case
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
   INTEGER, ALLOCATABLE :: n_mom_init(:)
   REAL (pr) :: init_thickness
+
+  INTEGER :: iy_cls ! y index (at level j_mx) of the points closest to the el points 
 
 CONTAINS
 
@@ -225,6 +229,8 @@ CONTAINS
     ! Set up compressible equation variables 
     CALL compressible_setup_pde
     CALL compressible_setup_mean
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_setup_pde
+    IF( user_WMLES ) CALL wmles_compressible_setup_pde
 
     IF (imask_obstacle) THEN
         CALL register_var( 'Mask',       integrated=.FALSE.,  adapt=(/.TRUE.,.TRUE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
@@ -257,6 +263,8 @@ CONTAINS
     ! Finalize setup of compressible equations 
     CALL compressible_finalize_setup_pde
     CALL compressible_finalize_setup_mean
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_finalize_setup_pde
+    IF( user_WMLES ) CALL wmles_compressible_finalize_setup_pde
     !CALL set_exact( get_index('Pressure'), (/.TRUE.,.TRUE./) )  ! Set pressure as an exact solution
 
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
@@ -640,6 +648,9 @@ CONTAINS
      IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN
        u(:, n_var_cf) = 0.0_pr
        u(:, n_var_yPlus) = 0.0_pr
+     ELSE IF ( user_WMLES .AND. saveCfyPlus) THEN
+       u(:, n_var_cf) = 0.0_pr
+       u(:, n_var_yPlus) = 0.0_pr
      END IF
 
      ! Initialize fd for DDES model
@@ -752,7 +763,7 @@ END SUBROUTINE user_initial_conditions
           END DO
           DO face_type = 0, 3**dim - 1
              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( face(1) == -1 .AND. face(2) == -1 ) THEN  !inflow and viscous wall points
+             IF( face(1) == -1 .AND. face(2) == -1 .AND. .NOT. user_WMLES) THEN  !inflow and viscous wall points
                 DO wlt_type = MIN(j-1,1),2**dim-1
                    DO j_df = j, jlev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -815,7 +826,7 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == -1  ) THEN  ! lower wall
+                IF( face(2) == -1 .AND. .NOT. user_WMLES ) THEN  ! lower wall
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
@@ -924,7 +935,7 @@ END SUBROUTINE user_initial_conditions
           END DO
           DO face_type = 0, 3**dim - 1
              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( face(1) == -1 .AND. face(2) == -1 ) THEN  !inflow and viscous wall points
+             IF( face(1) == -1 .AND. face(2) == -1 .AND. .NOT. user_WMLES ) THEN  !inflow and viscous wall points
                 DO wlt_type = MIN(j-1,1),2**dim-1
                    DO j_df = j, jlev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -986,7 +997,7 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == -1  ) THEN  ! lower wall
+                IF( face(2) == -1 .AND. .NOT. user_WMLES ) THEN  ! lower wall
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
@@ -1109,7 +1120,7 @@ END SUBROUTINE user_initial_conditions
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
-      IF(STG_flag) CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileuv, 'profiles_RANS_uv')
+      IF(STG_flag .AND. stg_ransmodel == compressible_SA) CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileuv, 'profiles_RANS_uv')
       IF (sgsmodel == compressible_SA) THEN
         CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileNUTB,'profiles_RANS_nu_t')
         ALLOCATE(bnd_profileNUT(n_profileUV, 2))
@@ -1182,7 +1193,7 @@ END SUBROUTINE user_initial_conditions
           END DO
           DO face_type = 0, 3**dim - 1
              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( face(1) == -1 .AND. face(2) == -1 ) THEN  !inflow and viscous wall points
+             IF( face(1) == -1 .AND. face(2) == -1 .AND. .NOT. user_WMLES ) THEN  !inflow and viscous wall points
                 DO wlt_type = MIN(j-1,1),2**dim-1
                    DO j_df = j, jlev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
@@ -1250,7 +1261,7 @@ END SUBROUTINE user_initial_conditions
                            pres(i_bnd) = pres(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
 
                            ! add vel perturbations
-                           IF(STG_flag .AND. dim .EQ. 3) THEN
+                           IF(STG_flag .AND. dim .EQ. 3 .AND. stg_ransmodel == compressible_SA) THEN
                              R_shear = interpolate_bnd_coords(imin, n_profileUV, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
                              R_normal = 2.0_pr/3.0_pr*(-R_shear)/0.3_pr ! 2/3*KTE /approx 2/3*(nu_tb*|S|/0.3) = 2/3*(-u'v'/0.3)
                              a_ij(i_bnd,:) = 0.0_pr
@@ -1374,7 +1385,7 @@ END SUBROUTINE user_initial_conditions
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == -1  ) THEN  ! lower wall
+                IF( face(2) == -1 .AND. .NOT. user_WMLES ) THEN  ! lower wall
                    IF(ie == n_mom(1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
@@ -1653,11 +1664,16 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION (dim) :: user_set_ixyz_cls
 
     user_set_ixyz_cls = ixyz_w
-    !IF(flag == -1) THEN! bottom wall
-    !  user_set_ixyz_cls(2) = iy_cls
-    !ELSE IF(flag == 1) THEN! top wall
-    !  user_set_ixyz_cls(2) = mxyz(2)*2**(j_mx-1) - iy_cls
-    !END IF
+
+    IF(user_WMLES) THEN
+
+    IF(flag == -1) THEN! bottom wall
+      user_set_ixyz_cls(2) = iy_cls
+    ELSE IF(flag == 1) THEN! top wall
+      CALL error('TOP boundary is not a modeled no-slip wall.')
+    END IF
+
+    END IF ! user_WMLES
   END FUNCTION user_set_ixyz_cls
 
   FUNCTION user_rhs (u_integrated,scalar)
@@ -1669,29 +1685,76 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
     REAL (pr), DIMENSION (ng*ne) :: user_rhs
+    REAL (pr), DIMENSION (ng,ne) :: u_integrated_aux
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
     INTEGER :: meth0
 
-    CALL compressible_primitive(u_integrated, meth)
-    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
+    INTEGER :: i
+    REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
 
-    CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+    u_integrated_aux = u_integrated
+    IF(user_WMLES) THEN
+      CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others
+    ELSE
+      CALL compressible_primitive(u_integrated_aux, meth) 
+    END IF
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated_aux, meth)
+
+    IF(user_WMLES) THEN
+      CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
+
+         tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
+         tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( Vprim(:,dim+1), DIM=1)
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp min ', tmp1, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp1
+         END IF                                                                                                                                                    
+                                                                                                                                                                   
+         IF (tmp2_old == tmp2) THEN                                                                                                                                
+           i = MAXLOC( Vprim(:,dim+1), DIM=1)                                                                                                                      
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp max ', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp2
+         END IF
+
+      IF (user_debug) THEN
+         tmp1 = SUM(u_integrated_aux(:,n_den))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of rho after wmles project BC', tmp1
+
+         tmp1 = SUM(u_integrated_aux(:,n_mom(1)))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of mom_1 after wmles project BC', tmp1
+
+         tmp1 = SUM(u_integrated_aux(:,n_eng))
+         CALL parallel_global_sum( REAL = tmp1)
+         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of eng after wmles project BC', tmp1
+      END IF
+
+      !Redo primitive variables and their gradients calculations because u_integrated_aux is modified in wmles_comp_pre_project_BC
+      CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others
+    END IF !user_WMLES
+
+    CALL compressible_rhs ( user_rhs, u_integrated_aux, meth) 
 #ifdef timer_aux_db
     IF (par_rank == 0) PRINT *, 'end of compressible_rhs'
     CALL aux_db_timer()
 #endif
-    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+    IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated_aux, meth )
 #ifdef timer_aux_db
     IF (par_rank == 0) PRINT *, 'end of URANS_compressible_rhs'
     CALL aux_db_timer()
 #endif
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
+    IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
-    CALL compressible_gradConserv(u_integrated, ng, ne, 0, .FALSE., .FALSE.)
+    CALL compressible_gradConserv(u_integrated_aux, ng, ne, 0, .FALSE., .FALSE.)
 
-    IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
-    IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
+    IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated_aux ) 
+    IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated_aux, j_lev ) 
 #ifdef timer_aux_db
     IF (par_rank == 0) PRINT *, 'end of freund rhs'
     CALL aux_db_timer()
@@ -1699,7 +1762,7 @@ END SUBROUTINE user_initial_conditions
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) THEN
       !hyper_mask = set_hyper_mask(ng) 
-       CALL hyperbolic(u_integrated,ng,user_rhs)
+       CALL hyperbolic(u_integrated_aux,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
 
@@ -1716,10 +1779,11 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
-    INTEGER :: meth0
 
     CALL compressible_primitive_pert(u_p, u_prev, meth)
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    IF( user_WMLES ) CALL wmles_comp_Drhs(user_Drhs, u_p, u_prev, meth )
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 #ifdef timer_aux_db
@@ -1757,7 +1821,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs_diag
     REAL (pr), DIMENSION (ng,ne) :: u_prev
     INTEGER :: ie, shift
-    INTEGER :: meth0
 
     DO ie = 1, ne
        shift=(ie-1)*ng
@@ -1766,6 +1829,8 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs_diag( user_Drhs_diag, u_prev, meth )
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs_diag(user_Drhs_diag,u_prev,meth )
+    IF( user_WMLES ) CALL wmles_comp_Drhs_diag(user_Drhs_diag,u_prev,meth )
 
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
@@ -1811,6 +1876,10 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: floor, tmp1, tmp2, tmp1_old, tmp2_old
         
     floor = 1.0e-12_pr
+
+    IF(user_WMLES) THEN
+      CALL wmles_comp_pre_project_BC(u, meth, slip_wall=.TRUE.) 
+    END IF
 
     IF (adiabaticBtm .OR. inviscidTop) THEN
        temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
@@ -2178,7 +2247,7 @@ END SUBROUTINE user_initial_conditions
 
     END IF !additional_lines_active
 
-    IF( dim .EQ. 3 .AND. additional_planes_active) THEN
+    IF( dim .EQ. 3 .AND. additional_planes_active .AND. stats_post_process ) THEN
       IF(ALLOCATED(plane_avg)) DEALLOCATE(plane_avg)
       IF(ALLOCATED(plane_ins)) DEALLOCATE(plane_ins)
       IF(ALLOCATED(x_phys_plane)) DEALLOCATE(x_phys_plane)
@@ -2345,15 +2414,26 @@ END SUBROUTINE user_initial_conditions
   ! in read_command_line_input()
   ! 
   SUBROUTINE user_read_input()
+    USE additional_sample_nodes ! sample_nodes_read_input
     IMPLICIT NONE
     INTEGER :: i, j, ind
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
-
     REAL (pr) :: dh_additional_planes
 
+    INTEGER :: ny_j_mx
+    REAL (pr) :: frac, R1, R2
+    REAL (pr), ALLOCATABLE, DIMENSION(:) :: xx_l, x_l
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr),ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R3=0.0_pr, R4=0.0_pr
+
+    CALL sample_nodes_read_input
     CALL compressible_read_input()
     CALL compressible_mean_read_input()
+    CALL sgs_compress_read_input()
     CALL freund_read_input()  
     CALL STG_read_input()
 
@@ -2401,6 +2481,12 @@ END SUBROUTINE user_initial_conditions
 
     init_user = .FALSE.
     call input_logical ('init_user',init_user,'default', 'init_user: T to initialize user defined variables fields' )
+
+    user_debug = .FALSE.
+    call input_logical ('user_debug',user_debug,'default', 'user_debug: T to print debug info in the user_case' )
+
+    stats_post_process = .FALSE.
+    call input_logical ('stats_post_process',stats_post_process,'default', 'stats_post_process: T to activate user_stats functionalities' )
 
     !slipBC= .FALSE.
     !call input_logical ('slipBC',slipBC,'default', 'slipBC: T to use slip BC by correcting velocity components, F to use Neumann BC for all variables. (Particularly for the top wall.) All operations in algebraic BC subroutines.' )
@@ -2478,6 +2564,7 @@ END SUBROUTINE user_initial_conditions
     DEALLOCATE( YR )
     DEALLOCATE( gammR )
 
+    CALL wmles_read_input()
 
     IF (par_rank.EQ.0) THEN
             print *, 'f_comp',F_compress
@@ -2512,7 +2599,35 @@ END SUBROUTINE user_initial_conditions
      xyzzone(2,1) = -2.0_pr*pi + 0.1_pr
      END IF
 
+    IF(user_WMLES) THEN
+
+    ! below is calculation of iy_cls
+    R1 = xyzlimits(1,2)
+    R2 = xyzlimits(2,2)
+    ny_j_mx = mxyz(2)*2**(j_mx-1)
+    ALLOCATE(xx_l(ny_j_mx+1))
+    ALLOCATE( x_l(ny_j_mx+1))
+    DO i = 1, ny_j_mx+1
+      xx_l(i) = (R2 - R1)/real(ny_j_mx,pr)*real((i-1),pr) + R1
+    END DO
+
+    IF (header_flag) THEN
+      CALL bnd_coords_input(R3, R4, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+      header_flag = .FALSE.
+    END IF
+
+    DO i = 1, ny_j_mx+1
+      frac = (xx_l(i) - R1) / (R2 - R1)
+      x_l(i) = (1.0_pr + TANH( mesh_cluster_param_0 * ( frac - 1.0_pr  ) ) / ( TANH( mesh_cluster_param_0  ) + 1.0e-10_pr )) * (height - bnd_coords_btm(1,2)) + bnd_coords_btm(1,2)
+    END DO
+    iy_cls = MINLOC(ABS(x_l(:)-(bnd_coords_btm(1,2) + el_hgt)), DIM=1) - 1
+    IF(par_rank .EQ. 0) PRINT *, 'y index (at level j_mx) of the points closest to the el points', iy_cls
+
+    END IF ! user_WMLES
+
     IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
+
+    IF(stats_post_process) THEN
       n_additional_planes = 40 
       IF(par_rank .EQ. 0) PRINT *, 'MIN/MAX xyzlimits DIM ', dim, xyzlimits(1,dim), xyzlimits(2,dim)
       dh_additional_planes = (xyzlimits(2,dim) - xyzlimits(1,dim))/n_additional_planes
@@ -2525,6 +2640,8 @@ END SUBROUTINE user_initial_conditions
       END DO
       xyz_planes(1,:) = 0.0_pr
       xyz_planes(2,:) = 0.0_pr
+    END IF !stats_post_process
+
     END IF
 
     !variable thresholding
@@ -2615,6 +2732,28 @@ END SUBROUTINE user_initial_conditions
       u(:,n_util) = s_ij(:,1) 
     END IF
     IF (imask_obstacle) u(:,nmsk) = penal
+
+    CALL compressible_additional_vars( t_local, flag )
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of compressible_add'
+    CALL aux_db_timer()
+#endif
+    CALL compressible_cal_mean( t_local, flag )
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of compressible_cal_mean'
+    CALL aux_db_timer()
+#endif
+    ! Reynolds-averaged variables
+    IF ( sgsmodel > sgsmodel_max ) THEN 
+       CALL URANS_compressible_additional_vars( t_local, flag )
+    END IF
+#ifdef timer_aux_db
+    IF (par_rank == 0) PRINT *, 'end of URANS_compressible_add'
+    CALL aux_db_timer()
+#endif
+
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars( t_local, flag )
+    IF( user_WMLES) CALL wmles_compressible_additional_vars( t_local, flag)
 
     IF(flag .EQ. 1) THEN
     !Wall averaging:
@@ -2721,12 +2860,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           WRITE(*,'(A, 1x, 3(es15.7))') 'rho min at', u(i, n_map(1:dim))
+           WRITE(*, '(A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho min at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           WRITE(*,'(A, 1x, 3(es15.7))') 'rho max at', u(i, n_map(1:dim))
+           WRITE(*, '(A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
          END IF
 
          IF(par_rank == 0 ) THEN 
@@ -2785,25 +2924,6 @@ END SUBROUTINE user_initial_conditions
     END IF
 #ifdef timer_aux_db
     IF (par_rank == 0) PRINT *, 'end of u_tau_y_plus_sfield'
-    CALL aux_db_timer()
-#endif
-
-    CALL compressible_additional_vars( t_local, flag )
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'end of compressible_add'
-    CALL aux_db_timer()
-#endif
-    CALL compressible_cal_mean( t_local, flag )
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'end of compressible_cal_mean'
-    CALL aux_db_timer()
-#endif
-    ! Reynolds-averaged variables
-    IF ( sgsmodel > sgsmodel_max ) THEN 
-       CALL URANS_compressible_additional_vars( t_local, flag )
-    END IF
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'end of URANS_compressible_add'
     CALL aux_db_timer()
 #endif
 
@@ -3123,6 +3243,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
+
   END SUBROUTINE  user_sgs_force
 
   FUNCTION user_sound_speed (u, neq, nwlt)
@@ -3142,10 +3264,22 @@ END SUBROUTINE user_initial_conditions
     INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
     INTEGER :: i
+    REAL (pr) :: tmp1, tmp2
 
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
+    INTEGER :: flag_local
+
+    flag_local = 0
+    IF (PRESENT(flag)) flag_local = flag
 
     CALL compressible_pre_process() 
+    CALL CPU_TIME(tmp1)
+    IF( user_WMLES .AND. flag_local == 1 ) CALL wmles_comp_pre_process(user_mapping, user_set_ixyz_cls)
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    CALL parallel_global_sum( REALMAXVAL = tmp2)
+    IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for wmles_comp_pre_process at the longest proc:', tmp2
+
     IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
