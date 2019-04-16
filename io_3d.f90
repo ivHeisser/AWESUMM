@@ -3697,6 +3697,7 @@ CONTAINS
 
     INTEGER, DIMENSION(2*dim)   :: nopnt_surf_input  ! Temporary storage for parsing inputting
     INTEGER :: shift, idim
+    REAL(pr), ALLOCATABLE, DIMENSION(:) :: xyzzones_mult_input 
     
 100 FORMAT (D16.7,T26, A) !format to echo real data
 101 FORMAT (I10,T26, A) !format to echo integer data
@@ -3924,10 +3925,47 @@ CONTAINS
     call input_integer ('j_IC',j_IC,'default', &
          ' J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used')
 
+
+    zones_mult = 1
+    call input_integer ('zones_mult',zones_mult,'default', &
+         ' zones_mult: num of multiple coordzones with extra zones being uniform grids inside of them')
+
+    IF(ALLOCATED(j_zn_mult)) DEALLOCATE(j_zn_mult)
+    ALLOCATE(j_zn_mult(zones_mult))
+    j_zn_mult = j_mn
+    call input_integer_vector ('j_zn_mult',j_zn_mult, zones_mult,'default', &
+         ' j_zn_mult, set level of resoluiton of the multiple coordzones to j_zn_mult(1:zones_mult)')
+
+    IF(ALLOCATED(xyzzones_mult)) DEALLOCATE(xyzzones_mult)
+    IF(ALLOCATED(xyzzones_mult_input)) DEALLOCATE(xyzzones_mult_input)
+    ALLOCATE(xyzzones_mult(2,3,zones_mult))
+    ALLOCATE(xyzzones_mult_input(3*zones_mult))
+
+    xyzzones_mult(1,:,:) = -1.0e12_pr
+    xyzzones_mult(2,:,:) =  1.0e12_pr
+    xyzzones_mult_input = 0.0_pr
+    call input_real_vector ('coord_zone_min_mult',xyzzones_mult_input(:),dim*zones_mult,'default', &
+         '  XMINzone, etc, for the multiple coordzones. Coordinates are organized one zones after another.')
+    DO i = 1, zones_mult
+       DO idim = 1,dim
+         xyzzones_mult(1,idim,i) = xyzzones_mult_input((i-1)*dim + idim)
+       END DO
+    END DO
+    call input_real_vector ('coord_zone_max_mult',xyzzones_mult_input(:),dim*zones_mult,'default', &
+         '  XMAXzone, etc, for the multiple coordzones. Coordinates are organized one zones after another.')
+    DO i = 1, zones_mult
+       DO idim = 1,dim
+         xyzzones_mult(2,idim,i) = xyzzones_mult_input((i-1)*dim + idim)
+       END DO
+    END DO
+   
+
     coordzone_inside = .FALSE.
     call input_logical ('coordzone_inside', coordzone_inside, 'default', &
-         ' coordzone_inside: if T, using coord zone inside of xyzzone.')
+         ' coordzone_inside: if T, using coord zone inside of xyzzone. If zones_mult > 1, assign this flag to the first zone.')
     
+  IF(zones_mult .EQ. 1) THEN
+
     j_zn = j_mn
     xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
@@ -3947,8 +3985,17 @@ CONTAINS
          '  XMAXzone, etc, Resolution is fized OUTSIDE the zone.')
     END IF 
     
+  ELSE IF (zones_mult .GT. 1) THEN
+
+    ! assign j_zn and xyzzone with input of the first of the multiple coordzones
+    j_zn = j_zn_mult(1)
+    xyzzone(1,:) = xyzzones_mult(1,:,1)
+    xyzzone(2,:) = xyzzones_mult(2,:,1)
+
+  END IF ! zones_mult
+
     j_lev_init=MAX(j_lev_init,j_zn-1,j_mn_init)
-    
+
     IF(ANY(xyzzone(1,:) > xyzlimits(1,:)) .OR. ANY(xyzzone(2,:) < xyzlimits(2,:)) ) THEN
        IF (par_rank.EQ.0) THEN
           WRITE(*,'(" ***************************************************************************")')
@@ -3964,6 +4011,7 @@ CONTAINS
        END IF
        CALL error (IW=ignore_warnings, F=.TRUE.) ! forced ignore of the warning
     END IF
+
          
     !***********************************************************
     !* Add additional planes

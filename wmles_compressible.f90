@@ -242,7 +242,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: flag
     REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN) :: x_phys
-    INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, i_bnd, i_cls, par
+    INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, i_bnd !, i_cls(1), par
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER*8, DIMENSION(0:dim) :: i_p     
     INTEGER, DIMENSION(dim)   :: face
@@ -448,12 +448,13 @@ CONTAINS
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ii_bnd, ixyz_cls_l(1:ii_bnd,1:dim)
     REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN) :: x_phys
-    INTEGER :: par, proc, i, idim, ip, ie, i_cls, i_field, ixyz_field(dim), nfunc
+    INTEGER :: par, proc, i, idim, ip, ie, i_cls_vec(1), i_cls, i_field, ixyz_field(dim), nfunc
     INTEGER*8 :: ixyz_1d
-    INTEGER :: face_type, ii, j, k, j_df, wlt_type, nn_bnd_max
-    INTEGER, DIMENSION(dim) :: face
-    INTEGER*8, DIMENSION(0:dim) :: i_p     
-    INTEGER, DIMENSION(1+dim, nwlt) :: ixyz2i
+    INTEGER :: nn_bnd_max
+    !INTEGER :: face_type, ii, j, k, j_df, wlt_type, nn_bnd_max
+    !INTEGER, DIMENSION(dim) :: face
+    !INTEGER*8, DIMENSION(0:dim) :: i_p     
+    !INTEGER, DIMENSION(1+dim, nwlt) :: ixyz2i
 
     INTEGER, ALLOCATABLE, DIMENSION(:) :: np_cls !np_cls(1:par_size) contains # closest points on each processor distributed from a certain processor with wall points
     INTEGER, ALLOCATABLE,   DIMENSION(:) :: ixyz_cls_1d ! 1d reshapee of ixyz_cls
@@ -464,41 +465,41 @@ CONTAINS
 
     cls_error = .FALSE.
 
-    !------------------------generate a map between ixyz at j_mx and i in 1:nwlt------------------------
-    i_field = 0
-    i_p(0) = 1
-    DO i=1,dim
-       i_p(i) = i_p(i-1)*(1+nxyz(i))
-    END DO
-    DO j = 1, j_lev
-       DO wlt_type = MIN(j-1,1),2**dim-1
-          DO face_type = 0, 3**dim - 1
-             DO j_df = j, j_lev
-                DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
-                   i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+    !!$!------------------------generate a map between ixyz at j_mx and i in 1:nwlt------------------------
+    !!$i_field = 0
+    !!$i_p(0) = 1
+    !!$DO i=1,dim
+    !!$   i_p(i) = i_p(i-1)*(1+nxyz(i))
+    !!$END DO
+    !!$DO j = 1, j_lev
+    !!$   DO wlt_type = MIN(j-1,1),2**dim-1
+    !!$      DO face_type = 0, 3**dim - 1
+    !!$         DO j_df = j, j_lev
+    !!$            DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
+    !!$               i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                   ixyz_1d       = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz !1D indices at j_lev
-                   ixyz_field(1:dim) = INT(MOD(ixyz_1d-1,i_p(1:dim))/i_p(0:dim-1))  !3D indices at j_lev
-                   ixyz_field(1:dim) = ixyz_field(1:dim)*2**(j_mx - j_lev)              !3D indices at j_mx
+    !!$               ixyz_1d       = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz !1D indices at j_lev
+    !!$               ixyz_field(1:dim) = INT(MOD(ixyz_1d-1,i_p(1:dim))/i_p(0:dim-1))  !3D indices at j_lev
+    !!$               ixyz_field(1:dim) = ixyz_field(1:dim)*2**(j_mx - j_lev)              !3D indices at j_mx
 
-                   i_field = i_field + 1
-                   ixyz2i(1,i_field) = i 
-                   ixyz2i(2:1+dim,i_field) = ixyz_field(1:dim)
-                END DO
-             END DO
-          END DO
-       END DO
-    END DO
+    !!$               i_field = i_field + 1
+    !!$               ixyz2i(1,i_field) = i 
+    !!$               ixyz2i(2:1+dim,i_field) = ixyz_field(1:dim)
+    !!$            END DO
+    !!$         END DO
+    !!$      END DO
+    !!$   END DO
+    !!$END DO
 
-         IF (ransodes_debug) THEN
-            !---SANITY CHECK---
-            IF ( i_field /= nwlt) THEN
-               PRINT *, par_rank, 'ERROR: total number of grids is not equal to nwlt when assigning ixyz2i'
-               CALL parallel_finalize()
-               STOP
-            END IF
-         END IF !ransodes_debug
-    !---------------------------------------------------------------------------------------------------
+    !!$     IF (ransodes_debug) THEN
+    !!$        !---SANITY CHECK---
+    !!$        IF ( i_field /= nwlt) THEN
+    !!$           PRINT *, par_rank, 'ERROR: total number of grids is not equal to nwlt when assigning ixyz2i'
+    !!$           CALL parallel_finalize()
+    !!$           STOP
+    !!$        END IF
+    !!$     END IF !ransodes_debug
+    !!$!---------------------------------------------------------------------------------------------------
 
 
     ! nn_bnd: see decleration on the top
@@ -564,17 +565,25 @@ CONTAINS
                 IF (ransodes_debug) THEN
                 ip = ip + 1
                 END IF
-                !find i_cls in 1:nwlt mapping from ixyz at j_mx
-                DO i_field = 1,nwlt
-                  IF(ALL(ixyz_cls(i,1:dim,par)==ixyz2i(2:1+dim,i_field))) THEN 
-                    i_cls = ixyz2i(1,i_field)
-                    EXIT
-                  END IF
-                END DO
-                IF(ANY(ixyz_cls(i,1:dim,par)/=ixyz2i(2:1+dim,i_field))) THEN
+
+                !---------------find i_cls in 1:nwlt mapping from ixyz at j_mx---------------
+                !!$DO i_field = 1,nwlt
+                !!$  IF(ALL(ixyz_cls(i,1:dim,par)==ixyz2i(2:1+dim,i_field))) THEN 
+                !!$    i_cls = ixyz2i(1,i_field)
+                !!$    EXIT
+                !!$  END IF
+                !!$END DO
+                !!$IF(ANY(ixyz_cls(i,1:dim,par)/=ixyz2i(2:1+dim,i_field))) THEN
+                !!$  cls_error = .TRUE.
+                !!$  EXIT
+                !!$END IF
+                CALL get_indices_by_coordinate(1,ixyz_cls(i,1:dim,par),j_mx,i_cls_vec(1),0)
+                i_cls = i_cls_vec(1)
+                IF(i_cls == 0) THEN
                   cls_error = .TRUE.
                   EXIT
                 END IF
+
                 !IF(par == 1) WRITE(*,'(A, 8(1x, I8))') 'ixyz_cls, ixyz2i, i_cls, nwlt', ixyz_cls(i,1:dim,par), ixyz2i(2:1+dim,i_field), i_cls, nwlt
                 !IF(par == 1) WRITE(*,'(A, 2(1x, I8), 1x, es15.7)') 'y coord', par_rank, i, x_phys(i_cls,2)
                 func_cls(i,1:dim,par) = u(i_cls,n_mom(1:dim))/u(i_cls,n_den)  !u_i
@@ -613,7 +622,7 @@ CONTAINS
     CALL parallel_global_sum ( LOGICALOR = cls_error )
     IF(cls_error) THEN
       IF(par_rank .EQ. 0) WRITE(*, '(A)') 'Errors occur when finding function values of el closest points among processors. '
-      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'Most likely some closest points are not present in the adaptive mesh. Stop ...'
+      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'Most likely some closest points are not present in the adaptive mesh (sig+adj). Stop ...'
       CALL parallel_finalize
       STOP
     END IF
