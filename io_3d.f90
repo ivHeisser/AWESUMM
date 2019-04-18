@@ -3960,12 +3960,12 @@ CONTAINS
     END DO
    
 
-    coordzone_inside = .FALSE.
-    call input_logical ('coordzone_inside', coordzone_inside, 'default', &
-         ' coordzone_inside: if T, using coord zone inside of xyzzone. If zones_mult > 1, assign this flag to the first zone.')
-    
   IF(zones_mult .EQ. 1) THEN
 
+    coordzone_inside = .FALSE.
+    call input_logical ('coordzone_inside', coordzone_inside, 'default', &
+         ' coordzone_inside: if T, using coord zone inside of xyzzone.')
+    
     j_zn = j_mn
     xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
@@ -3986,7 +3986,11 @@ CONTAINS
     END IF 
     
   ELSE IF (zones_mult .GT. 1) THEN
+    coordzone_inside_first = .FALSE.
+    call input_logical ('coordzone_inside_first', coordzone_inside_first, 'default', &
+         ' coordzone_inside_first: if T, using coord zone inside of xyzzone. Used for zones_mult > 1, assign this flag to the first zone.')
 
+    coordzone_inside = coordzone_inside_first
     ! assign j_zn and xyzzone with input of the first of the multiple coordzones
     j_zn = j_zn_mult(1)
     xyzzone(1,:) = xyzzones_mult(1,:,1)

@@ -1007,6 +1007,10 @@ CONTAINS
     END IF !NS
   END IF !IMEXswitch
   IF (sgsmodel .LE. sgsmodel_max) THEN 
+
+  IF (sgsmodel_compress /= sgsmodel_compress_none .AND. user_WMLES)  THEN
+    Flux = F
+  ELSE !user_WMLES
     tempintd=ne*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
@@ -1017,7 +1021,9 @@ CONTAINS
           int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+jshift,:,j)  ! -dF_ij/dx_j
        END DO
     END DO
-  ELSE
+  END IF !user_WMLES
+
+  ELSE !sgsmodel
       Flux = F
   END IF !sgsmodel
     DO j = 1, dim
@@ -2068,6 +2074,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: tmpArray, tmpArray2
     REAL (pr), DIMENSION(1,1:nwlt,1:dim) :: dun, du_dummy
     REAL (pr) :: maxMa
+    REAL (pr) :: tmp1
 
     use_default = .FALSE.
 
@@ -2191,8 +2198,8 @@ CONTAINS
     END DO
     IF ( use_comp_eddy_visc ) THEN
        props1 = props1 + mu_turb 
-       props2 = props2 + kk_turb  
-       IF(Nspec.GT.1) props3 = props3 + bD_turb 
+       props3 = props3 + kk_turb  
+       IF(Nspec.GT.1) props2 = props2 + bD_turb 
     END IF
     ! ERIC: and check kinevisc and division by density and cv, see below
     IF (kinevisc .GT. 0) THEN
@@ -2205,7 +2212,7 @@ CONTAINS
        tmpArray = calc_nondim_sutherland_visc( tmpArray, nwlt, sutherland_const ) 
        !CALL print_extrema(tmpArray,nwlt,'Sutherland Scaling in CFL')
        props1(:) = props1(:) * tmpArray 
-       props2(:) = props2(:) * tmpArray 
+       props3(:) = props3(:) * tmpArray 
        !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
     END IF 
     !IMPORTANT NOTE: in order to calculate thermal CFL correctly, it should be taken into account that T=O(1/(Cv*Fcompress)), thus to get right, one need to devided by Cv (Fcompress is taken into account already)
@@ -2218,9 +2225,15 @@ CONTAINS
       IF(Nspec.GT.1) CFLspec = MAXVAL( 2.0_pr*dt*props2(:)             *MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )
       CFLthrm = MAXVAL( 2.0_pr*dt*props3(:)/(ulocal(:,n_den)*props4(:))*MAXVAL(1.0_pr/(h_arr(:,:)),DIM=1)**2  )  
     END IF
+    tmp1 = CFLvisc
     CALL parallel_global_sum(REALMAXVAL=CFLvisc)
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
     CALL parallel_global_sum(REALMAXVAL=CFLthrm)
+
+    IF (tmp1 == CFLvisc) THEN
+      i = MAXLOC( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1), DIM=1)
+      WRITE(*, '(A, 3(1x, es15.7), A, 8(1x, es15.7))'), 'CFLvisc max at', u(i, n_map(1:dim)), ' w/ mu_turb, mom, rho and gradU(1,j)', mu_turb(i), ulocal(i,n_mom(:)), ulocal(i,n_den), gradV(1,i,1:dim)
+    END IF
 
     !ERIC: what is the point of this? 
     !delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr) 
@@ -2304,7 +2317,7 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt,3) :: props
     REAL (pr), DIMENSION (dim+Nspec+1,nwlt,dim) :: d2u
     !INTEGER, PARAMETER :: meth = HIGH_ORDER
-    INTEGER, PARAMETER :: meth = 6
+    INTEGER, PARAMETER :: meth = 6 ! use spetical stencils for adjacent points to walls if stencil_diff_nopnt_surf is active, otherwise the same as meth = HIGH_ORDER
 
     IF (boundY .AND. Nspec>1 ) THEN
        DO i=1,nwlt
@@ -2354,6 +2367,12 @@ CONTAINS
 
       IF( ALLOCATED(gradVprim_p) )       DEALLOCATE( gradVprim_p )
       ALLOCATE( gradVprim_p(1:dim+Nspec,1:nwlt,1:dim) )
+
+      IF(sgsmodel_compress /= sgsmodel_compress_none .AND. user_WMLES) THEN
+        !Do RANS calculation, fluxes need to pass to RANS modules
+        IF( ALLOCATED(Flux) )       DEALLOCATE( Flux )
+        ALLOCATE( Flux(nwlt,n_integrated*dim) )
+      END IF
 
     ELSE
 

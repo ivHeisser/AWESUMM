@@ -749,6 +749,29 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER :: wlt_type, j, k, j_df, imin, imin2, i_bnd
 
+    !REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
+    !REAL (pr), DIMENSION(nlocal, ne_local) :: u_integrated
+    !REAL (pr), DIMENSION(nlocal) :: temp, p
+    !u_integrated(1:nlocal, 1:ne_local) = RESHAPE(u(:), (/nlocal, ne_local/))
+
+    !p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/cv_in(Nspec)/F_compress*R_in(Nspec)  !pressure
+    !temp(:) = p(:)/R_in(Nspec)/u_integrated(:,n_den)  !Temperature
+
+    !     tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
+    !     tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
+    !     CALL parallel_global_sum( REALMINVAL = tmp1 )
+    !     CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+    !     IF (tmp1_old == tmp1) THEN
+    !       i = MINLOC( temp(:), DIM=1)
+    !       WRITE(*, '(A, es15.7, A, 5(1x, es15.7))'), 'temp min in alg_bc', tmp1, ' w/ mom, rho, prs', u_integrated(i,n_mom(:)), u_integrated(i,n_den), p(i) 
+    !     END IF                                                                                                                                                    
+    !                                                                                                                                                               
+    !     IF (tmp2_old == tmp2) THEN                                                                                                                                
+    !       i = MAXLOC( temp(:), DIM=1)                                                                                                                      
+    !       WRITE(*, '(A, es15.7, A, 5(1x, es15.7))'), 'temp max in alg_bc', tmp2, ' w/ mom, rho, prs', u_integrated(i,n_mom(:)), u_integrated(i,n_den), p(i) 
+    !     END IF
+
     denshift=nlocal*(n_den-1)
     velshift  = nlocal*(n_mom(1:dim)-1)
     eshift    = nlocal*(n_eng-1)
@@ -1112,6 +1135,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
+    REAL (pr), DIMENSION (nlocal,ne_local) :: ulocal
     REAL (pr), DIMENSION (nlocal) :: pres
     REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
     REAL (pr) :: floor, V1, V2, V3, NUT, NUTB, props_loc, tmp
@@ -1157,6 +1181,8 @@ END SUBROUTINE user_initial_conditions
 
     IF(STG_flag) THEN
       IF (dim .EQ. 3) THEN
+        !Calculate Smod
+        IF( sgsmodel == compressible_SA ) THEN
         !DO i = 1, dim
         !  v(:,i) = u(:,n_mom(i))/u(:,n_den)
         !END DO
@@ -1170,6 +1196,7 @@ END SUBROUTINE user_initial_conditions
         !CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, meth, 10, dim, 1, dim )  
         !CALL Sij_velgrad( du(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
         CALL Sij_velgrad( gradV(1:dim,:,1:dim), nlocal, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+        END IF !sgsmodel
 
         CALL STG_aux_vec_fluc(nlocal, aux_vec_fluc, jlev)
       ELSE 
@@ -1178,15 +1205,20 @@ END SUBROUTINE user_initial_conditions
     END IF
 
     !pressure
-    pres(1:nlocal) = (u(1:nlocal,n_eng) - 0.5_pr*SUM(u(1:nlocal,n_mom(1:dim))**2,DIM=2)/u(1:nlocal,n_den))/cv_in(Nspec)/F_compress*R_in(Nspec)
+    !pres(1:nlocal) = (u(1:nlocal,n_eng) - 0.5_pr*SUM(u(1:nlocal,n_mom(1:dim))**2,DIM=2)/u(1:nlocal,n_den))/cv_in(Nspec)/F_compress*R_in(Nspec) ! this is not good since fields u are changed during R-K stages
+    ulocal(1:nlocal,1:ne_local) = RESHAPE(u_prev_timestep(:), (/nlocal,ne_local/))
+    pres(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress*R_in(Nspec) ! use u_prev_timestep means the BCs are unchanged during R-K stages
     !Calculate pressure gradient
     !CALL c_diff_fast (pres(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
     IF(sgsmodel > sgsmodel_max) THEN
-      du(1,:,:) = gradV(dim+4,:,:)
+      du(1,:,:) = gradV(dim+4,:,:) ! gradV is obtained in compressible_pre_process. Hence it is unchanged during R-K stages
     ELSE
       du(1,:,:) = gradV(dim+Nspec+1,:,:)
     END IF
     CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
+
+    !CALL print_extrema(pres(:), nlocal, 'pressure before projected in algebraic_BC_rhs')
+    !CALL print_extrema(du(1,:,1), nlocal, 'grad pres before projected in algebraic_BC_rhs')
 
     vec_fluc = 0.0_pr
     !'Hard' profiles at the inflow
@@ -1255,11 +1287,13 @@ END SUBROUTINE user_initial_conditions
                              imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
                              V1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, distw_t(i_bnd))
                              V2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileV, distw_t(i_bnd))
+                             V3 = 0.0_pr
                              tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileT, distw_t(i_bnd))
                              !tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileP, distw_t(i_bnd))
                            ELSE !outside the BL
                              V1 = bnd_profileU(n_profileUV,2)
                              V2 = bnd_profileV(n_profileUV,2)
+                             V3 = 0.0_pr
                              tmp1 = bnd_profileT(n_profileUV,2)
                              !tmp2 = bnd_profileP(n_profileUV,2)
                            END IF
@@ -1268,6 +1302,7 @@ END SUBROUTINE user_initial_conditions
 
                            ! add vel perturbations
                            IF(STG_flag .AND. dim .EQ. 3 .AND. stg_ransmodel == compressible_SA) THEN
+                             imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileuv(1:n_profileUV,1)), DIM = 1)
                              R_shear = interpolate_bnd_coords(imin, n_profileUV, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
                              R_normal = 2.0_pr/3.0_pr*(-R_shear)/0.3_pr ! 2/3*KTE /approx 2/3*(nu_tb*|S|/0.3) = 2/3*(-u'v'/0.3)
                              a_ij(i_bnd,:) = 0.0_pr
@@ -1280,7 +1315,7 @@ END SUBROUTINE user_initial_conditions
                              vec_fluc(i_bnd,3) = a_ij(i_bnd,5) * aux_vec_fluc(i_bnd,1) + a_ij(i_bnd,6) * aux_vec_fluc(i_bnd,2) + a_ij(i_bnd,3) * aux_vec_fluc(i_bnd,3)
                              V1 = V1 + vec_fluc(i_bnd,1)
                              V2 = V2 + vec_fluc(i_bnd,2)
-                             V3 = vec_fluc(i_bnd,3)
+                             V3 = V3 + vec_fluc(i_bnd,3)
                            END IF
 
                            ! nu_tilde
@@ -1295,6 +1330,7 @@ END SUBROUTINE user_initial_conditions
                                CALL iteration(NUT, NUTB, props_loc, func, dfunc)
                              ELSE
                                IF(distw_t(i_bnd) .LE. R2) THEN ! within the BL
+                                 imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileNUT(1:n_profileUV,1)), DIM = 1)
                                  NUT = interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distw_t(i_bnd))
                                ELSE !outside the BL
                                  NUT = bnd_profileNUT(n_profileUV,2) 
@@ -1345,6 +1381,8 @@ END SUBROUTINE user_initial_conditions
     ELSE 
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
+
+    !CALL print_extrema(pres(:), nlocal, 'pressure after projected in algebraic_BC_rhs')
 
     !IF(STG_flag) THEN 
     !!tmp = 0.0_pr
@@ -1707,6 +1745,21 @@ END SUBROUTINE user_initial_conditions
     END IF
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated_aux, meth)
 
+         !tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
+         !tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
+         !CALL parallel_global_sum( REALMINVAL = tmp1 )
+         !CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         !IF (tmp1_old == tmp1) THEN
+         !  i = MINLOC( Vprim(:,dim+1), DIM=1)
+         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp min bf', tmp1, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1) 
+         !END IF                                                                                                                                                    
+         !                                                                                                                                                          
+         !IF (tmp2_old == tmp2) THEN                                                                                                                                
+         !  i = MAXLOC( Vprim(:,dim+1), DIM=1)                                                                                                                      
+         !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp max bf', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1)
+         !END IF
+
     IF(user_WMLES) THEN
       CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
 
@@ -1717,12 +1770,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( Vprim(:,dim+1), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp min ', tmp1, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp1
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp min af', tmp1, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1) 
          END IF                                                                                                                                                    
                                                                                                                                                                    
          IF (tmp2_old == tmp2) THEN                                                                                                                                
            i = MAXLOC( Vprim(:,dim+1), DIM=1)                                                                                                                      
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp max ', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp2
+           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp max af', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1)
          END IF
 
       IF (user_debug) THEN
@@ -2393,7 +2446,7 @@ END SUBROUTINE user_initial_conditions
 
       END IF ! t >= twrite
 
-    END IF
+    END IF ! dim .EQ. 3 .AND. additional_planes_active .AND. stats_post_process
 
   END SUBROUTINE user_stats
 
@@ -2600,10 +2653,10 @@ END SUBROUTINE user_initial_conditions
      xyzlimits(2,dim) =  0.375_pr*pi/12.0_pr
      END IF
 
-     IF ( dim .EQ. 3 .AND. coordzone_inside ) THEN
-     xyzzone(1,1) = -2.0_pr*pi 
-     xyzzone(2,1) = -2.0_pr*pi + 0.1_pr
-     END IF
+     !IF ( dim .EQ. 3 .AND. coordzone_inside ) THEN
+     !xyzzone(1,1) = -2.0_pr*pi 
+     !xyzzone(2,1) = -2.0_pr*pi + 0.1_pr
+     !END IF
 
     IF(user_WMLES) THEN
 
@@ -2698,7 +2751,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1) :: rho_inav_vec
 
     REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2, tmp1_old, tmp2_old
-    REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
+    !REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
     REAL (pr), DIMENSION(nwlt)               :: smod
@@ -2719,6 +2772,9 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER :: i_field, idim
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+
+    REAL (pr), SAVE :: Retau_min = 1.0e+012_pr
+    REAL (pr), SAVE :: Retau_max =-1.0e+012_pr
 
     !x_phys(:,:) = user_mapping(x, nwlt, t )
 
@@ -2776,14 +2832,40 @@ END SUBROUTINE user_initial_conditions
     !IF(MOD(it,21)==0   ) THEN
     IF(.TRUE.   ) THEN
        ! variable viscosity
-       IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
-          temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
-          ! mu_in*(1.0_pr+sutherland_const)/(temp(:)+sutherland_const)*(temp(:))**(1.5_pr)
-          local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
-       END IF
-       mom_inav        = 0.0_pr
+       !IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
+       !   temp(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) / u(:,n_den) / R_in(Nspec) 
+       !   ! mu_in*(1.0_pr+sutherland_const)/(temp(:)+sutherland_const)*(temp(:))**(1.5_pr)
+       !   local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
+       !END IF
+       !mom_inav        = 0.0_pr
        !CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
        !IF( par_rank == 0 ) PRINT *, 'delta_min = ', delta_min
+
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(2) == -1 ) THEN  ! wall points
+                  tmp1 = MINVAL(u(iloc(1:nloc),n_var_yPlus)*sign(1.0_pr, u(iloc(1:nloc),n_var_cf)))
+                  IF (Retau_min .GT. tmp1) Retau_min = tmp1
+                  tmp1 = MAXVAL(u(iloc(1:nloc),n_var_yPlus)*sign(1.0_pr, u(iloc(1:nloc),n_var_cf)))
+                  IF (Retau_max .LT. tmp1) Retau_max = tmp1
+                END IF
+             END IF
+          END IF
+       END DO
+
+      CALL parallel_global_sum (REALMINVAL=Retau_min)
+      IF (par_rank .EQ. 0) PRINT *, '>>>>>>Retau_min', Retau_min 
+
+      CALL parallel_global_sum (REALMAXVAL=Retau_max)
+      IF (par_rank .EQ. 0) PRINT *, '>>>>>>Retau_max', Retau_max
 
        !Bulk averaged values
        rho_m        = SUM(u(:,n_den)*dA)
@@ -3041,6 +3123,7 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(2) :: normal_dir !unit normal vector at a certain points of bnd_coords
     REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw_btm !point wise distance to a certain internal point for all bottm bnd_coords
+    LOGICAL :: check(3)
 
     x_phys(:,:) = user_mapping(x, nlocal, t)
     !DO idim = 1,dim
@@ -3083,10 +3166,16 @@ END SUBROUTINE user_initial_conditions
                      END DO
 
                      imin = MINLOC(dist_pw_btm(1:n_coords_btm), DIM=1)
-                     IF ( (imin == 1 .AND. dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin+1,1:2) - bnd_coords_btm(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
-                          (imin == n_coords_btm .AND. dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin-1,1:2) - bnd_coords_btm(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
-                          (imin /= 1 .AND. imin /= n_coords_btm .AND. dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin-1,1:2) - bnd_coords_btm(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr) &
-                        ) THEN !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
+                     check = .FALSE.
+                     !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
+                     IF (imin == 1) THEN
+                        IF (dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin+1,1:2) - bnd_coords_btm(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr)  check(1) = .TRUE.
+                     ELSE IF (imin == n_coords_btm) THEN
+                        IF (dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin-1,1:2) - bnd_coords_btm(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr)  check(2) = .TRUE.
+                     ELSE IF (imin /= 1 .AND. imin /= n_coords_btm) THEN
+                        IF (dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin-1,1:2) - bnd_coords_btm(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr)check(3) = .TRUE.
+                     END IF
+                     IF ( ANY(check(:)) ) THEN 
                          normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0)
                          distance(i_field) = ABS(SUM ( normal_dir(1:2)*( x_phys(i_field, 1:2) - bnd_coords_btm(imin,1:2) ) )) 
                          !nnw = nnw + 1
@@ -3219,14 +3308,16 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_global_sum(REALMINVAL=min_w)
        CALL parallel_global_sum(REALMAXVAL=max_w)
 
+      IF(it .NE. 1) THEN
       IF (tmp1 == min_w) THEN
          i = MINLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
-         PRINT *, 'par_rank', par_rank, 'min_w at', u(i, n_map(1:dim))
+         WRITE(*,'(A, 1x, I8, 1x, A, 3(1x, es14.6))') 'par_rank', par_rank, 'min_w at', u(i, n_map(1:dim))
        END IF
 
        IF (tmp2 == max_w) THEN
          i = MAXLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
-         PRINT *, 'par_rank', par_rank, 'max_w at', u(i, n_map(1:dim))
+         WRITE(*,'(A, 1x, I8, 1x, A, 3(1x, es14.6))') 'par_rank', par_rank, 'max_w at', u(i, n_map(1:dim))
+       END IF
        END IF
     END IF
 
@@ -3349,10 +3440,12 @@ END SUBROUTINE user_initial_conditions
         freund_damping_target_varying(1:nwlt,1,1,n_den)    = u(1:nwlt,n_den_avg)   
         freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u(1:nwlt,n_mom_avg(:))
         freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u(1:nwlt,n_eng_avg)    
-        IF ( sgsmodel == compressible_SA .AND. saveReyAvgRANS) THEN
+        IF ( sgsmodel == compressible_SA ) THEN
+        IF ( saveReyAvgRANS ) THEN
           freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u(1:nwlt,n_var_MT_avg)
         ELSE
           CALL error('Freund_targe_type = 1, then inflow fields should be specified as time average fields in this case. So make sure saveReyAvgRANS is T for RANS turbulence variable(s).')
+        END IF
         END IF
 
         ELSE !saveReyAvgInt
@@ -4155,6 +4248,7 @@ END SUBROUTINE user_initial_conditions
                              u_aux(i_field,n_den) = tmp2/R_in(Nspec)/tmp1
                            IF( sgsmodel == compressible_SA ) THEN
                              IF(distance(i_field) .LE. R2) THEN ! within the BL
+                               imin = MINLOC(ABS(distance(i_field) - bnd_profileNUT(1:n_profileUV,1)), DIM = 1)
                                NUT = interpolate_bnd_coords(imin, n_profileUV, bnd_profileNUT, distance(i_field))
                              ELSE !outside the BL
                                NUT = bnd_profileNUT(n_profileUV,2)

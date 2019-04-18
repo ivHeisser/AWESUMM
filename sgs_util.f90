@@ -18,6 +18,8 @@ MODULE SGS_util
 
   !========================  Specific parameters for sgsmodel_compress ===================
   LOGICAL, PUBLIC :: use_comp_eddy_visc = .FALSE.
+  LOGICAL, PUBLIC :: user_WMLES = .FALSE.
+  INTEGER, PUBLIC, DIMENSION(2,3) :: wmles_surfaces
   REAL (pr), ALLOCATABLE, DIMENSION(:), PUBLIC  :: mu_turb, kk_turb, bD_turb   ! Eddy viscosity for any appropriate LES models 
 
 ! Model numbers

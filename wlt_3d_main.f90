@@ -393,7 +393,7 @@ PROGRAM wavelet_transform
         !ELSE IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
         !   CALL sgs_compress_model_setup( nwlt )
         END IF
-        CALL sgs_compress_model_setup( nwlt )
+        CALL sgs_compress_model_setup( nwlt ) !moved here temporarily because mu_turb, etc. need to be allocated as they are used in equations_compressible even for DNS
         IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_model_setup( nwlt )
         CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
      END IF
@@ -1286,7 +1286,7 @@ PROGRAM wavelet_transform
         CALL URANS_compressible_model_setup( nwlt )
 
      END IF
-     CALL sgs_compress_model_setup( nwlt )
+     CALL sgs_compress_model_setup( nwlt ) !moved here temporarily because mu_turb, etc. need to be allocated as they are used in equations_compressible even for DNS
      IF(sgsmodel_compress /= sgsmodel_compress_none ) THEN
         !-- SGS model step
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- Compressible SGS model step ---------------------'
@@ -1635,6 +1635,18 @@ PROGRAM wavelet_transform
     IF (par_rank == 0) PRINT *, 'end of set_weights'
     CALL aux_db_timer()
 #endif
+
+     !re-assign u(:,n_map(1:dim)) again here because they will be more accurate.
+     !Otherwise they are directly from interpolation during adapt_grid
+     !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+        ELSE
+           CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+        END IF
+     END IF
 
      IF (imask_obstacle) THEN  
         !--Set up distance function

@@ -71,7 +71,7 @@ MODULE wlt_vars
   LOGICAL   :: dt_changed=.TRUE.
   REAL (pr), DIMENSION (:), ALLOCATABLE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone     ! Oleg: dimensionality should not be hardwired
-  LOGICAL :: coordzone_inside ! Xuan: if T, using coord zone inside of xyzzone 
+  LOGICAL :: coordzone_inside, coordzone_inside_first  ! Xuan: if T, using coord zone inside of xyzzone 
   ! Xuan: multiple coordzones with extra zones being uniform grids inside of them
   INTEGER :: zones_mult
   INTEGER, ALLOCATABLE, DIMENSION(:) :: j_zn_mult

@@ -75,6 +75,12 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt)               :: num, denom 
 
     REAL (pr), PARAMETER :: conditioning_factor = 1.0e-6_pr
+    REAL (pr) :: tmp1, mu_t_max
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
 
     CALL get_all_local_h (h_arr)
 
@@ -133,6 +139,34 @@ CONTAINS
     ! Calculate the eddy viscosity
     mu_t_out = C_AMD_in * u_in(:,n_den) * num / ( denom + conditioning_factor ) ! Denom will always be positive
 
+    !WARNING: this is case-dependent to treat which boundaries as walls
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN     ! bottom wall 
+               mu_t_out(iloc(1:nloc)) = 0.0_pr !mu_t_out is forced to zero on the wall
+             ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 )  THEN ! top wall 
+               mu_t_out(iloc(1:nloc)) = 0.0_pr !mu_t_out is forced to zero on the wall
+             END IF
+          END IF
+       END IF
+    END DO
+
+    mu_t_max = maxval(mu_t_out(:))
+    tmp1 = mu_t_max
+    CALL parallel_global_sum(REALMAXVAL=mu_t_max)
+    IF (tmp1 == mu_t_max) THEN
+       i = maxloc(mu_t_out(:), dim=1)
+       write(*,'(A, 3(1x, es14.6), A, 8(1x, es14.6) )') 'mu_t max at ', u(i,n_map(1:dim)), ' w/ mu_t_max, mom, den ', mu_t_max, u_in(i,n_mom(1:dim)), u_in(i,n_den)
+       write(*,'(A, 3(1x, es14.6), A, 8(1x, es14.6) )') 'mu_t max at ', u(i,n_map(1:dim)), ' w/ num, v, S_11, S_i2 ', num(i), v(i,1:dim), S_ij_nonsymm(1,i,1), S_ij_nonsymm(1:dim,i,2)
+    END IF
 
     ! Calculation of conductivity. Could use an averaging function 
     cp_field(:) = cp_in(Nspec) !cp_Nspec 
