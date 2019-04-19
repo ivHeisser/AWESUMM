@@ -448,8 +448,7 @@ CONTAINS
     REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN) :: x_phys
     INTEGER :: par, proc, i, idim, ip, ie, i_cls_vec(1), i_cls, i_field, ixyz_field(dim), nfunc
     INTEGER*8 :: ixyz_1d
-    INTEGER :: nn_bnd_max
-    !INTEGER :: face_type, ii, j, k, j_df, wlt_type, nn_bnd_max
+    INTEGER :: nn_bnd_max!, face_type, ii, j, k, j_df, wlt_type
     !INTEGER, DIMENSION(dim) :: face
     !INTEGER*8, DIMENSION(0:dim) :: i_p     
     !INTEGER, DIMENSION(1+dim, nwlt) :: ixyz2i
@@ -579,6 +578,7 @@ CONTAINS
                 i_cls = i_cls_vec(1)
                 IF(i_cls == 0) THEN
                   cls_error = .TRUE.
+                  WRITE(*,'(A, 3(1x,I8))') 'ixyz_cls', ixyz_cls(i,1:dim,par)
                   EXIT
                 END IF
 

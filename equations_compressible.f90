@@ -2257,7 +2257,8 @@ CONTAINS
     END IF
 
     !IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK)) THEN
-       IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs))
+       !IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs))
+       IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,1.0_pr/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs))
     !END IF
 
     mynwlt_global = nwlt
