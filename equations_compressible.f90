@@ -2232,7 +2232,7 @@ CONTAINS
 
     IF (tmp1 == CFLvisc) THEN
       i = MAXLOC( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1), DIM=1)
-      WRITE(*, '(A, 3(1x, es15.7), A, 8(1x, es15.7))'), 'CFLvisc max at', u(i, n_map(1:dim)), ' w/ mu_turb, mom, rho and gradU(1,j)', mu_turb(i), ulocal(i,n_mom(:)), ulocal(i,n_den), gradV(1,i,1:dim)
+      WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 8(1x, es15.7))'), 'CFLvisc max at', u(i, n_map(1:dim)), ' w/ mu_turb, mom, rho and gradU(1,j)', mu_turb(i), ulocal(i,n_mom(:)), ulocal(i,n_den), gradV(1,i,1:dim)
     END IF
 
     !ERIC: what is the point of this? 

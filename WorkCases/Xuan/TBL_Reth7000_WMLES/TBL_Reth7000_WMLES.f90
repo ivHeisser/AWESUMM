@@ -1776,12 +1776,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( Vprim(:,dim+1), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp min af', tmp1, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1) 
+           WRITE(*, '(A, es15.7, A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 5(1x, es15.7))'), 'temp min af', tmp1, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1) 
          END IF                                                                                                                                                    
                                                                                                                                                                    
          IF (tmp2_old == tmp2) THEN                                                                                                                                
            i = MAXLOC( Vprim(:,dim+1), DIM=1)                                                                                                                      
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp max af', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1)
+           WRITE(*, '(A, es15.7, A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 5(1x, es15.7))'), 'temp max af', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1)
          END IF
 
       IF (user_debug) THEN
@@ -2954,12 +2954,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           WRITE(*, '(A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho min at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 5(1x, es15.7))'), 'rho min at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           WRITE(*, '(A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 5(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
          END IF
 
          IF(par_rank == 0 ) THEN 
