@@ -1302,8 +1302,13 @@ END SUBROUTINE user_initial_conditions
 
                            ! add vel perturbations
                            IF(STG_flag .AND. dim .EQ. 3 .AND. stg_ransmodel == compressible_SA) THEN
+
+                           IF(distw_t(i_bnd) .LE. R2) THEN ! within the BL
                              imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileuv(1:n_profileUV,1)), DIM = 1)
                              R_shear = interpolate_bnd_coords(imin, n_profileUV, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
+                           ELSE !outside the BL
+                             R_shear = bnd_profileuv(n_profileUV,2)
+                           END IF
                              R_normal = 2.0_pr/3.0_pr*(-R_shear)/0.3_pr ! 2/3*KTE /approx 2/3*(nu_tb*|S|/0.3) = 2/3*(-u'v'/0.3)
                              a_ij(i_bnd,:) = 0.0_pr
                              a_ij(i_bnd,1) = SQRT(R_normal)
@@ -1316,7 +1321,8 @@ END SUBROUTINE user_initial_conditions
                              V1 = V1 + vec_fluc(i_bnd,1)
                              V2 = V2 + vec_fluc(i_bnd,2)
                              V3 = V3 + vec_fluc(i_bnd,3)
-                           END IF
+
+                           END IF !STG_flag
 
                            ! nu_tilde
                            IF( sgsmodel == compressible_SA ) THEN
