@@ -644,7 +644,7 @@ CONTAINS
                    IF(stencil_diff_nopnt_surf(1,idim) == 1 .AND. j/=1) THEN
                      IF(i == step_j .AND. jj == j) THEN
                        ii_l(n_df_aux) = 0 ! meth = n_df_aux
-                       ii_h(n_df_aux) = 2 ! meth = n_df_aux
+                       ii_h(n_df_aux) = n_diff_one_sided(1) !2 ! meth = n_df_aux
                      END IF
                      IF(i == 2*step_j .AND. jj == j) THEN
                        ii_l(n_df_aux) = -1 ! meth = n_df_aux
@@ -654,7 +654,7 @@ CONTAINS
 
                    IF(stencil_diff_nopnt_surf(2,idim) == 1 .AND. j/=1) THEN
                      IF(i == nxyz_DB(idim)-prd_DB(idim) - step_j .AND. jj == j) THEN
-                       ii_l(n_df_aux) = -2 ! meth = n_df_aux
+                       ii_l(n_df_aux) = -n_diff_one_sided(1) !-2 ! meth = n_df_aux
                        ii_h(n_df_aux) = 0  ! meth = n_df_aux
                      END IF
                      IF(i == nxyz_DB(idim)-prd_DB(idim) - 2*step_j .AND. jj == j) THEN
@@ -689,7 +689,7 @@ CONTAINS
                    IF(stencil_diff_nopnt_surf(1,idim) == 1 .AND. j/=1) THEN
                      IF(i == step_j .AND. jj == j) THEN
                        ii_l(n_df_aux) = 0 ! meth = n_df_aux
-                       ii_h(n_df_aux) = 3 ! meth = n_df_aux
+                       ii_h(n_df_aux) = n_diff_one_sided(2) !3 ! meth = n_df_aux
                      END IF
                      IF(i == 2*step_j .AND. jj == j) THEN
                        ii_l(n_df_aux) = -1 ! meth = n_df_aux
@@ -699,7 +699,7 @@ CONTAINS
 
                    IF(stencil_diff_nopnt_surf(2,idim) == 1 .AND. j/=1) THEN
                      IF(i == nxyz_DB(idim)-prd_DB(idim) - step_j .AND. jj == j) THEN
-                       ii_l(n_df_aux) = -3 ! meth = n_df_aux
+                       ii_l(n_df_aux) = -n_diff_one_sided(2) !-3 ! meth = n_df_aux
                        ii_h(n_df_aux) = 0  ! meth = n_df_aux
                      END IF
                      IF(i == nxyz_DB(idim)-prd_DB(idim) - 2*step_j .AND. jj == j) THEN

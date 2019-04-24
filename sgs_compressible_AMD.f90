@@ -164,8 +164,9 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=mu_t_max)
     IF (tmp1 == mu_t_max) THEN
        i = maxloc(mu_t_out(:), dim=1)
-       write(*,'(A, 3(1x, es14.6), A, 8(1x, es14.6) )') 'mu_t max at ', u(i,n_map(1:dim)), ' w/ mu_t_max, mom, den ', mu_t_max, u_in(i,n_mom(1:dim)), u_in(i,n_den)
-       write(*,'(A, 3(1x, es14.6), A, 8(1x, es14.6) )') 'mu_t max at ', u(i,n_map(1:dim)), ' w/ num, v, S_11, S_i2 ', num(i), v(i,1:dim), S_ij_nonsymm(1,i,1), S_ij_nonsymm(1:dim,i,2)
+       write(*,'(A, 3(1x, es14.6), A, 8(1x, es14.6) )') ' mu_t max at ', u(i,n_map(1:dim)), ' w/ mu_t_max, mom, den ', mu_t_max, u_in(i,n_mom(1:dim)), u_in(i,n_den)
+       write(*,'(A, 8(1x, es14.6) )') ' w/ num, v, S_11, S_i2 ', num(i), v(i,1:dim), S_ij_nonsymm(1,i,1), S_ij_nonsymm(1:dim,i,2)
+       write(*,'(A, 6(1x, es14.6) )') ' w/ h_arr, h_phys ', h_arr(1:dim,i), h_phys(i,1:dim)
     END IF
 
     ! Calculation of conductivity. Could use an averaging function 

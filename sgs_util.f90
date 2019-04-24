@@ -29,6 +29,7 @@ MODULE SGS_util
   INTEGER, PARAMETER :: sgsmodel_compress_fixSM  = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
   INTEGER, PARAMETER :: sgsmodel_compress_AMD    = 2 ! 2 - Anisotropic Minimum Dissipation (Rozema 2015) 
   INTEGER, PARAMETER :: sgsmodel_compress_ksgs   = 3 ! 3 - Dynamic k-equation (Chai 2012) 
+  INTEGER, PARAMETER :: sgsmodel_compress_VM     = 4 ! 4 - Vreman (Vreman 2004)
   !=======================================================================================
 
   !========================  Model specific parameters ===================================

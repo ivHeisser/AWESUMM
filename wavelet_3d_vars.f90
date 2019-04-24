@@ -92,6 +92,7 @@ MODULE wlt_vars
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: xyz_points
 
   INTEGER, DIMENSION(2,3) :: stencil_diff_nopnt_surf
+  INTEGER, DIMENSION(2)   :: n_diff_one_sided
   !--------------------------------------------------------
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
   INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)

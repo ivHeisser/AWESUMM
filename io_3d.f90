@@ -4167,12 +4167,21 @@ CONTAINS
     call input_integer ('N_diff',n_diff,'stop', &
          ' N_diff')
 
+    nopnt_surf_input = 0
     stencil_diff_nopnt_surf = 0
-    call input_integer_vector ('stencil_diff_nopnt_surf',nopnt_surf_input(1:2*dim),2*dim,'default', 'use special diff stencils for wall-adjacent points on surfaces at xmin, xmax, ymin, ..., 0 - inactive, 1 - active')
+    call input_integer_vector ('stencil_diff_nopnt_surf',nopnt_surf_input(1:2*dim),2*dim,'default', 'use special stencils for diff with no points on surfaces at xmin, xmax, ymin, ..., 0 - inactive, 1 - active')
     DO idim = 1,dim
        shift = (idim - 1)*2
        stencil_diff_nopnt_surf(1:2,idim) = nopnt_surf_input(shift+1:shift+2)
     END DO
+
+    IF ( ANY(nopnt_surf_input(1:2*dim)==1) ) THEN
+      n_diff_one_sided(1) = 2
+      n_diff_one_sided(2) = 3
+      call input_integer_vector ('n_diff_one_sided',n_diff_one_sided(1:2),2,'default', &
+         ' n_diff_one_sided(1:2): number of points in the one-sided stencils for the first wall-adjacent points for the 1st and 2nd other derivatives.')
+    END IF
+         
 
     call input_integer_vector ('IJ_ADJ',ij_adj(-1:1),3,'stop', &
          ' IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)')

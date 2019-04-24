@@ -23,6 +23,7 @@ MODULE SGS_compressible
   USE sgs_compressible_keqn 
   USE SGS_compressible_SM
   USE SGS_compressible_AMD
+  USE SGS_compressible_VM
   USE sgs_util 
   USE error_handling
 
@@ -61,6 +62,7 @@ MODULE SGS_compressible
 !  INTEGER, PARAMETER :: sgsmodel_compress_fixSM  = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
 !  INTEGER, PARAMETER :: sgsmodel_compress_AMD    = 2 ! 2 - Anisotropic Minimum Dissipation (Rozema 2015) 
 !  INTEGER, PARAMETER :: sgsmodel_compress_ksgs   = 3 ! 3 - Dynamic k-equation (Chai 2012) 
+!  INTEGER, PARAMETER :: sgsmodel_compress_VM     = 4 ! 4 - Vreman (Vreman 2004)
 
 CONTAINS
 
@@ -85,7 +87,8 @@ CONTAINS
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_fixSM .OR. & 
           sgsmodel_compress .EQ. sgsmodel_compress_RBEVM .OR. & 
           sgsmodel_compress .EQ. sgsmodel_compress_AMD .OR. & 
-          sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+          sgsmodel_compress .EQ. sgsmodel_compress_ksgs .OR. & 
+          sgsmodel_compress .EQ. sgsmodel_compress_VM ) THEN
       use_comp_eddy_visc = .TRUE.
     END IF
 
@@ -107,6 +110,11 @@ CONTAINS
       ! Anisotropic Minimum Dissipation 
       IF ( sgsmodel_compress .EQ. sgsmodel_compress_AMD ) THEN
         CALL AMD_compress_read_input 
+      END IF
+
+      ! Vreman
+      IF ( sgsmodel_compress .EQ. sgsmodel_compress_VM ) THEN
+        CALL VM_compress_read_input 
       END IF
 
       ! RBEVM 
@@ -377,6 +385,8 @@ CONTAINS
       CALL calc_fixSM_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_AMD ) THEN 
       CALL calc_AMD_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
+    ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_VM ) THEN 
+      CALL calc_VM_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_RBEVM ) THEN 
       mu_turb(:) = calc_RBEVM_eddy_visc( u_in ) 
       ! Calculation of conductivity. Could use an averaging function 

@@ -10,7 +10,7 @@ MODULE synthetic_turb_generator_cyl
   USE error_handling
 
   LOGICAL, PROTECTED :: STG_flag
-  REAL (pr), PRIVATE :: alpha_stg, beta_stg
+  REAL (pr), PRIVATE :: alpha_stg, beta_stg, delta99
   INTEGER, PROTECTED :: n_modes, stg_ransmodel
 
   LOGICAL, PROTECTED :: STG_debug
@@ -35,12 +35,14 @@ CONTAINS
     IF (STG_flag) THEN
 
     alpha_stg=0.025_pr
-    call input_real    ('alpha_stg',alpha_stg,'default',       '   alpha_stg: parameter for wave number geometric series in STG module') 
+    call input_real    ('alpha_stg',alpha_stg,'stop',       '   alpha_stg: parameter for wave number geometric series in STG module') 
     beta_stg=0.5_pr
-    call input_real    ('beta_stg',beta_stg,'default',       '   beta_stg: parameter for wave number geometric series in STG module') 
+    call input_real    ('beta_stg',beta_stg,'stop',       '   beta_stg: parameter for wave number geometric series in STG module') 
+    delta99=1.0_pr
+    call input_real    ('delta99',delta99,'stop',       '   delta99: BL thickness for the inflow profile in STG module') 
 
     n_modes=401
-    call input_integer    ('n_modes',n_modes,'default',       '   n_modes: total number of Fourier modes in STG module') 
+    call input_integer    ('n_modes',n_modes,'stop',       '   n_modes: total number of Fourier modes in STG module') 
 
     stg_ransmodel = compressible_SA
     call input_integer    ('stg_ransmodel',stg_ransmodel,'default',       '   stg_ransmodel: RANS variable inflow profiles for STG module') 
@@ -335,6 +337,11 @@ CONTAINS
                                turb_diss(i_bnd) = tmp2**2/MAX(floor, tmp1) ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
 
                                l_e(i_bnd) = MIN(2.0_pr*distw_t(i_bnd),3.0_pr*turb_k(i_bnd)**1.5_pr/(turb_diss(i_bnd)+floor))
+                               IF (distw_t(i_bnd) .GE. 0.95_pr*delta99 .AND. distw_t(i_bnd) .LE. 1.05_pr*delta99) THEN
+                                 l_e(i_bnd) = MAX(l_e(i_bnd)*(1.05_pr*delta99-distw_t(i_bnd))/(1.05_pr*delta99-0.95_pr*delta99)+ 0.1_pr*delta99*(distw_t(i_bnd)-0.95_pr*delta99)/(1.05_pr*delta99-0.95_pr*delta99), 0.1_pr*delta99)
+                               ELSE IF (distw_t(i_bnd) .GE. 1.05_pr*delta99) THEN
+                                 l_e(i_bnd) = 0.1_pr*delta99
+                               END IF
                                IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
                                   props(i_bnd) = props(i_bnd) * local_sutherland(i_bnd)
                                END IF

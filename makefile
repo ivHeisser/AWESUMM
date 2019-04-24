@@ -266,7 +266,7 @@ OBJ     =  ${SHARED_OBJ} \
 		wavelet_filters.o vector_util.o  util_3d.o curvilinear_mesh.o distance.o \
 		geometry_helper.o shared_gradU.o\
 		sgs_util.o freundBC.o equations_compressible.o equations_compressible_utils.o compressible_mean_vars.o disturbance_func.o\
-		sgs_incompressible.o sgs_compressible_AMD.o sgs_compressible_SM.o sgs_compressible_keqn.o sgs_compressible.o\
+		sgs_incompressible.o sgs_compressible_AMD.o sgs_compressible_VM.o sgs_compressible_SM.o sgs_compressible_keqn.o sgs_compressible.o\
 		URANS_compressible_KOME.o URANS_compressible_SA.o URANS_compressible.o synthetic_turb_generator.o\
 		$(RANS_ODE_OBJ) wmles_compressible.o\
 		hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
