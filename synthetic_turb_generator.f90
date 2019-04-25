@@ -11,6 +11,7 @@ MODULE synthetic_turb_generator
 
   LOGICAL, PROTECTED :: STG_flag
   REAL (pr), PRIVATE :: alpha_stg, beta_stg
+  REAL (pr), PRIVATE :: U_ref
   INTEGER, PROTECTED :: n_modes, stg_ransmodel
 
   PUBLIC :: STG_read_input, STG_aux_vec_fluc
@@ -37,6 +38,9 @@ CONTAINS
     beta_stg=0.5_pr
     call input_real    ('beta_stg',beta_stg,'default',       '   beta_stg: parameter for wave number geometric series in STG module') 
 
+    U_ref=1.0_pr
+    call input_real    ('U_ref',U_ref,'default',       '   U_ref: parameter for the reference velocity in STG module') 
+
     n_modes=401
     call input_integer    ('n_modes',n_modes,'default',       '   n_modes: total number of Fourier modes in STG module') 
 
@@ -51,13 +55,16 @@ CONTAINS
     
   END SUBROUTINE STG_read_input
 
-  SUBROUTINE STG_aux_vec_fluc(nlocal, aux_vec_fluc, jlev)
+  SUBROUTINE STG_aux_vec_fluc(nlocal, aux_vec_fluc, jlev, dt_flag)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal, jlev
+    LOGICAL, INTENT(IN), OPTIONAL :: dt_flag
+    LOGICAL :: dt_flag_tmp
     REAL (pr), DIMENSION(nlocal,dim) :: aux_vec_fluc
     REAL (pr), DIMENSION(nlocal,dim) :: pos_vec 
     REAL (pr), DIMENSION(nlocal) :: l_e, l_eta, l_cut
     REAL (pr), DIMENSION(nlocal) :: f_eta, f_cut, eng_spectrum, amp_modes, amp_modes_sum, tmp_array
+    REAL (pr) :: pos_vec_dt
     REAL (pr) :: tmp, tmp1, tmp2, tmp3
 
     INTEGER :: ie, i, i_mod, shift
@@ -75,6 +82,9 @@ CONTAINS
     REAL (pr), ALLOCATABLE, DIMENSION(:), SAVE :: phi_scalar
 
     REAL (pr) :: floor
+
+    dt_flag_tmp = .FALSE.
+    IF(PRESENT(dt_flag)) dt_flag_tmp = dt_flag
 
     floor = 1.0e-12
 
@@ -154,7 +164,8 @@ CONTAINS
                  DO i=1,dim
                    pos_vec(iloc(1:nloc),i) = u(iloc(1:nloc),n_map(i))
                  END DO
-                 pos_vec(iloc(1:nloc),1) = ke_min/kn(i_mod)*(pos_vec(iloc(1:nloc),1) - 1.0_pr*t)
+                 pos_vec(iloc(1:nloc),1) = ke_min/kn(i_mod)*(pos_vec(iloc(1:nloc),1) - U_ref*t)
+                 IF(dt_flag_tmp) pos_vec_dt = ke_min/kn(i_mod)*(-U_ref)
                  f_eta(iloc(1:nloc)) = EXP(-(12.0_pr*kn(i_mod)*l_eta(iloc(1:nloc))/2.0_pr/pi)**2)
                  WHERE( 0.9*2.0_pr*pi/l_cut(iloc(1:nloc)) < kn(i_mod) )
                    f_cut(iloc(1:nloc)) = EXP(-(4.0_pr*(kn(i_mod) - 0.9*2.0_pr*pi/l_cut(iloc(1:nloc)))*l_cut(iloc(1:nloc))/2.0_pr/pi)**3)
@@ -171,8 +182,13 @@ CONTAINS
                    tmp_array(iloc(1:nloc)) = tmp_array(iloc(1:nloc)) + d_vector(i_mod,i)*pos_vec(iloc(1:nloc),i)
                  END DO
                  DO i=1,dim
+                   IF(.NOT.(dt_flag_tmp)) THEN
                    aux_vec_fluc(iloc(1:nloc),i) = aux_vec_fluc(iloc(1:nloc),i) + SQRT(amp_modes(iloc(1:nloc))) &
                                                   *(sigma_vector(i_mod,i)*COS(kn(i_mod)*tmp_array(iloc(1:nloc))+phi_scalar(i_mod)))
+                   ELSE
+                   aux_vec_fluc(iloc(1:nloc),i) = aux_vec_fluc(iloc(1:nloc),i) + SQRT(amp_modes(iloc(1:nloc))) &
+                                                  *(-sigma_vector(i_mod,i)*SIN(kn(i_mod)*tmp_array(iloc(1:nloc))+phi_scalar(i_mod))*kn(i_mod)*d_vector(i_mod,1)*pos_vec_dt)
+                   END IF
                  END DO
                  
                END IF
