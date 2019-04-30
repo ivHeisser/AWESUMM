@@ -45,7 +45,8 @@ MODULE SGS_compressible
 
   ! Eddy viscosity
   LOGICAL, PRIVATE :: save_eddy_visc = .FALSE., save_SGSD = .FALSE., save_diss_ratio = .FALSE., save_delta = .FALSE.
-  INTEGER, PRIVATE :: n_var_mu_t, n_var_mu_ratio, n_var_kk_ratio, n_var_bD_ratio, n_var_delta 
+  INTEGER, PRIVATE :: n_var_mu_ratio, n_var_kk_ratio, n_var_bD_ratio, n_var_delta 
+  INTEGER, PROTECTED :: n_var_mu_t
 
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &

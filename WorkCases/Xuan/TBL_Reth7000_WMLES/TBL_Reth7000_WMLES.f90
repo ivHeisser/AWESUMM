@@ -133,7 +133,7 @@ MODULE user_case
   LOGICAL :: tvInflow !time varying inflow
   REAL(pr) :: tvInflow_ts !time varying inflow time scale
 
-  LOGICAL :: hardInflow = .FALSE.
+  LOGICAL :: hardInflow = .TRUE.
   LOGICAL :: hardOutflow = .FALSE.
 
   INTEGER :: BL_regime ! boundary layer regime, 0: laminar 1: turbulent
@@ -495,7 +495,7 @@ CONTAINS
      IF (dim .EQ. 3) THEN
        IF(sgsmodel == compressible_SA) THEN
          n_int_soln = n_integrated - 1
-       ELSE IF(sgsmodel_compress == sgsmodel_compress_AMD) THEN
+       ELSE IF(sgsmodel_compress == sgsmodel_compress_AMD .OR. sgsmodel_compress == sgsmodel_compress_VM) THEN
          n_int_soln = n_integrated
        ELSE
          CALL error('The used turbulence model is not supported for init_user using user input-data initialization. CHECK the user_case module!')
@@ -2954,12 +2954,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 5(1x, es15.7))'), 'rho min at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 6(1x, es15.7))'), 'rho min at', u(i, n_map(1:dim)), ' w/ mom, P, T and mut', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp), u(i,n_var_mu_t)
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 5(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 6(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim)), ' w/ mom, P, T and mut', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp), u(i,n_var_mu_t)
          END IF
 
          IF(par_rank == 0 ) THEN 

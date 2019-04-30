@@ -90,7 +90,7 @@ CONTAINS
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
 
       DO i = 1, dim
-      h_phys (:, i) = h_arr(i, :) * SQRT( SUM(curvilinear_coordgrad(1:dim,i,:)**2, DIM=1 ) )
+      h_phys (:, i) = h_arr(i, :) * SQRT( SUM(curvilinear_coordgrad(1:dim,:,i)**2, DIM=1 ) )
       END DO
 
     ELSE 
@@ -99,7 +99,7 @@ CONTAINS
 
     DO i = 1,dim
       DO j = 1,dim
-        beta_ij(i,:,j) = SUM(h_phys(:,1:dim)*dv_phys(i,:,1:dim)*dv_phys(j,:,1:dim), DIM=2)
+        beta_ij(i,:,j) = SUM(h_phys(:,1:dim)**2*dv_phys(i,:,1:dim)*dv_phys(j,:,1:dim), DIM=2)
       END DO
     END DO
 
@@ -149,6 +149,8 @@ CONTAINS
     DO l=1,Nspecm
        cp_field(:) = cp_field(:) + u_in(:,n_spc(l))/u_in(:,n_den)*cp_in(l) !cp
     END DO
+
+    mu_t_out(:) = MIN(mu_in(Nspec)*50.0_pr, mu_t_out(:))
 
     kk_t_out(:) = cp_field(:) * mu_t_out(:) / Pra_t_in
     IF(Nspec>1) bD_t_out(:) = mu_t_out(:) / Sc_t_in
