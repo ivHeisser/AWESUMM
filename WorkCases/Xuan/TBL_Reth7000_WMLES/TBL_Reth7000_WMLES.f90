@@ -120,6 +120,7 @@ MODULE user_case
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field
+  INTEGER :: filter_interval
 
   ! Smagorinsky model
   LOGICAL :: user_smagorinsky = .FALSE.                  ! Flag for activating a user_case defined smagorinsky model
@@ -1815,8 +1816,15 @@ END SUBROUTINE user_initial_conditions
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
 
-    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) THEN
+    IF (hypermodel .NE. 0) THEN
+    ! dual_diff_flag = T, return both comp and phys diffs.
+    CALL compressible_gradConserv(u_integrated_aux, ng, ne, 0, .TRUE., .FALSE.) 
+    ELSE
+    ! dual_diff_flag = F, return phys diffs only
     CALL compressible_gradConserv(u_integrated_aux, ng, ne, 0, .FALSE., .FALSE.)
+    END IF
+    END IF
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated_aux ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated_aux, j_lev ) 
@@ -1861,8 +1869,15 @@ END SUBROUTINE user_initial_conditions
     CALL aux_db_timer()
 #endif
 
-    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) THEN
+    IF (hypermodel .NE. 0) THEN
+    ! dual_diff_flag = T, return both comp and phys diffs.
+    CALL compressible_gradConserv(u_p, ng, ne, 0, .TRUE., .FALSE.)
+    ELSE
+    ! dual_diff_flag = F, return phys diffs only
     CALL compressible_gradConserv(u_p, ng, ne, 0, .FALSE., .FALSE.)
+    END IF
+    END IF
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -2511,6 +2526,12 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('use_os_ic',use_os_ic,'stop', 'use_os_ic: use Orr-Sommerfeld solution from file for initial condition') 
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
+ 
+    filter_field = .FALSE.
+    call input_logical ('filter_field',filter_field,'default', 'filter_field: pre_process stabilization of field by applying lowpass filter once')
+    IF(filter_field) &
+    filter_interval = 10
+    call input_integer ('filter_interval',filter_interval,'default','  filter_interval: number of iteration intervals to apply lowpass filter once for stablization')
  
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
@@ -3372,8 +3393,35 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
     INTEGER :: flag_local
 
+    REAL (pr)                  :: rho_m_before, rho_m_after 
+    !LOGICAL, SAVE :: filter_field_flag = .TRUE.
+    LOGICAL :: filter_field_flag
+
     flag_local = 0
     IF (PRESENT(flag)) flag_local = flag
+
+    IF(flag_local == 0) THEN
+       filter_field_flag = .TRUE.
+    ELSE IF(MOD(it,filter_interval) == 0 .AND. filter_interval .GT. 0) THEN 
+       filter_field_flag = .TRUE.
+    ELSE
+       filter_field_flag = .FALSE.
+    END IF
+    IF ( filter_field .AND. filter_field_flag ) THEN
+       IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
+       rho_m_before        = SUM(u(:,n_den)*dA)
+       u_aux(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
+       CALL local_lowpass_filt( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+             lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+       u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_aux(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+       ! maintain total mass
+       rho_m_after        = SUM(u(:,n_den)*dA)
+       CALL parallel_global_sum(REAL    = rho_m_before   )   
+       CALL parallel_global_sum(REAL    = rho_m_after    )   
+       u(:,n_den) = u(:,n_den) * rho_m_before / rho_m_after
+
+       !filter_field_flag = .FALSE.
+    END IF  
 
     CALL compressible_pre_process() 
     CALL CPU_TIME(tmp1)
@@ -3385,8 +3433,15 @@ END SUBROUTINE user_initial_conditions
 
     IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
 
-    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) THEN
+    IF (hypermodel .NE. 0) THEN
+    ! dual_diff_flag = T, return both comp and phys diffs.
+    CALL compressible_gradU_pre_process(nwlt, n_integrated, .TRUE., .FALSE.)
+    ELSE
+    ! dual_diff_flag = F, return phys diffs only.
     CALL compressible_gradU_pre_process(nwlt, n_integrated, .FALSE., .FALSE.)
+    END IF
+    END IF
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
@@ -3475,7 +3530,6 @@ END SUBROUTINE user_initial_conditions
       freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                   + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
     END IF
-
 
   END SUBROUTINE user_pre_process
 
