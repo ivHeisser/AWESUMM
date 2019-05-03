@@ -71,11 +71,18 @@ MODULE wlt_vars
   LOGICAL   :: dt_changed=.TRUE.
   REAL (pr), DIMENSION (:), ALLOCATABLE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone     ! Oleg: dimensionality should not be hardwired
+
+  !--------------------------------------------------------
   LOGICAL :: coordzone_inside, coordzone_inside_first  ! Xuan: if T, using coord zone inside of xyzzone 
+
   ! Xuan: multiple coordzones with extra zones being uniform grids inside of them
   INTEGER :: zones_mult
   INTEGER, ALLOCATABLE, DIMENSION(:) :: j_zn_mult
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: xyzzones_mult
+
+  !x, y, z, min-max limits where local_lowpass_filter is performed inside of the box 
+  REAL (pr), DIMENSION (2,3) :: xyzbox 
+  !--------------------------------------------------------
 
   LOGICAL :: additional_planes_active
   INTEGER :: j_additional_planes, n_additional_planes

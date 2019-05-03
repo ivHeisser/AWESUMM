@@ -3925,6 +3925,13 @@ CONTAINS
     call input_integer ('j_IC',j_IC,'default', &
          ' J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used')
 
+  !Xuan: --------------------------------------------------------
+    xyzbox(1,:) = -1.0e12 ! default box inside of which the local_lowpass_filter is performed
+    xyzbox(2,:) =  1.0e12
+    call input_real_vector ('LPfilter_box_min',xyzbox(1,:),dim,'default', &
+         '  XMINzone, etc, the local low pass filter performed INSIDE of the box.')
+    call input_real_vector ('LPfilter_box_max',xyzbox(2,:),dim,'default', &
+         '  XMAXzone, etc, the local low pass filter performed INSIDE of the box.')
 
     zones_mult = 1
     call input_integer ('zones_mult',zones_mult,'default', &
@@ -3997,6 +4004,7 @@ CONTAINS
     xyzzone(2,:) = xyzzones_mult(2,:,1)
 
   END IF ! zones_mult
+  !Xuan: --------------------------------------------------------
 
     j_lev_init=MAX(j_lev_init,j_zn-1,j_mn_init)
 

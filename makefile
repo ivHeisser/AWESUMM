@@ -263,7 +263,7 @@ OBJ     =  ${SHARED_OBJ} \
 		wavelet_3d.o coord_mapping.o \
 		$(DOMAIN_DECOMPOSITION) parallel.o error_handling.o variable_mapping.o additional_nodes.o input_files_reader.o\
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
-		wavelet_filters.o vector_util.o  util_3d.o curvilinear_mesh.o distance.o \
+		wavelet_filters.o wavelet_filters_localbox.o vector_util.o  util_3d.o curvilinear_mesh.o distance.o \
 		geometry_helper.o shared_gradU.o\
 		sgs_util.o freundBC.o equations_compressible.o equations_compressible_utils.o compressible_mean_vars.o disturbance_func.o\
 		sgs_incompressible.o sgs_compressible_AMD.o sgs_compressible_VM.o sgs_compressible_SM.o sgs_compressible_keqn.o sgs_compressible.o\

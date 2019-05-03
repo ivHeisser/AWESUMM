@@ -86,7 +86,7 @@ subroutine odes_initial(ulocal, temp, nlocal, flag)
   real(pr) :: y_plus, u_plus, ulocal_rescale
   integer :: i
 
-  if (flag == 0) then
+  !if (flag == 0) then
 
   !information from exchange layer
   !u_el(1)   = 0.5_pr
@@ -114,16 +114,16 @@ subroutine odes_initial(ulocal, temp, nlocal, flag)
   ulocal_rescale   = u_el_mag/ulocal(nlocal)
   ulocal(1:nlocal) = ulocal(1:nlocal)*ulocal_rescale 
   
-  else if (flag == 1) then ! re-calculate the case with different boundary conditions at the el
+  !else if (flag == 1) then ! re-calculate the case with different boundary conditions at the el
 
-  !temp(nlocal)   = temp_el
-  temp(1:nlocal)  = temp(1:nlocal) + (temp_el - temp(nlocal))*x_ode(1:nlocal)/length_curv_ode
+  !!temp(nlocal)   = temp_el
+  !temp(1:nlocal)  = temp(1:nlocal) + (temp_el - temp(nlocal))*x_ode(1:nlocal)/length_curv_ode
 
-  !ulocal(nlocal) = u_el_mag !sqrt(sum(u_el(1:3)**2))*1.01_pr
-  ulocal_rescale  = u_el_mag/ulocal(nlocal)
-  ulocal(1:nlocal)= ulocal(1:nlocal)*ulocal_rescale 
+  !!ulocal(nlocal) = u_el_mag !sqrt(sum(u_el(1:3)**2))*1.01_pr
+  !ulocal_rescale  = u_el_mag/ulocal(nlocal)
+  !ulocal(1:nlocal)= ulocal(1:nlocal)*ulocal_rescale 
 
-  end if
+  !end if
   
 end subroutine odes_initial
 
