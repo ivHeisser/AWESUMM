@@ -121,7 +121,7 @@ MODULE user_case
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field, filter_box
-  INTEGER :: filter_interval
+  INTEGER :: filter_interval(2)
 
   ! Smagorinsky model
   LOGICAL :: user_smagorinsky = .FALSE.                  ! Flag for activating a user_case defined smagorinsky model
@@ -1702,8 +1702,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION(nwlt) :: sos,press,Uvel,f_u,f_v,f_T,f_P,fp_u !,fp_T,fp_P,fp_rho
-    REAL (pr), DIMENSION (ng,3) :: aux_var
+    REAL (pr), DIMENSION(nwlt) :: sos,press,Uvel,f_u,f_T,f_P,fp_u !,fp_T,fp_P,fp_rho
+    REAL (pr), DIMENSION (ng,4) :: aux_var
     REAL (pr), DIMENSION (ng, 1:dim) :: aux_vec_fluc
 
     INTEGER :: wlt_type, j, k, j_df, imin, i_bnd, shift
@@ -1794,7 +1794,6 @@ END SUBROUTINE user_initial_conditions
     !! Calculate mean u, v, pressure and temperature
     IF(.NOT. saveReyAvgInt) CALL error('The LODI NSCBC requires the time-averaged conserative variables')
     f_u(:) = u(:,n_mom_avg(1)) / u(:,n_den_avg)
-    f_v(:) = u(:,n_mom_avg(2)) / u(:,n_den_avg)
 
     IF(n_prs_avg .EQ. 0 .AND. n_temp_avg .EQ. 0) THEN
        f_P(:) = (u(:,n_eng_avg) - 0.5_pr*SUM(u(:,n_mom_avg(1:dim))**2,DIM=2)/u(:,n_den_avg))/(cv_in(Nspec)/R_in(Nspec)*F_compress)
@@ -1822,9 +1821,10 @@ END SUBROUTINE user_initial_conditions
     aux_var(:,1) = Uvel(:) - f_u(:)  ! u fluctuation
     aux_var(:,2) = press(:) - f_P(:) ! p fluctuation
     aux_var(:,3) = u_integrated(:,n_mom(2)) - u(:,n_mom_avg(2))  ! Y mom fluctuation
+    aux_var(:,4) = u_integrated(:,n_mom(3)) - u(:,n_mom_avg(3))  ! Z mom fluctuation
 
     !! Forward derivative
-    CALL c_diff_fast( aux_var(:,1:3), duF(1:3,1:nwlt,1:dim), d2u(1:3,1:nwlt,1:dim), j_lev, nwlt, 1, 10, 3, 1, 3) !! derivatives are low order downwind or forward-biased at the boundary
+    CALL c_diff_fast( aux_var(:,1:4), duF(1:4,1:nwlt,1:dim), d2u(1:4,1:nwlt,1:dim), j_lev, nwlt, 1, 10, 4, 1, 4) !! derivatives are low order downwind or forward-biased at the boundary
 
     !! Get du'/dt
     IF (header_flag) THEN
@@ -1881,7 +1881,7 @@ END SUBROUTINE user_initial_conditions
              IF(nloc > 0 ) THEN 
                 user_rhs(shift+iloc(1:nloc)) = - gamm(1)*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2 &
                                                * (duF(2,iloc(1:nloc),1)*F_compress - u(iloc(1:nloc),n_den_avg)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
-                                               - duF(3,iloc(1:nloc),2)
+                                               - duF(3,iloc(1:nloc),2) - duF(4,iloc(1:nloc),3)
                 IF(STG_flag .AND. dim .EQ. 3 .AND. stg_ransmodel == compressible_SA) THEN
                   user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - u(iloc(1:nloc),n_den_avg)*( - gamm(1)/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
                 END IF
@@ -2452,13 +2452,13 @@ END SUBROUTINE user_initial_conditions
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
-        ! Profile at x = 0.0
-        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        ! Profile at x = -0.81
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_Xm0p81.'//it_string//'.dat', STATUS = 'UNKNOWN')
         WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ rho'
-        ix = 1
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-(-0.81)),DIM=1)
         u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
         WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
-        plane_avg(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        plane_avg(ix,1,n_den_avg)*u_tau*0.062*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
         DO j = 1, ny_plane
           y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
           WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau, &
@@ -2469,56 +2469,22 @@ END SUBROUTINE user_initial_conditions
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
-        ! Profile at x = 0.3
-        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p3.'//it_string//'.dat', STATUS = 'UNKNOWN')
-        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ rho'
-        ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.3),DIM=1)
-        u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
-        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
-        plane_avg(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
-        DO j = 1, ny_plane
-          y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
-          WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau, &
-                                              (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, plane_avg(ix, j, n_den_avg)
-        END DO
-        CLOSE(UNIT=431, STATUS= 'KEEP')
-
-        ! Profile at x = 0.6
-        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p6.'//it_string//'.dat', STATUS = 'UNKNOWN')
-        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ rho'
-        ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.6),DIM=1)
-        u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
-        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
-        plane_avg(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
-        DO j = 1, ny_plane
-          y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
-          WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau, &
-                                              (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, plane_avg(ix, j, n_den_avg)
-        END DO
-        CLOSE(UNIT=431, STATUS= 'KEEP')
-
-        ! Profile at x = 0.9
-        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p9.'//it_string//'.dat', STATUS = 'UNKNOWN')
-        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ rho'
-        ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.9),DIM=1)
-        u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
-        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
-        plane_avg(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
-        DO j = 1, ny_plane
-          y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
-          WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau, &
-                                              (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, plane_avg(ix, j, n_den_avg)
-        END DO
-        CLOSE(UNIT=431, STATUS= 'KEEP')
+        !! Profile at x = 0.3
+        !OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p3.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        !WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ rho'
+        !ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.3),DIM=1)
+        !u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        !WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        !plane_avg(ix,1,n_den_avg)*u_tau*0.062*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        !DO j = 1, ny_plane
+        !  y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        !  WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau, &
+        !                                      (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+        !                                      (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+        !                                      (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+        !                                      (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, plane_avg(ix, j, n_den_avg)
+        !END DO
+        !CLOSE(UNIT=431, STATUS= 'KEEP')
 
         ! Output binary files for 2D span-wise averaged results and then may be used for a 2D run as the IC and calculation of Re_theta, etc.
         OPEN(536, FILE='xy_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
@@ -2608,9 +2574,10 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('filter_field',filter_field,'default', 'filter_field: pre_process stabilization of field by applying lowpass filter once')
     filter_box = .FALSE.
     call input_logical ('filter_box',filter_box,'default', 'filter_box: pre_process stabilization inside of a box by applying lowpass filter once')
-    IF(filter_field .OR. filter_box) &
     filter_interval = 10
-    call input_integer ('filter_interval',filter_interval,'default','  filter_interval: number of iteration intervals to apply lowpass filter once for stablization')
+    IF(filter_field .OR. filter_box) THEN
+    call input_integer_vector ('filter_interval',filter_interval(1:2),2,'default','  filter_interval: number of iteration intervals to apply lowpass filter once for stablization. 1st index for the field filter and 2nd index for the box filter')
+    END IF
  
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
@@ -3592,24 +3559,28 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr)                  :: rho_m_before, rho_m_after 
     !LOGICAL, SAVE :: filter_field_flag = .TRUE.
-    LOGICAL :: filter_field_flag
+    LOGICAL :: filter_field_flag(2) !1st index do filtering once at initialization stage, 2nd index do filtering at regular intervals
     LOGICAL, SAVE :: first_call = .TRUE.
 
     filter_field_flag = .FALSE.
     IF(first_call) THEN 
-       filter_field_flag = .TRUE.
-    ELSE IF(it .NE. 0 .AND. MOD(it,filter_interval) == 0 .AND. filter_interval .GT. 0) THEN 
-       filter_field_flag = .TRUE.
+       filter_field_flag(1:2) = .TRUE.
     END IF
-    IF ( (filter_field .OR. filter_box) .AND. filter_field_flag ) THEN
+    IF(it .NE. 0 .AND. MOD(it,filter_interval(1)) == 0 .AND. filter_interval(1) .GT. 0) THEN 
+       filter_field_flag(1) = .TRUE.
+    END IF
+    IF(it .NE. 0 .AND. MOD(it,filter_interval(2)) == 0 .AND. filter_interval(2) .GT. 0) THEN 
+       filter_field_flag(2) = .TRUE.
+    END IF
+    IF ( (filter_field .OR. filter_box) .AND. ANY(filter_field_flag(1:2)) ) THEN
        rho_m_before        = SUM(u(:,n_den)*dA)
        u_aux(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
-       IF(filter_field) THEN
+       IF(filter_field .AND. filter_field_flag(1)) THEN
          IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
          CALL local_lowpass_filt( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
                lowpassfilt_support, lowpass_filt_type, tensorial_filt)
        END IF
-       IF(filter_box) THEN
+       IF(filter_box .AND. filter_field_flag(2)) THEN
          IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING BOX FOR STABILIZATION'
          CALL local_lowpass_filt_localbox( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
                lowpassfilt_support, lowpass_filt_type, tensorial_filt)

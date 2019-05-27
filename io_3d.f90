@@ -4601,7 +4601,12 @@ CONTAINS
 
     ExplicitFilter = .FALSE.
     call input_logical ('ExplicitFilter', ExplicitFilter, 'default', &
-         ' ExplicitFilter !apply grid filter as an explicit filter each time step')
+         ' ExplicitFilter !apply grid filter as an explicit filter each time step or regular intervals')
+
+    !Xuan: apply ExplicitFilter every (ExplicitFilter_intv)th time steps
+    ExplicitFilter_intv = -1
+    call input_integer ('ExplicitFilter_intv', ExplicitFilter_intv, 'default', &
+         ' ExplicitFilter_intv !apply grid filter as an explicit filter each time step or regular intervals')
 
     ExplicitFilterNL = .FALSE.
     call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'default', &

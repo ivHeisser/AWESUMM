@@ -650,10 +650,10 @@ CONTAINS
                        ii_l(n_df_aux) = -1 ! meth = n_df_aux
                        ii_h(n_df_aux) = 1  ! meth = n_df_aux
                      END IF
-                     IF(i == 3*step_j .AND. jj == j) THEN
-                       ii_l(n_df_aux) = -1 ! meth = n_df_aux
-                       ii_h(n_df_aux) = 1  ! meth = n_df_aux
-                     END IF
+                     !IF(i == 3*step_j .AND. jj == j) THEN
+                     !  ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                     !  ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     !END IF
                    END IF
 
                    IF(stencil_diff_nopnt_surf(2,idim) == 1 .AND. j/=1) THEN
@@ -665,10 +665,10 @@ CONTAINS
                        ii_l(n_df_aux) = -1 ! meth = n_df_aux
                        ii_h(n_df_aux) = 1  ! meth = n_df_aux
                      END IF
-                     IF(i == nxyz_DB(idim)-prd_DB(idim) - 3*step_j .AND. jj == j) THEN
-                       ii_l(n_df_aux) = -1 ! meth = n_df_aux
-                       ii_h(n_df_aux) = 1  ! meth = n_df_aux
-                     END IF
+                     !IF(i == nxyz_DB(idim)-prd_DB(idim) - 3*step_j .AND. jj == j) THEN
+                     !  ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                     !  ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     !END IF
                    END IF
                    
                    lh_diff(0:n_df_aux,1,low_limit ,jj,i,idim) = ii_l(0:n_df_aux)
@@ -703,10 +703,10 @@ CONTAINS
                        ii_l(n_df_aux) = -1 ! meth = n_df_aux
                        ii_h(n_df_aux) = 1  ! meth = n_df_aux
                      END IF
-                     IF(i == 3*step_j .AND. jj == j) THEN
-                       ii_l(n_df_aux) = -1 ! meth = n_df_aux
-                       ii_h(n_df_aux) = 1  ! meth = n_df_aux
-                     END IF
+                     !IF(i == 3*step_j .AND. jj == j) THEN
+                     !  ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                     !  ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     !END IF
                    END IF
 
                    IF(stencil_diff_nopnt_surf(2,idim) == 1 .AND. j/=1) THEN
@@ -718,10 +718,10 @@ CONTAINS
                        ii_l(n_df_aux) = -1 ! meth = n_df_aux
                        ii_h(n_df_aux) = 1  ! meth = n_df_aux
                      END IF
-                     IF(i == nxyz_DB(idim)-prd_DB(idim) - 3*step_j .AND. jj == j) THEN
-                       ii_l(n_df_aux) = -1 ! meth = n_df_aux
-                       ii_h(n_df_aux) = 1  ! meth = n_df_aux
-                     END IF
+                     !IF(i == nxyz_DB(idim)-prd_DB(idim) - 3*step_j .AND. jj == j) THEN
+                     !  ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                     !  ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     !END IF
                    END IF
 
                    lh_diff(:,2,low_limit ,jj,i,idim) = ii_l
