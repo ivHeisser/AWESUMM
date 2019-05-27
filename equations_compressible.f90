@@ -2230,10 +2230,10 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
     CALL parallel_global_sum(REALMAXVAL=CFLthrm)
 
-    IF (tmp1 == CFLvisc) THEN
-      i = MAXLOC( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1), DIM=1)
-      WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 8(1x, es15.7))'), 'CFLvisc max at', u(i, n_map(1:dim)), ' w/ mu_turb, mom, rho and gradU(1,j)', mu_turb(i), ulocal(i,n_mom(:)), ulocal(i,n_den), gradV(1,i,1:dim)
-    END IF
+    !IF (tmp1 == CFLvisc) THEN
+    !  i = MAXLOC( 2.0_pr*dt*props1(:)/ulocal(:,n_den)*MAXVAL(( SUM(curvilinear_jacobian(1:dim,1:dim,:)**2, DIM=2 ) )/(h_arr(:,:)*h_arr(:,:)),DIM=1), DIM=1)
+    !  WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 8(1x, es15.7))'), 'CFLvisc max at', u(i, n_map(1:dim)), ' w/ mu_turb, mom, rho and gradU(1,j)', mu_turb(i), ulocal(i,n_mom(:)), ulocal(i,n_den), gradV(1,i,1:dim)
+    !END IF
 
     !ERIC: what is the point of this? 
     !delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr) 

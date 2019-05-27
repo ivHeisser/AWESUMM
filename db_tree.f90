@@ -644,23 +644,31 @@ CONTAINS
                    IF(stencil_diff_nopnt_surf(1,idim) == 1 .AND. j/=1) THEN
                      IF(i == step_j .AND. jj == j) THEN
                        ii_l(n_df_aux) = 0 ! meth = n_df_aux
-                       ii_h(n_df_aux) = 2 ! meth = n_df_aux
+                       ii_h(n_df_aux) = n_diff_one_sided(1) !2 ! meth = n_df_aux
                      END IF
                      IF(i == 2*step_j .AND. jj == j) THEN
                        ii_l(n_df_aux) = -1 ! meth = n_df_aux
                        ii_h(n_df_aux) = 1  ! meth = n_df_aux
                      END IF
+                     !IF(i == 3*step_j .AND. jj == j) THEN
+                     !  ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                     !  ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     !END IF
                    END IF
 
                    IF(stencil_diff_nopnt_surf(2,idim) == 1 .AND. j/=1) THEN
                      IF(i == nxyz_DB(idim)-prd_DB(idim) - step_j .AND. jj == j) THEN
-                       ii_l(n_df_aux) = -2 ! meth = n_df_aux
+                       ii_l(n_df_aux) = -n_diff_one_sided(1) !-2 ! meth = n_df_aux
                        ii_h(n_df_aux) = 0  ! meth = n_df_aux
                      END IF
                      IF(i == nxyz_DB(idim)-prd_DB(idim) - 2*step_j .AND. jj == j) THEN
                        ii_l(n_df_aux) = -1 ! meth = n_df_aux
                        ii_h(n_df_aux) = 1  ! meth = n_df_aux
                      END IF
+                     !IF(i == nxyz_DB(idim)-prd_DB(idim) - 3*step_j .AND. jj == j) THEN
+                     !  ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                     !  ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     !END IF
                    END IF
                    
                    lh_diff(0:n_df_aux,1,low_limit ,jj,i,idim) = ii_l(0:n_df_aux)
@@ -689,23 +697,31 @@ CONTAINS
                    IF(stencil_diff_nopnt_surf(1,idim) == 1 .AND. j/=1) THEN
                      IF(i == step_j .AND. jj == j) THEN
                        ii_l(n_df_aux) = 0 ! meth = n_df_aux
-                       ii_h(n_df_aux) = 3 ! meth = n_df_aux
+                       ii_h(n_df_aux) = n_diff_one_sided(2) !3 ! meth = n_df_aux
                      END IF
                      IF(i == 2*step_j .AND. jj == j) THEN
                        ii_l(n_df_aux) = -1 ! meth = n_df_aux
                        ii_h(n_df_aux) = 1  ! meth = n_df_aux
                      END IF
+                     !IF(i == 3*step_j .AND. jj == j) THEN
+                     !  ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                     !  ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     !END IF
                    END IF
 
                    IF(stencil_diff_nopnt_surf(2,idim) == 1 .AND. j/=1) THEN
                      IF(i == nxyz_DB(idim)-prd_DB(idim) - step_j .AND. jj == j) THEN
-                       ii_l(n_df_aux) = -3 ! meth = n_df_aux
+                       ii_l(n_df_aux) = -n_diff_one_sided(2) !-3 ! meth = n_df_aux
                        ii_h(n_df_aux) = 0  ! meth = n_df_aux
                      END IF
                      IF(i == nxyz_DB(idim)-prd_DB(idim) - 2*step_j .AND. jj == j) THEN
                        ii_l(n_df_aux) = -1 ! meth = n_df_aux
                        ii_h(n_df_aux) = 1  ! meth = n_df_aux
                      END IF
+                     !IF(i == nxyz_DB(idim)-prd_DB(idim) - 3*step_j .AND. jj == j) THEN
+                     !  ii_l(n_df_aux) = -1 ! meth = n_df_aux
+                     !  ii_h(n_df_aux) = 1  ! meth = n_df_aux
+                     !END IF
                    END IF
 
                    lh_diff(:,2,low_limit ,jj,i,idim) = ii_l
@@ -720,10 +736,18 @@ CONTAINS
        idim = 2
        DO j = 1,j_mx
          step_j = 2**(j_mx-j)
-         WRITE(*,'(A, 5(I8))') 'wall normal stencils near walls', j, step_j, 2*step_j, lh_diff(n_df_aux,1,low_limit ,j,step_j,idim), lh_diff(n_df_aux,1,low_limit ,j,2*step_j,idim)
-         WRITE(*,'(A, 5(I8))') 'wall normal stencils near walls', j, step_j, 2*step_j, lh_diff(n_df_aux,1,high_limit,j,step_j,idim), lh_diff(n_df_aux,1,high_limit,j,2*step_j,idim)
-         WRITE(*,'(A, 5(I8))') 'wall normal stencils near walls', j, nxyz_DB(idim)-prd_DB(idim) - step_j, nxyz_DB(idim)-prd_DB(idim) - 2*step_j, lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - step_j,2), lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - 2*step_j,2)
-         WRITE(*,'(A, 5(I8))') 'wall normal stencils near walls', j, nxyz_DB(idim)-prd_DB(idim) - step_j, nxyz_DB(idim)-prd_DB(idim) - 2*step_j, lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - step_j,2), lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - 2*step_j,2)
+         WRITE(*,'(A, 7(I8))') 'wall normal stencils near walls', j, step_j, 2*step_j, 3*step_j, &
+         lh_diff(n_df_aux,1,low_limit ,j,step_j,idim), lh_diff(n_df_aux,1,low_limit ,j,2*step_j,idim), lh_diff(n_df_aux,1,low_limit ,j,3*step_j,idim)
+         WRITE(*,'(A, 7(I8))') 'wall normal stencils near walls', j, step_j, 2*step_j, 3*step_j, &
+         lh_diff(n_df_aux,1,high_limit,j,step_j,idim), lh_diff(n_df_aux,1,high_limit,j,2*step_j,idim), lh_diff(n_df_aux,1,high_limit,j,3*step_j,idim)
+         WRITE(*,'(A, 7(I8))') 'wall normal stencils near walls', j, nxyz_DB(idim)-prd_DB(idim)-step_j, nxyz_DB(idim)-prd_DB(idim)-2*step_j, nxyz_DB(idim)-prd_DB(idim)-3*step_j, &
+         lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - step_j,2), &
+         lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - 2*step_j,2), &
+         lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - 3*step_j,2)
+         WRITE(*,'(A, 7(I8))') 'wall normal stencils near walls', j, nxyz_DB(idim)-prd_DB(idim)-step_j, nxyz_DB(idim)-prd_DB(idim)-2*step_j, nxyz_DB(idim)-prd_DB(idim)-3*step_j, &
+         lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - step_j,2), &
+         lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - 2*step_j,2), &
+         lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - 3*step_j,2)
        END DO
        END IF
     END IF

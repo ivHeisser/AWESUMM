@@ -374,6 +374,11 @@ CONTAINS
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
 
                         CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd), nan_flag(i_bnd))
+                        IF(nan_flag(i_bnd) == 1) THEN 
+                          WRITE(*,'(A,3(1x,es15.7))') 'loc_NaN ', u(i_bnd,n_map(1:dim))
+                          WRITE(*,'(A,6(1x,es15.7))') 'u_el_para, p_el, T_el, Re_tau', u_el_para(1:dim), p_el_local, T_el_local, u(i_bnd, n_var_yPlus)
+                        END IF
+
                         p_w(i_bnd) = p_el_local
                         tau_w_vec(i_bnd,1:dim) = tau_w_local*para_dir(1:dim) ! wall stress vector. Note that the sign of tau_w_local is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
@@ -432,6 +437,14 @@ CONTAINS
     END IF
 
     IF(ANY(nan_flag(:) == 1)) nan_logic = .TRUE.
+    !DO i = 1,nwlt
+    !   IF(nan_flag(i) == 1) THEN 
+    !     nan_logic = .TRUE.
+    !     WRITE(*,'(A,3(1x,es15.7))'), 'loc_NaN ', u(i,n_map(1:dim))
+    !     EXIT
+    !   END IF
+    !END DO
+       
     CALL parallel_global_sum ( LOGICALOR = nan_logic )
     IF(nan_logic) THEN
       IF(par_rank .EQ. 0) PRINT *, 'The wall_model RANS solver returns NaN. Stop ...'

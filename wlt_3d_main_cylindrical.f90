@@ -1197,8 +1197,22 @@ PROGRAM wavelet_transform
      IF(  ( sgsmodel >= 1 .OR. sgsmodel_compress > sgsmodel_compress_none ) .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
+        IF ( ExplicitFilter ) THEN
+
+        IF((ExplicitFilter_intv .LT. 0) .OR. (MOD(it-1,ExplicitFilter_intv) == 0 .AND. ExplicitFilter_intv .GT. 0)) THEN
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
+        ELSE   !ExplicitFilter_intv
+        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
+             MDL_FILT_NONE, mdl_filt_type_test ) 
+        END IF !ExplicitFilter_intv
+
+        ELSE   !ExplicitFilter
+
+        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
+             mdl_filt_type_grid, mdl_filt_type_test ) 
+
+        END IF !ExplicitFilter
         
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) THEN
            PRINT *,'In main() '
@@ -1213,12 +1227,17 @@ PROGRAM wavelet_transform
      ! Apply grid filter if an explicit filter is called for 
      !
      IF ( ExplicitFilter ) THEN
-        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter'
-        
+        IF((ExplicitFilter_intv .LT. 0) .OR. (MOD(it-1,ExplicitFilter_intv) == 0 .AND. ExplicitFilter_intv .GT. 0)) THEN
+
+        !IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter'
+        IF (par_rank.EQ.0) PRINT *,'Apply grid filter as an explicit filter'
+
         CALL mdl_filt_by_type(u(1:nwlt,1:n_integrated),n_integrated,GRIDfilter)
         
         IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
            WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
+        END IF
+
         END IF
      END IF
 
