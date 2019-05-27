@@ -77,9 +77,11 @@ program main
   !!call u_eqn(tmp_vec, u_ode, npt, u_tau_local, Re_tau_local, 1) !re-calc tau_w, u_tau, Re_tau, y_plus and mu_t
 
   !u_el_les = (/1.5108914E-01_pr,  -3.1918912E-16_pr,  -7.3912856E-03_pr/)
-  u_el_les = (/0.3225_pr,  0.0_pr,  0.0_pr/)
-  p_el_les = 1.0_pr !9.6194234E-01_pr 
-  T_el_les = 1.0_pr !8.9815031E-01_pr
+  !u_el_les = (/0.3225_pr,  0.0_pr,  0.0_pr/)
+           
+  u_el_les = (/7.8394375E-02, 0.0000000E+00, -5.3176641E-02/)         !(/7.6343562E-01_pr,  0.0000000E+00_pr,  -7.2015089E-02_pr/)
+  p_el_les = 9.9033630E-01_pr !1.0105457E+00_pr !1.0_pr !9.6194234E-01_pr 
+  T_el_les = 1.0437230E+00_pr !1.0234544E+00_pr !1.0_pr !8.9815031E-01_pr
   nan_flag = 0
   call wall_model_read_input
   call wall_model_eq(u_el_les, p_el_les, T_el_les, Re_tau_dummy, tau_w_les, gradT_w_les, mu_w_les, rho_w_les, nan_flag)
