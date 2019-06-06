@@ -5,6 +5,7 @@ MODULE wavelet_filters_vars
 
   LOGICAL :: ExplicitFilter   !apply grid filter as an explicit filter each time step
   LOGICAL :: ExplicitFilterNL !apply grid filter as an explicit filter to the non-linear term
+  INTEGER :: ExplicitFilter_intv !apply grid filter as an explicit filter every (ExplicitFilter_intv)th time steps
   INTEGER :: mdl_filt_type_grid, mdl_filt_type_test !type of mdl filters (input )
   REAL (pr), DIMENSION (:), ALLOCATABLE :: u_g_mdl_gridfilt_mask, u_g_mdl_testfilt_mask
 

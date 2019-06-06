@@ -47,9 +47,9 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized
-	FFLAGS		=	-fpp -DPTR_INTEGER8 -warn nousage -O3 -ipo -axCORE-AVX2 -xSSE4.2 # -Dtimer_aux_db -Drepeat_db_funcs -Dtimer_db_funcs -fpe0 -traceback #-w95  -cm -Vaxlib
-	F77FLAGS	=	-fpp -warn nousage -O3 -ipo -axCORE-AVX2 -xSSE4.2 #-w95 -w90  -cm
-	CCFLAG		=	-O3 -ipo -axCORE-AVX2 -xSSE4.2 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE # -Dtimer_aux_db -Drepeat_db_funcs -Dtimer_db_funcs 
+	FFLAGS		=	-fpp -DPTR_INTEGER8 -warn nousage -O2 -ipo -axCORE-AVX2 -xSSE4.2 # -Dtimer_aux_db -Drepeat_db_funcs -Dtimer_db_funcs -fpe0 -traceback #-w95  -cm -Vaxlib
+	F77FLAGS	=	-fpp -warn nousage -O2 -ipo -axCORE-AVX2 -xSSE4.2 #-w95 -w90  -cm
+	CCFLAG		=	-O2 -ipo -axCORE-AVX2 -xSSE4.2 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE # -Dtimer_aux_db -Drepeat_db_funcs -Dtimer_db_funcs 
 else
 ifeq ($(LOCAL_COMPILE_MODE),10)### INTEL in debug mode ###
   #optimize, debug, profile

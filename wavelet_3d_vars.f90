@@ -71,11 +71,18 @@ MODULE wlt_vars
   LOGICAL   :: dt_changed=.TRUE.
   REAL (pr), DIMENSION (:), ALLOCATABLE :: scaleCoeff
   REAL (pr), DIMENSION (2,3) :: xyzlimits,xyzzone     ! Oleg: dimensionality should not be hardwired
-  LOGICAL :: coordzone_inside ! Xuan: if T, using coord zone inside of xyzzone 
+
+  !--------------------------------------------------------
+  LOGICAL :: coordzone_inside, coordzone_inside_first  ! Xuan: if T, using coord zone inside of xyzzone 
+
   ! Xuan: multiple coordzones with extra zones being uniform grids inside of them
   INTEGER :: zones_mult
   INTEGER, ALLOCATABLE, DIMENSION(:) :: j_zn_mult
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: xyzzones_mult
+
+  !x, y, z, min-max limits where local_lowpass_filter is performed inside of the box 
+  REAL (pr), DIMENSION (2,3) :: xyzbox 
+  !--------------------------------------------------------
 
   LOGICAL :: additional_planes_active
   INTEGER :: j_additional_planes, n_additional_planes
@@ -92,6 +99,7 @@ MODULE wlt_vars
   REAL (pr), DIMENSION(:,:), ALLOCATABLE :: xyz_points
 
   INTEGER, DIMENSION(2,3) :: stencil_diff_nopnt_surf
+  INTEGER, DIMENSION(2)   :: n_diff_one_sided
   !--------------------------------------------------------
                                                  ! LOW_ORDER flag is now input at run time to match old functionality
   INTEGER, PARAMETER :: LOW_ORDER  = 0           ! FLAG - low order wavelet trnsform and derivative order (0 or 1)

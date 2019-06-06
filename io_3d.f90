@@ -3925,6 +3925,13 @@ CONTAINS
     call input_integer ('j_IC',j_IC,'default', &
          ' J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used')
 
+  !Xuan: --------------------------------------------------------
+    xyzbox(1,:) = -1.0e12 ! default box inside of which the local_lowpass_filter is performed
+    xyzbox(2,:) =  1.0e12
+    call input_real_vector ('LPfilter_box_min',xyzbox(1,:),dim,'default', &
+         '  XMINzone, etc, the local low pass filter performed INSIDE of the box.')
+    call input_real_vector ('LPfilter_box_max',xyzbox(2,:),dim,'default', &
+         '  XMAXzone, etc, the local low pass filter performed INSIDE of the box.')
 
     zones_mult = 1
     call input_integer ('zones_mult',zones_mult,'default', &
@@ -3960,12 +3967,12 @@ CONTAINS
     END DO
    
 
-    coordzone_inside = .FALSE.
-    call input_logical ('coordzone_inside', coordzone_inside, 'default', &
-         ' coordzone_inside: if T, using coord zone inside of xyzzone. If zones_mult > 1, assign this flag to the first zone.')
-    
   IF(zones_mult .EQ. 1) THEN
 
+    coordzone_inside = .FALSE.
+    call input_logical ('coordzone_inside', coordzone_inside, 'default', &
+         ' coordzone_inside: if T, using coord zone inside of xyzzone.')
+    
     j_zn = j_mn
     xyzzone(1,:) = -1.0e12 ! default zone outside of which only j_zn points are kept
     xyzzone(2,:) =  1.0e12
@@ -3986,13 +3993,18 @@ CONTAINS
     END IF 
     
   ELSE IF (zones_mult .GT. 1) THEN
+    coordzone_inside_first = .FALSE.
+    call input_logical ('coordzone_inside_first', coordzone_inside_first, 'default', &
+         ' coordzone_inside_first: if T, using coord zone inside of xyzzone. Used for zones_mult > 1, assign this flag to the first zone.')
 
+    coordzone_inside = coordzone_inside_first
     ! assign j_zn and xyzzone with input of the first of the multiple coordzones
     j_zn = j_zn_mult(1)
     xyzzone(1,:) = xyzzones_mult(1,:,1)
     xyzzone(2,:) = xyzzones_mult(2,:,1)
 
   END IF ! zones_mult
+  !Xuan: --------------------------------------------------------
 
     j_lev_init=MAX(j_lev_init,j_zn-1,j_mn_init)
 
@@ -4163,12 +4175,21 @@ CONTAINS
     call input_integer ('N_diff',n_diff,'stop', &
          ' N_diff')
 
+    nopnt_surf_input = 0
     stencil_diff_nopnt_surf = 0
-    call input_integer_vector ('stencil_diff_nopnt_surf',nopnt_surf_input(1:2*dim),2*dim,'default', 'use special diff stencils for wall-adjacent points on surfaces at xmin, xmax, ymin, ..., 0 - inactive, 1 - active')
+    call input_integer_vector ('stencil_diff_nopnt_surf',nopnt_surf_input(1:2*dim),2*dim,'default', 'use special stencils for diff with no points on surfaces at xmin, xmax, ymin, ..., 0 - inactive, 1 - active')
     DO idim = 1,dim
        shift = (idim - 1)*2
        stencil_diff_nopnt_surf(1:2,idim) = nopnt_surf_input(shift+1:shift+2)
     END DO
+
+    IF ( ANY(nopnt_surf_input(1:2*dim)==1) ) THEN
+      n_diff_one_sided(1) = 2
+      n_diff_one_sided(2) = 3
+      call input_integer_vector ('n_diff_one_sided',n_diff_one_sided(1:2),2,'default', &
+         ' n_diff_one_sided(1:2): number of points in the one-sided stencils for the first wall-adjacent points for the 1st and 2nd other derivatives.')
+    END IF
+         
 
     call input_integer_vector ('IJ_ADJ',ij_adj(-1:1),3,'stop', &
          ' IJ_ADJ(-1:1) = (coarser level), (same level), (finer level)')
@@ -4580,7 +4601,12 @@ CONTAINS
 
     ExplicitFilter = .FALSE.
     call input_logical ('ExplicitFilter', ExplicitFilter, 'default', &
-         ' ExplicitFilter !apply grid filter as an explicit filter each time step')
+         ' ExplicitFilter !apply grid filter as an explicit filter each time step or regular intervals')
+
+    !Xuan: apply ExplicitFilter every (ExplicitFilter_intv)th time steps
+    ExplicitFilter_intv = -1
+    call input_integer ('ExplicitFilter_intv', ExplicitFilter_intv, 'default', &
+         ' ExplicitFilter_intv !apply grid filter as an explicit filter each time step or regular intervals')
 
     ExplicitFilterNL = .FALSE.
     call input_logical ('ExplicitFilterNL', ExplicitFilterNL, 'default', &

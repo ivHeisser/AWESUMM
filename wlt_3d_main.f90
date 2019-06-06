@@ -393,7 +393,7 @@ PROGRAM wavelet_transform
         !ELSE IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
         !   CALL sgs_compress_model_setup( nwlt )
         END IF
-        CALL sgs_compress_model_setup( nwlt )
+        CALL sgs_compress_model_setup( nwlt ) !moved here temporarily because mu_turb, etc. need to be allocated as they are used in equations_compressible even for DNS
         IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_model_setup( nwlt )
         CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
      END IF
@@ -1176,8 +1176,22 @@ PROGRAM wavelet_transform
      IF(  ( sgsmodel >= 1 .OR. sgsmodel_compress > sgsmodel_compress_none ) .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
+        IF ( ExplicitFilter ) THEN
+
+        IF((ExplicitFilter_intv .LT. 0) .OR. (MOD(it-1,ExplicitFilter_intv) == 0 .AND. ExplicitFilter_intv .GT. 0)) THEN
         CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
              mdl_filt_type_grid, mdl_filt_type_test ) 
+        ELSE   !ExplicitFilter_intv
+        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
+             MDL_FILT_NONE, mdl_filt_type_test ) 
+        END IF !ExplicitFilter_intv
+
+        ELSE   !ExplicitFilter
+
+        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
+             mdl_filt_type_grid, mdl_filt_type_test ) 
+
+        END IF !ExplicitFilter
         
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) THEN
            PRINT *,'In main() '
@@ -1192,12 +1206,17 @@ PROGRAM wavelet_transform
      ! Apply grid filter if an explicit filter is called for 
      !
      IF ( ExplicitFilter ) THEN
-        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter'
-        
+        IF((ExplicitFilter_intv .LT. 0) .OR. (MOD(it-1,ExplicitFilter_intv) == 0 .AND. ExplicitFilter_intv .GT. 0)) THEN
+
+        !IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter'
+        IF (par_rank.EQ.0) PRINT *,'Apply grid filter as an explicit filter'
+
         CALL mdl_filt_by_type(u(1:nwlt,1:n_integrated),n_integrated,GRIDfilter)
         
         IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
            WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
+        END IF
+
         END IF
      END IF
 
@@ -1286,7 +1305,7 @@ PROGRAM wavelet_transform
         CALL URANS_compressible_model_setup( nwlt )
 
      END IF
-     CALL sgs_compress_model_setup( nwlt )
+     CALL sgs_compress_model_setup( nwlt ) !moved here temporarily because mu_turb, etc. need to be allocated as they are used in equations_compressible even for DNS
      IF(sgsmodel_compress /= sgsmodel_compress_none ) THEN
         !-- SGS model step
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- Compressible SGS model step ---------------------'
@@ -1635,6 +1654,18 @@ PROGRAM wavelet_transform
     IF (par_rank == 0) PRINT *, 'end of set_weights'
     CALL aux_db_timer()
 #endif
+
+     !re-assign u(:,n_map(1:dim)) again here because they will be more accurate.
+     !Otherwise they are directly from interpolation during adapt_grid
+     !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
+     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+           CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
+           CALL record_Jij_mapping( form_linear_jacobian(x,nwlt,t,user_mapping) )  
+        ELSE
+           CALL record_curvilinear_mapping( user_mapping(x,nwlt,t) )  
+        END IF
+     END IF
 
      IF (imask_obstacle) THEN  
         !--Set up distance function

@@ -30,8 +30,12 @@ MODULE SGS_compressible_AMD
   ! AMD model coefficients 
   REAL (pr), PRIVATE :: &
     C_AMD_in        = 0.0_pr, &
+    C_AMD_low_in    = 0.0_pr, &
+    C_AMD_low_hgt   = 0.0_pr, &
     Pra_t_in        = 0.0_pr, &
     Sc_t_in         = 0.0_pr
+
+  INTEGER, PRIVATE :: C_AMD_flag
 
 CONTAINS
 
@@ -49,6 +53,18 @@ CONTAINS
         ' Pra_t_in ! Turbulent Prandtl number (for set coefficient)')
       call input_real ('Sc_t_in',Sc_t_in,'stop', &
         ' Sc_t_in ! Turbulent Schmidt number (for set coefficient)')
+
+      C_AMD_flag = 0
+      call input_integer ('C_AMD_flag',C_AMD_flag,'default', &
+        ' C_AMD_flag ! AMD_Eddy viscosity coefficient flag, 0: a constant, 1: two values for high/low schemes')
+
+      IF(C_AMD_flag == 1) THEN
+        call input_real ('C_AMD_low_in',C_AMD_low_in,'stop', &
+          ' C_AMD_low_in ! AMD_Eddy viscosity coefficient with the low order scheme near the wall')
+
+        call input_real ('C_AMD_low_hgt',C_AMD_low_hgt,'stop', &
+          ' C_AMD_low_hgt ! the height of wall distance for the use of AMD_Eddy viscosity coefficient with the low order scheme')
+      END IF
 
   END SUBROUTINE AMD_compress_read_input
 
@@ -75,6 +91,12 @@ CONTAINS
     REAL (pr), DIMENSION(nwlt)               :: num, denom 
 
     REAL (pr), PARAMETER :: conditioning_factor = 1.0e-6_pr
+    REAL (pr) :: tmp1, mu_t_max
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
 
     CALL get_all_local_h (h_arr)
 
@@ -105,7 +127,7 @@ CONTAINS
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
 
       DO i = 1, dim
-      h_phys (:, i) = h_arr(i, :) * SQRT( SUM(curvilinear_coordgrad(1:dim,i,:)**2, DIM=1 ) )
+      h_phys (:, i) = h_arr(i, :) * SQRT( SUM(curvilinear_coordgrad(1:dim,:,i)**2, DIM=1 ) )
       END DO
 
     ELSE 
@@ -121,6 +143,15 @@ CONTAINS
       END DO
     END DO
 
+    !the dilatational term
+    num   = 0.0_pr
+    DO i = 1,dim
+      num = num + S_ij_nonsymm(i,:,i) ! trace
+    END DO
+    DO i = i,dim
+      S_ij_nonsymm(i,:,i) = S_ij_nonsymm(i,:,i) + num
+    END DO
+
     num   = 0.0_pr
     denom = 0.0_pr
     DO i = 1,dim
@@ -131,8 +162,49 @@ CONTAINS
     END DO
 
     ! Calculate the eddy viscosity
+  IF(C_AMD_flag == 0) THEN
     mu_t_out = C_AMD_in * u_in(:,n_den) * num / ( denom + conditioning_factor ) ! Denom will always be positive
+  ELSE IF(C_AMD_flag == 1) THEN
+    WHERE(distw_t(:) < C_AMD_low_hgt)
+      mu_t_out = C_AMD_low_in * u_in(:,n_den) * num / ( denom + conditioning_factor ) ! Denom will always be positive
+    ELSE WHERE
+      mu_t_out = C_AMD_in * u_in(:,n_den) * num / ( denom + conditioning_factor ) ! Denom will always be positive
+    END WHERE
+  END IF
 
+    !WARNING: this is case-dependent to treat which boundaries as walls
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN     ! bottom wall 
+               mu_t_out(iloc(1:nloc)) = 0.0_pr !mu_t_out is forced to zero on the wall
+             ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 )  THEN ! top wall 
+               mu_t_out(iloc(1:nloc)) = 0.0_pr !mu_t_out is forced to zero on the wall
+             END IF
+          END IF
+       END IF
+    END DO
+
+    !mu_t_max = maxval(mu_t_out(:))
+    !tmp1 = mu_t_max
+    !CALL parallel_global_sum(REALMAXVAL=mu_t_max)
+    !IF (tmp1 == mu_t_max) THEN
+    !   i = maxloc(mu_t_out(:), dim=1)
+    !   write(*,'(A, 3(1x, es14.6), A, 8(1x, es14.6) )') ' mu_t max at ', u(i,n_map(1:dim)), ' w/ mu_t_max, mom, den ', mu_t_max, u_in(i,n_mom(1:dim)), u_in(i,n_den)
+    !   write(*,'(A, 8(1x, es14.6) )') ' w/ num, v, S_11, S_i2 ', num(i), v(i,1:dim), S_ij_nonsymm(1,i,1), S_ij_nonsymm(1:dim,i,2)
+    !   write(*,'(A, 6(1x, es14.6) )') ' w/ h_arr, h_phys ', h_arr(1:dim,i), h_phys(i,1:dim)
+    !   !DO idim = 1, dim-1
+    !   !write(*,'(A, (1x, es14.6) )', ADVANCE='NO',) 1.0_pr/SQRT( SUM(curvilinear_jacobian(idim,1:dim,i)**2, DIM=1 ) ), SQRT( SUM(curvilinear_coordgrad(1:dim,i,idim)**2, DIM=1 ) )
+    !   !END DO
+    !   !write(*,'(A, (1x, es14.6) )', ADVANCE='YES',) 1.0_pr/SQRT( SUM(curvilinear_jacobian(idim,1:dim,i)**2, DIM=1 ) ), SQRT( SUM(curvilinear_coordgrad(1:dim,i,idim)**2, DIM=1 ) )
+    !END IF
 
     ! Calculation of conductivity. Could use an averaging function 
     cp_field(:) = cp_in(Nspec) !cp_Nspec 
@@ -140,6 +212,8 @@ CONTAINS
     DO l=1,Nspecm
        cp_field(:) = cp_field(:) + u_in(:,n_spc(l))/u_in(:,n_den)*cp_in(l) !cp
     END DO
+
+    !mu_t_out(:) = MIN(mu_in(Nspec)*50.0_pr, mu_t_out(:))
 
     kk_t_out(:) = cp_field(:) * mu_t_out(:) / Pra_t_in
     IF(Nspec>1) bD_t_out(:) = mu_t_out(:) / Sc_t_in

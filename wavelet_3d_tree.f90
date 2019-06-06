@@ -1301,6 +1301,11 @@ CONTAINS
     !***********************************************************
     !* Special Grid adaptation criteria within zone
     !***********************************************************
+    IF (zones_mult .GT. 1) THEN
+      coordzone_inside = coordzone_inside_first
+      j_zn = j_zn_mult(1)
+      xyzzone(1:2,:) = xyzzones_mult(1:2,:,1)
+    END IF
     CALL zone_wlt_DB (j_lev,j_zn)   !ERIC: copy and edit this supbroutine from db_tree.f90 for J_mx_fluid, also modify for reverse zone control (adaptive outside)
 
     !Xuan - CALL zone_wlt_DB for multiple coordzones. All extra zones should use uniform grids inside of them for consistency with the first

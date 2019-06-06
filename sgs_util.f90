@@ -18,6 +18,8 @@ MODULE SGS_util
 
   !========================  Specific parameters for sgsmodel_compress ===================
   LOGICAL, PUBLIC :: use_comp_eddy_visc = .FALSE.
+  LOGICAL, PUBLIC :: user_WMLES = .FALSE.
+  INTEGER, PUBLIC, DIMENSION(2,3) :: wmles_surfaces
   REAL (pr), ALLOCATABLE, DIMENSION(:), PUBLIC  :: mu_turb, kk_turb, bD_turb   ! Eddy viscosity for any appropriate LES models 
 
 ! Model numbers
@@ -27,6 +29,7 @@ MODULE SGS_util
   INTEGER, PARAMETER :: sgsmodel_compress_fixSM  = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
   INTEGER, PARAMETER :: sgsmodel_compress_AMD    = 2 ! 2 - Anisotropic Minimum Dissipation (Rozema 2015) 
   INTEGER, PARAMETER :: sgsmodel_compress_ksgs   = 3 ! 3 - Dynamic k-equation (Chai 2012) 
+  INTEGER, PARAMETER :: sgsmodel_compress_VM     = 4 ! 4 - Vreman (Vreman 2004)
   !=======================================================================================
 
   !========================  Model specific parameters ===================================
