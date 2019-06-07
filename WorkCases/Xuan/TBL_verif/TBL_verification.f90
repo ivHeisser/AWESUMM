@@ -501,7 +501,7 @@ CONTAINS
            OPEN(537, FILE='solutions_2d_fmt.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
            IF (io /= 0) THEN
               print *, 'io = ', io
-              CALL error( 'Error occurs when opening coords_2d.dat' ) 
+              CALL error( 'Error occurs when opening solutions_2d_fmt.dat' ) 
            END IF
            READ(537,*) nxyz0(1:2)
            print *, 'Reading 2D solutions ...'
@@ -823,6 +823,9 @@ END SUBROUTINE user_initial_conditions
                            Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd)                               !Dirichlet conditions
                            IF (dim .EQ. 3) Lu(velshift(dim)+i_bnd) = u(velshift(dim)+i_bnd)           !Dirichlet conditions
                            Lu(eshift+i_bnd) = u(eshift+i_bnd)                                         !Dirichlet conditions
+                           IF( sgsmodel == compressible_SA ) THEN
+                             Lu(nlocal*(n_var_MT-1)+i_bnd) = u(nlocal*(n_var_MT-1)+i_bnd)             !Dirichlet conditions
+                           END IF
                       END DO
                    END DO
                 END DO
@@ -988,6 +991,9 @@ END SUBROUTINE user_initial_conditions
                            Lu_diag(velshift(2)+i_bnd) = 1.0_pr                                  !Dirichlet conditions
                            IF (dim .EQ. 3) Lu_diag(velshift(dim)+i_bnd) = 1.0_pr                !Dirichlet conditions
                            Lu_diag(eshift+i_bnd) = 1.0_pr                                       !Dirichlet conditions
+                           IF( sgsmodel == compressible_SA ) THEN
+                             Lu_diag(nlocal*(n_var_MT-1)+i_bnd) = 1.0_pr                        !Dirichlet conditions
+                           END IF
                       END DO
                    END DO
                 END DO
@@ -1260,6 +1266,9 @@ END SUBROUTINE user_initial_conditions
                            IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                                          !Dirichlet conditions
                            rhs(eshift+i_bnd) = cv_in(Nspec) * F_compress *  bnd_profileP(n_profileUV,2) / R_in(Nspec) &
                                            + 0.5_pr*(rhs(velshift(1)+i_bnd)**2+rhs(velshift(2)+i_bnd)**2)/rhs(denshift+i_bnd) !Dirichlet conditions
+                           IF( sgsmodel == compressible_SA ) THEN
+                             rhs(nlocal*(n_var_MT-1)+i_bnd) = rhs(denshift+i_bnd) * bnd_profileNUT(n_profileUV,2)               !Dirichlet conditions
+                           END IF
                       END DO
                    END DO
                 END DO
@@ -1652,7 +1661,7 @@ END SUBROUTINE user_initial_conditions
           OPEN(537, FILE='xy_2d_fmt.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
           IF (io /= 0) THEN
              print *, 'io = ', io
-             CALL error( 'Error occurs when opening coords_2d.dat' ) 
+             CALL error( 'Error occurs when opening xy_2d_fmt.dat' ) 
           END IF
           READ(537,*) nxyz0(1:2)
           print *, 'Reading 2D external grids ...'
@@ -1869,7 +1878,7 @@ END SUBROUTINE user_initial_conditions
         
     floor = 1.0e-12_pr
 
-    IF (adiabaticBtm .OR. inviscidTop) THEN
+    IF (adiabaticBtm .OR. inviscidTop .OR. inviscidBtm) THEN
        temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
        !pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
        !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
@@ -1888,12 +1897,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( temp(:), DIM=1)
-           PRINT *, 'temp min ', tmp1, ' at', u(i, n_map(1:dim))
+           WRITE(*,'(A, 1x, es14.6, 1x, A, 1x, 3es14.6)'), 'temp min ', tmp1, ' at', u(i, n_map(1:dim))
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( temp(:), DIM=1)
-           PRINT *, 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
+           WRITE(*,'(A, 1x, es14.6, 1x, A, 1x, 3es14.6)'), 'temp max ', tmp2, ' at', u(i, n_map(1:dim))
          END IF
 
     END IF
@@ -2082,6 +2091,7 @@ END SUBROUTINE user_initial_conditions
           CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
           IF (proc.EQ.par_rank) THEN
             CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+            IF(inwlt(1) == 0) PRINT *, 'ixyz', ixyz(1:idim), 'par_rank', par_rank, proc
 
             DO idim = 1, dim
                 x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
@@ -2125,55 +2135,37 @@ END SUBROUTINE user_initial_conditions
          CLOSE(536, STATUS='KEEP')
          CLOSE(537, STATUS='KEEP')
 
-        ! Profile at x = 0.0
-        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
-        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ rho '
-        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.0),DIM=1)
-        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
-        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
-        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
-        DO j = 1, ny_plane
-          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
-          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg)
+        ! Profile at y = 0.0
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_Y0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Cf'
+        DO i = 1, nx_plane
+          WRITE(UNIT=431, FMT='(1X, 3(E20.10))') (x_phys_plane(i, 1, k), k=1,2), result_tmp(i, 1, n_var_cf_avg)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
-        ! Profile at x = 0.3
-        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p3.'//it_string//'.dat', STATUS = 'UNKNOWN')
-        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ rho'
-        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.3),DIM=1)
+        ! Profile at x = 0.97008
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p97.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ rho mut/mu'
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.97008),DIM=1)
         u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
-        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
-        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.03) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.03*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
         DO j = 1, ny_plane
           y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
-          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg)
+          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg), result_tmp(ix, j, n_var_MTB_avg)/mu_in(Nspec)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
-        ! Profile at x = 0.6
-        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p6.'//it_string//'.dat', STATUS = 'UNKNOWN')
-        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ rho'
-        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.6),DIM=1)
+        ! Profile at x = 1.90334
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X1p90.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ rho mut/mu'
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-1.90334),DIM=1)
         u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
-        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
-        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.03) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.03*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
         DO j = 1, ny_plane
           y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
-          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg)
-        END DO
-        CLOSE(UNIT=431, STATUS= 'KEEP')
-
-        ! Profile at x = 0.9
-        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p9.'//it_string//'.dat', STATUS = 'UNKNOWN')
-        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ rho'
-        ix = MINLOC(ABS(x_phys_out(:,1,1)-0.9),DIM=1)
-        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
-        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
-        result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
-        DO j = 1, ny_plane
-          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
-          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg)
+          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg), result_tmp(ix, j, n_var_MTB_avg)/mu_in(Nspec)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
@@ -2737,12 +2729,12 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho min at', u(i, n_map(1:dim))
+           WRITE(*,'(A, 1x, 3es14.6)') 'rho min at', u(i, n_map(1:dim))
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           PRINT *, 'par_rank', par_rank, 'rho max at', u(i, n_map(1:dim))
+           WRITE(*,'(A, 1x, 3es14.6)') 'rho max at', u(i, n_map(1:dim))
          END IF
 
          IF(par_rank == 0 ) THEN 
@@ -3139,10 +3131,30 @@ END SUBROUTINE user_initial_conditions
         IF ( sgsmodel == compressible_SA ) THEN
           freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = mutil_init  !free-stream level
         END IF
-      ELSE  
+      ELSE IF (freund_inflow_type == 1) THEN 
+        IF (saveReyAvgInt) THEN
 
-        CALL error('Inflow target fields are uniform so freund_inflow_type should be 0')
+        freund_damping_target_varying(1:nwlt,1,1,n_den)    = u(1:nwlt,n_den_avg)   
+        freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u(1:nwlt,n_mom_avg(:))
+        freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u(1:nwlt,n_eng_avg)    
+        IF ( sgsmodel == compressible_SA .AND. saveReyAvgRANS) THEN
+          freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u(1:nwlt,n_var_MT_avg)
+        ELSE
+          CALL error('Freund_targe_type = 1, then inflow fields should be specified as time average fields in this case. So make sure saveReyAvgRANS is T for RANS turbulence variable(s).')
+        END IF
 
+        ELSE !saveReyAvgInt
+
+        CALL error('Freund_targe_type = 1, then inflow fields should be specified as time average fields in this case. So make sure saveReyAvgInt is T.')
+
+        END IF !saveReyAvgInt
+      ELSE IF (freund_inflow_type == 2) THEN 
+        freund_damping_target_varying(1:nwlt,1,1,n_den)    = u(1:nwlt,n_den_init)    
+        freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u(1:nwlt,n_mom_init(:)) 
+        freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u(1:nwlt,n_eng_init)    
+        IF ( sgsmodel == compressible_SA ) THEN
+          freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u(1:nwlt, n_var_MT_init) !mutil_init
+        END IF
       END IF
 
       !outflow target fields

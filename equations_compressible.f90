@@ -95,6 +95,7 @@ MODULE equations_compressible
   INTEGER, PROTECTED :: vel_vect_scale = 0        ! Scale for the velocity vector, defaults to the main scale selection
 
   LOGICAL :: inviscidTop = .FALSE., adiabaticBtm = .FALSE.
+  LOGICAL :: inviscidBtm = .FALSE.
 
   REAL (pr), DIMENSION (:) , ALLOCATABLE :: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
   REAL (pr), PRIVATE :: L_distw !length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.
@@ -288,6 +289,7 @@ CONTAINS
     !Needs to be moved to user case ================================= 
     call input_logical ('inviscidTop',inviscidTop,'default',         'inviscidTop: if T imposes zero viscous fluxes at the top wall. All operations in rhs and Drhs subroutines.')
     call input_logical ('adiabaticBtm',adiabaticBtm,'default',         'adiabaticBtm: if T imposes dT/dn = 0 at the bottom wall. All operations in rhs and Drhs subroutines.')
+    call input_logical ('inviscidBtm',inviscidBtm,'default',         'inviscidBtm: if T imposes zero viscous fluxes at the bottom wall. All operations in rhs and Drhs subroutines.')
 
     L_distw = 1.0_pr
     call input_real    ('L_distw',L_distw,'default',         '   L_distw: length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.')
@@ -948,25 +950,39 @@ CONTAINS
           props(:,2) = props(:,2)*p(:)
        END IF
 
-       IF (inviscidTop) THEN
-          !Imposing inviscid condition at the top wall
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-                IF(nloc > 0 ) THEN 
-                  IF( face(2) == 1 ) THEN ! inviscid top wall
-                         props(iloc(1:nloc),1) = 0.0_pr
-                         props(iloc(1:nloc),2) = 0.0_pr
-                  END IF
+       IF (inviscidTop .OR. inviscidBtm) THEN
+          IF(par_rank .EQ. 0) WRITE(*,'(A)'), 'WARNING: inviscid boundary conditions in equations_compressible.f90 with case-dependent treatments'
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( ABS(face(2)) == 1 ) THEN                !top or bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                            IF(inviscidTop .AND. face(2) == 1 ) THEN ! inviscid top wall
+                                   props(i_bnd,1) = 0.0_pr
+                                   props(i_bnd,2) = 0.0_pr
+                            END IF 
+                            IF(inviscidBtm .AND. face(2) == -1) THEN
+                              IF( u(i_bnd,n_map(1)) .LT. -1.0e-12_pr) THEN ! inviscid bottom wall upstream x = 0
+                                   props(i_bnd,1) = 0.0_pr
+                                   props(i_bnd,2) = 0.0_pr
+                              END IF
+                            END IF 
+
+                         END DO
+                      END DO
+                   END DO
                 END IF
-             END IF
+             END DO
           END DO
-       END IF
+       END IF !inviscidTop or inviscidBtm
 
        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
          !CALL print_extrema(v(:,dim+1),nwlt,'temperature check in RHS')
@@ -1283,25 +1299,38 @@ CONTAINS
           props(:,2) = props(:,2)*p_prev(:) + props_prev(:,2)*p(:)
        END IF
 
-       IF (inviscidTop) THEN
-          !Imposing inviscid condition at the top wall
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-                IF(nloc > 0 ) THEN 
-                  IF( face(2) == 1 ) THEN ! inviscid top wall
-                         props_prev(iloc(1:nloc),1) = 0.0_pr
-                         props_prev(iloc(1:nloc),2) = 0.0_pr
-                  END IF
+       IF (inviscidTop .OR. inviscidBtm) THEN
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( ABS(face(2)) == 1 ) THEN                !top or bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                            IF(inviscidTop .AND. face(2) == 1 ) THEN ! inviscid top wall
+                                   props_prev(i_bnd,1) = 0.0_pr
+                                   props_prev(i_bnd,2) = 0.0_pr
+                            END IF 
+                            IF(inviscidBtm .AND. face(2) == -1) THEN
+                              IF( u(i_bnd,n_map(1)) .LT. -1.0e-12_pr) THEN ! inviscid bottom wall upstream x = 0
+                                   props_prev(i_bnd,1) = 0.0_pr
+                                   props_prev(i_bnd,2) = 0.0_pr
+                              END IF
+                            END IF 
+
+                         END DO
+                      END DO
+                   END DO
                 END IF
-             END IF
+             END DO
           END DO
-       END IF
+       END IF !inviscidTop or inviscidBtm
 
        IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
          !OLEG: Possible bug, it sould be: p'*S(T)+ p*(dS(T)/dT)T'
@@ -1581,25 +1610,38 @@ CONTAINS
     !
     IF(NS .AND. NSdiag .AND. IMEXswitch .GE. 0) THEN
 
-       IF (inviscidTop) THEN
-          !Imposing inviscid condition at the top wall
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
-                IF(nloc > 0 ) THEN 
-                  IF( face(2) == 1 ) THEN ! inviscid top wall
-                         props_prev(iloc(1:nloc),4) = 0.0_pr
-                         props_prev(iloc(1:nloc),5) = 0.0_pr
-                  END IF
+       IF (inviscidTop .OR. inviscidBtm) THEN
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( ABS(face(2)) == 1 ) THEN                !top or bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                            IF(inviscidTop .AND. face(2) == 1 ) THEN ! inviscid top wall
+                                   props_prev(i_bnd,4) = 0.0_pr
+                                   props_prev(i_bnd,5) = 0.0_pr
+                            END IF 
+                            IF(inviscidBtm .AND. face(2) == -1) THEN
+                              IF( u(i_bnd,n_map(1)) .LT. -1.0e-12_pr) THEN ! inviscid bottom wall upstream x = 0
+                                   props_prev(i_bnd,4) = 0.0_pr
+                                   props_prev(i_bnd,5) = 0.0_pr
+                              END IF
+                            END IF 
+
+                         END DO
+                      END DO
+                   END DO
                 END IF
-             END IF
+             END DO
           END DO
-       END IF
+       END IF !inviscidTop or inviscidBtm
 
        IF (Nspec > 1) THEN
          CALL c_diff_fast(v_prev, du(1:Nspec,:,:), d2u(1:Nspec,:,:), j_lev, ng, meth, 10, Nspec, 1, Nspec) ! dY_l/dx_j
