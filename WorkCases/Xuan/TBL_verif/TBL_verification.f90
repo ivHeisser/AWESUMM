@@ -2021,6 +2021,9 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: ix
     REAL (pr) :: u_tau, y_plus
     LOGICAL :: test_forcewrite
+    LOGICAL, SAVE :: first_call = .TRUE.
+
+    IF(.NOT. first_call) THEN
 
     IF( additional_lines_active ) THEN
 
@@ -2091,7 +2094,7 @@ END SUBROUTINE user_initial_conditions
           CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
           IF (proc.EQ.par_rank) THEN
             CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
-            IF(inwlt(1) == 0) PRINT *, 'ixyz', ixyz(1:idim), 'par_rank', par_rank, proc
+            IF(inwlt(1) == 0) PRINT *, 'ixyz', ixyz(1:dim), 'par_rank', par_rank, proc
 
             DO idim = 1, dim
                 x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
@@ -2139,7 +2142,7 @@ END SUBROUTINE user_initial_conditions
         OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_Y0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
         WRITE(UNIT=431, FMT='(A)') '# X Y Cf'
         DO i = 1, nx_plane
-          WRITE(UNIT=431, FMT='(1X, 3(E20.10))') (x_phys_plane(i, 1, k), k=1,2), result_tmp(i, 1, n_var_cf_avg)
+          WRITE(UNIT=431, FMT='(1X, 3(E20.10))') (x_phys_out(i, 1, k), k=1,2), result_tmp(i, 1, n_var_cf_avg)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
@@ -2319,8 +2322,11 @@ END SUBROUTINE user_initial_conditions
 
       END IF ! t >= twrite
 
-    END IF
+    END IF ! dim .EQ. 3 .AND. additional_planes_active
 
+    END IF !first_call
+
+    first_call = .FALSE.
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
@@ -3505,6 +3511,9 @@ END SUBROUTINE user_initial_conditions
 !    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
 
     CHARACTER (LEN=4) :: it_string, i_line_string
+    LOGICAL, SAVE :: first_call = .TRUE.
+
+    IF(.NOT. first_call) THEN
 
     ! Only valid in 2 or 3 dimensions
     IF( dim .GE. 2 .AND. additional_lines_active .AND. i_line .LE. n_additional_lines ) THEN
@@ -3588,6 +3597,10 @@ END SUBROUTINE user_initial_conditions
       END IF
 
     END IF 
+
+    END IF !first_call
+
+    first_call = .FALSE.
 
   END SUBROUTINE extract_additional_line
 
