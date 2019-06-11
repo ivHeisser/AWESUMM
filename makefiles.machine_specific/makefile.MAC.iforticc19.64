@@ -32,7 +32,7 @@ FC	=	mpif90
 FC77	=	mpif77
 CC      =	mpicc
 LINK    =	$(FC)
-LINKLIB	=       -lstdc++  #-lstdc++  or /usr/lib/libstdc++.6.0.9 or /usr/lib/libstdc++.6
+LINKLIB	=       #-lstdc++  #-lstdc++  or /usr/lib/libstdc++.6.0.9 or /usr/lib/libstdc++.6
 # in order to use -lstdc++ option for MAC OS 10.14 need to install:
 # sudo installer -pkg /Library/Developer/CommandLineTools/Packages/macOS_SDK_headers_for_macOS_10.14.pkg -target /
 

@@ -421,7 +421,8 @@ PROGRAM wavelet_transform
      IF( n_var_additional > 0 ) CALL user_additional_vars(t, flag ) 
      IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+!!$        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+        IF ( ANY( prd(1:dim) .EQ. 1 ) ) THEN  !Oleg: that might be an overkill, needs to be checked        
            CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
            CALL record_Jij_mapping( form_linear_coordgrad(x,nwlt,t,user_mapping) )  
         ELSE
@@ -759,7 +760,8 @@ PROGRAM wavelet_transform
         IF( n_var_additional > 0 ) CALL user_additional_vars(t, 0 ) 
         IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
         IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-           IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+!!$           IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+           IF ( ANY( prd(1:dim) .EQ. 1 ) ) THEN !Oleg: that might be an overkill, needs to be checked        
               CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
               CALL record_Jij_mapping( form_linear_coordgrad(x,nwlt,t,user_mapping) )  
            ELSE
@@ -1376,7 +1378,8 @@ PROGRAM wavelet_transform
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
      IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+!!$        IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+        IF ( ANY( prd(1:dim) .EQ. 1 ) ) THEN !Oleg: that might be an overkill, needs to be checked               
            CALL record_curvilinear_mapping( periodized_mapping(x,nwlt,t,user_mapping) )  
            CALL record_Jij_mapping( form_linear_coordgrad(x,nwlt,t,user_mapping) )
         ELSE
