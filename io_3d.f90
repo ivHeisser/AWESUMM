@@ -3695,7 +3695,7 @@ CONTAINS
     CHARACTER (LEN=4) :: tmp_str                             
     REAL (pr) :: IMEXgamma, IMEXdelta, xhi, xlo, xnu, fhi, flo, fnu, curerr
 
-    INTEGER, DIMENSION(2*dim)   :: nopnt_surf_input  ! Temporary storage for parsing inputting
+    INTEGER, ALLOCATABLE, DIMENSION(:)   :: nopnt_surf_input  ! Temporary storage for parsing inputting
     INTEGER :: shift, idim
     REAL(pr), ALLOCATABLE, DIMENSION(:) :: xyzzones_mult_input 
     
@@ -4175,6 +4175,7 @@ CONTAINS
     call input_integer ('N_diff',n_diff,'stop', &
          ' N_diff')
 
+    ALLOCATE(nopnt_surf_input(2*dim))
     nopnt_surf_input = 0
     stencil_diff_nopnt_surf = 0
     call input_integer_vector ('stencil_diff_nopnt_surf',nopnt_surf_input(1:2*dim),2*dim,'default', 'use special stencils for diff with no points on surfaces at xmin, xmax, ymin, ..., 0 - inactive, 1 - active')

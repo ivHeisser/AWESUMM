@@ -2273,7 +2273,7 @@ END SUBROUTINE user_initial_conditions
           WRITE(537)((plane_avg(i,j,n_mom_avg(idim)),i=1,nx_plane),j=1,ny_plane)
         END DO
         WRITE(537)((plane_avg(i,j,n_eng_avg),i=1,nx_plane),j=1,ny_plane)
-        WRITE(537)((plane_avg(i,j,n_var_MT_avg),i=1,nx_plane),j=1,ny_plane)
+        IF (sgsmodel == compressible_SA) WRITE(537)((plane_avg(i,j,n_var_MT_avg),i=1,nx_plane),j=1,ny_plane)
 
         CLOSE(536, STATUS='KEEP')
         CLOSE(537, STATUS='KEEP')

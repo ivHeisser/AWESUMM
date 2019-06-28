@@ -32,7 +32,7 @@ CONTAINS
           print *, 'io = ', io
           CALL error( 'Error occurs when opening boundary coords/profiles file(s)' ) 
        END IF
-       READ(531,'(I8)') n
+       READ(531,*) n
        print *, 'Reading coords/profiles for boundaries, num of points read from coord data file is: ', n
     END IF
     CALL parallel_global_sum( INTEGER = n)

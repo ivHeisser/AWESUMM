@@ -2253,7 +2253,7 @@ END SUBROUTINE user_initial_conditions
         !END DO
         !CLOSE(UNIT=431, STATUS= 'KEEP')
 
-        ! Profile at x = 0.0
+        ! Profile at x = 0.0, i.e. 7.0delta99 upstream of the ramp corner
         OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
         WRITE(UNIT=431, FMT='(A)') "# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ (rho u)'_rms rho"
         ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.0),DIM=1)
@@ -2270,6 +2270,44 @@ END SUBROUTINE user_initial_conditions
                                               plane_avg(ix, j, n_massf_flt_rms), plane_avg(ix, j, n_den_avg)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 11.0, i.e. 4.0delta99 downstream of the ramp corner
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X11p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') "# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ (rho u)'_rms rho"
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-11.0),DIM=1)
+        u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=1.0) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_den_avg)*u_tau*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 10(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau, &
+                                              (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              plane_avg(ix, j, n_massf_flt_rms), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Output binary files for 2D span-wise averaged results and then may be used for a 2D run as the IC and calculation of Re_theta, etc.
+        OPEN(536, FILE='xy_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+        OPEN(537, FILE='solutions_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+
+        WRITE(536) nx_plane, ny_plane
+        WRITE(537) nx_plane, ny_plane
+
+        DO idim = 1,2
+          WRITE(536)((x_phys_plane(i,j,idim),i=1,nx_plane),j=1,ny_plane)
+        END DO
+        WRITE(537)((plane_avg(i,j,n_den_avg),i=1,nx_plane),j=1,ny_plane)
+        DO idim = 1,2
+          WRITE(537)((plane_avg(i,j,n_mom_avg(idim)),i=1,nx_plane),j=1,ny_plane)
+        END DO
+        WRITE(537)((plane_avg(i,j,n_eng_avg),i=1,nx_plane),j=1,ny_plane)
+        IF (sgsmodel == compressible_SA) WRITE(537)((plane_avg(i,j,n_var_MT_avg),i=1,nx_plane),j=1,ny_plane)
+
+        CLOSE(536, STATUS='KEEP')
+        CLOSE(537, STATUS='KEEP')
 
       END IF ! par_rank .EQ. 0
 
