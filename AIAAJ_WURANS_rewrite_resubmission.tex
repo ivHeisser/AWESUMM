@@ -84,21 +84,24 @@
 
 %color is defined form https://urldefense.proofpoint.com/v2/url?u=http-3A__latexcolor.com&d=DwIFaQ&c=HPMtquzZjKY31rtkyGRFnQ&r=r-o5ke6li56KUJImzKpI_w&m=50br4GSBhZY2ej6StfbvYhNNe_Mpa6pl9-2ipJZUmyY&s=sv_bUdyQghanugnVyfKGx7oDeYlmtIJT9vn_AxrGyVk&e=
 \definecolor{auburn}{rgb}{0.43, 0.21, 0.1}
+\definecolor{orange}{rgb}{1,0.27,0}
+\definecolor{green4}{rgb}{0,0.5,0}
 
 \newcommand\OVVveryold[1]{#1}
 \newcommand\OVVold[1]{#1}
 %\newcommand\OVV[1]{{\color{magenta}#1}}
 %\newcommand\OVVl[1]{{\color{magenta}$\leftarrow$[{\em #1}]}}
 %\newcommand\OVVr[1]{{\color{magenta} [{\em #1}]$\rightarrow$}}
-\newcommand\OVV[1]{#1}
+%\newcommand\OVV[1]{#1}
+\newcommand\OVV[1]{{\color{green4}#1}}
 \newcommand\OVVl[1]{}
 \newcommand\OVVr[1]{}
-
 
 %\newcommand\GDS[1]{{\color{teal}#1}}
 %\newcommand\GDSl[1]{{\color{teal}$\leftarrow$[{\em #1}]}}
 %\newcommand\GDSr[1]{{\color{teal} [{\em #1}]$\rightarrow$}}
-\newcommand\GDS[1]{#1}
+%\newcommand\GDS[1]{#1}
+\newcommand\GDS[1]{{\color{orange}#1}}
 \newcommand\GDSl[1]{}
 \newcommand\GDSr[1]{}
 
@@ -133,7 +136,7 @@
 
 
 
-%\shorttitle{Adaptive Wavelet-based unsteady RANS modelling of wall-bounded flows}
+%\shorttitle{Adaptive Wavelet-based unsteady RANS modeling of wall-bounded flows}
 %\shortauthor{X. Ge, O. V. Vasilyev, G. De Stefano, and M. Y. Hussaini}
 
 \title{\revALL{Wavelet-based adaptive} unsteady Reynolds-Averaged Navier-Stokes simulations of wall-bounded compressible turbulent flows
@@ -166,12 +169,12 @@
 \maketitle
 
 \begin{abstract}
-The Wavelet-based Unsteady Reynolds-Averaged Navier-Stokes (W\revALL{A}-URANS) turbulence \revA{simulation} approach 
-for simulations of wall-bounded \revALL{internal and external} compressible turbulent flows is proposed. 
+The Wavelet-based \OVV{Adaptive} Unsteady Reynolds-Averaged Navier-Stokes (W\revALL{A}-URANS) turbulence \revA{simulation} approach 
+for \OVV{computation} of wall-bounded \revALL{internal and external} compressible turbulent flows is proposed. 
 The new approach utilizes anisotropic wavelet-based mesh refinement and its effectiveness is demonstrated 
 in the cases of flow simulations with two different turbulence models, namely, \revALL{the Spalart-Allmaras and the $k-\omega$ models}
 for a variety of flow configurations with arbitrary geometries, different speed regimes, and various boundary conditions. 
-\revALL{Supersonic plane channel flows, a weakly compressible channel flow with periodic hill constrictions, 
+\revALL{Supersonic plane channel flow, a weakly compressible channel flow with periodic hill constrictions, 
 a subsonic zero pressure gradient flat plate boundary layer flow, the NASA wall-mounted hump separated flow 
 and the Bachalo-Johnson flow (axisymmetric transonic bump flow) are tested as benchmark (semi-)internal flows,
 while a flow past a circular cylinder at a sub-critical Reynolds number is used as a prototype for an external flow.}
@@ -179,8 +182,8 @@ The effectiveness and efficiency of the new wavelet-based approach are demonstra
 a number of two- and three-dimensional (2D and 3D) computations by comparing the results of the W\revALL{A}-URANS simulations with literature data. 
 These comprehensive validations of the W\revALL{A}-URANS approach encourages its application to practical problems of industrial interest 
 and demonstrates the feasibility of extending this approach to wavelet-based wall-modeled large eddy simulation (LES) and hybrid URANS/LES.
-Finally, the current study serves as a baseline for the development of a unified hierarchical eddy resolving turbulence modelling framework, capable of performing computations of different fidelity, 
-ranging from non-modelling adaptive direct numerical simulations to the full-modelling  adaptive unsteady RANS approaches.
+Finally, the current study serves as a baseline for the development of a unified hierarchical eddy resolving turbulence modeling framework, capable of performing computations of different fidelity, 
+ranging from non-modeling adaptive direct numerical simulations to the full-modeling  adaptive unsteady RANS approaches.
 
 \end{abstract}
 
@@ -192,7 +195,7 @@ ranging from non-modelling adaptive direct numerical simulations to the full-mod
 
 \section{Introduction}
 
-\subsection{\revALL{Hierarchy of wavelet-based adaptive turbulence modelling}}
+\subsection{\revALL{Hierarchy of \OVV{W}avelet-based \OVV{A}daptive \OVV{Eddy Resolving} \OVV{T}urbulence \OVV{M}odel\OVV{s}}}
 In applications of aerodynamics and turbomachinery, 
 numerical simulations are playing an increasingly important role for investigations of turbulent flows, especially in the compressible limit. 
 Unlike the incompressible case, the fluid dynamics of compressible flows is fairly complicated 
@@ -212,23 +215,23 @@ methods with inherent \revC{adaptive grid} refinement capabilities and sparse
 data representation not only take full advantage of  the spatio-temporal intermittency of turbulence, by substantially reducing the number of degrees of freedom and, consequently, the computational cost, but also provide a systematic framework for active error control.
 
 Further tight integration of \revALL{wavelet-based adaptive} method with
-turbulence modelling allows the construction of a hierarchical
+turbulence modeling allows the construction of a hierarchical
 framework for simulating turbulent flows \cite{de2012fully},
   where the coherent flow structures are either totally or partially
-resolved on self-adaptive computational grids, while  modelling the
+resolved on self-adaptive computational grids, while  modeling the
 effect of unresolved motions, where appropriate. The separation
 between  resolved (more energetic) eddies and residual (less
 energetic) flow is achieved by means of nonlinear wavelet
 threshold filtering. The value of the wavelet threshold
 controls the relative importance of the resolved field and
 the residual background flow and, thus, the fidelity of turbulence simulations. By increasing the threshold, a unified hierarchy of wavelet-based turbulence models of different fidelities can be obtained.
-Wavelet-based direct numerical simulation (\revALL{WA-DNS}), coherent vortex simulation (CVS) \cite{farge2003coherent} 
+Wavelet-based \OVV{adaptive} direct numerical simulation (\revALL{WA-DNS}), coherent vortex simulation (CVS) \cite{farge2003coherent} 
 and wavelet-based stochastic coherent adaptive large-eddy simulation
 (SCALES) \cite{goldstein2004stochastic}, also referred to as \revALL{WA-LES} \cite{destefano-vasilyev:2013},
 represent different fidelity methods within this hierarchy. A distinct advantage of
-the \revALL{wavelet-based adaptive} hierarchical framework is that 
+the \revALL{wavelet-based adaptive} hierarchical \OVV{eddy resolving} framework is that 
 the overall physical fidelity of the simulation can be directly controlled by  the adaptive wavelet threshold filter 
- \cite{nejadmalayeri2014fully,de2016wall}, thereby providing a fully unified hierarchical modelling framework 
+ \cite{nejadmalayeri2014fully,de2016wall}, thereby providing a fully unified hierarchical modeling framework 
 that allows  continuous  transition among various simulation regimes, from \revALL{WA-DNS}  to CVS to \revALL{WA-LES}, 
 and even to Wavelet-based \revALL{Adaptive} Unsteady Reynolds-Averaged Navier-Stokes (W\revALL{A}-URANS) simulations.
 
@@ -245,31 +248,31 @@ However, an adaptive hybrid approach with coexistence, connection and even activ
 between W\revALL{A}-URANS and \revALL{WA-LES} regions in a mathematically consistent fashion has not been developed yet. In fact, the 
 present study is the first step toward extending the Hierarchical Eddy Resolving Approach to include W\revALL{A}-URANS.
 
-\subsection{\revALL{Conventional RANS and wavelet-based adaptive RANS approaches}}
+\subsection{\revALL{Conventional RANS and \OVV{W}avelet-based \OVV{A}daptive RANS \OVV{A}pproaches}}
 \revA{
 Nowadays, numerical solvers for steady RANS problems are the most common ones in production computational fluid dynamic (CFD) codes 
 for complex industrial problems at cruise conditions.
 Second-order discretizations includes the classical finite-difference (FD), finite-volume (FV) approaches and the relatively new continuous 
 finite-element method (streamline upwind Petrov Galerkin or SUPG) using degree one polynomial bases (p=1) 
-\cite{kamenetskiy2014numerical,glasby2016introduction}. It is noted that SUPG discretizations at p=1 have conclusively demonstrated higher accuracy 
-compared to traditional second-order accurate finite-volume discretizations on equivalent meshes\cite{anderson2016finite}.
+ \cite{kamenetskiy2014numerical,glasby2016introduction}. It is noted that SUPG discretizations at p=1 have conclusively demonstrated higher accuracy 
+compared to traditional second-order accurate finite-volume discretizations on equivalent meshes \cite{anderson2016finite}.
 In order to accelerate the convergence of the solution to steady state, numerous approaches have been proposed, such as the implicit iterative 
-Newton method, the Newton-Krylov method, and the linear and nonlinear multigrid methods\cite{brandt1984multigrid,briggs2000multigrid,mavriplis2002assessment}.
-Recently, the high-order discretizations have been developed for the purpose of industrial problems mainly focusing on the SUPG at $p\geq2$ 
+Newton method, the Newton-Krylov method, and the linear and nonlinear multigrid methods \cite{brandt1984multigrid,briggs2000multigrid,mavriplis2002assessment}.
+Recently, high-order discretizations have been developed for the purpose of industrial problems mainly focusing on the SUPG at $p\geq2$ 
 and the discontinuous Galerkin (DG) at $p\geq1$ \cite{workshop2018HiO,glasby2013comparison,glasby2016introduction,anderson2017stabilized,galbraith2018sans,ahrabi2018investigation}.
-They have shown significant gains in accuracy with relatively coarse meshes, though they are known expensive relative to the classical second-order 
-accuracy methods on a cost per degree-of-freedom basis.
+They have shown significant gains in accuracy \OVV{on} relatively coarse meshes, though they are known \OVV{to be computationally} expensive relative to the classical second-order 
+accura\OVV{te} methods on a cost per degree-of-freedom basis.
 
-In the mean time, the spatial discretization schemes for the steady RANS methods mentioned above can by simply translated to the unsteady RANS (URANS)
+In the mean time, the spatial discretization schemes for the steady RANS methods mentioned above can b\OVV{e} simply translated to the unsteady RANS (URANS)
 methods when time-accurate solutions are of interest, especially for statistically unsteady flows with dominant low frequencies or marginal instabilities, 
 such as vortex shedding in a flow past a blunt obstacle.
-Different from steady RANS, the URANS computations involves temporal discretization schemes, either explicit Runge-Kutta (R-K) schemes or implicit schemes 
-such as the second order Crank-Nicholson, the backward-difference discretization (BDF2)\cite{vatsa2010re} or some newly proposed high-order 
-implicit R-K\cite{jameson2015application} schemes. A comprehensive review of the progress in the discretizations, algorithms and solvers 
+Different from steady RANS, the URANS computations involv\GDS{e} temporal discretization schemes, either explicit Runge-Kutta (R-K) schemes or implicit schemes 
+such as the second order Crank-Ni\GDS{c}olson \cite{crank-nicolson:1996}, the backward-difference discretization (BDF2) \cite{vatsa2010re} or some newly proposed high-order 
+implicit R-K \cite{jameson2015application} schemes. A comprehensive review of the progress in the discretizations, algorithms and solvers 
 for RANS computations can be found in Mavriplis \cite{mavriplis2019progress}.
 
 In terms of the spatial and temporal discretization schemes, to date, our W\revALL{A}-URANS method utilizes high-order (in general fourth-order) central 
-finite difference schemes for spatial derivative calculations and explicit R-K or implicit Crank-Nicholson schemes for the time integration.
+finite difference schemes for spatial derivative calculations and explicit R-K or implicit Crank-Ni\GDS{c}olson schemes for the time integration.
 However, in contrast to conventional non-adaptive RANS methods either with structured or unstructured meshes, where the grid is specified {\it
 a priori}, our approach uses a dynamically adaptive grid. The finest allowed grid spacings in our W\revALL{A}-URANS method could be 
 considerably smaller than the commonly accepted ones in conventional non-adaptive RANS methods. 
@@ -287,20 +290,21 @@ when a very fine grid resolution is allowed with very small grid spacings in bot
 Obviously it is expensive to do so if the very fine mesh is non-adaptive. 
 However, using the wavelet-based adaptive method with non-dissipative high order central difference schemes, 
 this can be done in an efficient and accurate manner.
-If the RANS equations are intrinsically able to replace the small-scale turbulent structures by the mean flow properties through their model effects,
-our numerical experiments presented later should show that the smooth mean solution neighbouring to the wall 
-results in much coarser adaptive grid relative to that of the finest allowed level.
+\commentout{If the RANS equations are intrinsically able to replace the small-scale turbulent structures by the mean flow properties through their model effects,
+our numerical experiments presented later should show that the smooth mean solution neighboring to the wall 
+results in much coarser adaptive grid relative to that of the finest allowed level.}
+\OVV{In fact, as shown later, since RANS models are developed to intrinsically capture mean flow properties, the smooth mean solution arisen from the RANS equations results in much coarser adaptive grids than finer resolution grids required for accurate capturing of instantaneous flow structures. }
 }
 
 \revALL{
 In addition, for some statistically unsteady flows,
 the three-dimensional flow structures smaller than the dominant vortical structures may still exist in 3D simulations of certain RANS models.
-These small structures may not be totally replaced by the model effects of the RANS equations and can to be resolved in the W\revALL{A}-URANS simulations.
-These small-scale structures may not be supported by non-adaptive RANS meshes if the grid convergence study is not fully performed and 
+These small structures may not be totally replaced by \OVV{RANS models} and \OVV{need} to be resolved in the W\revALL{A}-URANS simulations.
+\OVV{The contribution of these} small-scale structures may not be \OVV{properly accounted for} by non-adaptive RANS meshes if the grid convergence study is not fully performed and\OVV{/or}
 the discretization schemes are too dissipative.
 }
 
-\subsection{\revALL{Scope of the paper}}
+\subsection{\revALL{Scope of the Paper}}
 The traditional wavelet-based adaptation employs tensorial wavelets and results in isotropic mesh refinement, which unnecessarily increases the number of degrees of freedom and, thus, the computational cost of high Reynolds number wall-bounded compressible flow simulations, 
 where high gradients of velocity and temperature may occur within the thin boundary layers.
 The recently developed Adaptive-Anisotropic Wavelet Collocation Method (A-AWCM) \cite{brown2017adaptive} addresses this limitation by allowing the use of body-fitted curvilinear meshes 
@@ -308,18 +312,18 @@ while preserving the essential features of the classical  procedure, \ie
 the error control of the numerical solution and the fully automated mesh refinement.
 
 For the simulation of high Reynolds number wall-bounded flows with complex geometries in practical or industrial applications,
-in addition to A-AWCM, the RANS modelling approach is also a practical necessity.
+in addition to A-AWCM, the RANS modeling approach is also a practical necessity.
 In this paper, the W\revALL{A}-URANS approach utilizing A-AWCM for numerical computations of compressible \revALL{internal and external} turbulent flows 
 is \revALL{comprehensively} presented.
 The proposed method is an extension and correction of the W\revALL{A}-URANS formulation of \cite{de2018wavelet} 
 and includes both a \revALL{one-equation model (Spalart-Allmaras, S-A) and a two-equation model ($k-\omega$)}. 
-The main objective of the paper is to extend the validations and applications of the W\revALL{A}-URANS method to a variety of flow configurations with arbitrary geometries, different speed regimes, various boundary conditions as well as higher Reynolds numbers with much stronger stretching of the body-fitted meshes.  The last point also involves further development for the robustness of the A-AWCM method. For example, the grid aspect ratio has been increased from $O(1)$ as in \cite{de2018wavelet} up to \revA{$O(10^4)$ as in the flat plate boundary layer study presented later}, while \revC{the accuracy of the curvilinear Jacobian is controlled by adaptation of the physical coordinates with user-defined wavelet thresholds and scales}.
+The main objective of the paper is to extend the validations and applications of the W\revALL{A}-URANS method to a variety of flow configurations with arbitrary geometries, different speed regimes, various boundary conditions as well as higher Reynolds numbers with much stronger stretching of the body-fitted meshes.  The last point also involves further development for the robustness of the A-AWCM method. For example, the grid aspect ratio has been increased from $O(1)$ as in \cite{de2018wavelet} \OVV{to} up to \revA{$O(10^4)$ as in the flat plate boundary layer study presented \OVV{in this work}}, while \revC{the accuracy of the curvilinear Jacobian is controlled by adaptation of the physical coordinates with user-defined wavelet thresholds and scales}.
 \revB{In addition, the results of the improved simulations of a flow past a circular cylinder are presented in this paper. To reduce the excessive dissipation of the turbulent kinetic energy in the simulations reported in Ref.~\cite{de2018wavelet} that causes negligible eddy viscosity and significant under-estimation of the spreading rate in the wake, current simulations use lower  $k$ and $\omega$ levels in far-field boundary conditions to achieve reasonable eddy viscosity field and wake spreading rate expecting from the $k-\omega$ model equations.}
 
-The new W\revALL{A}-URANS approach is first demonstrated \revALL{for \revA{five} different flow configurations as benchmark (semi-)internal flows, 
-specifically, supersonic plane channel flows, a weakly compressible channel flow with periodic hill constrictions, 
+The new W\revALL{A}-URANS approach is first demonstrated \revALL{for \revA{five} different flow configurations as benchmark \linebreak[4] (semi-)internal flows, 
+\OVV{namely}, supersonic plane channel flows, a weakly compressible channel flow with periodic hill constrictions, 
 a subsonic zero pressure gradient flat plate boundary layer flow, the NASA wall-mounted hump separated flow 
-and the Bachalo-Johnson flow (axisymmetric transonic bump flow), with the latter \revA{three} semi-open domain cases regarded as semi-internal cases.
+and the Bachalo-Johnson flow (axisymmetric transonic bump flow), with the latter \revA{three} semi-open domain cases \OVV{also being classified} as semi-internal \OVV{flows}.
 Then, the flow past a circular cylinder at a sub-critical Reynolds number is considered as a prototype for an external flow.}
 The capability of the W\revALL{A}-URANS approach along with A-AWCM, where the
 flow geometry becomes complex and a body-fitted mesh in physical domain is necessary, is demonstrated. 
@@ -334,11 +338,9 @@ Concluding remarks are given at the end in \S~\ref{sec:con}.
 \section{Governing Equations}
 \label{sec:gov_eqn}
 
-\subsection{Favre-averaged Navier-Stokes equations}
-The Favre-averaged Navier-Stokes equations for  the conservation of mass, momentum, and energy in compressible flows for calorically perfect gas 
-\revA{incorporating modeled turbulent terms using the Boussinesq eddy viscosity assumption, an eddy-conductivity assumption with constant Prandtl number are written 
-as follows with the highlighted (blue in a colored version) terms in Eq.~\eqnref{eq:energy}, \eqnref{eq:total_energy} and \eqnref{eq:tau_def} retained only for the $k-\omega$ model and neglected for the Spalart-Allmaras model.} 
-
+\subsection{Favre-averaged Navier-Stokes \OVV{E}quations}
+The Favre-averaged Navier-Stokes equations for  the conservation of mass, momentum, and energy in compressible flows for calorically perfect gas \revA{\OVV{after incorporation of} modeled turbulent terms using the Boussinesq eddy viscosity\OVV{,} eddy-conductivity\OVV{, and} constant \OVV{turbulent} Prandtl number \OVV{assumptions} are written 
+as follows} 
 \begin{eqnarray}
 \frac {\partial {\rho } }{\partial {t}}+ \frac {\partial {(\rho u
 _{j})}
@@ -361,11 +363,12 @@ where
 		   \Cline[blue]{\colorhl{ - \frac{2}{3} \rho k \delta_{ij} } }, \label{eq:tau_def} \\
 	\tilde{S}_{ij} &=& {\rm dev}(S_{ij}) = S_{ij} -
                    \frac {1}{3}\frac {\partial {u _{k}}}{\partial {x _{k}}}\delta _{ij}, \nonumber \\
-        S_{ij} &=& \frac {1}{2} \left( \frac {\partial {u _{i}}}{\partial {x _{j}}} + \frac {\partial {u _{j}}}{\partial {x _{i}}} \right) . \nonumber 
+        S_{ij} &=& \frac {1}{2} \left( \frac {\partial {u _{i}}}{\partial {x _{j}}} + \frac {\partial {u _{j}}}{\partial {x _{i}}} \right) , \nonumber 
 \end{eqnarray}
+\revA{\OVV{where} the highlighted (blue in a colored version) terms in Eqs.~\eqnref{eq:energy}, \eqnref{eq:total_energy} and \eqnref{eq:tau_def} \OVV{are} retained only \OVV{in} the $k-\omega$ model and neglected \OVV{in} the Spalart-Allmaras model.}
 In the equations above, $\rho$ is the Reynolds-averaged density of the fluid (gas),  $p$ is the Reynolds-averaged pressure, $\rho u _{j}$ is the mass flux, $u_j$ is the Favre-averaged velocity,  $T$ is the Favre-averaged temperature, and $e$ is the Favre-averaged total energy per unit mass.
 %
-\nomenclature[A]{$x_i \ \  {\rm or} \ \  X, \ \  Y, \ \  Z$}{physical coordinates}%
+\nomenclature[A]{$x_i \ \  {\rm or} \ \  x, \ \  y, \ \  z$}{physical coordinates}%
 \nomenclature[A]{$t$}{time}%
 \nomenclature[B]{$\xi_i$}{computational coordinates}%
 \nomenclature[B]{$\rho$}{Reynolds-averaged density}%
@@ -407,7 +410,7 @@ The temperature dependent dynamic molecular viscosity $\mu$ is given by the Suth
 where the constants \commentout{$S/T_{\rm ref} = 0.376599$ with
 }$S=110.4K$ and $T_{\rm ref}=293.15K$ are prescribed \revALL{unless specifically indicated}.
 
-\subsection{Turbulence model equations}
+\subsection{Turbulence \OVV{M}odel \OVV{E}quations}
 \label{subs:turb_eqn}
 Two RANS models are considered in this paper: \revALL{the Spalart-Allmaras model and the $k-\omega$ model}.
 Both models use auxiliary transport equations with the Favre-averaged Navier-Stokes equations to solve turbulence quantities, 
@@ -416,9 +419,9 @@ associated with the eddy viscosity $\mu_T$, which is modeled as a function of th
 the closure terms with $\mu_T$ in the mean flow equations can be evaluated.
 
 It is known that the widely used $k-\varepsilon$ model needs a near-wall treatment using either wall functions or damping functions
-in the viscous sublayer due to the over-prediction of the eddy viscosity in the law-of-the-wall layer (for $Y^+ <\ 40$).
+in the viscous sublayer due to the over-prediction of the eddy viscosity in the law-of-the-wall layer (for $y^+ <\ 40$).
 When a wall function is used, the first wall-neighboring grid point must reside in the log-layer 
-and hence it cannot be readily accommodated in the \revALL{wavelet-based adaptive} method mentioned above where the near-wall resolution should be $Y^+\sim O(0.1)$.
+and hence it cannot be readily accommodated in the \revALL{wavelet-based adaptive} method mentioned above where the near-wall resolution should be $y^+\sim O(0.1)$.
 At the same time, the $k-\omega$ model \cite{wilcox2006turbulence} without any wall functions 
 or near-wall damping functions has been shown to be usable because of its underestimation of the turbulent kinetic energy $k$ and overestimation of the dissipation rate $\varepsilon$ near the wall \cite{durbin2011statistical}. These two features are exactly what are needed to counter the overestimation of $\mu_T$ in the $k-\varepsilon$ model.
 The  $k-\omega$ model is constantly undergoing revision and
@@ -450,7 +453,7 @@ to eliminate the non-physical decay of turbulence variables in the freestream on
 Note that the ambient freestream values $k_0$ and $w_0$ are specified such that they are less than 1\% of the maximum values in the turbulent region \cite{wilcox2008formulation}, 
 for instance the central line of a wake flow.
 Furthermore, the production term of the $k$ equation $\mathcal P = \tau_{ij} {\partial u_i \over \partial x_j}$ is also modified for external flows
-to resolve the stagnation-point anomaly \revA{following a corollary of an eddy viscosity limiter\cite{durbin1996k} as proposed in 
+to resolve the stagnation-point anomaly \revA{following a corollary of an eddy viscosity limiter \cite{durbin1996k} as proposed in 
 Ref.~\cite{durbin2011statistical} (section 6.4, page 141)}, otherwise excessive levels of $k$ and $\mu_T$ would occur near the stagnation points.
 In this work the eddy viscosity in $\mathcal P$ is clipped as follows,
 \begin{eqnarray}
@@ -466,14 +469,14 @@ specific dissipation rate are  assumed constant, specifically,
         \left.
         \begin{array}{l}
         u_i = 0  \\
-	T = T_w\ \ \revA{\mbox{or}\ \ \frac{\partial T}{\partial n}\vert_{w} = 0} \\
+	T = T_w\ \ \revA{\mbox{or}\ \  \left.\frac{\partial T}{\partial n}\right|_{w} = 0} \\
         k = 0  \\
         \omega = \omega_w = {C \mu \over \rho \left( \delta_{h} \right)^2 }
         \end{array} \right\} \; \mbox{on} \; \partial O_i, \; \forall
         i, \rule{200pt}{0pt} \hfill
         \label{eq:bc_rans}
     \end{eqnarray}
-where $T_w$ is the temperature of the solid wall for the isothermal condition, \revA{$\frac{\partial T}{\partial n}\vert_{w}$ is the wall temperature gradient
+where $T_w$ is the temperature of the solid wall for the isothermal condition, \revA{$\left. \frac{\partial T}{\partial n}\right|_{w}$ is the wall temperature gradient
 in the wall-normal direction denoting the adiabatic condition} and the constant $C=80$ is
 chosen to set the required resolution $\delta_{h}$, depending on the first neighboring grid spacing normal to the wall at the effective grid resolution.
 \nomenclature[C]{$(\cdot)_w$}{wall values}%
@@ -487,9 +490,9 @@ The standard Spalart-Allmaras model \cite{spalart1992one} in terms of $\rho \til
 	\begin{split}
 	{\partial \rho \tilde{\nu} \over \partial t} +
 {\partial \over \partial x_j}
-	\left( \rho\tilde{\nu} u_j \right) = c_{b1}(1-f_{t2})\tilde{S}\rho \tilde{\nu} - \left[c_{w1}f_{w} - \frac{c_{b1}}{\kappa^2}f_{t2}
+	\left( \rho\tilde{\nu} u_j \right) &= c_{b1}(1-f_{t2})\tilde{S}\rho \tilde{\nu} - \left[c_{w1}f_{w} - \frac{c_{b1}}{\kappa^2}f_{t2}
 		\right]\rho \left( \frac{\tilde{\nu}}{d} \right)^2 \\
-		+ {\partial \over \partial x_j} 
+		&+ {\partial \over \partial x_j} 
 		\left[ \left( \frac{\mu}{\sigma} + \frac{\rho \tilde{\nu}}{\sigma} \right) {\partial \tilde{\nu} \over \partial x_j}\right] 
 		- \left( \frac{\mu}{\sigma \rho} + \frac{\tilde{\nu}}{\sigma} \right) {\partial \rho \over \partial x_j} 
 		{\partial \tilde{\nu} \over \partial x_j} + c_{b2}\frac{\rho}{\sigma} {\partial \tilde{\nu} \over \partial x_j} {\partial \tilde{\nu} \over \partial x_j},
@@ -590,11 +593,10 @@ The multilevel structure of this wavelet approximation provides a natural way to
 which is dynamically adapted to the evolution of the main flow structures, both in location and scale, while higher resolution computations are carried out where (and only where) steep gradients in the resolved flow field occur.
 For a time dependent problem, in addition to the points that are essential for the accurate representation of the solution at the beginning of the time step, the \revC{computational grid} should contain the adjacent grid nodes required to approximate the solution at the end of the time integration step. To minimize the total number of the computational nodes,  the number of adjacent grid points should be kept to the minimum, which limits the size of the integration time step \cite{vasilyev2003solving}. For compressible flows this limitation results in the time step constraint similar to the acoustic CFL of order 1, even though the limitation comes not from the classical stability considerations, but from the point of view of the loss of approximation.  For simulations with larger time steps one would require a wider adjacent zone, resulting in considerable increase of the number of grid points, especially for three-dimensional cases. Thus, for practical considerations, the size of adjacent zone should be kept to a minimum.
 
-It should be noted that the per point cost of adaptive simulations is typically 3-5 times \revA{(3 times for the parallel A-AWCM)} more expensive with respect to non-adaptive simulations, which makes the adaptive method practically outperform the corresponding non-adaptive one when less than 20\% of grid points are retained in the calculation. In other words, once the compression ratio exceeds 80\% \revA{(67\% for the parallel A-AWCM)}, the computation on the \revC{adaptive grid} become cheaper than on a fixed grid. Note that for the results reported in the paper the compression ratios above 90\% are observed for all cases and above 99\% for most 3D cases.
-\revA{Note that in the actual implementation, the initial \revC{adaptive grid} before the main loop of the time iteration is generated based on a user-defined 
-initial condition either analytically or numerically so that the initial mesh is usually even coarser than the final \revC{adaptive grid} when the flow solutions 
-are fully resolved. In other words, any unnecessary grid points are avoided starting from the initial time step.
-}
+It should be noted that the per point cost of adaptive simulations is typically 3-5 times \revA{(3 times for the parallel A-AWCM)} more expensive with respect to non-adaptive simulations, which makes the adaptive method practically outperform the corresponding non-adaptive one when less than 20\% \revA{\OVV{(33\% for the parallel A-AWCM)}} of grid points are retained in the calculation. In other words, once the compression ratio exceeds 80\% \revA{(67\% for the parallel A-AWCM)}, the computation on the \revC{adaptive grid} become cheaper than on a fixed grid. Note that for the results reported in the paper the compression ratios above 90\% are observed for all cases and above 99\% for most 3D cases.
+\revA{Note that in the actual implementation, the initial \revC{adaptive grid} is \OVV{either recursively generated starting from coarse mesh} based on a user-defined 
+initial condition or \OVV{imported from existing wavelet-based adaptive simulations} so that the initial mesh is usually even coarser than the final \revC{adaptive grid} when the flow solutions 
+are fully \OVV{developed}. In other words, \OVV{the initial grid is already adaptive and does not utilize grid points that are} unnecessary.}
 
 The multi-resolution wavelet decomposition \eqnref{eq:wlt_flt} is used for both grid adaptation and interpolation,
 while a hierarchical finite difference scheme, which takes advantage of the wavelet interpolating properties, is used 
@@ -625,7 +627,7 @@ Based on the particular flow structures and flow geometry, mesh anisotropy shoul
 It should be noted that an additional adaptation on physical coordinates can only assure the accuracy of the representation of the physical coordinates and would result in additional  mesh refinement in the regions where the mesh is ill-conditioned,  but does not guarantee the optimality of the mesh anisotropy, which could be controlled only as a part of the mesh generation process.
 
 
-\subsection{A-AWCM with \revC{inhomogeneous} Periodic Boundary Conditions}
+\subsection{A-AWCM with \revC{\OVV{I}nhomogeneous} Periodic Boundary Conditions}
 \label{sec:A-AWCM-periodic}
 
 To deal with flow geometries where \revC{inhomogeneous} periodic boundary conditions are to be applied
@@ -658,7 +660,7 @@ This novel periodic extension of mesh adaptation is used for some of the benchma
 \section{Simulations and Results}
 \label{sec:sim}
 
-\subsection{\revALL{Internal flows}}
+\subsection{\revALL{Internal \OVV{F}lows}}
 \label{subs:internal}
 
 To fully demonstrate the capability of the W\revALL{A}-URANS approach, \revA{five} different flow configurations for (semi-) internal flows are considered. 
@@ -666,10 +668,10 @@ To fully demonstrate the capability of the W\revALL{A}-URANS approach, \revA{fiv
 These flow configurations involves arbitrary geometries either defined analytically or numerically, different speed regimes, various boundary conditions as well as higher Reynolds numbers with strong stretching of the body-fitted meshes.}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsubsection{Supersonic plane channel  flow}
+\subsubsection{Supersonic \OVV{P}lane \OVV{C}hannel  \OVV{F}low}
 \label{subs:channel}
 In this subsection, the simulations of a supersonic channel  flow are presented for the validation  of the W\revALL{A}-URANS turbulence \revA{simulation} approach. 
-The computational domain size is $4\pi H \times 2H \times 4\pi H/3$ in  streamwise($X$), wall-normal($Y$) and spanwise($Z$) directions, respectively, where $H$ is the half height of the channel. 
+The computational domain size is $4\pi H \times 2H \times 4\pi H/3$ in  streamwise($x$), wall-normal($y$) and spanwise($z$) directions, respectively, where $H$ is the half height of the channel. 
 The bulk Reynolds number is \mbox{$Re = \rho_b u_b H /\mu_w$}, and the Mach number is $Ma = u_b/c_w$, where $(\cdot)_b$ and $(\cdot)_w$, respectively, denote  bulk mean quantities and  quantities averaged at the walls, and $c$ is the speed of sound.
 The friction Reynolds number  is defined as $Re_{\tau} = \rho_w u_{\tau} H/\mu_w$ where $u_{\tau} = \sqrt{\tau_w/\rho_w}$. 
 Here, $\tau_w$ indicates the wall shear stress. Two different flow configurations are considered: 
@@ -687,15 +689,15 @@ The discretization of the computational domain is done by using dyadic nested wa
 \eqnref{eq:wlt_flt}.
 Two different computational grids are used. The finer mesh has $\revC{J=7}$ and effective resolution $640\times256$, while the coarser mesh has $\revC{J=6}$ and effective resolution $128\times192$. 
 Using A-AWCM, the mesh is stretched in the wall normal direction following a hyperbolic tangent distribution.
-The finer mesh case is denoted as CH1-2DF while the coarser mesh case as CH1-2DC. The grid parameters are detailed in Table \ref{t:mesh_chnl}, where $\Delta X^{+}/\Delta Y^{+}$ is the grid aspect ratio in the immediate vicinity of the wall, while $\Delta Y(1)^+$ is the first wall normal 
-grid spacing. Stretching ratio represents the grid spacing expanding rate of successive grids in the $Y$ direction, \ie $\Delta Y(k)/\Delta Y(k-1)$, where $k$ denotes the grid index. These parameters correspond to the finest level of grids and hold for the remaining text.
+The finer mesh case is denoted as CH1-2DF while the coarser mesh case as CH1-2DC. The grid parameters are detailed in Table \ref{t:mesh_chnl}, where $\Delta x^{+}/\Delta y^{+}$ is the grid aspect ratio in the immediate vicinity of the wall, while $\Delta y(1)^+$ is the first wall normal 
+grid spacing. Stretching ratio represents the grid spacing expanding rate of successive grids in the $y$ direction, \ie $\Delta y(k)/\Delta y(k-1)$, where $k$ denotes the grid index. These parameters correspond to the finest level of grids and hold for the remaining text.
 
 The grid adaptation is performed on the momentum, total energy and temperature fields scaled by their global $L_{2}$ norm 
 with wavelet filtering threshold $\epsilon=10^{-3}$. \revALL{The adaptation is also performed on the physical coordinates with a unity scale,
 which is a default set-up with specially user-defined configuration indicated where necessary.}
 For time integration, the explicit standard four-stage Runge-Kutta scheme is applied.
-\revB{The ensemble average quantities shown below for all the plane channel cases are accumulated for one streamwise flow-through time 
-after the monitored output instantaneous $Re_{tau}$ is statistically steady for each particular simulation.}
+\revB{The ensemble average quantities shown below for all the plane channel cases are accumulated for one streamwise flo\GDS{w t}hrough time 
+after the monitored output instantaneous $Re_{\OVV{\tau}}$ is statistically steady for each particular simulation.}
 
 \begin{table}% no placement specified: defaults to here, top, bottom, page
  \begin{center}
@@ -704,7 +706,7 @@ after the monitored output instantaneous $Re_{tau}$ is statistically steady for 
 %  \begin{tabular}{rrrrr}
   \begin{tabular}{>{\centering\arraybackslash}m{0.6in} >{\centering\arraybackslash}m{1.0in} >{\centering\arraybackslash}m{0.4in} >{\centering\arraybackslash}m{0.65in} >{\centering\arraybackslash}m{0.65in} >{\centering\arraybackslash}m{0.65in} >{\centering\arraybackslash}m{0.65in}}
   \hline
-	  Case  	& Effective resolution    & $J$ & $\Delta X^{+}/\Delta Y^{+}$ & $\Delta Y(1)^{+}$ & Stretching ratio & Compression ratio \\ \hline
+	  Case  	& Effective resolution    & $J$ & $\Delta x^{+}/\Delta y^{+}$ & $\Delta y(1)^{+}$ & Stretching ratio & Compression ratio \\ \hline
 	  CH1-2DF	& $640\times256$	  & 6 &  17 & 0.26  &1.04 & 96.5\% \\ \hline
 	  CH1-2DC	& $128\times192$	  & 5 &  63 & 0.34  &1.06 & 95.5\% \\ \hline
 	  CH1-3DF	& $640\times256\times320$ & 6 &  17 & 0.26  &1.04 & 99.1\% \\ \hline
@@ -803,9 +805,8 @@ The mean temperature profiles normalized by the wall averaged temperature are pl
 
 To investigate the 3D effects of the channel flow case with the W\revALL{A}-URANS method, 
 a 3D simulation with the same $Re$ and $Ma$ is performed with the computational grid  denoted as CH1-3DF in Table \ref{t:mesh_chnl}. 
-The resulting solution fields resolve fairly weak 3D perturbations although the \revA{finest allowed grid resolution is considered 
-being able to resolve small scale 3D instabilities if they are the solutions of the URANS equations.}
-\revA{In fact, the 3D URANS solutions are very similar to the 2D counterpart.
+The resulting solution fields resolve fairly weak 3D perturbations \revA{\OVV{on adaptive computational grid with corresponding effective resolution  sufficient} to resolve small scale 3D instabilities if they are \OVV{observed in the} solutions of the URANS equations.}
+\revA{\OVV{However}, the 3D URANS solutions are very similar to the 2D counterpart.
 This is demonstrated by comparison of the velocity profiles \revB{and modeled turbulent shear stress presented in Figure \ref{fg:ch1_v_prof_3D}(a) and (b).
 The resolved turbulent stress is negligible in both the 2D and 3D cases due to the statistical steadiness of the flow }
 and the small-scale turbulence is fully replaced by the modeled mean properties.}
@@ -823,7 +824,7 @@ otherwise the region of flow separation would be difficult to resolve by fairly 
 A benchmark case with flow separation is considered in the next section.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsubsection{Channel flow with periodic hill constrictions}
+\subsubsection{Channel \OVV{F}low with \OVV{P}eriodic \OVV{H}ill \OVV{C}onstrictions}
 \label{subs:ph}
 The flow through a channel with periodic hill constrictions is a typical benchmark to 
 investigate the flow physics of turbulent separated flows over smooth surfaces and 
@@ -836,7 +837,7 @@ where $H$ is the hill's height.
 
 A 2D simulation is presented first with $Re=2800$ and $Ma=0.2$, where the  S-A turbulence model is used.
 The Reynolds number is based on $H$ and the bulk velocity between the hill crests and the top wall. In actual implementation, 
-a feedback control of the body force in streamwise ($X$) direction based on the volume bulk mass flow rate is employed 
+a feedback control of the body force in streamwise ($x$) direction based on the volume bulk mass flow rate is employed 
 to maintain the desired flow rate. The Reynolds number based on the volume bulk mass flow rate is $Re_v = 0.72Re$ \cite{ziefle2008large}. 
 A zero momentum initial condition together with  uniform density and total energy are specified. In the early stage of the simulation, a relatively 
 large constant body force is used to push the flow until the bulk flow reaches its desired value, after which the feedback mechanism is enabled. 
@@ -855,16 +856,17 @@ large constant body force is used to push the flow until the bulk flow reaches i
 
 The wavelet collocation grids are comprised of $2560 \times 768$ grid points at the finest level $\revC{J=8}$. 
 A body-fitted mesh is generated using a two-boundary method with analytical grid coordinates defined between the top and bottom boundaries.
-Grid points are evenly distributed in the $X$ direction. For grid points along the $Y$ direction with the same $X$ coordinate, 
-a hyperbolic distribution is employed to define the $Y$ coordinates between the wall boundary nodes.
-The wall-neighboring grid aspect ratio is $\Delta X^{+}/\Delta Y^{+}\approx13$ and $\Delta Y^{+}(1)_{max}\approx0.11$. 
+Grid points are evenly distributed in the $x$ direction. For grid points along the $y$ direction with the same $x$ coordinate, 
+a hyperbolic distribution is employed to define the $y$ coordinates between the wall boundary nodes.
+The wall-neighboring grid aspect ratio is $\Delta x^{+}/\Delta y^{+}\approx13$ and $\Delta y^{+}(1)_{max}\approx0.11$. 
 The grid adaptation is performed on momentum, total energy and temperature fields scaled by the $L_{2}$ norm 
 with wavelet filtering threshold $\epsilon=10^{-3}$. 
 The fourth-order accuracy is chosen for both wavelet interpolation
 and central difference derivative calculation, which is actually kept for most cases presented in the remaining text.
 For time integration, the explicit standard four-stage Runge-Kutta scheme is applied.
-\revB{The ensemble average quantities shown below for this subsection are accumulated for 10 streamwise flow-through time 
-after 5 transient streamwise flow-through time.}
+\revB{The ensemble average quantities shown below for this subsection are accumulated for 10 streamwise 
+flo\GDS{w t}hrough time
+\OVV{intervals} after 5 transient streamwise flo\GDS{w t}hrough time \OVV{periods}.}
 
 The ultimate compression ratio for this case is 99.1\% and the corresponding \revC{adaptive grid} is depicted in Figure \ref{fg:mesh_ph}. 
 Local mesh refinement occurs around the separation point and upstream part of the separation line as well as the near wall viscous sublayers. 
@@ -921,11 +923,11 @@ The grid resolution in the X-Y plane is the same as the 2D case while the domain
 in the spanwise direction corresponds to the typical  value $4.5H$, as reported in the literature. 
 The number of grid points at the finest level of resolution in the $Z$ direction is 1280, with even distribution. 
 It is shown in Figures~\ref{fg:mesh_ph_3D} and \ref{fg:vort_fld_3D} that the eddy viscosity predicted by the S-A model 
-is substantial enough to \revA{model to Reynolds stresses effects on the mean flow and dissipate small scale flow structures.
+is \OVV{sufficient} to \revA{model \OVV{the effects of} Reynolds stresses on the mean flow and \OVV{to} dissipate small scale flow structures.
 Therefore,} the flow field is quasi two-dimensional. 
 Therefore, the mean skin friction coefficient over the curved lower wall shown in Figure \ref{fg:Cf_ph} is nearly the same as for the 2D case. 
 Meanwhile, the actual number of grid points is about 1.1 million with correspondingly quite a significant compression ratio of 99.956\% 
-due to the smoothness of Reynolds-averaged fields. \revB{In addition, the mean stream wise velocity and modeled turbulent shear stress 
+due to the smoothness of Reynolds-averaged fields. \revB{In addition, the mean \OVV{streamwise} velocity and modeled turbulent shear stress 
 $\langle u'v' \rangle$ at different streamwise locations are plotted in Figure \ref{fg:U_uv_ph}(a) and (b), respectively.
 Similarly, results of the 2D and 3D cases nearly collapse but both have discrepancies with the DNS data, especially for the turbulent shear stress.
 }
@@ -933,68 +935,65 @@ Similarly, results of the 2D and 3D cases nearly collapse but both have discrepa
 The aforementioned 2D and 3D comparisons demonstrate \revA{the dissipative nature of the S-A model}
 even when a very fine effective resolution is allowed for the S-A based W\revALL{A}-URANS computations. 
 \revALL{It is worth stressing that the absence of 3D vortical structures in the W\revALL{A}-URANS solutions for the above test cases
-is not a concern of the present study. On the contrary, it reflects the nature of the RANS equations modelling the effects of the Reynolds stresses 
+is not a concern of the present study. On the contrary, it reflects the nature of the RANS equations modeling the effects of the Reynolds stresses 
 on the mean flow, especially when the flow is statistically steady.} 
 \revA{Moreover, the objective of the current study is to demonstrate the effectiveness and efficiency of the W\revALL{A}-URANS approach 
-compared to the conventional URANS methods. This is a crucial step for the development of the wavelet-based hybrid URANS/LES modelling framework.
+compared to the conventional URANS methods. This is a crucial step for the development of the wavelet-based hybrid URANS/LES modeling framework.
 Using the WA-URANS method with non-dissipative high order central difference schemes and very small threshold $\epsilon$, 
-the grid convergence can be achieved in an efficient and accurate manner. In fact, all results above show that the smooth mean solution 
-neighbouring to the wall results in much coarser adaptive grid relative to that of the finest allowed level. }
+the grid convergence can be achieved in an efficient and accurate manner. In fact, all results above show that the smooth mean solution \OVV{requires} much coarser adaptive grid relative to that of the finest allowed level \OVV{of resolution}.
+ }
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \revA{
-\subsubsection{2D subsonic zero pressure gradient flat plate boundary layer flow}
+\subsubsection{2D \OVV{S}ubsonic \OVV{Z}ero \OVV{P}ressure \OVV{G}radient \OVV{F}lat \OVV{P}late \OVV{B}oundary \OVV{L}ayer \OVV{F}low}
 \label{subs:plate}
 In this subsection, a 2D simulation of a subsonic zero pressure gradient flat plate boundary layer flow is performed as a verification case 
 to demonstrate the correct implementation of the S-A model equations under a given highly refined grid resolution.
 The flow configuration follows the same case on the NASA Turbulence Modeling Resource (TMR) 
 website\footnote[1]{\url{https://turbmodels.larc.nasa.gov/flatplate.html} (Last accessed June 16, 2019)}.
-The free-stream Mach number is $Ma=0.2$ and streamwise length based Reynolds number $Re_x=5\times10^6$ at $X=1$ in the grid where the solid flat plate 
-extends from $X=0$ to $X=2$. The grid height away from the wall is $Y=1$ with the maximum boundary layer thickness being 0.03 at the downstream outlet.
-On the TMR website, the computational domain extends from $X=-0.3333$ upstream of the plate leading edge $X=0$ to $X=2$.
+The free-stream Mach number is $Ma=0.2$ and streamwise length based Reynolds number $Re_x=5\times10^6$ at $x=1$ in the grid where the solid flat plate 
+extends from $x=0$ to $x=2$. The grid height away from the wall is $y=1$ with the maximum boundary layer thickness being 0.03 at the downstream outlet.
+On the TMR website, the computational domain extends from $x=-0.3333$ upstream of the plate leading edge $x=0$ to $x=2$.
 The finest grid given by the TMR website contains $545\times385$ points along the streamwise and wall-normal directions with the grid aspect ratios
 at the wall vary from $\delta x/ \delta y \approx 2\times 10^3$ at the plate leading edge to $\delta x/ \delta y \approx 2\times 10^4$ at the outlet.
 
-In our simulations, we use a subset of the finest grid cutting off at $X=0.0330772$ as the inflow plate with the new grid size $417\times385$.
+In our simulations, we use a subset of the finest grid cutting off at $x=0.0330772$ as the inflow plate with the new grid size $417\times385$.
 Other than the domain size in the streamwise direction, all grid points coincide with the original TMR grid. 
-The highest level of the dyadic nested wavelet grid chosen for this chosen grid is $\revC{J=6}$ with the base grid size at the coarsest level $j=1$ 
+The highest level of the dyadic nested wavelet grid chosen for this \OVV{simulation} is $\revC{J=6}$ with the base grid size at the coarsest level $j=1$ 
 being $13\times12$. Note that, this grid has excessively stretched cells along the streamwise direction adjacent to the wall 
-with the aspect ratio up to $O(10^4)$ facilitating the well-refined first wall-normal grid spacing with wall units at the order of $0.1$ 
-and relatively low degrees of freedom in total for resolving the mean flow of a fairly high Reynold number turbulent. 
+with the aspect ratio up to $O(10^4)$ facilitating the well-refined first wall-normal grid spacing with wall units \OVV{of} the order of $0.1$ 
+and relatively low \OVV{total} degrees of freedom \OVV{required to resolve} the mean flow \OVV{at} fairly high Reynolds number. 
 \revALL{The grid spacing in the streamwise direction is much larger than what have been tested in subsections~\ref{subs:channel} and \ref{subs:ph}.
 According to the results of the above cases, the W\revALL{A-}URANS method demonstrates that the RANS solutions for statistically steady
 turbulent flows tend to represent only the mean flow properties regardless how fine the allowed grid resolution is. This in turn justifies
-the use of large grid spacings in the wall-parallel directions for such flows in the (U)RANS computations either using a hyperbolic (time-accurate) solver 
-like the W\revALL{A-}URANS or an elliptic (steady-state) solver.}
+the use of large grid spacings in the wall-parallel directions for such flows in the (U)RANS computations either using a \OVV{parabolic} 
+(time-accurate) solver like the W\revALL{A-}URANS or a \OVV{nonlinear} elliptic (steady-state) solver.}
 
 To test the grid convergence under the wavelet adaptive algorithm, several different values of the wavelet threshold $\epsilon$ are chosen, 
-\ie $\epsilon=5.0\times10^{-4}$, $1.0\times10^{-3}$, $2.0\times^10{-3}$ and $4.0\times^10{-3}$. 
+\ie $\epsilon=5.0\times10^{-4}$, $1.0\times10^{-3}$, $2.0\times10^{\OVV{-3}}$ and $4.0\times10^{\OVV{-3}}$. 
 Examples of the adaptive grids using the two smaller $\epsilon$ are illustrated in Figure \ref{fg:grids_TBL}.
 As discussed in section~\ref{subs:turb_eqn}, to accurately solve the RANS model equations and control the error between 
-the solution of the wavelet-based adaptive grid and the full grid at the finest level, the wavelet threshold $\epsilon$ should be no greater than $O(10^3)$.
+the solution of the wavelet-based adaptive grid and the full grid at the finest level, the wavelet threshold $\epsilon$ should be no greater than $O(10^{\OVV{-3}})$.
 The grid adaptation is performed on the momentum and total energy with their global $L_2$ norm scales. The scale for the adaptation based on 
-the physical coordinates is chosen to be $0.1$ instead of unity in this case in order to better resolve the near-wall grid expansion in the wall-normal 
+the physical coordinates is chosen to be $0.1$ instead of unity in this case in order to better resolve the near-wall \OVV{region with highly stretched grid} in the wall-normal 
 direction.
 
 The boundary conditions are as follows. No-slip and adiabatic conditions are imposed at the solid plate surfaces. 
 Freund's sponge zone \cite{freund1997proposed} is imposed for the non-reflective condition at the far field top boundary and outflow, 
 with zone thickness $0.1$ for both boundaries. 
-The target pressure for the sponge zone at the outflow is the runtime mean solution while that of the top boundary is unity. At the inflow, 
+The target pressure for the sponge zone at the outflow is the runtime mean solution\OVV{,} while that of the top boundary is unity. At the inflow, 
 a fairly thin Freund's zone is used with a relatively small damping term and a supersonic artificial convective term 
 $U_c \partial_x (\phi - \langle \phi \rangle)$ added on the left hand side of Eq.~\eqnref{eq:NSa_pen} to \eqnref{eq:energy} 
 in the inflow Freund's zone where $\phi$ denotes any one of the unknown variables, 
 while $\langle \phi \rangle$ represents the ensemble-average of the resolved solutions 
-and the artificial convective velocity $U_c$ is a user-defined parameter set beyond the local speed of sound.
+and the artificial convective velocity $U_c$ is a user-defined parameter set \OVV{to be larger than}  the local speed of sound.
 This allows the outgoing acoustic waves to stagnate at the artificial sonic point within the Freund's zone and eventually damp out.
 The artificial convective term vanishes when $\phi = \langle \phi \rangle$.
 
 The inflow plane profiles of the conservative variables and turbulent eddy viscosity are obtained 
 from an auxiliary computation of the same case using the open source NASA code 
 CFL3D\footnote[2]{\url{https://cfl3d.larc.nasa.gov/} (Last accessed May 2nd, 2019)}.
-Note that as opposed to the CFL3D solution, in our simulations the plate leading edge is not included in the computational domain 
-because the theoretical solution of the skin friction at the leading edge is infinity, for which the fourth-order central difference scheme generally
-used in this paper for the wavelet-based collocation method combined with the time-accurate solver produces numerical oscillations 
-around the leading edge point.
+Note that as opposed to the CFL3D solution, in our simulations the plate leading edge is not included in the computational domain \OVV{to avoid special treatment of  the leading edge singularity, which \GDS{is} more pronounced for higher order methods such as the one used in this paper.} 
 
 \begin{figure} \centering
 \centering{
@@ -1013,7 +1012,7 @@ around the leading edge point.
 
 \begin{table}% no placement specified: defaults to here, top, bottom, page
  \begin{center}
- \caption{\revA{Dependence study on $\epsilon$ for the grid size and skin friction at $X=0.97008$ compared with CFL3D using the S-A model on the TMR website\protect\footnotemark[1].}}
+ \caption{\revA{Dependence study on $\epsilon$ for the grid size and skin friction at $x=0.97008$ compared with CFL3D using the S-A model on the TMR website\protect\footnotemark[1].}}
   \label{t:TBL_cf}
 %  \begin{tabular}{rrrrr}
   \begin{tabular}{>{\centering\arraybackslash}m{0.6in} >{\centering\arraybackslash}m{0.6in} >{\centering\arraybackslash}m{0.6in} >{\centering\arraybackslash}m{0.6in} >{\centering\arraybackslash}m{0.6in} >{\centering\arraybackslash}m{0.6in} }
@@ -1035,12 +1034,12 @@ around the leading edge point.
 }
 \hspace{0.01\textwidth}
 \centering{
-	\subfigure[\revA{Eddy viscosity at $X=0.97008$.}]
+	\subfigure[\revA{Eddy viscosity at $x=0.97008$.}]
 {\includegraphics[width=0.42\textwidth]{./figures/TBL_mut_x0p97.ps}}
 }
 \hspace{0.01\textwidth}
 \centering{
-\subfigure[\revA{Streamwise velocity profile at $X=0.97008$.}]
+\subfigure[\revA{Streamwise velocity profile at $x=0.97008$.}]
 {\includegraphics[width=0.42\textwidth]{./figures/TBL_up_yp.ps}}
 }
 
@@ -1049,31 +1048,28 @@ around the leading edge point.
 \label{fg:profs_TBL}
 \end{figure}
 
-Results of the dependence study on the wavelet threshold $\epsilon$ for the grid size and skin friction at streamwise location $X=0.97008$ are listed in 
+Results of the dependence study on the wavelet threshold $\epsilon$ for the grid size and skin friction at streamwise location $x=0.97008$ are listed in 
 Table~\ref{t:TBL_cf} and compared with the CFL3D case using the S-A model. The grid size increases with descending values of $\epsilon$ while the error of 
 skin friction $C_f$ decreases as expected. The error magnitudes are also at the expected order of $10^{-3}$.
-Since the current wavelet-based solver can only perform the time-accurate computations for the unsteady RANS equations, 
-no exact one-to-one comparison with the steady RANS CFL3D solutions posted on the TMR website can be made.
-A wavelet-based adaptive non-linear full approximation storage (FAS) multigrid solver for the steady state RANS equations remains for future development.
+Since \OVV{wavelet-based adaptive non-linear full approximation storage (FAS) multigrid solver for the steady state RANS equations is not developed yet,} no exact one-to-one comparison with the steady RANS CFL3D solutions posted on the TMR website can be made.
+A wavelet-based adaptive non-linear \GDS{FAS} multigrid solver for the steady state RANS equations remains for future development.
 Therefore, all results shown for this case are time-averaged data 
-\revB{with the ensemble average accumulated for $20\delta_{\rm max}/U_{\rm ref}$ time period after one domain flow-through transient time,
+\revB{with the ensemble average accumulated for $20\delta_{\rm max}/U_{\rm ref}$ time period\OVV{s} after one \OVV{transient} flo\GDS{w t}hrough time,
 where $\delta_{\rm max}$ is the maximum boundary layer thickness.}
 
 The mean skin friction $C_f$ distributions over the plate, mean nondimensional eddy viscosity and velocity profiles in the wall-normal direction 
 obtained by different values of $\epsilon$ are plotted in Figure \ref{fg:profs_TBL}.
 One can observe that only the $C_f$ plot for the maximum $\epsilon=4.0\times10^{-3}$ has slightly visible oscillations 
-that even sustain in the mean quantities. This suggests that 
-the oscillatory nature of the wavelet-based solutions for which the magnitudes of the solution disturbances are associated with the threshold $\epsilon$.
-All the other plots in Figure \ref{fg:profs_TBL} are quite smooth and in good agreements of the CFD3D results.
+that even sustain in the mean quantities. All the other plots in Figure \ref{fg:profs_TBL} are quite smooth and in good agreements of the CFD3D results.
 Small discrepancies of the eddy viscosity profiles above 50\% of the boundary layer thickness are attributed to the fact that the eddy viscosity itself
 is not used for grid adaptation and hence its errors induced by the coarsened \revC{adaptive grids} away from the wall are not directly controlled to $O(10^{-3})$.
-The results for the flat plate zero pressure gradient turbulent boundary layer flow shown above demonstrates the correct implementation of the S-A model 
+The results for the flat plate zero pressure gradient turbulent boundary layer flow shown above demonstrat\OVV{e} the correct implementation of the S-A model 
 in the wavelet-based adaptive method.
 }
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsubsection{2D NASA wall-mounted hump separated flow}
+\subsubsection{2D NASA \OVV{W}all-mounted \OVV{H}ump \OVV{S}eparated \OVV{F}low}
 \label{subs:hump}
 \revALL{The penultimate benchmark internal flow presented in this section} involves a wall-mounted hump geometry, also known as the 2D NASA hump case, representative of the upper surface of an airfoil.
 It represents a NASA Revolutionary Computational Aerosciences (RCA) standard test case. The original experimental study of this test case 
@@ -1083,25 +1079,25 @@ Downstream of the hump, an adverse pressure gradient causes the boundary layer s
 The experimental setup includes end plates attached to both sides of the wall hump model. Here, following almost all numerical studies 
 of this test case, the flow blockage effect of the end plates is mimicked  by a specially contoured inviscid top wall. The low speed flow upstream the hump 
 corresponds to a fully developed turbulent boundary layer flow with hump-chord ($c$) based Reynolds number $Re = 936,000$ 
-and Mach number $Ma = 0.1$. The reference static pressure ($p_{\rm ref}$) is located at $X/c = -2.14$, while the leading edge of the hump 
-is defined at $X/c = 0$. The back pressure downstream of the domain of physical interest is $p/p_{\rm ref} = 0.99962$  at $X/c = 2$.
+and Mach number $Ma = 0.1$. The reference static pressure ($p_{\rm ref}$) is located at $x/c = -2.14$, while the leading edge of the hump 
+is defined at $x/c = 0$. The back pressure downstream of the domain of physical interest is $p/p_{\rm ref} = 0.99962$  at $x/c = 2$.
 \nomenclature[A]{$c$}{the chord length of the hump or bump for each case, respectively}%
 
 In the present work, 2D W\revALL{A}-URANS simulations are performed. The domain size and the boundary conditions are as follows. 
-The streamwise domain spans from $X/c = -2.29$ to $X/c = 4$. No-slip and adiabatic boundary conditions are imposed at the bottom wall 
-with the contoured hump located from $X/c = 0$ to $X/c = 1$. 
+The streamwise domain spans from $x/c = -2.29$ to $x/c = 4$. No-slip and adiabatic boundary conditions are imposed at the bottom wall 
+with the contoured hump located from $x/c = 0$ to $x/c = 1$. 
 As to inflow/outflow conditions, non-reflective boundary conditions are imposed by the Freund's characteristic-based buffer zone \cite{freund1997proposed}.
-\revALL{At the inflow boundary, a thin Freund's zone is used similar to the flat plate boundary layer case in subsection \ref{subs:plate}.}
+\revALL{\OVV{Similarly to the flat plate boundary layer case discussed in subsection \ref{subs:plate}, a thin Freund's zone is used at} the inflow boundary.}
 The mean streamwise velocity profile provided by the wall-resolved LES of turbulent boundary layer \cite{eitel2014simulation} at $Re_{\theta}=7000$ 
-is imposed at the  inlet boundary. The present  inflow location $X/c = -2.29$ is determined by exploiting the experimental result 
-for $Re_{\theta}=7200$ \cite{greenblatt2004separation}  at $X/c=-2.14$ and the standard correlation of 
+is imposed at the  inlet boundary. The present  inflow location $x/c = -2.29$ is determined by exploiting the experimental result 
+for $Re_{\theta}=7200$ \cite{greenblatt2004separation}  at $x/c=-2.14$ and the standard correlation of 
 $\theta$ and $Re_{x}$ \cite{choi2012grid}. This inflow profile approach follows the work in Ref.~\cite{iyer2016wall}.
-Consequently, the velocity profile  that is achieved at $X/c = -2.14$ in the present simulation is slightly different from the experimental data at the same location, as illustrated in  \ref{fg:u_in_hump}, and the corresponding $Re_{\theta}$ is equal to 6454, whereas the experiment provides $Re_{\theta}$ equal to 7200.  In fact, it has been discussed in Ref.~\cite{uzun2017wall} that the experimental results for the inflow 
-boundary layer at $X/c = -2.14$ may not precisely correspond to a fully-developed flat plate turbulent boundary layer. In this work, we  choose to match the measured 
+Consequently, the velocity profile  that is achieved at $x/c = -2.14$ in the present simulation is slightly different from the experimental data at the same location, as illustrated in  \ref{fg:u_in_hump}, and the corresponding $Re_{\theta}$ is equal to 6454, whereas the experiment provides $Re_{\theta}$ equal to 7200.  In fact, it has been discussed in Ref.~\cite{uzun2017wall} that the experimental results for the inflow 
+boundary layer at $x/c = -2.14$ may not precisely correspond to a fully-developed flat plate turbulent boundary layer. In this work, we  choose to match the measured 
 $Re_{\theta}=7200$ using the LES flat plate turbulence boundary layer data \cite{eitel2014simulation} rather than the measured mean velocity profile.
 \begin{figure} \centering
 	\includegraphics[width=80mm]{./figures/U_inflow_hump.ps}
-	\caption{Stream-wise mean flow profiles at $X/c=-2.14$.}
+	\caption{Stream-wise mean flow profiles at $x/c=-2.14$.}
 	\label{fg:u_in_hump}
 \end{figure}
 
@@ -1142,20 +1138,20 @@ To address this issue, }
 
 The base (coarsest level) grid size is $100\times12$ and the finest allowed level of resolution is $\revC{J=9}$. 
 Hyperbolic tangent distributions are used for mesh clustering near the no-slip wall, the separation point and the leading edge of the hump.
-The smallest allowed grid spacing in the wall normal direction is $\Delta Y(1)^+ \approx 0.1$, 
-the grid aspect ratio at the no-slip wall $\Delta X^{+}/\Delta Y^{+}$ is varying from 20 around the separation point to 500 at the outlet.
+The smallest allowed grid spacing in the wall normal direction is $\Delta y(1)^+ \approx 0.1$, 
+the grid aspect ratio at the no-slip wall $\Delta x^{+}/\Delta y^{+}$ is varying from 20 around the separation point to 500 at the outlet.
 Note that in the computational grids, after converging, the actual retained highest level reduces to $\revC{J=6}$, and the corresponding number of grid points is around 
 21,000 with the compression ratio 98.3\% (evaluated with respect to the number of grid points of the effective non-adaptive  mesh at the same level of resolution $\revC{J=6}$). 
 This computational grid is obtained by using a uniform wavelet threshold $\epsilon=2.5\times10^{-3}$ 
 that is increased to $5.0\times10^{-2}$ near the top wall. 
-The final $\Delta Y(1)^+ \gtrapprox 1.0$ for most wall grid cells , is obtained
+The final $\Delta y(1)^+ \gtrapprox 1.0$ for most wall grid cells , is obtained
 after converging, which is illustrated in the zoom-in view of Figure \ref{fg:grid_hump}.
 The grid adaptation is performed on momentum and total energy fields scaled by the $L_{2}$ norm 
 as well as the physical mesh coordinates to resolve the geometry and the  curvilinear Jacobian. 
 The absolute scale of physical coordinates adaptation is set to $O(0.1)$ to ensure accurate resolution of the top wall profile.
 For time integration, the linearised Crank--Nicolson implicit scheme is applied.
-\revB{The ensemble average quantities shown below for the NASA hump flow are accumulated for 10 chord flow-through time 
-after 10 transient chord flow-through time.}
+\revB{The ensemble average quantities shown below for the NASA hump flow are accumulated for 10 chord flo\GDS{w t}hrough time\GDS{s}
+after 10 transient chord flo\GDS{w t}hrough time\GDS{s}.}
 
 \begin{figure} \centering
 	\includegraphics[trim={0 80mm 0 0},clip,width=100mm]{./figures/Vel_X_hump.eps}
@@ -1172,7 +1168,7 @@ after 10 transient chord flow-through time.}
 The mean streamwise velocity contours around the separation bubble and the corresponding \revC{adaptive grid} are depicted in Figures \ref{fg:vel_sep_hump} and \ref{fg:grid_sep_hump}.
 Local mesh refinement is located at the separation shear layer, where grid cells are nearly isotropic. The skin friction and pressure coefficient over the bottom wall 
 are plotted in Figure \ref{fg:Cf_Cp_hump}. As expected, both conventional RANS (SA, CFL3D) \cite{rumsey2004summary} and \mbox{W\revALL{A}-URANS} predictions of the separation bubble size 
-and the reattachment point ($X/c \approx 1.26$ vs. $X/c \approx
+and the reattachment point ($x/c \approx 1.26$ vs. $x/c \approx
 1.1$ provided by the  experiments) are poor, as demonstrated by the skin friction plots. The slight discrepancy of the W\revALL{A}-URANS from the 
 CFL3D results is due to the different inflow velocity profiles and thus different momentum. Since the chosen $Re_{\theta}=7200$ for W\revALL{A}-URANS is larger than 6454 for the CFL3D 
 case, less bulk flow momentum approaches from the upstream of the hump and causes smaller skin friction. However, due to the same pressure drop from the inflow to outflow, 
@@ -1233,30 +1229,28 @@ website\footnote[3]{\url{https://turbmodels.larc.nasa.gov/axibump\_val.html} (La
 Note that compared to previous simulations that are carried out in Cartesian coordinate system the  W\revALL{A}-URANS computations, reported in this section, are perfomed in 2D cylindrical coordinates. 
 This facilitates the axisymmetric property of the flow configuration while a 2D W\revALL{A}-URANS simulation is still applicable with the two coordinate axes being the streamwise and radial directions, respectively.
 The top boundary is located at $r/c = 4$, following the RANS computations on the TMR website.
-The streamwise inflow plane is located at $X/c = -0.5$, while the leading edge of the bump
-is located at $X/c = 0$. The outflow is located at $X/c = 4.4$, identical to the setup on the TMR website for RANS simulations. 
-\nomenclature[A]{$r$}{radial coordinate}%
+The streamwise inflow plane is located at $x/c = -0.5$, while the leading edge of the bump
+is located at $x/c = 0$. The outflow is located at $x/c = 4.4$, identical to the setup on the TMR website for RANS simulations. 
 
 The boundary conditions are as follows. No-slip and adiabatic conditions are imposed at the cylinder and bump surfaces. 
 Freund's sponge zone \cite{freund1997proposed} is imposed for the non-reflective condition at the far field top boundary and outflow, 
 with zone thickness $0.4c$ for both boundaries. 
-The target pressure for the sponge zone at the outflow is the runtime solution while that of the top boundary is unity. At the inflow, 
-\revALL{a similar Freund's zone for the above related cases} is used with inflow mean profiles from the conventional S-A model steady RANS solution 
-prescribed at the inflow plane. This steady RANS solution is posted on the 
+The target pressure for the sponge zone at the outflow is the runtime solution while that of the top boundary is unity. \revALL{\OVV{Similarly to previously discussed related cases,}
+a Freund's zone at the inflow} is used with \OVV{the} mean profiles \OVV{prescribed} from the conventional S-A model steady RANS solution. This steady RANS solution is posted on the 
 TMR\footnote[4]{\url{https://turbmodels.larc.nasa.gov/axibump\_val\_sa.html} (Last accessed June 16, 2019)} website.
 
 The fourth-order wavelet interpolation and wavelet-based centered finite difference scheme for derivatives on adaptive \revC{computational grid} are used in this particular simulation while second-order wavelet interpolation and centered-scheme derivatives are used 
 for the points immediately adjacent to the boundaries and the boundary grid points.
 An anisotropic extension of the wavelet-based shock capturing scheme \cite{regele-vasilyev:2009} is used in the vicinity of the shock.
 For time integration, the linearised Crank--Nicolson implicit scheme is applied.
-\revB{The ensemble average quantities shown below for the transonic bump flow are accumulated for 10 chord flow-through time 
-after 10 transient chord flow-through time.}
+\revB{The ensemble average quantities shown below for the transonic bump flow are accumulated for 10 chord flo\GDS{w t}hrough time\GDS{s} 
+after 10 transient chord flo\GDS{w t}hrough time\GDS{s}.}
 
-The base (coarsest level) grid size is $168\times24$ in the $X$ and $r$ directions and the finest allowed level is $\revC{J=7}$. 
+The base (coarsest level) grid size is $168\times24$ in the $x$ and $r$ directions and the finest allowed level is $\revC{J=7}$. 
 Therefore the effective dyadic nested wavelet collocation grids at the finest level of resolution corresponds to  $10,752 \times 1,536$ mesh. 
 Hyperbolic tangent distributions are used for mesh clustering in the vicinity of the no-slip wall, the shock location and the separation point.
-The smallest allowed grid spacing in the wall normal direction is $\Delta Y(1)^+ \lesssim 0.6$.
-The grid aspect ratio at the no-slip wall $\Delta X^{+}/\Delta Y^{+}$ is varying from 70 at $X/c=-0.5$ to 10 at the shock vicinity. 
+The smallest allowed grid spacing in the wall normal direction is $\Delta y(1)^+ \lesssim 0.6$.
+The grid aspect ratio at the no-slip wall $\Delta x^{+}/\Delta y^{+}$ is varying from 70 at $x/c=-0.5$ to 10 at the shock vicinity. 
 The grid adaptation is performed on momentum components, total energy fields as well as the physical mesh coordinates to resolve the geometry 
 and the  curvilinear Jacobian. 
 The detailed grid spacings on the finest level in wall and chord units are summarized in Table~\ref{t:grids} along with corresponding grids information 
@@ -1274,21 +1268,21 @@ of the wavelet-based method is promising to achieve high accuracy with low compu
 The high accuracy is in terms of both the highest allowed DNS-like mesh resolution and the high-order spatial derivative schemes.
 Meanwhile, the low computational cost is due to the high wavelet compression. 
 All these features result in the fairly small adaptive computational grid size. For example the conventional RANS on the TMR website 
-\revC{provides the reference results based on a mesh of size $X \times r = 721\times321 \approx 231,441$, }
+\revC{provides the reference results based on a mesh of size $x \times r = 721\times321 \approx 231,441$, }
 while the total number of grid points in W\revALL{A}-URANS simulations is around 67,000.
 
 
 \begin{table}[t]% no placement specified: defaults to here, top, bottom, page
  \begin{center}
-  \caption{Grid spacings used for the Bachalo-Johnson flow simulations. Both wall and chord units are listed. $\Delta X$ reports the data from $X/c = -0.5$ to the shock vicinity. I-DDES data corresponds to the finer mesh in Ref.~\cite{spalart2017large}. The subscript ``e" represents the radial grid spacing $\Delta r$
+  \caption{Grid spacings used for the Bachalo-Johnson flow simulations. Both wall and chord units are listed. $\Delta x$ reports the data from $x/c = -0.5$ to the shock vicinity. I-DDES data corresponds to the finer mesh in Ref.~\cite{spalart2017large}. The subscript ``e" represents the radial grid spacing $\Delta r$
 	 around the edge of the boundary layer, except for the WM-LES noted by superscript ``*" where the data show the first wall-normal grid spacing. }
   \label{t:grids}
 %  \begin{tabular}{rrrrr}
   \begin{tabular}{>{\centering\arraybackslash}m{0.6in} >{\centering\arraybackslash}m{0.8in} >{\centering\arraybackslash}m{0.8in} >{\centering\arraybackslash}m{0.8in} >{\centering\arraybackslash}m{0.9in} >{\centering\arraybackslash}m{0.8in} }
   \hline
 	  Grid  	       & W\revALL{A}-URANS & DNS \cite{spalart2017large} & I-DDES \cite{spalart2017large}       & WM-LES \cite{iyer2017wall} & WR-LES \cite{uzun2019wall} \\ \hline
-	$\Delta X^+$	       & 6 $\sim$ 30          & 15            & 100             & 25 $\sim$ 136           & 2 $\sim$ 30          \\ \hline
-	$\Delta X/c$	       & \mbox{(5 $\sim$ 35)$\times10^{-5}$}    & \mbox{$1.5\times10^{-4}$\rule{10pt}{0pt}}       & $10^{-3}$            & \mbox{(2.5 $\sim$ 15)$\times10^{-4}$\rule{10pt}{0pt}}    & \mbox{(2 $\sim$ 35)$\times10^{-5}$} \\ \hline
+	$\Delta x^+$	       & 6 $\sim$ 30          & 15            & 100             & 25 $\sim$ 136           & 2 $\sim$ 30          \\ \hline
+	$\Delta x/c$	       & \mbox{(5 $\sim$ 35)$\times10^{-5}$}    & \mbox{$1.5\times10^{-4}$\rule{10pt}{0pt}}       & $10^{-3}$            & \mbox{(2.5 $\sim$ 15)$\times10^{-4}$\rule{10pt}{0pt}}    & \mbox{(2 $\sim$ 35)$\times10^{-5}$} \\ \hline
 	$(\Delta r_e)^+$       & $\lesssim 30$ 	  & $\lesssim 10$ & $\lesssim 50$   & $63^*$              & $\lesssim 40$    \\ \hline
 	$\Delta r_e/c$         & \mbox{$3\times10^{-4}$}            & \mbox{$10^{-4}$}       & \mbox{$5\times10^{-4}$} 	    & \mbox{$6.5\times10^{-4}$}$^*$         & \mbox{$4\times10^{-4}$}	     \\ \hline
   \end{tabular}
@@ -1347,31 +1341,30 @@ Figure \ref{fg:U_uv_bump}. Both RANS CFL3D and W\revALL{A}-URANS solutions, desp
 {\includegraphics[width=0.42\textwidth]{./figures/uv_diff_x_bump.ps}}
 }
 
-\caption{Mean streamwise velocity and \revB{modeled} turbulent shear stress profiles at different streamwise locations. Comparison are made with experimental data \cite{bachalo1986transonic} and S-A model results by NASA code CFL3D \cite{rumsey2004summary}. The coordinate $Y$ denotes the wall distance.}
+\caption{Mean streamwise velocity and \revB{modeled} turbulent shear stress profiles at different streamwise locations. Comparison are made with experimental data \cite{bachalo1986transonic} and S-A model results by NASA code CFL3D \cite{rumsey2004summary}.}
 \label{fg:U_uv_bump}
 
 \end{figure}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{\revALL{External flows}}
+\subsection{\revALL{External \OVV{F}lows}}
 \label{subs:external}
 
 The proposed W\revALL{A}-URANS method is also demonstrated for external compressible turbulent flows by considering
 a benchmark case that is the flow past a circular cylinder at a sub-critical Reynolds number.
 \revC{The necessity of this statistically unsteady case in the current paper is justified by
 its appropriate application of the wavelet-based adaptive time-accurate solver, since all internal flows in section~\ref{subs:internal}
-are statistically steady cases which are in fact more suitable for a steady state solver.
-However, more complex geometries, such as airfoils, 3D wings and so forth, are not yet applicable to the current wavelet-based solver 
-since the usability of the C-type grids and multi-block grids remains under development.}
+are statistically steady,  which are in fact more suitable for a steady state solver.
+However, \OVV{the complex geometry functionality of the A-AWCM solver is not yet extended to C-type or multi-block grids, which limits the applicability of the W\revALL{A}-URANS approach to more complex flows} such as airfoils \OVV{and} 3D wings.}
 
-\subsubsection{Flow  past a circular cylinder}
+\subsubsection{Flow  \OVV{P}ast a \OVV{C}ircular \OVV{C}ylinder}
 \label{subs:cc}
 The flow around the cylinder is simulated using the A-AWCM described in section \ref{sec:comp}.
 In this work both \revALL{the S-A and the $k-\omega$ model} are tested and the results for both models are compared.
 
 \revALL{The addition of the $k-\omega$ model test cases to the S-A model ones for the external cylinder flow attributes to two reasons.
-On one hand, the $k-\omega$ model that has been previously examined in a preliminary study of the W\revALL{A}-URANS\cite{de2018wavelet} uses}
+On one hand, the $k-\omega$ model that has been previously examined in a preliminary study of the W\revALL{A}-URANS \cite{de2018wavelet} uses}
 ambient values for the turbulence kinetic energy $k_0 = 2.4 \times 10^{-3} U^2$ 
 and specific turbulent dissipation rate $\omega_0 = 10 U/D$, which resulted in
  negligible eddy viscosity in the wake region due to large values of $\omega$ 
@@ -1379,12 +1372,12 @@ and, consequently, excessive dissipation of $k$. The lower levels of eddy viscos
  namely, $k_0 = 1.5 \times 10^{-6} U^2$ and $\omega_0 = 2.0 \times 10^{-2} U/D$, which 
 correspond to the free-stream turbulent intensity $\mathcal I = 0.1\%$ and $\mu_T/\mu = 0.2925$ ratio, where $\mu_T$ and  $\mu$ are respectively the eddy and molecular viscosities. These free-stream conditions produce a reasonable spreading rate as indicated by the results discussed below.
 \revALL{On the other hand, the generality of the W\revALL{A}-URANS method should be demonstrated by more than one models.
-\revA{However, it has been reported by the authors' former study\cite{ge2018wavelet} as well as by Balakumar\cite{balakumar2005computations} that, 
+\revA{However, it has been reported by the authors' former study \cite{ge2018wavelet} as well as by Balakumar \cite{balakumar2005computations} that, 
 unlike regular second-order discretizations for the RANS solution approaches, when the approximate boundary condition of the wall singularity of $\omega$ 
-(cf. Eq~\eqnref{eq:bc_rans} \revB{or other approximations with larger $\omega$\cite{wilcox2006turbulence}}) is implemented in the higher order scheme, 
+(cf. Eq~\eqnref{eq:bc_rans} \revB{or other approximations with larger $\omega$ \cite{wilcox2006turbulence}}) is implemented in the higher order scheme, 
 such as what is used in the wavelet-based algorithm, the oscillations and convergence problems would occur.} 
 Therefore, the $k-\omega$ model with the W\revALL{A}-URANS method has not been fully verified and is only used for modification of the cylinder case 
-against Ref.~\cite{de2018wavelet} in this subsection. One solution to this issue as proposed by Balakumar\cite{balakumar2005computations} 
+against Ref.~\cite{de2018wavelet} in this subsection. One solution to this issue as proposed by Balakumar \cite{balakumar2005computations} 
 using a transport equation of a new variable related to $\omega$ but with a realized wall-value may be investigated and deferred for the future work.
 }
 
@@ -1416,8 +1409,8 @@ the far field is simulated within the Freund's characteristic-based buffer zone 
 	\label{fg:magvort_cc}
 \end{figure}
 
-The flow around the two-dimensional cross-section of the cylinder is described in a Cartesian coordinate system $(X,Y)$, 
-where the $X$ axis corresponds to the inflow direction. In polar coordinates $(r,\theta)$ the  annular physical domain is defined 
+The flow around the two-dimensional cross-section of the cylinder is described in a Cartesian coordinate system $(x,y)$, 
+where the $x$ axis corresponds to the inflow direction. In polar coordinates $(r,\theta)$ the  annular physical domain is defined 
 by $0.5 < r/D < 20$ and $0< \theta < 2\pi$. For the 3D case, 
 the spanwise width, which plays an important role for crossflow around a circular cylinder \cite{norberg1994experimental}, 
 is prescribed as $0 < z/D < \pi$, following similar computational studies \cite{kravchenko2000numerical}.
@@ -1474,8 +1467,7 @@ Primary adapted quantities are scaled by their $L_2$ norms while $\vert \Omega \
 \revC{Furthermore, the adaptation is also performed based on the curvilinear coordinates with a unity scale. 
 Accordingly, the accuracy of the curvilinear Jacobian is controlled by adaptation of the physical coordinates.}
 Adaptive mesh refinement is observed in Figure \ref{fg:grids_cc} being able to resolve the vorticity field. 
-\revC{In addition, since some gradient discontinuities of the physical coordinates exist on the used-defined edges of the wake envelop,
-mesh refinement is also performed locally over these regions.}
+\revC{\OVV{An additional grid refinement observed in Figure \ref{fg:grids_cc} is attributed to adaptation on physical coordinates to ensure adequate accuracy of derivative calculations in the regions of rapid azimuthal mesh stretching.}}
 The active number of grid points for this 2D case with the S-A model is about 160,000 with a compression ratio of about 92\%. 
 The compression ratio is defined as the percentage of collocation
 points discarded in the adaptive grid compared to the number of non-adaptive grid points on the finest level of resolution.
@@ -1514,7 +1506,7 @@ This mechanism contributes to the relatively low level of computed eddy viscosit
 {\includegraphics[width=0.42\textwidth]{./figures/v_vs_y_x3_cc_new.ps}}
 }
 
-\caption{Mean velocity profiles in the near wake located at $X/D=3$. The experimental data of Ong and Wallace \cite{ong1996velocity} and
+\caption{Mean velocity profiles in the near wake located at $x/D=3$. The experimental data of Ong and Wallace \cite{ong1996velocity} and
   the 3D URANS results of Young and Ooi \cite{young2007comparative} are also reported.}
 \label{fg:wake_profs}
 %\end{figure}
@@ -1527,7 +1519,7 @@ This mechanism contributes to the relatively low level of computed eddy viscosit
 }
 \hspace{0.01\textwidth}
 \centering{
-\subfigure[Span-wise and time averaged $\langle u \rangle/U$ along the centreline $Y/D=0$.]
+\subfigure[Span-wise and time averaged $\langle u \rangle/U$ along the centreline $y/D=0$.]
 {\includegraphics[width=0.42\textwidth]{./figures/U_vs_X_wake_cc_new.ps}}
 }
 
@@ -1537,11 +1529,11 @@ This mechanism contributes to the relatively low level of computed eddy viscosit
 
 \end{figure}
 
-The mean wake profiles of the velocity components at $X/D=3$ are plotted in Figure \ref{fg:wake_profs}. 
+The mean wake profiles of the velocity components at $x/D=3$ are plotted in Figure \ref{fg:wake_profs}. 
 The deficit streamwise velocities predicted by W\revALL{A}-URANS with the two models are similar.
-All of the W\revALL{A}-URANS simulations underestimate the deficit velocity at $X/D=3$ while the corresponding wake widths predicted by both 2D and 3D 
+All of the W\revALL{A}-URANS simulations underestimate the deficit velocity at $x/D=3$ while the corresponding wake widths predicted by both 2D and 3D 
 W\revALL{A}-URANS $k-\omega$ cases are narrower than the S-A counterparts.
-For the cross-flow velocity profiles at $X/D=3$, one may notice that the conventional URANS predicts opposite signs compared to the measured data for both 2D and 3D cases.
+\revA{For the cross-flow velocity profiles} at $x/D=3$, one may notice that the conventional URANS predicts opposite signs compared to the measured data for both 2D and 3D cases.
 The W\revALL{A}-URANS with the $k-\omega$ model produces the wrong sign in the 2D case but the correct sign in the 3D case.
 The W\revALL{A}-URANS with the S-A model predicts the correct signs in both 2D and 3D cases. 
 In addition, all URANS predictions are underestimated in terms of the magnitudes of the cross-flow velocity compared to the experimental data.
@@ -1563,20 +1555,20 @@ might have influenced the discrepancies between the W\revALL{A}-URANS and conven
 
 It is interesting to observe in Figure \ref{fg:cp_and_u}(a) that the mean pressure distributions over the cylinder surface predicted by the W\revALL{A}-URANS computations give relatively 
 small deviations compared to the conventional URANS for both 2D and 3D cases respectively while they all have obvious discrepancies from the measured data.
-For the streamwise velocity distribution along the central line of the near wake ($Y=0$) in Figure \ref{fg:cp_and_u}(b), 
-the W\revALL{A}-URANS data with both RANS models show similar results with the conventional URANS cases for 2D and 3D respectively within $X/D=2$.
-Further downstream, the W\revALL{A}-URANS results recover faster than the 3D conventional RANS result, while the W\revALL{A}-URANS matches the data well downstream $X/D=3.5$.
+For the streamwise velocity distribution along the central line of the near wake ($y=0$) in Figure \ref{fg:cp_and_u}(b), 
+the W\revALL{A}-URANS data with both RANS models show similar results with the conventional URANS cases for 2D and 3D respectively within $x/D=2$.
+Further downstream, the W\revALL{A}-URANS results recover faster than the 3D conventional RANS result, while the W\revALL{A}-URANS matches the data well downstream $x/D=3.5$.
 
 
 
 \begin{figure} \centering
 \centering{
-\subfigure[Span-wise and time averaged $\langle u'u' \rangle/U^2$ located  at $X/D=3$.]
+\subfigure[Span-wise and time averaged $\langle u'u' \rangle/U^2$ located  at $x/D=3$.]
 {\includegraphics[width=0.42\textwidth]{./figures/uu_vs_y_x3_cc_new.ps}}
 }
 \hspace{0.01\textwidth}
 \centering{
-\subfigure[Span-wise and time averaged $\langle u'u' \rangle/U^2$ located  at $X/D=6$.]
+\subfigure[Span-wise and time averaged $\langle u'u' \rangle/U^2$ located  at $x/D=6$.]
 {\includegraphics[width=0.42\textwidth]{./figures/uu_vs_y_x6_cc_new.ps}}
 }
 
@@ -1589,12 +1581,12 @@ Further downstream, the W\revALL{A}-URANS results recover faster than the 3D con
 %\begin{figure} \centering
 
 \centering{
-\subfigure[Span-wise and time averaged $\langle v'v' \rangle/U^2$ located at $X/D=3$.]
+\subfigure[Span-wise and time averaged $\langle v'v' \rangle/U^2$ located at $x/D=3$.]
 {\includegraphics[width=0.42\textwidth]{./figures/vv_vs_y_x3_cc_new.ps}}
 }
 \hspace{0.01\textwidth}
 \centering{
-\subfigure[Span-wise and time averaged $\langle v'v' \rangle/U^2$ located at $X/D=6$.]
+\subfigure[Span-wise and time averaged $\langle v'v' \rangle/U^2$ located at $x/D=6$.]
 {\includegraphics[width=0.42\textwidth]{./figures/vv_vs_y_x6_cc_new.ps}}
 }
 
@@ -1605,7 +1597,7 @@ Further downstream, the W\revALL{A}-URANS results recover faster than the 3D con
 
 \end{figure}
 
-The turbulence normal stress profiles in the streamwise and cross-flow directions at near wake locations $X/D=3$ and $X/D=6$ 
+The turbulence normal stress profiles in the streamwise and cross-flow directions at near wake locations $x/D=3$ and $x/D=6$ 
 are plotted in Figures~\ref{fg:wake_profs_uu} and \ref{fg:wake_profs_vv}, respectively. 
 The conventional URANS and W\revALL{A}-URANS with the $k-\omega$ model predict a similar trend and significant improvement from 2D to 3D simulations 
 with respect to the experimental data, while the 2D and 3D W\revALL{A}-URANS with the S-A model produce closer profiles relative to the $k-\omega$ model 
@@ -1613,10 +1605,10 @@ results. Nevertheless none of these URANS simulations are able to predict relati
 
 \revB{
 Figure~\ref{fg:wake_profs_uv} plots the turbulent shear stress $\langle u'v' \rangle$ profiles at the same wake locations.
-The conventional URANS results are absent. At $X/D=3$, both the $k-\omega$ and S-A models show improvement from the 2D to 3D simulation 
-with respect to the experimental data. Further downstream at $X/D=6$, however, the $k-\omega$ model shows more significant improvement
-than the S-A model from 2D to 3D with substantial reduction of the magnitude of the turbulent shear stress. It is consistent of the observations 
-of the turbulent normal stresses, showing a faster spreading rate of the $k-\omega$ model than that of the S-A model.
+The conventional URANS results are absent. At $x/D=3$, both the $k-\omega$ and S-A models show improvement from the 2D to 3D simulation 
+with respect to the experimental data. Further downstream at $x/D=6$, however, the $k-\omega$ model shows more significant improvement
+than the S-A model from 2D to 3D with substantial reduction of the magnitude of the turbulent shear stress. It is consistent \OVV{with}  the observations 
+of the turbulent normal stresses, showing a faster spreading rate of the $k-\omega$ model \OVV{compared to} that of the S-A model.
 }
 
 The integral quantities of the flow under examination are reported in Table \ref{t:data_cc}. 
@@ -1632,7 +1624,7 @@ and the quasi \revB{two}-dimensional vortex structure predicted by the former is
 regardless the very high spanwise resolution, \ie $\Delta Z \approx 0.02D$ used in the W\revALL{A}-URANS cases.
 Note that the conventional 3D URANS of Young and Ooi \cite{young2007comparative} using the $k-\omega$ model chooses a spanwise grid spacing of about 
 $\Delta Z \approx 0.2D$. However, such significantly different resolutions lead to similar results when the $k-\omega$ model is used, as presented above 
-except the near-wake mean velocity distributions between $X/D=2$ and $X/D=4$ (Figure \ref{fg:cp_and_u}(b)).
+except the near-wake mean velocity distributions between $x/D=2$ and $x/D=4$ (Figure \ref{fg:cp_and_u}(b)).
 Using very fine effective resolution \revALL{and very small wavelet threshold $\epsilon$} in the W\revALL{A}-URANS method guarantees the grid convergence 
 while keeping the number of adaptive computational grid points reasonably small.
 
@@ -1640,12 +1632,12 @@ while keeping the number of adaptive computational grid points reasonably small.
 \begin{figure} \centering
 
 \centering{
-\subfigure[Span-wise and time averaged $\langle u'v' \rangle/U^2$ located at $X/D=3$.]
+\subfigure[Span-wise and time averaged $\langle u'v' \rangle/U^2$ located at $x/D=3$.]
 {\includegraphics[width=0.42\textwidth]{./figures/uv_vs_y_x3_cc_new.ps}}
 }
 \hspace{0.01\textwidth}
 \centering{
-\subfigure[Span-wise and time averaged $\langle u'v' \rangle/U^2$ located at $X/D=6$.]
+\subfigure[Span-wise and time averaged $\langle u'v' \rangle/U^2$ located at $x/D=6$.]
 {\includegraphics[width=0.42\textwidth]{./figures/uv_vs_y_x6_cc_new.ps}}
 }
 
@@ -1679,9 +1671,9 @@ while keeping the number of adaptive computational grid points reasonably small.
 \section{Conclusions}
 \label{sec:con}
 \revA{The Wavelet-based Adaptive Unsteady Reynolds-Averaged Navier-Stokes (WA-URANS) turbulence \revA{simulation} approach presented in this paper 
-serves as the baseline to include the new WA-URANS approach to the unified hierarchical eddy resolving turbulence modelling framework, 
+serves as the baseline to include the new WA-URANS approach to the unified hierarchical \OVV{wavelet-based adaptive} eddy resolving turbulence modeling framework, 
 capable of performing computations of different fidelities in a single simulation, 
-ranging from non-modelling direct numerical simulations to the full-modelling unsteady RANS approaches.
+ranging from non-modeling adaptive direct numerical simulations to the full-modeling unsteady RANS approaches.
 This approach} is developed and validated 
 for simulations of wall-bounded \revALL{internal and external} compressible turbulent flows with the \revALL{S-A and $k-\omega$ models}
 for a variety of flow configurations with arbitrary geometries, different speed regimes, various boundary conditions as well as higher Reynolds numbers with much stronger stretching of the body-fitted meshes with respect to previous studies. The last point also involves  further development for the robustness of the A-AWCM method. For example, the grid aspect ratio has been increased from $O(1)$ as in Ref.~\cite{de2018wavelet} up to \revA{$O(10^4)$ 
@@ -1709,14 +1701,14 @@ An appendix, if needed, should appear before the acknowledgments.
 Use the 'starred' version of the \verb|\section| commands to avoid
 section numbering.
 
-Dr. Xuan Ge is a post-doctoral scholar at Department of Mathematics, Florida State University, working with Dr. M. Yousuff Hussaini, Professor of Mathematics and Computational Science & Engineering. His research interests are turbulence simulations and modelling, transition modelling, computational fluid dynamics, and wavelet-based adaptive method.
+Dr. Xuan Ge is a post-doctoral scholar at Department of Mathematics, Florida State University, working with Dr. M. Yousuff Hussaini, Professor of Mathematics and Computational Science & Engineering. His research interests are turbulence simulations and modeling, transition modeling, computational fluid dynamics, and wavelet-based adaptive method.
 
 He was a research assistant working with Prof. Paul Durbin at Department of Aerospace Engineering, Iowa State University where he developed a laminar to turbulent transition model based on the intermittency function. He received Doctorate degree in Aerospace Engineering from Iowa State University in 2015.
 }
 
 \section*{Acknowledgments}
 XG and MYH are supported by NASA's Transformational Tools and Technologies (TTT) Project Grant No NNX15AU24A. OVV is supported by Russian Science Foundation (Project 16-11-10350). \commentout{This support is gratefully acknowledged.}  The authors are thankful for the computing time on the Extreme Science and Engineering Discovery Environment (XSEDE) supported by National Science Foundation grant number ACI-1548562, as well as the RCC HPC system at Florida State University. 
-The authors also thank Dr. Mujeeb Malik (NASA Langley Research Center) for his helpful comments and discussions.
+The authors also thank Dr. Mujeeb Malik for his helpful comments and discussions.
 
 
 % produces the bibliography section when processed by BibTeX
