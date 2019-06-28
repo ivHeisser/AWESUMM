@@ -30,7 +30,7 @@ subroutine read_input_odes()
   implicit none
 
 #ifdef TESTMODE
-  Re    = 4.84e04_pr !1.0e05_pr !1.25e04_pr
+  Re    = 9.36e05_pr !4.84e04_pr !1.0e05_pr !1.25e04_pr
   gamma = 1.4_pr
   Prt   = 0.72_pr
   Ma    = 0.3_pr !0.875_pr !
@@ -58,7 +58,7 @@ subroutine read_input_odes()
   kapp  = 0.41
   A_p   = 17.0_pr
   sutherland_const = 0.376599_pr
-  Re_tau_init = 380.00_pr !563.00_pr !3000.0_pr
+  Re_tau_init = 3.4845772E+02_pr !2.3285993E+03_pr !380.00_pr !563.00_pr !3000.0_pr
 #else
   call input_real ('Prt_t',Prt_t,'stop', 'Prt_t: turbulent Pradtl number for the RANS ODEs')
   call input_real ('kapp', kapp, 'stop', 'kapp: Von Karman number for the RANS ODEs')
@@ -67,7 +67,7 @@ subroutine read_input_odes()
 #endif
 
 #ifdef TESTMODE
-  tempBC_flag = 0
+  tempBC_flag = 1 !0
   IF(tempBC_flag == 0) temp_w = 1.0_pr
 #else
   call input_integer ('tempBC_flag', tempBC_flag, 'stop', 'tempBC_flag: temperature BC type for the RANS ODEs, 0 - isothermal, 1 - adiabatic')
