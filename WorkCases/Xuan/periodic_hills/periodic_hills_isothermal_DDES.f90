@@ -1043,6 +1043,17 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_mapping
 
+  FUNCTION user_set_ixyz_cls(ixyz_w, flag)
+    USE wlt_vars!, ONLY: dim 
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag
+    INTEGER, DIMENSION (dim), INTENT (IN) :: ixyz_w
+    INTEGER, DIMENSION (dim) :: user_set_ixyz_cls
+
+    user_set_ixyz_cls = 0
+  END FUNCTION user_set_ixyz_cls
+
+
   !FUNCTION interpolate_bnd_coords (i, n, array, x_coord)
   !  IMPLICIT NONE
   !  INTEGER :: i, n
@@ -1242,6 +1253,15 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_plane      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
     INTEGER :: nx_plane, ny_plane, j, k, kx, ky
 
+
+    INTEGER :: ii, jj, ie, ixyz(1:dim)
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_out                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+
+    LOGICAL, SAVE :: first_call = .TRUE.
+
+    IF(.NOT. first_call) THEN
+
     ! Calculate the surface normal    
     x_phys(:,:) = user_mapping(x, nwlt, t )
 
@@ -1249,6 +1269,87 @@ END SUBROUTINE user_initial_conditions
     DO idim = 1,dim
       v(:,idim) = u(:,n_mom(idim))/u(:,n_den)
     END DO
+
+    IF( additional_lines_active ) THEN
+
+    ! 2D case with no need of span-wise average
+    IF( dim .EQ. 2 ) THEN
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+      WRITE(it_string,'(I4.4)') iwrite
+
+      j_line_loc = MIN(j_additional_lines,j_lev)
+      step = MAX(1,2**(j_lev-j_line_loc))
+
+      nx_plane = nxyz(1)/step+1-prd(1)
+      ny_plane = nxyz(2)/step+1-prd(2)
+      IF (ALLOCATED(x_phys_out)) DEALLOCATE(x_phys_out)
+      ALLOCATE(x_phys_out(nx_plane, ny_plane,dim))
+      IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
+      ALLOCATE(result_tmp(nx_plane, ny_plane,n_var))
+
+      x_phys_out = 0.0_pr
+      result_tmp = 0.0_pr
+
+      jj = 0
+      DO j=0,nxyz(2)-prd(2),STEP
+        jj = jj + 1
+        ii = 0
+        DO i=0,nxyz(1)-prd(1),STEP
+          ii = ii + 1
+          ixyz(1) = i
+          ixyz(2) = j
+
+          CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+          IF (proc.EQ.par_rank) THEN
+            CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+            IF(inwlt(1) == 0) PRINT *, 'ixyz', ixyz(1:dim), 'par_rank', par_rank, proc
+
+            DO idim = 1, dim
+                x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
+            END DO
+
+            DO ie = 1, n_var
+              result_tmp(ii,jj,ie) = u(inwlt(1),ie)
+            END DO
+            !overwrite 1:n_integrated by mean variables
+            result_tmp(ii,jj,1) = u(inwlt(1),n_den_avg)
+            result_tmp(ii,jj,1+1:1+dim) = u(inwlt(1),n_mom_avg(1:dim))
+            result_tmp(ii,jj,dim+2) = u(inwlt(1),n_eng_avg)
+            IF (sgsmodel == compressible_SA) result_tmp(ii,jj,dim+3) = u(inwlt(1),n_var_MT_avg)
+
+          END IF
+          CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:dim), LENGTH=dim)
+          CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_var), LENGTH=n_var)
+        END DO
+      END DO
+
+      IF (par_rank .EQ. 0) THEN 
+         IF (IC_restart_mode .NE. 0) THEN
+
+           OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_plane2D.'//it_string//'.dat', STATUS = 'UNKNOWN')
+           WRITE(UNIT=431, FMT='(A)', ADVANCE='NO') 'VARIABLES = "X" "Y"'
+           DO i=1,n_var-1
+             WRITE(UNIT=431, FMT='(3A)', ADVANCE='NO') ' "', TRIM(u_variable_names(i)), '"'
+           END DO
+           WRITE(UNIT=431, FMT='(3A)', ADVANCE='YES') ' "', TRIM(u_variable_names(n_var)), '"'
+           WRITE(UNIT=431, FMT='(A)') 'ZONE '
+           WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='NO') 'I = ', nx_plane
+           WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='YES') 'J = ', ny_plane
+           WRITE(UNIT=431, FMT='(A)') 'ZONETYPE = Ordered, DATAPACKING = BLOCK'
+           WRITE(UNIT=431, FMT=*) ((( x_phys_out(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,2)
+           WRITE(UNIT=431, FMT=*) ((( result_tmp(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,n_var)
+           CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        END IF ! IC_restart_mode
+
+      END IF ! par_rank .EQ. 0
+
+      END IF ! t >= twrite
+
+    END IF !dim .EQ. 2 
+
+    END IF !additional_lines_active
 
     ! Spanwise-averaged variables
     v_avg(:,:) = 0.0_pr
@@ -1365,6 +1466,9 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
+    END IF !first_call
+
+    first_call = .FALSE.
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
@@ -1835,6 +1939,7 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(2) :: normal_dir !unit normal vector at a certain points of bnd_coords
     REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw !point wise distance to a certain internal point for all bnd_coords
+    LOGICAL :: check(3)
 
     x_phys(:,:) = user_mapping(x, nlocal, t)
     DO idim = 1,dim
@@ -1877,13 +1982,19 @@ END SUBROUTINE user_initial_conditions
                      END DO
 
                      imin = MINLOC(dist_pw(1:n_coords), DIM=1)
-                     IF ( (imin == 1 .AND. dist_pw(imin) .LE. SQRT( SUM(( bnd_coords(imin+1,1:2) - bnd_coords(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
-                          (imin == n_coords .AND. dist_pw(imin) .LE. SQRT( SUM(( bnd_coords(imin-1,1:2) - bnd_coords(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
-                          (imin /= 1 .AND. imin /= n_coords .AND. dist_pw(imin) .LE. SQRT( SUM(( bnd_coords(imin-1,1:2) - bnd_coords(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr) &
-                        ) THEN !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
+                     check = .FALSE.
+                     !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
+                     IF (imin == 1) THEN
+                        IF (dist_pw(imin) .LE. SQRT( SUM(( bnd_coords(imin+1,1:2) - bnd_coords(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr)  check(1) = .TRUE.
+                     ELSE IF (imin == n_coords) THEN
+                        IF (dist_pw(imin) .LE. SQRT( SUM(( bnd_coords(imin-1,1:2) - bnd_coords(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr)  check(2) = .TRUE.
+                     ELSE IF (imin /= 1 .AND. imin /= n_coords) THEN
+                        IF (dist_pw(imin) .LE. SQRT( SUM(( bnd_coords(imin-1,1:2) - bnd_coords(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr)check(3) = .TRUE.
+                     END IF
+                     IF ( ANY(check(:)) ) THEN 
                          normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords, bnd_coords, 0)
                          distance(i_field) = ABS(SUM ( normal_dir(1:2)*( x_phys(i_field, 1:2) - bnd_coords(imin,1:2) ) )) 
-                         nnw = nnw + 1
+                         !nnw = nnw + 1
                      ELSE
                          distance(i_field) = SQRT( dist_pw(imin) )
                      END IF

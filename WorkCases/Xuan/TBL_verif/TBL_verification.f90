@@ -2140,9 +2140,9 @@ END SUBROUTINE user_initial_conditions
 
         ! Profile at y = 0.0
         OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_Y0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
-        WRITE(UNIT=431, FMT='(A)') '# X Y Cf'
+        WRITE(UNIT=431, FMT='(A)') '# X Y Cf Cf_avg'
         DO i = 1, nx_plane
-          WRITE(UNIT=431, FMT='(1X, 3(E20.10))') (x_phys_out(i, 1, k), k=1,2), result_tmp(i, 1, n_var_cf_avg)
+          WRITE(UNIT=431, FMT='(1X, 4(E20.10))') (x_phys_out(i, 1, k), k=1,2), result_tmp(i, 1, n_var_cf), result_tmp(i, 1, n_var_cf_avg)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
@@ -2155,7 +2155,7 @@ END SUBROUTINE user_initial_conditions
         result_tmp(ix,1,n_den_avg)*u_tau*0.03*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
         DO j = 1, ny_plane
           y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
-          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg), result_tmp(ix, j, n_var_MTB_avg)/mu_in(Nspec)
+          WRITE(UNIT=431, FMT='(1X, 6(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg), result_tmp(ix, j, n_var_MTB_avg)/mu_in(Nspec)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
@@ -2168,7 +2168,7 @@ END SUBROUTINE user_initial_conditions
         result_tmp(ix,1,n_den_avg)*u_tau*0.03*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
         DO j = 1, ny_plane
           y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
-          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg), result_tmp(ix, j, n_var_MTB_avg)/mu_in(Nspec)
+          WRITE(UNIT=431, FMT='(1X, 6(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg), result_tmp(ix, j, n_var_MTB_avg)/mu_in(Nspec)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
