@@ -973,7 +973,15 @@ CONTAINS
 
   END FUNCTION user_mapping
 
+  FUNCTION user_set_ixyz_cls(ixyz_w, flag)
+    USE wlt_vars!, ONLY: dim 
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag
+    INTEGER, DIMENSION (dim), INTENT (IN) :: ixyz_w
+    INTEGER, DIMENSION (dim) :: user_set_ixyz_cls
 
+    user_set_ixyz_cls = 0
+  END FUNCTION user_set_ixyz_cls
 
   FUNCTION user_rhs (u_integrated,scalar)
     USE shared_gradU
@@ -1111,8 +1119,8 @@ CONTAINS
     REAL (pr), DIMENSION(1:dim) :: force 
     REAL (pr) :: surf_area
 
-    REAL (pr), DIMENSION(1:dim+5,1:n_additional_lines) :: avg_var
-    REAL (pr), DIMENSION(1:nwlt,1:dim+5)               :: v_avg
+    REAL (pr), DIMENSION(1:dim+6,1:n_additional_lines) :: avg_var
+    REAL (pr), DIMENSION(1:nwlt,1:dim+6)               :: v_avg
     
     INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane, ii
     INTEGER :: j_line_loc, proc, inwlt(1)
@@ -1125,7 +1133,9 @@ CONTAINS
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_out                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
 
-    IF( additional_lines_active .OR. additional_planes_active ) THEN
+    LOGICAL, SAVE :: first_call = .TRUE.
+
+  IF( additional_lines_active .OR. additional_planes_active ) THEN
 
     ! Calculate the surface normal    
     x_phys(:,:) = user_mapping(x, nwlt, t )
@@ -1213,7 +1223,7 @@ CONTAINS
       DO i = 1,dim*(dim+1)/2
         s_ij(:,i) = 2.0_pr * mu_in(Nspec) * s_ij(:,i)
       END DO
-      v_avg(:,dim+5) = u(:,n_den_avg)            ! <rho> 
+      v_avg(:,dim+6) = u(:,n_den_avg)            ! <rho> 
     END IF
 
     IF (dim .EQ. 2) THEN
@@ -1228,7 +1238,8 @@ CONTAINS
 
     IF ( saveReyStrRsv ) THEN
        v_avg(:,dim+3) = u(:,n_stress_avg(1))      ! <uu> 
-       v_avg(:,dim+4) = u(:,n_stress_avg(3))      ! <vv> 
+       v_avg(:,dim+4) = u(:,n_stress_avg(2))      ! <uv> 
+       v_avg(:,dim+5) = u(:,n_stress_avg(3))      ! <vv> 
     END IF
 
     !Total stresses
@@ -1256,6 +1267,8 @@ CONTAINS
       CALL integrate_additional_plane( force(1), p(:), 1,  nwlt, dim ) 
       IF (par_rank .EQ. 0) PRINT*, 'Mean drag coefficient Cd ', force(1)/(1.0_pr*(xyzlimits(2,dim)-xyzlimits(1,dim))) !force over projection area
     END IF
+
+  IF(.NOT. first_call) THEN
 
     IF( spanwiseAvg ) THEN
 
@@ -1288,8 +1301,8 @@ CONTAINS
         IF (par_rank .EQ. 0) THEN
           OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_'//curv_string//'.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
           WRITE( 431, '(1A, E20.12)') 'spanwise length=', force(1)
-          IF(dim .EQ. 2) WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V  Cp  Cf  UU  VV rho'
-          IF(dim .EQ. 3) WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V   W  Cp  Cf  UU  VV rho'
+          IF(dim .EQ. 2) WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V  Cp  Cf  UU  UV  VV  rho'
+          IF(dim .EQ. 3) WRITE( 431, '(1A)') 'SPANWISE-AVERAGED VARIABLES: Xcoord Ycoord   U   V   W  Cp  Cf  UU  UV  VV  rho'
         END IF
 
         DO i_line = 1, n_additional_lines 
@@ -1310,20 +1323,20 @@ CONTAINS
               coords_phys(idim) = x_phys(inwlt(1),idim)
             END DO
             IF( dim .EQ. 2) THEN
-              avg_var(1:dim+5,i_line) = v_avg(inwlt(1),1:dim+5) !data extraction for 2D cases
+              avg_var(1:dim+6,i_line) = v_avg(inwlt(1),1:dim+6) !data extraction for 2D cases
             END IF
           END IF
           CALL parallel_vector_sum( REAL=coords_phys, LENGTH=dim )
           IF( dim .EQ. 2) THEN
-            CALL parallel_vector_sum( REAL=avg_var(1:dim+5,i_line), LENGTH=dim+5 )
+            CALL parallel_vector_sum( REAL=avg_var(1:dim+6,i_line), LENGTH=dim+6 )
           END IF
 
           IF( dim .EQ. 3 ) THEN
-            CALL integrate_additional_line( avg_var(1:dim+5,i_line), v_avg, i_line, nwlt, dim+5 ) !span-wise averaging for 3D cases
+            CALL integrate_additional_line( avg_var(1:dim+6,i_line), v_avg, i_line, nwlt, dim+6 ) !span-wise averaging for 3D cases
           END IF
           IF (par_rank .EQ. 0) THEN
-            !WRITE( 431, '(I4,10(2X,E15.7))') i_line, xyz_lines(1:2,i_line), avg_var(1:dim+5,i_line)/force(1)
-            WRITE( 431, '(I4,10(2X,E15.7))') i_line, coords_phys(1:2), avg_var(1:dim+5,i_line)/force(1)
+            !WRITE( 431, '(I4,11(2X,E15.7))') i_line, xyz_lines(1:2,i_line), avg_var(1:dim+6,i_line)/force(1)
+            WRITE( 431, '(I4,11(2X,E15.7))') i_line, coords_phys(1:2), avg_var(1:dim+6,i_line)/force(1)
           END IF
         END DO !i_line 
         IF (par_rank .EQ. 0) THEN
@@ -1334,6 +1347,8 @@ CONTAINS
       END IF ! t >= twrite
 
     END IF ! spanwiseAvg
+
+    IF( .NOT. spanwiseAvg ) THEN
 
     IF( dim .EQ. 2 ) THEN
 
@@ -1398,8 +1413,13 @@ CONTAINS
 
     END IF !dim .EQ. 2 
 
-    END IF !additional_lines_active .OR. additional_planes_active  
+    END IF ! spanwiseAvg
 
+  END IF ! first_call
+
+  END IF !additional_lines_active .OR. additional_planes_active  
+
+  first_call = .FALSE.
 
   END SUBROUTINE user_stats
 
@@ -1554,7 +1574,7 @@ CONTAINS
           xyz_lines(2, i) = REAL(i-1,pr)*dh_additional_lines
         END DO
         xyz_lines(1,:) = 0.5_pr
-        dir_lines(:) = 3
+        dir_lines(:) = dim
       ELSEIF (curv_id .EQ. 2)THEN
         n_additional_lines = 195
         dh_additional_lines = Lxyz(1)/n_additional_lines
@@ -1565,7 +1585,7 @@ CONTAINS
         DO i=1,n_additional_lines
           xyz_lines(1, i) = REAL(i-1,pr)*dh_additional_lines + 0.5_pr
         END DO
-        dir_lines(:) = 3
+        dir_lines(:) = dim
       ELSEIF (curv_id .EQ. 3)THEN
         n_additional_lines = 127
         IF (ALLOCATED(xyz_lines)) DEALLOCATE(xyz_lines)
@@ -1580,7 +1600,7 @@ CONTAINS
         ENDIF
         CALL parallel_vector_sum( REAL = xyz_lines(1,1:n_additional_lines), LENGTH = n_additional_lines )
         CALL parallel_vector_sum( REAL = xyz_lines(2,1:n_additional_lines), LENGTH = n_additional_lines )
-        dir_lines(:) = 3
+        dir_lines(:) = dim
       ELSEIF (curv_id .EQ. 4)THEN
         n_additional_lines = 150
         IF (ALLOCATED(xyz_lines)) DEALLOCATE(xyz_lines)
@@ -1595,7 +1615,7 @@ CONTAINS
         ENDIF
         CALL parallel_vector_sum( REAL = xyz_lines(1,1:n_additional_lines), LENGTH = n_additional_lines )
         CALL parallel_vector_sum( REAL = xyz_lines(2,1:n_additional_lines), LENGTH = n_additional_lines )
-        dir_lines(:) = 3
+        dir_lines(:) = dim
       ENDIF
 
     END IF
