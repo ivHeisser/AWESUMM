@@ -41,7 +41,7 @@ LINK    =	$(FC)
 LINKLIB	=	-lstdc++ -shared-intel # -limf -lm
 
 
-LOCAL_COMPILE_MODE=10
+LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
 	#optimized

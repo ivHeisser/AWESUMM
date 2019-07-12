@@ -1172,6 +1172,15 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_mapping
 
+  FUNCTION user_set_ixyz_cls(ixyz_w, flag)
+    USE wlt_vars!, ONLY: dim 
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag
+    INTEGER, DIMENSION (dim), INTENT (IN) :: ixyz_w
+    INTEGER, DIMENSION (dim) :: user_set_ixyz_cls
+
+    user_set_ixyz_cls = 0
+  END FUNCTION user_set_ixyz_cls
 
 
   FUNCTION user_rhs (u_integrated,scalar)
@@ -1310,10 +1319,12 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys, cyl_norm 
     REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: profiles, profs_spanavg
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: u_add
     CHARACTER (LEN=4) :: it_string
 
     LOGICAL :: test_forcewrite
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y directions, third index represents ID
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:)   :: result_yprof                ! First index represents non-adaptive index along the Y direction, second index represents ID
 
     INTEGER :: k, face_type, wlt_type
     INTEGER, DIMENSION(1:j_mx, 1:4) :: nwlt_j
@@ -1329,6 +1340,12 @@ END SUBROUTINE user_initial_conditions
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
+
+    REAL (pr), DIMENSION(1:nwlt,1:dim+5)               :: v_add
+    REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: tau_ij
+    REAL (pr), DIMENSION(nwlt) :: local_sutherland
+
+    LOGICAL, SAVE :: first_call = .TRUE.
 
     IF(stats_grids_levels) THEN
 
@@ -1438,16 +1455,67 @@ END SUBROUTINE user_initial_conditions
 
     END IF !stats_grids_levels
 
+  IF(.NOT. first_call) THEN
+
+    v_add = 0.0_pr
+    DO idim = 1,dim
+      v_add(:,idim) = u(:,n_mom(idim))/u(:,n_den)
+    END DO
+    ! Calculate the normal pressure at each point
+    p(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated ) 
+    local_sutherland(:) = calc_nondim_sutherland_visc( p(:)/u(:,n_den)/R_in(Nspec), nwlt, sutherland_const )
+    ! pressure coefficient
+    v_add(:,dim+1) = (p(:) - 1.0_pr) * F_compress * 2.0_pr
+    ! modeled Reynolds stresses
+    CALL Sij( v_add, nwlt, s_ij, mu_loc, .TRUE.)
+    DO i = 1,dim*(dim+1)/2
+      tau_ij(:,i) = 2.0_pr * u(:,n_var_MTB) * s_ij(:,i)
+    END DO
+    v_add(:,dim+2) = tau_ij(:,dim+1)/u(:,n_den) !modeled u'v'
+    DO i = 1,dim*(dim+1)/2
+      tau_ij(:,i) = 2.0_pr * mu_in(Nspec) * local_sutherland(:) * s_ij(:,i)
+    END DO
+    v_add(:,dim+3) = tau_ij(:,dim+1)/u(:,n_den) !molecular shear stress
+    
+    IF ( saveReyAvgInt ) THEN
+      DO idim = 1,dim
+        v_add(:,idim) = u(:,n_mom_avg(idim))/u(:,n_den_avg)
+      END DO
+      ! pressure
+      v_add(:,dim+1) = (u(:,n_eng_avg)-0.5_pr*SUM(u(:,n_mom_avg(1):n_mom_avg(dim))*u(:,n_mom_avg(1):n_mom_avg(dim)),DIM=2)/u(:,n_den_avg)) &
+                      /(cp_in(Nspec)/R_in(Nspec)-1.0_pr) / F_compress
+      p(:) = v_add(:,dim+1)
+      local_sutherland(:) = calc_nondim_sutherland_visc( p(:)/u(:,n_den)/R_in(Nspec), nwlt, sutherland_const )
+      ! pressure coefficient
+      v_add(:,dim+1) = (p(:) - 1.0_pr) * F_compress * 2.0_pr
+      ! modeled Reynolds stresses
+      CALL Sij( v_add(:,1:dim), nwlt, s_ij, mu_loc, .TRUE.)
+      IF (saveReyAvgRANS) THEN
+      DO i = 1,dim*(dim+1)/2
+        tau_ij(:,i) = 2.0_pr * u(:,n_var_MTB_avg) * s_ij(:,i)
+      END DO
+      END IF
+      v_add(:,dim+2) = tau_ij(:,dim+1)/u(:,n_den_avg) !modeled u'v'
+      DO i = 1,dim*(dim+1)/2
+        tau_ij(:,i) = 2.0_pr * mu_in(Nspec) * local_sutherland(:) * s_ij(:,i)
+      END DO
+      v_add(:,dim+3) = tau_ij(:,dim+1)/u(:,n_den) !molecular shear stress
+    END IF
+
     IF( dim .EQ. 3 .AND. additional_planes_active ) THEN
  
       IF (par_rank .EQ. 0) PRINT *, 'n_additional_planes: ', n_additional_planes
       step = MAX(1,2**(j_lev-MIN(j_additional_planes,j_lev)))
       ny_plane = nxyz(2)/step+1-prd(2)
-      ALLOCATE(profiles(ny_plane,n_var),profs_spanavg(ny_plane,n_var))
+      ALLOCATE(profiles(ny_plane,n_var+3),profs_spanavg(ny_plane,n_var+3),u_add(nwlt,n_var+3))
+      u_add(:,1:n_var) = u(:,1:n_var)
+      u_add(:,n_var+1) = v_add(:,dim+1)
+      u_add(:,n_var+2) = v_add(:,dim+2)
+      u_add(:,n_var+3) = v_add(:,dim+3)
 
       profs_spanavg = 0.0_pr
       DO i_plane = 1, n_additional_planes
-         CALL streamwiseavg_additional_plane( profiles, u(:,1:n_var), i_plane,  nwlt, n_var ) 
+         CALL streamwiseavg_additional_plane( profiles, u_add(:,1:n_var+3), i_plane,  nwlt, n_var+3 ) 
          profs_spanavg = profs_spanavg + profiles
       END DO
       profs_spanavg(:,:) = profs_spanavg(:,:)/n_additional_planes
@@ -1458,27 +1526,26 @@ END SUBROUTINE user_initial_conditions
       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
       IF (t  >= twrite .OR. test_forcewrite ) THEN
-        !
-        ! save Time-Varying grav_coeff
-        !
+
         WRITE(it_string,'(I4.4)') iwrite
 
         IF (par_rank .EQ. 0) THEN
           OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
-          DO i = 1,n_var-1
+          DO i = 1,n_var
              WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='NO') u_variable_names(i) 
           END DO
-          WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='YES') u_variable_names(n_var)
+          WRITE( UNIT=431, ADVANCE='YES', FMT='(1A)') " Cp      u'v'     2*mu*S_xy"
+
           DO i = 1,ny_plane
-            DO j = 1,n_var-1
+            DO j = 1,n_var+2
                WRITE( UNIT=431, ADVANCE='NO', FMT='(2X, E20.12)') profs_spanavg(i,j) 
             END DO
-            WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') profs_spanavg(i,n_var)
+            WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') profs_spanavg(i,n_var+3)
           END DO
           CLOSE(UNIT=431, STATUS= 'KEEP')
         END IF
 
-      END IF
+      END IF ! twrite
     END IF !dim .EQ. 3
 
     ! 2D case with no need of span-wise average
@@ -1489,10 +1556,17 @@ END SUBROUTINE user_initial_conditions
 
       nx_plane = nxyz(1)/step+1-prd(1)
       ny_plane = nxyz(2)/step+1-prd(2)
+      !2D solutions
       IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
       ALLOCATE(result_tmp(nx_plane, ny_plane,n_integrated))
 
       result_tmp = 0.0_pr
+
+      !1D profiles with steam-wise average
+      IF (ALLOCATED(result_yprof)) DEALLOCATE(result_yprof)
+      ALLOCATE(result_yprof(ny_plane,n_var+3))
+
+      result_yprof = 0.0_pr
 
       jj = 0
       DO j=0,nxyz(2)-prd(2),STEP
@@ -1518,10 +1592,27 @@ END SUBROUTINE user_initial_conditions
               result_tmp(ii,jj,n_var_MT) = u(inwlt(1),n_var_MT_avg)
             END IF
 
+            DO ie = 1, n_var
+              result_yprof(jj,ie) = result_yprof(jj,ie) + u(inwlt(1),ie)
+            END DO
+            result_yprof(jj,n_var+1) = result_yprof(jj,n_var+1) + v_add(inwlt(1),dim+1)
+            result_yprof(jj,n_var+2) = result_yprof(jj,n_var+2) + v_add(inwlt(1),dim+2)
+            result_yprof(jj,n_var+3) = result_yprof(jj,n_var+3) + v_add(inwlt(1),dim+3)
+
           END IF
           CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_integrated), LENGTH=n_integrated)
         END DO
+        CALL parallel_vector_sum( REAL=result_yprof(jj,1:n_var+3), LENGTH=n_var+3)
+        DO ie = 1, n_var+3
+          result_yprof(jj,ie) = result_yprof(jj,ie)/nx_plane
+        END DO
       END DO
+      !
+      !check control file <run name>.forcewrite in working directory,
+      !
+      INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
 
       IF (par_rank .EQ. 0) THEN 
          OPEN(537, FILE='solutions_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
@@ -1533,10 +1624,32 @@ END SUBROUTINE user_initial_conditions
 
          CLOSE(537, STATUS='KEEP')
 
-      END IF
+         WRITE(it_string,'(I4.4)') iwrite
+
+         OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profileAVG_Y.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
+         DO i = 1,n_var
+            WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='NO') u_variable_names(i) 
+         END DO
+         WRITE( UNIT=431, ADVANCE='YES', FMT='(1A)') " Cp      u'v'     2*mu*S_xy"
+
+         DO i = 1,ny_plane
+           DO j = 1,n_var+2
+              WRITE( UNIT=431, ADVANCE='NO', FMT='(2X, E20.12)') result_yprof(i,j) 
+           END DO
+           WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') result_yprof(i,n_var+3)
+         END DO
+
+         CLOSE(UNIT=431, STATUS= 'KEEP')
+
+      END IF !par_rank = 0
+
+      END IF ! twrite
 
     END IF !dim .EQ. 2 
 
+  END IF !first_call
+
+  first_call = .FALSE.
   END SUBROUTINE user_stats
 
   SUBROUTINE user_cal_force (u, n, t_local, force, drag, lift)
