@@ -2418,18 +2418,31 @@ END SUBROUTINE user_initial_conditions
         !END DO
         !CLOSE(UNIT=431, STATUS= 'KEEP')
 
-        !! Profile at x = 0.9
-        !OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_X0p9.'//it_string//'.dat', STATUS = 'UNKNOWN')
-        !WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ rho'
-        !ix = MINLOC(ABS(x_phys_out(:,1,1)-0.9),DIM=1)
-        !u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
-        !WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
-        !result_tmp(ix,1,n_den_avg)*u_tau*0.1*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
-        !DO j = 1, ny_plane
-        !  y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
-        !  WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg)
-        !END DO
-        !CLOSE(UNIT=431, STATUS= 'KEEP')
+        ! Profile at x = -1.67
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_Xm1p67.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ rho'
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-(-1.67)),DIM=1)
+        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.062*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = -0.81
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles_Xm0p81.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ rho'
+        ix = MINLOC(ABS(x_phys_out(:,1,1)-(-0.81)),DIM=1)
+        u_tau = sqrt(result_tmp(ix,1,n_var_cf_avg)*0.5_pr/result_tmp(ix,1,n_den_avg))
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', result_tmp(ix,1,n_var_cf_avg), u_tau, &
+        result_tmp(ix,1,n_den_avg)*u_tau*0.062*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+          y_plus = result_tmp(ix,1,n_den_avg)*u_tau*x_phys_out(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(result_tmp(ix,1,n_temp_avg) + sutherland_const)*result_tmp(ix,1,n_temp_avg)**1.5_pr)
+          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_out(ix, j, k), k=1,2), y_plus, result_tmp(ix, j, n_mom_avg(1))/result_tmp(ix, j, n_den_avg)/u_tau, result_tmp(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
 
         END IF ! IC_restart_mode
 
