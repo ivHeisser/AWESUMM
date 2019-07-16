@@ -77,8 +77,8 @@ CONTAINS
       ixyzbox(1,idim) = ceiling( (i_p(idim)-1)* MAX(0.0_pr, (xyzbox(1,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
       ixyzbox(2,idim) = floor  ( (i_p(idim)-1)* MIN(1.0_pr, (xyzbox(2,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
     END DO
-    IF (par_rank .EQ. 0) PRINT *, 'local low pass filter performed inside a box with limit indices on level '//CHAR(ICHAR('0')+j_lev)//' : low/high bounds'
-    IF (par_rank .EQ. 0) PRINT *, ixyzbox(1,1:dim), ixyzbox(2,1:dim)
+    IF (par_rank .EQ. 0) write(*,'(A)') 'local low pass filter performed inside a box with limit indices on level '//CHAR(ICHAR('0')+j_lev)//' : low/high bounds'
+    IF (par_rank .EQ. 0) write(*,'(6(1X,I8))') ixyzbox(1,1:dim), ixyzbox(2,1:dim)
 
     !WRITE (*,'("1 MIN/MAXVAL(u_loc)=",2(E17.10,X))') MINVAL(u_local(:,mn_var:mx_var)), MAXVAL(u_local(:,mn_var:mx_var))
 

@@ -19,8 +19,10 @@ MODULE wmles_compressible
   REAL(pr) :: el_hgt   ! height of the exchange layer
   REAL(pr) :: l_Re_tau ! length scale of the wall-point Re_tau (n_var_yPlus) for a specific case, usually the BL thickness
   !INTEGER, DIMENSION(2,3) :: wmles_surfaces !moved to sgs_util
-  REAL(pr) :: t_scale       ! time scale to relax the imposed fluxes BCs
   LOGICAL  :: t_scale_flag  ! time scale flag to relax the imposed fluxes BCs
+  REAL(pr) :: t_scale       ! time scale to relax the imposed fluxes BCs
+  REAL(pr) :: tt_scale      ! time scale = t_scale*tt_scale to relax the imposed fluxes BCs neat the inflow plane
+  REAL(pr) :: t_scale_thickness      ! thickness of the region applying t_scale*tt_scale to relax the imposed fluxes BCs neat the inflow plane
 
   REAL(pr), ALLOCATABLE, DIMENSION(:), PRIVATE :: gradT_w, mu_w, rho_w, p_w
   REAL(pr), ALLOCATABLE, DIMENSION(:,:), PRIVATE :: tau_w_vec
@@ -77,7 +79,11 @@ CONTAINS
        CALL input_logical ('t_scale_flag',t_scale_flag,'default','t_scale_flag: if T activates relaxation operation for the imposed fluxes BC')
 
        IF(t_scale_flag) THEN
-         CALL input_real ('t_scale', t_scale,'stop', 't_scale: time scale to relax the imposed fluxes BCs')
+         CALL input_real ('t_scale_wmles', t_scale,'stop', 't_scale_wmles: time scale to relax the imposed fluxes BCs')
+         tt_scale = 1.0_pr
+         CALL input_real ('tt_scale_wmles', tt_scale,'default', 'tt_scale_wmles: time scale = t_scale_wmles*tt_scale_wmles to relax the imposed fluxes BCs near the inflow plane')
+         t_scale_thickness = -1.0_pr
+         CALL input_real ('t_scale_thickness', t_scale_thickness,'default', 't_scale_thickness: thickness (in comp. domain) of the region applying t_scale*tt_scale to relax the imposed fluxes BCs neat the inflow plane')
        END IF
 
        CALL wall_model_read_input()
@@ -689,7 +695,7 @@ CONTAINS
     REAL (pr), DIMENSION(1:nwlt,1:dim)             :: du_diag, d2u_diag
     REAL (pr), DIMENSION(1:dim)                    :: u_w
 
-    REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
+    REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old, v_tmp(dim+Nspec+1,2), f_tmp
 
     IF(ransodes_debug) THEN
        tmp1 = SUM(gradVprim(1:dim+1,:,1:dim))
@@ -727,9 +733,18 @@ CONTAINS
                         tmp1 = Vprim(i_bnd,dim+1) - (normal_dir(1)*gradVprim(dim+1,i_bnd,1) + normal_dir(2)*gradVprim(dim+1,i_bnd,2) - gradT_w(i_bnd))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
 
                         !Relaxation operation (soft BC) for the primitive wall values
-                        Vprim(i_bnd,1:dim)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,1:dim) + dt/t_scale*u_w(1:dim)
-                        Vprim(i_bnd,dim+1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+1) + dt/t_scale*tmp1
-                        Vprim(i_bnd,dim+Nspec+1) = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+Nspec+1) + dt/t_scale*p_w(i_bnd)
+                        v_tmp(1:dim,1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,1:dim) + dt/t_scale*u_w(1:dim)
+                        v_tmp(dim+1,1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+1) + dt/t_scale*tmp1
+                        v_tmp(dim+Nspec+1,1) = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+Nspec+1) + dt/t_scale*p_w(i_bnd)
+
+                        v_tmp(1:dim,2)       = (1.0_pr - dt/(t_scale*tt_scale))*Vprim(i_bnd,1:dim) + dt/(t_scale*tt_scale)*u_w(1:dim)
+                        v_tmp(dim+1,2)       = (1.0_pr - dt/(t_scale*tt_scale))*Vprim(i_bnd,dim+1) + dt/(t_scale*tt_scale)*tmp1
+                        v_tmp(dim+Nspec+1,2) = (1.0_pr - dt/(t_scale*tt_scale))*Vprim(i_bnd,dim+Nspec+1) + dt/(t_scale*tt_scale)*p_w(i_bnd)
+
+                        f_tmp = 0.5_pr*(1.0_pr + tanh(20.0_pr*(x(i_bnd,1) - xyzlimits(1,1) - t_scale_thickness)/t_scale_thickness))
+                        Vprim(i_bnd,1:dim)       = (1.0_pr - f_tmp)*v_tmp(1:dim,2)       + f_tmp*v_tmp(1:dim,1)      
+                        Vprim(i_bnd,dim+1)       = (1.0_pr - f_tmp)*v_tmp(dim+1,2)       + f_tmp*v_tmp(dim+1,1)      
+                        Vprim(i_bnd,dim+Nspec+1) = (1.0_pr - f_tmp)*v_tmp(dim+Nspec+1,2) + f_tmp*v_tmp(dim+Nspec+1,1)
 
                         IF (slip_wall) THEN
                            !below is true because normal_dir(3) = 0
