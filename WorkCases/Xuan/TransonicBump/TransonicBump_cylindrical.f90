@@ -321,11 +321,11 @@ CONTAINS
 !          !n_var_hyper_active(n_var_K) = .TRUE.
 !          !n_var_hyper_active(n_var_W) = .TRUE.
 !       ELSEIF(sgsmodel == compressible_SA) THEN
-       IF(sgsmodel == compressible_SA) THEN
-          n_var_hyper(n_var_MT) = .TRUE.
-          !n_var_hyper_active = .FALSE.
-          !n_var_hyper_active(n_var_MT) = .TRUE.
-       END IF
+       !IF(sgsmodel == compressible_SA) THEN
+       !   n_var_hyper(n_var_MT) = .TRUE.
+       !   !n_var_hyper_active = .FALSE.
+       !   !n_var_hyper_active(n_var_MT) = .TRUE.
+       !END IF
 
     END IF
 
@@ -2008,7 +2008,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     !REAL (pr), DIMENSION(1:dim) :: force 
     
-    INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane
+    INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane(2), ny_plane(2), ii, k
     INTEGER :: j_line_loc, proc, inwlt(1)
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys
@@ -2021,6 +2021,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nwlt,1:dim+5)               :: v_add
     !REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: s_ij, tau_ij
     REAL (pr), DIMENSION (1:nwlt,3*(3+1)/2)  :: s_ij, tau_ij
+
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_out                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
 
     LOGICAL :: test_forcewrite
 
@@ -2067,15 +2070,59 @@ END SUBROUTINE user_initial_conditions
     ! 2D case with no need of span-wise average
     IF( dim .EQ. 2 ) THEN
 
+      x_phys(:,:) = user_mapping(x, nwlt, t )
+
       j_line_loc = MIN(j_additional_lines,j_lev)
       step = MAX(1,2**(j_lev-j_line_loc))
 
-      nx_plane = nxyz(1)/step/4+1-prd(1)
-      ny_plane = nxyz(2)/step+1-prd(2)
+      nx_plane(1) = nxyz(1)/step/4+1-prd(1)
+      ny_plane(1) = nxyz(2)/step+1-prd(2)
       IF (ALLOCATED(profiles_x)) DEALLOCATE(profiles_x)
-      ALLOCATE(profiles_x(nx_plane,n_var+2))
+      ALLOCATE(profiles_x(nx_plane(1),n_var+2))
       IF (ALLOCATED(profiles_y)) DEALLOCATE(profiles_y)
-      ALLOCATE(profiles_y(ny_plane,n_var+2))
+      ALLOCATE(profiles_y(ny_plane(1),n_var+2))
+
+      nx_plane(2) = nxyz(1)/step+1-prd(1)
+      ny_plane(2) = nxyz(2)/step+1-prd(2)
+      IF (ALLOCATED(x_phys_out)) DEALLOCATE(x_phys_out)
+      ALLOCATE(x_phys_out(nx_plane(2), ny_plane(2),dim))
+      IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
+      ALLOCATE(result_tmp(nx_plane(2), ny_plane(2),n_var))
+
+      x_phys_out = 0.0_pr
+      result_tmp = 0.0_pr
+
+      jj = 0
+      DO j=0,nxyz(2)-prd(2),STEP
+        jj = jj + 1
+        ii = 0
+        DO i=0,nxyz(1)-prd(1),STEP
+          ii = ii + 1
+          ixyz(1) = i
+          ixyz(2) = j
+
+          CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+          IF (proc.EQ.par_rank) THEN
+            CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+            DO idim = 1, dim
+                x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
+            END DO
+
+            DO ie = 1, n_var
+              result_tmp(ii,jj,ie) = u(inwlt(1),ie)
+            END DO
+            !overwrite 1:n_integrated by mean variables
+            result_tmp(ii,jj,1) = u(inwlt(1),n_den_avg)
+            result_tmp(ii,jj,1+1:1+dim) = u(inwlt(1),n_mom_avg(1:dim))
+            result_tmp(ii,jj,dim+2) = u(inwlt(1),n_eng_avg)
+            IF (sgsmodel == compressible_SA) result_tmp(ii,jj,dim+3) = u(inwlt(1),n_var_MT_avg)
+
+          END IF
+          CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:dim), LENGTH=dim)
+          CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_var), LENGTH=n_var)
+        END DO
+      END DO
 
       !
       !check control file <run name>.forcewrite in working directory,
@@ -2083,6 +2130,26 @@ END SUBROUTINE user_initial_conditions
       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
       IF (t  >= twrite .OR. test_forcewrite ) THEN
+
+         IF (par_rank .EQ. 0) THEN 
+
+            OPEN(536, FILE='xy_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+            OPEN(537, FILE='solutions_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+
+            WRITE(536) nx_plane(2), ny_plane(2)
+            WRITE(537) nx_plane(2), ny_plane(2)
+
+            DO idim = 1,dim
+              WRITE(536)((x_phys_out(i,j,idim),i=1,nx_plane(2)),j=1,ny_plane(2))
+            END DO
+            DO ie = 1,n_integrated
+              WRITE(537)((result_tmp(i,j,ie),i=1,nx_plane(2)),j=1,ny_plane(2))
+            END DO
+
+            CLOSE(536, STATUS='KEEP')
+            CLOSE(537, STATUS='KEEP')
+
+         END IF ! par_rank .EQ. 0
 
         DO i_line = 1, n_additional_lines
 
@@ -2147,14 +2214,14 @@ END SUBROUTINE user_initial_conditions
             WRITE( UNIT=431, ADVANCE='YES', FMT='(1A)') " Cp      u'v' "
 
             IF (i_line .LT. n_additional_lines) THEN
-              DO i = 1,ny_plane
+              DO i = 1,ny_plane(1)
                 DO j = 1,n_var+1
                    WRITE( UNIT=431, ADVANCE='NO', FMT='(2X, E20.12)') profiles_y(i,j) 
                 END DO
                 WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') profiles_y(i,n_var+2)
               END DO
             ELSE
-              DO i = 1,nx_plane
+              DO i = 1,nx_plane(1)
                 DO j = 1,n_var+1
                    WRITE( UNIT=431, ADVANCE='NO', FMT='(2X, E20.12)') profiles_x(i,j) 
                 END DO
@@ -2729,6 +2796,7 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr), DIMENSION(2) :: normal_dir !unit normal vector at a certain points of bnd_coords
     REAL (pr), ALLOCATABLE, DIMENSION(:) ::  dist_pw_btm !point wise distance to a certain internal point for all bottm bnd_coords
+    LOGICAL :: check(3)
 
     x_phys(:,:) = user_mapping(x, nlocal, t)
     x_phys(:,2) = x_phys(:,2) - r0
@@ -2772,12 +2840,18 @@ END SUBROUTINE user_initial_conditions
                      END DO
 
                      imin = MINLOC(dist_pw_btm(1:n_coords_btm), DIM=1)
-                     IF ( (imin == 1 .AND. dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin+1,1:2) - bnd_coords_btm(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
-                          (imin == n_coords_btm .AND. dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin-1,1:2) - bnd_coords_btm(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr) .OR. &
-                          (imin /= 1 .AND. imin /= n_coords_btm .AND. dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin-1,1:2) - bnd_coords_btm(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr) &
-                        ) THEN !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
+                     check = .FALSE.
+                     !near wall distance correction when the distance to the wall is smaller than 3 times local grid spacing of input bnd_coords
+                     IF (imin == 1) THEN
+                        IF (dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin+1,1:2) - bnd_coords_btm(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr)  check(1) = .TRUE.
+                     ELSE IF (imin == n_coords_btm) THEN
+                        IF (dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin-1,1:2) - bnd_coords_btm(imin,1:2) )**2, DIM=1 ) ) * 3.0_pr)  check(2) = .TRUE.
+                     ELSE IF (imin /= 1 .AND. imin /= n_coords_btm) THEN
+                        IF (dist_pw_btm(imin) .LE. SQRT( SUM(( bnd_coords_btm(imin-1,1:2) - bnd_coords_btm(imin+1,1:2) )**2, DIM=1 ) ) * 1.5_pr)check(3) = .TRUE.
+                     END IF
+                     IF ( ANY(check(:)) ) THEN
                          normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0)
-                         distance(i_field) = ABS(SUM ( normal_dir(1:2)*( x_phys(i_field, 1:2) - bnd_coords_btm(imin,1:2) ) )) 
+                         distance(i_field) = ABS(SUM ( normal_dir(1:2)*( x_phys(i_field, 1:2) - bnd_coords_btm(imin,1:2) ) ))
                          !nnw = nnw + 1
                      ELSE
                          distance(i_field) = SQRT( dist_pw_btm(imin) )

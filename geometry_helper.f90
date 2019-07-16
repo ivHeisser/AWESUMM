@@ -15,6 +15,7 @@ CONTAINS
     IMPLICIT NONE
 
     REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: array
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:) :: array_aux
     CHARACTER (LEN=*), INTENT(IN)  :: filename    
     INTEGER :: n, io, ii
     REAL (pr) :: R1, R2
@@ -31,18 +32,21 @@ CONTAINS
           print *, 'io = ', io
           CALL error( 'Error occurs when opening boundary coords/profiles file(s)' ) 
        END IF
-       READ(531,'(I8)') n
+       READ(531,*) n
        print *, 'Reading coords/profiles for boundaries, num of points read from coord data file is: ', n
     END IF
     CALL parallel_global_sum( INTEGER = n)
     ALLOCATE(array(n,2))
+    ALLOCATE(array_aux(0:n+1,2)) !this is to avoid check-bounds errors
     array = 0.0_pr
-    IF (par_rank .EQ. 0) THEN 
+    array_aux = 0.0_pr
+    IF (par_rank .EQ. 0) THEN
        DO WHILE(io == 0)
          ii = ii+1
-         READ(531,*,IOSTAT=io) array(ii,1:2)
+         READ(531,*,IOSTAT=io) array_aux(ii,1:2)
        END DO
-       IF ((ii-1)/=n) CALL error( 'n_coords is not equal to actual number of coord points!' ) 
+       IF ((ii-1)/=n) CALL error( 'n_coords is not equal to actual number of coord points!' )
+       array(1:n,:) = array_aux(1:n,:)
        R1 = MINVAL( array(1:n,1) )
        R2 = MAXVAL( array(1:n,1) )
        CLOSE(531, STATUS='KEEP')
