@@ -144,7 +144,7 @@ MODULE user_case
   LOGICAL :: user_domain_size
   LOGICAL :: freestreamTop
   
-  INTEGER :: freund_inflow_type
+  INTEGER :: freund_inoutflow_type
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
   INTEGER, ALLOCATABLE :: n_mom_init(:)
   REAL (pr) :: init_thickness
@@ -247,7 +247,7 @@ CONTAINS
     !CALL register_var( 'Jac_aux',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     !CALL register_var( 'ddEta_Jac_aux',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
 
-    IF (freund_inflow_type == 2) THEN
+    IF (freund_inoutflow_type == 2) THEN
         !Normally don't need to adapt them since the grids is supposed to be able to resolve them in the inflow Freund zone. And it is not good to adapt them outside.
         CALL register_var( 'Density_rho_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
         CALL register_var( 'X_Momentum_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
@@ -441,7 +441,7 @@ CONTAINS
        x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
        CALL parallel_global_sum( REALMINVAL=x_phys_limits(1,idim) )
        CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
-       IF ( par_rank .EQ. 0 ) write(*,'(I8,1x,A,1x,es15.7,1x,A,1x,es15.7)'), idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
+       IF ( par_rank .EQ. 0 ) write(*,'(I8,1x,A,1x,es15.7,1x,A,1x,es15.7)') idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
     END DO
 
   R3 = x_phys_limits(1,1)
@@ -457,41 +457,91 @@ CONTAINS
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
 
-     !do nothing
+     IF (init_user .AND. freund_inoutflow_type == 2) THEN
 
-!     IF ( sgsmodel > sgsmodel_max .AND. IC_restart_mode .EQ. 3) THEN
-!        distance(:) = SQRT( SUM( x_phys(:,1:2)**2, DIM=2 ) ) - xyzlimits(1,1) !Assumes cylinder, not sphere 
-!        u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_n))
-!        u(:,n_var_W) = Kdiss_init+(80.0_pr*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-1.0_pr*distance(:)/delta_n)
-!        IF(par_rank.EQ.0) PRINT *, IC_restart_mode,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
-!     END IF
-      !IF ( (sgsmodel == compressible_KOME .OR. sgsmodel == compressible_KOMET) .AND. init_user ) THEN
-      !  u(:,n_var_K) = Ksgs_init*(1.0_pr-EXP(-3.0_pr*distance(:)/delta_n))
-      !  u(:,n_var_W) = Kdiss_init + (C_delta_n*mu_in(Nspec)/(delta_n**2)-Kdiss_init)*EXP(-3.0_pr*distance(:)/delta_n)
-      !  IF(par_rank.EQ.0) PRINT *,'Ksgs_init and Kdiss_init:', Ksgs_init, Kdiss_init
-      !ELSEIF ( sgsmodel == compressible_SA .AND. init_user) THEN
+     IF (dim .EQ. 3) THEN
+       IF(sgsmodel == compressible_SA) THEN
+         n_int_soln = n_integrated - 1
+       ELSE IF(sgsmodel_compress == sgsmodel_compress_AMD .OR. sgsmodel_compress == sgsmodel_compress_VM) THEN
+         n_int_soln = n_integrated
+       ELSE
+         CALL error('The used turbulence model is not supported for init_user using user input-data initialization. CHECK the user_case module!')
+       END IF
+     ELSE IF (dim .EQ. 2) THEN
+       n_int_soln = n_integrated
+     END IF
 
-      !IF ( sgsmodel == compressible_SA .AND. init_user) THEN
-      !  IF (prd(1) .NE. 0) THEN
-      !    u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-3.0_pr*distance(:)/delta_min))
-      !    IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
-      !  END IF
-      !END IF
+     IF (init_flag) THEN
+        nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
+        ALLOCATE(xx_phys((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)),n_int_soln))
+        xx_phys=0.0_pr
 
-      !IF ( dim .EQ. 3 .AND. init_user) THEN
-      !  IF (saveReyAvgInt) THEN
-      !  u(:,n_den)    = u(:,n_den_avg)
-      !  u(:,n_mom(1)) = u(:,n_mom_avg(1))
-      !  u(:,n_mom(2)) = u(:,n_mom_avg(2))
-      !  u(:,n_mom(dim)) = 0.0_pr
-      !  u(:,n_eng)      = 0.5_pr*SUM(u(:,n_mom_avg(1:dim))**2.0_pr, DIM=2)/u(:,n_den_avg) + cv_in(Nspec) * F_compress * u(:,n_prs_avg) / R_in(Nspec)
-      !  
-      !  IF ( sgsmodel == compressible_SA) THEN
-      !   u(:,n_var_MT) = u(:,n_var_MT_avg)
-      !  END IF
-      !  ELSE
-      !    CALL error('Mean values have not been defined.')
-      !END IF 
+        IF (par_rank .EQ. 0) THEN 
+           OPEN(537, FILE='solutions_2d.dat', STATUS='OLD', FORM='UNFORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
+           IF (io /= 0) THEN
+              print *, 'io = ', io
+              CALL error( 'Error occurs when opening coords_2d.dat' ) 
+           END IF
+           READ(537) nxyz0(1:2)
+           print *, 'Reading 2D solutions ...'
+           print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1-prd(1:2) at j_mx: ', nxyz_j_mx(1:2)+1-prd(1:2)
+           IF (nxyz0(1)/=(nxyz_j_mx(1)+1-prd(1)) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1-prd(2))) &
+                 CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
+
+           DO ie = 1,n_int_soln
+             READ(537)((xx_phys(i+(nxyz_j_mx(1)+1-prd(1))*(j-1),ie),i=1,(nxyz_j_mx(1)+1-prd(1))),j=1,(nxyz_j_mx(2)+1-prd(2)))
+           END DO
+           CLOSE(537, STATUS='KEEP')
+
+        END IF
+        DO ie = 1,n_int_soln
+          CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2))),ie), LENGTH = (nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)) )
+        END DO
+        init_flag = .FALSE.
+     END IF !init_flag
+
+     !Save initial fields, usually 2D RANS solutions.
+     !These initial fields are interpolated but not updated with time.
+     !Then they can be used as Freund target fields for the inflow.
+     !Normally don't need to adapt them since the grids is supposed to be able to resolve them in the inflow Freund zone. And it is not good to adapt them outside.
+     DO proc = par_rank, par_rank !0, par_size-1
+        DO j = 1, j_mx
+           DO wlt_type = MIN(j-1,1),2**dim-1
+              DO face_type = 0, 3**dim - 1
+                 CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                 IF(ii > 0) THEN
+
+                    DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                       CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                       u(i,n_den_init)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom_init(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
+                       IF (dim .EQ. 3) u(i,n_mom_init(3))   = 0.0_pr 
+                       u(i,n_eng_init)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+                       IF (sgsmodel == compressible_SA) u(i,n_var_MT_init)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                       c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                       i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                       u(i,n_den_init)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+                       u(i,n_mom_init(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
+                       IF (dim .EQ. 3) u(i,n_mom_init(3))   = 0.0_pr 
+                       u(i,n_eng_init)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+                       IF (sgsmodel == compressible_SA) u(i,n_var_MT_init)   = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),5) 
+                       CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                    END DO
+
+                 END IF
+              END DO
+           END DO
+        END DO
+     END DO
+
+     END IF !init_user .AND. freund_inoutflow_type == 2
+
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
      IF (init_user) THEN
@@ -573,9 +623,9 @@ CONTAINS
         END DO
      END DO
 
-     IF (freund_inflow_type == 2) THEN 
+     IF (freund_inoutflow_type == 2) THEN 
        !Save initial fields, usually 2D RANS solutions.
-       !These infial fields are interpolated but not updated with time.
+       !These initial fields are interpolated but not updated with time.
        !Then they can be used as Freund target fields for the inflow.
        !Normally don't need to adapt them since the grids is supposed to be able to resolve them in the inflow Freund zone. And it is not good to adapt them outside.
        u(:,n_den_init) =    u(:,n_den)!*calc_boundary_support( 1, 1, nlocal )
@@ -686,8 +736,10 @@ CONTAINS
     !freund_damping_active(1,1,n_den) = .FALSE.
     !freund_damping_active(1,1,n_mom(1:dim)) = .FALSE.
 
+    IF(freund_inoutflow_type /= 2) THEN
     freund_damping_active(2,1,n_den) = .FALSE.
     freund_damping_active(2,1,n_mom(1:dim)) = .FALSE.
+    END IF
 
     freund_damping_active(2,2,n_den) = .FALSE.
     freund_damping_active(2,2,n_mom(1:dim)) = .FALSE.
@@ -695,6 +747,7 @@ CONTAINS
     ! URANS variables
     IF ( sgsmodel == compressible_SA ) THEN
       IF (STG_flag) freund_damping_active(1,1,n_var_MT) = .FALSE.
+      IF(freund_inoutflow_type /= 2) &
       freund_damping_active(2,1,n_var_MT) = .FALSE.
       freund_damping_active(2,2,n_var_MT) = .FALSE.
     END IF
@@ -905,8 +958,8 @@ END SUBROUTINE user_initial_conditions
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
                            !pres_tmp = u(denshift+i_bnd)*bnd_profileT(n_profileUV,2)
-                           !Correct pressure algebraically by imposing dp/dx=0 (outside the boundary layer). It assumes that diagonal term is correct and there is no coupling
                            pres1 = u(denshift+i_bnd)*bnd_profileT(n_profileUV,2)
+                           !Correct pressure algebraically by imposing dp/dx=0 (outside the boundary layer). It assumes that diagonal term is correct and there is no coupling
                            pres2 = p(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
                            !interpolate btw near wall value pres1 with mean temp and away wall value pres2 with mean pres
                            tmp = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(i_bnd) - BL_thickness)/BL_thickness))
@@ -950,8 +1003,8 @@ END SUBROUTINE user_initial_conditions
                              !pres2= bnd_profileP(n_profileUV,2)
                            END IF
                            !pres_tmp = u(denshift+i_bnd)*temp_tmp 
-                           !Correct pressure algebraically by imposing dp/dx=0 (outside the boundary layer). It assumes that diagonal term is correct and there is no coupling
                            pres1 = u(denshift+i_bnd)*temp_tmp 
+                           !Correct pressure algebraically by imposing dp/dx=0 (outside the boundary layer). It assumes that diagonal term is correct and there is no coupling
                            pres2 = p(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
                            !interpolate btw near wall value pres1 with mean temp and away wall value pres2 with mean pres
                            tmp = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(i_bnd) - BL_thickness)/BL_thickness))
@@ -1213,6 +1266,7 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                           Lu_diag(denshift+i_bnd) = 1.0_pr                                     !Dirichlet conditions
                            Lu_diag(velshift(1)+i_bnd) = 1.0_pr                                  !Dirichlet conditions
                            Lu_diag(velshift(2)+i_bnd) = 1.0_pr                                  !Dirichlet conditions
                            IF (dim .EQ. 3) Lu_diag(velshift(dim)+i_bnd) = 1.0_pr                !Dirichlet conditions
@@ -1226,6 +1280,7 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                           Lu_diag(denshift+i_bnd) = 1.0_pr                                     !Dirichlet conditions
                            Lu_diag(velshift(1)+i_bnd) = 1.0_pr                                  !Dirichlet conditions
                            Lu_diag(velshift(2)+i_bnd) = 1.0_pr                                  !Dirichlet conditions
                            Lu_diag(eshift+i_bnd) = 1.0_pr                                       !Dirichlet conditions
@@ -1375,6 +1430,7 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                           rhs(denshift+i_bnd) = 0.0_pr                                  !Dirichlet conditions
                            rhs(velshift(1)+i_bnd) = 0.0_pr                                  !Dirichlet conditions
                            rhs(velshift(2)+i_bnd) = 0.0_pr                                  !Dirichlet conditions
                            IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                !Dirichlet conditions
@@ -1388,6 +1444,7 @@ END SUBROUTINE user_initial_conditions
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                           rhs(denshift+i_bnd) = 0.0_pr                                  !Dirichlet conditions
                            rhs(velshift(1)+i_bnd) = 0.0_pr                                  !Dirichlet conditions
                            rhs(velshift(2)+i_bnd) = 0.0_pr                                  !Dirichlet conditions
                            rhs(eshift+i_bnd) = 0.0_pr                                       !Dirichlet conditions
@@ -1721,7 +1778,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng,ne) :: u_integrated_aux
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
-    INTEGER :: meth0
 
     INTEGER :: i
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
@@ -1749,7 +1805,7 @@ END SUBROUTINE user_initial_conditions
 
     u_integrated_aux = u_integrated
     IF(user_WMLES) THEN
-      CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others
+      CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others. This meth is only for viscous flux terms
     ELSE
       CALL compressible_primitive(u_integrated_aux, meth) 
     END IF
@@ -1803,7 +1859,7 @@ END SUBROUTINE user_initial_conditions
       END IF
 
       !Redo primitive variables and their gradients calculations because u_integrated_aux is modified in wmles_comp_pre_project_BC
-      CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others
+      CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others. This meth is only for viscous flux terms
     END IF !user_WMLES
 
     CALL compressible_rhs ( user_rhs, u_integrated_aux, meth) 
@@ -1843,22 +1899,22 @@ END SUBROUTINE user_initial_conditions
     !! Calculate the speed of sounds
     sos(:) = SQRT(F_compress*gamm(1)*R_in(Nspec)*f_T(:))! Speed of sounds based on mean flow
     !! calculate the pressure 
-    press(:) = calc_pressure( u_integrated, ng, ne ) 
+    press(:) = calc_pressure( u_integrated_aux, ng, ne ) 
     !! Calcualte the U velocity
-    Uvel(:) = u_integrated(:,n_mom(1))/u_integrated(:,n_den)
+    Uvel(:) = u_integrated_aux(:,n_mom(1))/u_integrated_aux(:,n_den)
 
     !PRINT*, 'U-C maximum is: ', MAXVAL(Uvel(:) - sos(:))
 
     aux_var(:,1) = Uvel(:)  - f_u(:) ! u fluctuation
     aux_var(:,2) = press(:) - f_P(:) ! p fluctuation
-    aux_var(:,3) = u_integrated(:,n_mom(2)) - u(:,n_mom_avg(2))  ! Y mom fluctuation
-    aux_var(:,4) = u_integrated(:,n_mom(3)) - u(:,n_mom_avg(3))  ! Z mom fluctuation
+    aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_avg(2))  ! Y mom fluctuation
+    aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_avg(3))  ! Z mom fluctuation
 
     !tmp_field(:) = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(:) - BL_thickness)/BL_thickness))
     !aux_var(:,1) = (1.0_pr - tmp_field(:))*(Uvel(:)  - f_u(:)) + tmp_field(:)*f_u(:) ! u fluctuation
     !aux_var(:,2) = (1.0_pr - tmp_field(:))*(press(:) - f_P(:)) + tmp_field(:)*f_P(:) ! p fluctuation
-    !aux_var(:,3) = (1.0_pr - tmp_field(:))*(u_integrated(:,n_mom(2)) - u(:,n_mom_avg(2))) + tmp_field(:)*u(:,n_mom_avg(2))  ! Y mom fluctuation
-    !aux_var(:,4) = (1.0_pr - tmp_field(:))*(u_integrated(:,n_mom(3)) - u(:,n_mom_avg(3))) + tmp_field(:)*u(:,n_mom_avg(3))  ! Z mom fluctuation
+    !aux_var(:,3) = (1.0_pr - tmp_field(:))*(u_integrated_aux(:,n_mom(2)) - u(:,n_mom_avg(2))) + tmp_field(:)*u(:,n_mom_avg(2))  ! Y mom fluctuation
+    !aux_var(:,4) = (1.0_pr - tmp_field(:))*(u_integrated_aux(:,n_mom(3)) - u(:,n_mom_avg(3))) + tmp_field(:)*u(:,n_mom_avg(3))  ! Z mom fluctuation
 
     !! Forward derivative
     CALL c_diff_fast( aux_var(:,1:4), duF(1:4,1:ng,1:dim), d2u(1:4,1:ng,1:dim), j_lev, ng, 1, 10, 4, 1, 4) !! derivatives are low order downwind or forward-biased at the boundary
@@ -1970,8 +2026,6 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_primitive_pert(u_p, u_prev, meth)
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
-    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
-    IF( user_WMLES ) CALL wmles_comp_Drhs(user_Drhs, u_p, u_prev, meth )
 
     CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
 #ifdef timer_aux_db
@@ -1983,6 +2037,8 @@ END SUBROUTINE user_initial_conditions
     IF (par_rank == 0) PRINT *, 'end of URANS_compressible_Drhs'
     CALL aux_db_timer()
 #endif
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    IF( user_WMLES ) CALL wmles_comp_Drhs(user_Drhs, u_p, u_prev, meth )
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) THEN
     IF (hypermodel .NE. 0) THEN
@@ -2696,10 +2752,10 @@ END SUBROUTINE user_initial_conditions
     freestreamTop = .FALSE.
     call input_logical ('freestreamTop',freestreamTop,'default', 'freestreamTop: T to use freestreamTop boundary condition with Freund zone' )
 
-    freund_inflow_type = 0
-    call input_integer ('freund_inflow_type',freund_inflow_type,'default','freund_inflow_type: 0 - use x-dir invarious profiles, 1 - use runtime mean variables, 2 - use initial conditions (usually steady RANS sltns')
+    freund_inoutflow_type = 0
+    call input_integer ('freund_inoutflow_type',freund_inoutflow_type,'default','freund_inoutflow_type: 0 - use x-dir invarious profiles, 1 - use runtime mean variables, 2 - use initial conditions (usually steady RANS sltns')
 
-    IF (freund_inflow_type == 2) THEN
+    IF (freund_inoutflow_type == 2) THEN
     init_thickness = 10.0_pr
     call input_real ('init_thickness',init_thickness,'default', 'init_thickness: init_thickness * zone_thickness is the inflow support thickness parameter of initial fields for spatially variable inflow Freund targets ' )
     END IF
@@ -2813,7 +2869,7 @@ END SUBROUTINE user_initial_conditions
     IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
 
     IF(stats_post_process) THEN
-      n_additional_planes = 40 
+      n_additional_planes = 32
       IF(par_rank .EQ. 0) PRINT *, 'MIN/MAX xyzlimits DIM ', dim, xyzlimits(1,dim), xyzlimits(2,dim)
       dh_additional_planes = (xyzlimits(2,dim) - xyzlimits(1,dim))/n_additional_planes
       IF (ALLOCATED(xyz_planes)) DEALLOCATE(xyz_planes)
@@ -2899,8 +2955,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i_field, idim
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
-    REAL (pr), SAVE :: Retau_min = 1.0e+012_pr
-    REAL (pr), SAVE :: Retau_max =-1.0e+012_pr
+    INTEGER :: tmp1_iloc
+    REAL (pr) :: Retau_min, Retau_max, Retau_min_old, Retau_max_old, Retau_min_coord(1:dim), Retau_max_coord(1:dim)
 
     !x_phys(:,:) = user_mapping(x, nwlt, t )
 
@@ -2967,6 +3023,8 @@ END SUBROUTINE user_initial_conditions
        !CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
        !IF( par_rank == 0 ) PRINT *, 'delta_min = ', delta_min
 
+       Retau_min = 1.0e+012_pr
+       Retau_max =-1.0e+012_pr       
        !--Go through all Boundary points that are specified
        i_p_face(0) = 1
        DO i=1,dim
@@ -2979,19 +3037,33 @@ END SUBROUTINE user_initial_conditions
              IF(nloc > 0 ) THEN 
                 IF( face(2) == -1 ) THEN  ! wall points
                   tmp1 = MINVAL(u(iloc(1:nloc),n_var_yPlus)*sign(1.0_pr, u(iloc(1:nloc),n_var_cf)))
-                  IF (Retau_min .GT. tmp1) Retau_min = tmp1
+                  tmp1_iloc = MINLOC(u(iloc(1:nloc),n_var_yPlus)*sign(1.0_pr, u(iloc(1:nloc),n_var_cf)), DIM=1)
+                  IF (Retau_min .GT. tmp1) THEN
+                     Retau_min = tmp1
+                     Retau_min_coord(1:dim) = u(iloc(tmp1_iloc),n_map(1:dim))
+                  END IF
                   tmp1 = MAXVAL(u(iloc(1:nloc),n_var_yPlus)*sign(1.0_pr, u(iloc(1:nloc),n_var_cf)))
-                  IF (Retau_max .LT. tmp1) Retau_max = tmp1
+                  tmp1_iloc = MAXLOC(u(iloc(1:nloc),n_var_yPlus)*sign(1.0_pr, u(iloc(1:nloc),n_var_cf)), DIM=1)
+                  IF (Retau_max .LT. tmp1) THEN 
+                     Retau_max = tmp1
+                     Retau_max_coord(1:dim) = u(iloc(tmp1_iloc),n_map(1:dim))
+                  END IF
                 END IF
              END IF
           END IF
        END DO
 
+      Retau_min_old = Retau_min
       CALL parallel_global_sum (REALMINVAL=Retau_min)
-      IF (par_rank .EQ. 0) PRINT *, '>>>>>>Retau_min', Retau_min 
+      IF(Retau_min_old == Retau_min) THEN
+        WRITE(*, '(A, 1x, es15.7, 1x, A, 3(1x, es15.7))') '>>>>>>Retau_min', Retau_min, 'at', Retau_min_coord(1:dim)
+      END IF
 
+      Retau_max_old = Retau_max
       CALL parallel_global_sum (REALMAXVAL=Retau_max)
-      IF (par_rank .EQ. 0) PRINT *, '>>>>>>Retau_max', Retau_max
+      IF(Retau_max_old == Retau_max) THEN
+        WRITE(*, '(A, 1x, es15.7, 1x, A, 3(1x, es15.7))') '>>>>>>Retau_max', Retau_max, 'at', Retau_max_coord(1:dim)
+      END IF
 
        !Bulk averaged values
        rho_m        = SUM(u(:,n_den)*dA)
@@ -3559,7 +3631,7 @@ END SUBROUTINE user_initial_conditions
       freund_damping_target_varying = 0.0_pr 
 
       !inflow target fields
-      IF (freund_inflow_type == 0) THEN
+      IF (freund_inoutflow_type == 0) THEN
         CALL inflow_aux_fields(u_aux, distw_t, nwlt, n_integrated, j_lev)
         freund_damping_target_varying(1:nwlt,1,1,n_den)    = u_aux(1:nwlt,n_den)
         freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u_aux(1:nwlt,n_mom(:))
@@ -3567,7 +3639,7 @@ END SUBROUTINE user_initial_conditions
         IF ( sgsmodel == compressible_SA ) THEN
           freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u_aux(1:nwlt, n_var_MT) !mutil_init
         END IF
-      ELSE IF (freund_inflow_type == 1) THEN 
+      ELSE IF (freund_inoutflow_type == 1) THEN 
         IF (saveReyAvgInt) THEN
 
         freund_damping_target_varying(1:nwlt,1,1,n_den)    = u(1:nwlt,n_den_avg)   
@@ -3586,7 +3658,7 @@ END SUBROUTINE user_initial_conditions
         CALL error('Freund_targe_type = 1, then inflow fields should be specified as time average fields in this case. So make sure saveReyAvgInt is T.')
 
         END IF !saveReyAvgInt
-      ELSE IF (freund_inflow_type == 2) THEN 
+      ELSE IF (freund_inoutflow_type == 2) THEN 
         freund_damping_target_varying(1:nwlt,1,1,n_den)    = u(1:nwlt,n_den_init)    
         freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u(1:nwlt,n_mom_init(:)) 
         freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u(1:nwlt,n_eng_init)    
@@ -3596,8 +3668,18 @@ END SUBROUTINE user_initial_conditions
       END IF
 
       !outflow target fields
-      freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-                                                  + cv_in(Nspec) * F_compress * Pout / R_in(Nspec)
+      IF (freund_inoutflow_type == 2) THEN 
+        freund_damping_target_varying(1:nwlt,2,1,n_den)    = u(1:nwlt,n_den_init)    
+        freund_damping_target_varying(1:nwlt,2,1,n_mom(:)) = u(1:nwlt,n_mom_init(:)) 
+        freund_damping_target_varying(1:nwlt,2,1,n_eng)    = u(1:nwlt,n_eng_init)    
+        IF ( sgsmodel == compressible_SA ) THEN
+          freund_damping_target_varying(1:nwlt,2,1,n_var_MT) = u(1:nwlt, n_var_MT_init) !mutil_init
+        END IF
+      ELSE
+        freund_damping_target_varying(1:nwlt,2,1,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+                                                    + cv_in(Nspec) * F_compress * Pout / R_in(Nspec)
+      END IF
+
       !top wall target fields
       freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                   + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)

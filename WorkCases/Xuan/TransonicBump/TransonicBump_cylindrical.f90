@@ -46,7 +46,7 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver_cyl
-  USE equations_comp_cyl
+  USE equations_compressible
   USE freundBC 
   USE URANS_compressible_cyl
   USE URANS_compressible_SA_cyl
@@ -1685,6 +1685,17 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_mapping
 
+  FUNCTION user_set_ixyz_cls(ixyz_w, flag)
+    USE wlt_vars!, ONLY: dim 
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag
+    INTEGER, DIMENSION (dim), INTENT (IN) :: ixyz_w
+    INTEGER, DIMENSION (dim) :: user_set_ixyz_cls
+
+    user_set_ixyz_cls = ixyz_w
+
+  END FUNCTION user_set_ixyz_cls
+
   FUNCTION user_rhs (u_integrated,scalar)
     USE shared_gradU
 #ifdef timer_aux_db
@@ -1698,7 +1709,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth = HIGH_ORDER
     INTEGER :: meth0
 
-    CALL compressible_primitive(u_integrated, meth)
+    CALL compressible_primitive_cylindrical(u_integrated, meth)
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
 
     CALL compressible_rhs_cylindrical ( user_rhs, u_integrated, meth) 
@@ -1743,7 +1754,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     INTEGER :: meth0
 
-    CALL compressible_primitive_pert(u_p, u_prev, meth)
+    CALL compressible_primitive_pert_cylindrical(u_p, u_prev, meth)
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
 
     CALL compressible_Drhs_cylindrical ( user_Drhs, u_p, u_prev, meth ) 
@@ -2008,7 +2019,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     !REAL (pr), DIMENSION(1:dim) :: force 
     
-    INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane
+    INTEGER :: ie, i, ii, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane
     INTEGER :: j_line_loc, proc, inwlt(1)
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys

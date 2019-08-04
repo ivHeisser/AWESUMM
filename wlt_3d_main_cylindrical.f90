@@ -400,9 +400,10 @@ PROGRAM wavelet_transform
         !O+G: need to design better - SGS incompressible, SGS compressible, RANS compressible, and hybrid compressible RANS-SCALES 
         IF ( sgsmodel .NE. 0 .AND. sgsmodel <= sgsmodel_max) THEN
            CALL sgs_model_setup( nwlt )
-        ELSE IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
-           CALL sgs_compress_model_setup( nwlt )
+        !ELSE IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
+        !   CALL sgs_compress_model_setup( nwlt )
         END IF
+        CALL sgs_compress_model_setup( nwlt ) !moved here temporarily because mu_turb, etc. need to be allocated as they are used in equations_compressible even for DNS
         IF(sgsmodel > sgsmodel_max) CALL URANS_compressible_model_setup( nwlt )
         CALL user_sgs_force ( u, nwlt) !calculating SGS values for SGS_stats
      END IF
@@ -501,7 +502,7 @@ PROGRAM wavelet_transform
      j_lev_old = j_lev
      j_mn = j_mn_init
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn_init, j_mx, nxyz_a, ij_adj,&
-          adj_type, scl ,new_grid)
+          adj_type, scl ,new_grid, user_set_ixyz_cls)
 
 
      IF (BTEST(verb_level,2)) THEN
@@ -885,7 +886,7 @@ PROGRAM wavelet_transform
         !
 
         CALL adapt_grid( 0  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
-                adj_type, scl ,new_grid)
+                adj_type, scl ,new_grid, user_set_ixyz_cls)
 
         IF( BTEST(debug_level,0) ) THEN        ! print statistics from MAIN
            num1_tmp = num1_tmp + 1             ! number of adapt_grid calls
@@ -1197,20 +1198,25 @@ PROGRAM wavelet_transform
      IF(  ( sgsmodel >= 1 .OR. sgsmodel_compress > sgsmodel_compress_none ) .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
+        ! Xuan -
         IF ( ExplicitFilter ) THEN
 
-        IF((ExplicitFilter_intv .LT. 0) .OR. (MOD(it-1,ExplicitFilter_intv) == 0 .AND. ExplicitFilter_intv .GT. 0)) THEN
-        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
-             mdl_filt_type_grid, mdl_filt_type_test ) 
-        ELSE   !ExplicitFilter_intv
-        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
-             MDL_FILT_NONE, mdl_filt_type_test ) 
-        END IF !ExplicitFilter_intv
+          IF((ExplicitFilter_intv .LT. 0) .OR. (MOD(it-1,ExplicitFilter_intv) == 0 .AND. ExplicitFilter_intv .GT. 0)) THEN
+
+            IF(.NOT. user_WMLES) CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
+                 mdl_filt_type_grid, mdl_filt_type_test ) 
+
+          ELSE   !ExplicitFilter_intv
+
+            IF(.NOT. user_WMLES) CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
+                 MDL_FILT_NONE, mdl_filt_type_test ) 
+
+          END IF !ExplicitFilter_intv
 
         ELSE   !ExplicitFilter
 
-        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
-             mdl_filt_type_grid, mdl_filt_type_test ) 
+          CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
+               mdl_filt_type_grid, mdl_filt_type_test ) 
 
         END IF !ExplicitFilter
         
@@ -1227,16 +1233,22 @@ PROGRAM wavelet_transform
      ! Apply grid filter if an explicit filter is called for 
      !
      IF ( ExplicitFilter ) THEN
+        ! Xuan -
         IF((ExplicitFilter_intv .LT. 0) .OR. (MOD(it-1,ExplicitFilter_intv) == 0 .AND. ExplicitFilter_intv .GT. 0)) THEN
+          IF (par_rank.EQ.0) PRINT *,'Apply grid filter as an explicit filter'
 
-        !IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter'
-        IF (par_rank.EQ.0) PRINT *,'Apply grid filter as an explicit filter'
+          !IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter'
 
-        CALL mdl_filt_by_type(u(1:nwlt,1:n_integrated),n_integrated,GRIDfilter)
-        
-        IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
-           WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
-        END IF
+          IF(.NOT. user_WMLES) THEN
+            CALL mdl_filt_by_type(u(1:nwlt,1:n_integrated),n_integrated,GRIDfilter)
+          ELSE
+            CALL wlt_lowpass_filt_localbox(u(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_mx-1))
+          END IF
+          
+          !IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
+          IF(par_rank.EQ.0.AND.mdl_filt_type_grid == MDL_FILT_LPlocal) THEN
+             WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
+          END IF
 
         END IF
      END IF
@@ -1245,31 +1257,6 @@ PROGRAM wavelet_transform
     IF (par_rank == 0) PRINT *, 'from set_weight to before sgsmodel setup'
     CALL aux_db_timer()
 #endif
-     !
-     ! Calculate any SGS model forcing
-     ! 
-     IF(sgsmodel > 0 .AND. sgsmodel <= sgsmodel_max) THEN
-        !-- SGS model step
-        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- SGS model step ---------------------'
-        CALL sgs_model_setup( nwlt )
-        IF(SGS_TimeIntegrationType /= 1 ) THEN
-           CALL user_sgs_force(u, nwlt) 
-        ELSE IF(SGS_TimeIntegrationType == 1 .AND.  N_SGS_TimeIntegration < n_integrated ) THEN
-           CALL user_sgs_force(u, nwlt) 
-           sgs_mdl_force(:,1:N_SGS_TimeIntegration) = 0.0_pr
-        END IF
-     ELSE IF(sgsmodel > sgsmodel_max) THEN
-        !-- SGS model step
-        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- URANS compressible model step ---------------------'
-        CALL URANS_compressible_model_setup( nwlt )
-
-     END IF
-     IF(sgsmodel_compress /= sgsmodel_compress_none ) THEN
-        !-- SGS model step
-        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- Compressible SGS model step ---------------------'
-        CALL sgs_compress_model_setup( nwlt )
-        CALL user_sgs_force(u, nwlt) 
-     END IF
      !
      ! Calculate hyperbolic module variables
      ! 
@@ -1331,6 +1318,33 @@ PROGRAM wavelet_transform
 #endif
      
      CALL user_pre_process(1)
+
+     !
+     ! Calculate any SGS model forcing
+     ! 
+     IF(sgsmodel > 0 .AND. sgsmodel <= sgsmodel_max) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- SGS model step ---------------------'
+        CALL sgs_model_setup( nwlt )
+        IF(SGS_TimeIntegrationType /= 1 ) THEN
+           CALL user_sgs_force(u, nwlt) 
+        ELSE IF(SGS_TimeIntegrationType == 1 .AND.  N_SGS_TimeIntegration < n_integrated ) THEN
+           CALL user_sgs_force(u, nwlt) 
+           sgs_mdl_force(:,1:N_SGS_TimeIntegration) = 0.0_pr
+        END IF
+     ELSE IF(sgsmodel > sgsmodel_max) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- URANS compressible model step ---------------------'
+        CALL URANS_compressible_model_setup( nwlt )
+
+     END IF
+     CALL sgs_compress_model_setup( nwlt ) !moved here temporarily because mu_turb, etc. need to be allocated as they are used in equations_compressible even for DNS
+     IF(sgsmodel_compress /= sgsmodel_compress_none ) THEN
+        !-- SGS model step
+        IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'--------------- Compressible SGS model step ---------------------'
+        !CALL sgs_compress_model_setup( nwlt )
+        CALL user_sgs_force(u, nwlt) 
+     END IF
 
      !--Calculate cfl
      CALL timer_reset(8); CALL timer_start(8)
@@ -1610,7 +1624,7 @@ PROGRAM wavelet_transform
 
 
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
-          adj_type, scl , new_grid)
+          adj_type, scl , new_grid, user_set_ixyz_cls)
      CALL CPU_TIME( tmp2 )
      tmp2 = tmp2 - tmp1
      IF (par_rank.EQ.0) PRINT *, 'CPU time (wlt_trns through adapt_gird) at #0 :', tmp2
@@ -1682,6 +1696,8 @@ PROGRAM wavelet_transform
     CALL aux_db_timer()
 #endif
 
+     !re-assign u(:,n_map(1:dim)) again here because they will be more accurate.
+     !Otherwise they are directly from interpolation during adapt_grid
      !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN

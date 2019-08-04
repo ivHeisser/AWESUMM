@@ -4,7 +4,7 @@ MODULE synthetic_turb_generator_cyl
 
   USE precision
   USE share_consts
-  USE equations_comp_cyl
+  USE equations_compressible
   USE URANS_compressible_cyl
   USE field
   USE error_handling

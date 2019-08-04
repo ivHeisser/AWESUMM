@@ -1330,6 +1330,13 @@ CONTAINS
     END IF
 #endif
 
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in adapt_grid through zone_wlt_DB at #0 :', tmp2
+
+    CALL CPU_TIME(tmp1)
+#endif
     !***********************************************************
     !* End grid adaptation criteria
     !***********************************************************    
@@ -1355,7 +1362,7 @@ CONTAINS
     !CALL get_ixyz_sample_nodes (  1, 2, set_ixyz_sample_nodes, sanity_logic)
     
     !****************************************************************
-    !* Add sampling nodes, each of which correspods to a boundary node
+    !* Add sampling nodes, each of which corresponds to a boundary node
     !****************************************************************
     CALL add_sample_nodes(set_ixyz_sample_nodes)
 
@@ -1402,7 +1409,7 @@ CONTAINS
     !CALL get_ixyz_sample_nodes (  1, 2, set_ixyz_sample_nodes, sanity_logic)
     
     !****************************************************************
-    !* Add sampling nodes, each of which correspods to a boundary node
+    !* Add sampling nodes, each of which corresponds to a boundary node
     !****************************************************************
     CALL add_sample_nodes(set_ixyz_sample_nodes)
 
@@ -1575,6 +1582,13 @@ CONTAINS
          1, &                             ! it is not a restart (-1) or first initialization (0)
          COMPUTE_new_grid = (flag.EQ.0) ) ! set new_grid only for flag == 0 (for adapt to IC loop)
 
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in adapt_grid through indices_tree at #0 :', tmp2
+
+    CALL CPU_TIME(tmp1)
+#endif
 
 #ifdef ADAPT_GRIDDEBUG
     IF( BTEST(debug_level,2) ) THEN
@@ -1727,6 +1741,13 @@ CONTAINS
 !!$    IF( BTEST(debug_level,0) ) CALL make_list_and_inform (1, list_all, pos_gho)
 #endif
     
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in adapt_grid through 1st make_list_and_request at #0 :', tmp2
+
+    CALL CPU_TIME(tmp1)
+#endif
 
 #ifdef ADAPT_GRIDDEBUG
     IF ( BTEST(debug_level,2) ) THEN
@@ -1791,6 +1812,13 @@ CONTAINS
 
 !!$    CALL DB_PRINT_INFO
     
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in adapt_grid through 2nd make_list_and_request at #0 :', tmp2
+
+    CALL CPU_TIME(tmp1)
+#endif
 
 #ifdef ADAPT_GRIDDEBUG
     WRITE (DU,*) 'before transform: j_lev=',j_lev,'i_var_trns_mask',i_var_trns_mask(1:n_var_trns_mask)
@@ -1876,7 +1904,13 @@ CONTAINS
     ! set maximum number of variables to transfer in init_DB
     CALL make_lists_for_communications (.TRUE., n_var_to_transfer)
 
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in adapt_grid through make_lists_for_communications at #0 :', tmp2
 
+    CALL CPU_TIME(tmp1)
+#endif
 
     LOOP_J: DO proc = par_rank, par_rank !0, par_size-1
        DO j = 1, j_mx
@@ -1947,6 +1981,7 @@ CONTAINS
     CALL timer_stop(3)
     CALL CPU_TIME(tmp2)
     tmp2 = tmp2 - tmp1
+    !IF (par_rank.EQ.0) PRINT *, 'CPU time through the end of adapt_grid at #0 :', tmp2
     IF (par_rank.EQ.0) PRINT *, 'CPU time for adapt_grid at #0 :', tmp2
     
     IF ( BTEST(debug_level,1) ) PRINT *, 'leaving adapt_grid:'

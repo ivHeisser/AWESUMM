@@ -253,7 +253,9 @@ CONTAINS
 
     IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
     ! Setup filter widths 
-    CALL sgs_delta_setup( nlocal )
+      IF ( sgsmodel_compress .NE. sgsmodel_compress_AMD ) THEN 
+        CALL sgs_delta_setup( nlocal )
+      END IF
     END IF
     
     nlocal_last = nlocal

@@ -47,47 +47,47 @@ FUNCTION div_cylindrical ( f, nlocal, jlev, meth)
 END FUNCTION div_cylindrical
 
 
-FUNCTION grad_cylindrical (f, nlocal, jlev, meth)
+FUNCTION grad_f_cylindrical (f, nlocal, jlev, meth)
   USE precision
   USE pde
   IMPLICIT NONE
 
   INTEGER,                       INTENT (IN) :: nlocal, jlev, meth
   REAL (pr), DIMENSION (nlocal), INTENT (IN) :: f
-  REAL (pr), DIMENSION (nlocal,dim)          :: grad_cylindrical
+  REAL (pr), DIMENSION (nlocal,dim)          :: grad_f_cylindrical
 
   REAL (pr), DIMENSION (nlocal, dim) :: d2f
 !df unused variable !!
 
   IF(dim==1 .OR. dim==2) THEN
-  CALL c_diff_fast (f, grad_cylindrical, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !!$!--Forward difference
+  CALL c_diff_fast (f, grad_f_cylindrical, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !!$!--Forward difference
   ELSE IF(dim==3) THEN
 
-  CALL c_diff_fast (f, grad_cylindrical, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !!$!--Forward difference
-  grad_cylindrical(:,3) = grad_cylindrical(:,3)/u(:,n_map(2))
+  CALL c_diff_fast (f, grad_f_cylindrical, d2f, jlev, nlocal, meth, 10, 1, 1, 1) !!$!--Forward difference
+  grad_f_cylindrical(:,3) = grad_f_cylindrical(:,3)/u(:,n_map(2))
 
   END IF
-END FUNCTION grad_cylindrical
+END FUNCTION grad_f_cylindrical
 
 
-FUNCTION grad_velgrad_cylindrical (grad, nlocal)
+FUNCTION grad_cylindrical (grad, nlocal)
   USE precision
   USE pde
   IMPLICIT NONE
 
   INTEGER,                       INTENT (IN) :: nlocal
   REAL (pr), DIMENSION (nlocal,dim), INTENT (IN) :: grad
-  REAL (pr), DIMENSION (nlocal,dim)          :: grad_velgrad_cylindrical
+  REAL (pr), DIMENSION (nlocal,dim)          :: grad_cylindrical
 
   IF(dim==1 .OR. dim==2) THEN
-  grad_velgrad_cylindrical(:,1:dim) = grad(:,1:dim)
+  grad_cylindrical(:,1:dim) = grad(:,1:dim)
   ELSE IF(dim==3) THEN
 
-  grad_velgrad_cylindrical(:,1:2) = grad(:,1:2)
-  grad_velgrad_cylindrical(:,3) = grad(:,3)/u(:,n_map(2))
+  grad_cylindrical(:,1:2) = grad(:,1:2)
+  grad_cylindrical(:,3) = grad(:,3)/u(:,n_map(2))
 
   END IF
-END FUNCTION grad_velgrad_cylindrical
+END FUNCTION grad_cylindrical
 
 SUBROUTINE cal_vort_cylindrical (ulocal, w, nlocal)
   USE precision

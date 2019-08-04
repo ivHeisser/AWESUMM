@@ -253,7 +253,8 @@ CONTAINS
 
     REAL (pr), DIMENSION(1:dim)                    :: normal_dir, tang_dir, para_dir
     REAL (pr), DIMENSION(1:dim)                    :: coord_el
-    REAL (pr), DIMENSION(1:dim)                    :: du_el, u_el_local, u_el_para
+    REAL (pr), DIMENSION(1:dim)                    :: u_el_local, u_el_para
+    REAL (pr), DIMENSION(1:dim+2)                    :: du_el
     REAL (pr) :: p_el_local, T_el_local, tau_w_local
 
     INTEGER, DIMENSION(1:nwlt,1:dim)             :: ixyz_cls_l
@@ -267,6 +268,12 @@ CONTAINS
     REAL (pr) :: tmp1, tmp2
 
     LOGICAL   :: cls_error
+
+    INTEGER,   DIMENSION(1:nwlt)                   :: iter_w, iloc
+    INTEGER :: ntmp1, ntmp1_iloc, nloc
+    INTEGER :: iter_w_max, iter_w_max_old 
+    REAL(pr):: iter_w_max_coord(1:dim)
+
 
     INTERFACE
        FUNCTION set_ixyz_cls(ixyz_w, flag)
@@ -282,6 +289,8 @@ CONTAINS
 
     nan_flag = 0
     nan_logic = .FALSE.
+
+    iter_w = 0
 
     i_p(0) = 1
     DO i=1,dim
@@ -368,18 +377,20 @@ CONTAINS
                           GOTO 421
                         END IF
 
-                        du_el(1:dim) = 0.0_pr
+                        du_el(1:dim+2) = 0.0_pr
                         DO idim = 1,dim
-                          du_el(1:dim) = du_el(1:dim) + dfunc_cls(ii_bnd,1:dim,idim,par_rank+1)*(coord_el(idim)-func_cls(ii_bnd,dim+2+idim,par_rank+1))
+                          du_el(1:dim+2) = du_el(1:dim+2) + dfunc_cls(ii_bnd,1:dim+2,idim,par_rank+1)*(coord_el(idim)-func_cls(ii_bnd,dim+2+idim,par_rank+1))
                         END DO
                         u_el_local(1:dim) = func_cls(ii_bnd,1:dim,par_rank+1) + du_el(1:dim)
-                        p_el_local = func_cls(ii_bnd,dim+1,par_rank+1) + SUM(dfunc_cls(ii_bnd,dim+1,1:dim,par_rank+1)*(coord_el(1:dim)-func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1)),DIM=1)
-                        T_el_local = func_cls(ii_bnd,dim+2,par_rank+1) + SUM(dfunc_cls(ii_bnd,dim+2,1:dim,par_rank+1)*(coord_el(1:dim)-func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1)),DIM=1)
+                        p_el_local        = func_cls(ii_bnd,dim+1,par_rank+1) + du_el(dim+1)
+                        T_el_local        = func_cls(ii_bnd,dim+2,par_rank+1) + du_el(dim+2)
+                        !p_el_local = func_cls(ii_bnd,dim+1,par_rank+1) + SUM(dfunc_cls(ii_bnd,dim+1,1:dim,par_rank+1)*(coord_el(1:dim)-func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1)),DIM=1)
+                        !T_el_local = func_cls(ii_bnd,dim+2,par_rank+1) + SUM(dfunc_cls(ii_bnd,dim+2,1:dim,par_rank+1)*(coord_el(1:dim)-func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1)),DIM=1)
 
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
 
-                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd), nan_flag(i_bnd))
+                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd), nan_flag(i_bnd), iter_w(i_bnd))
                         IF(nan_flag(i_bnd) == 1) THEN 
                           WRITE(*,'(A,3(1x,es15.7))') 'loc_NaN ', u(i_bnd,n_map(1:dim))
                           WRITE(*,'(A,6(1x,es15.7))') 'u_el_para, p_el, T_el, Re_tau', u_el_para(1:dim), p_el_local, T_el_local, u(i_bnd, n_var_yPlus)
@@ -458,6 +469,35 @@ CONTAINS
       STOP
     END IF
 
+       iter_w_max =-1       
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(2) == flag ) THEN  ! wall points
+                  ntmp1 = MAXVAL(iter_w(iloc(1:nloc)))
+                  ntmp1_iloc = MAXLOC(iter_w(iloc(1:nloc)),DIM=1)
+                  IF (iter_w_max .LT. ntmp1) THEN 
+                     iter_w_max = ntmp1
+                     iter_w_max_coord(1:dim) = u(iloc(ntmp1_iloc),n_map(1:dim))
+                  END IF
+                END IF
+             END IF
+          END IF
+       END DO
+
+      iter_w_max_old = iter_w_max
+      CALL parallel_global_sum (INTEGERMAXVAL=iter_w_max)
+      IF(iter_w_max_old == iter_w_max) THEN
+        WRITE(*, '(A, 1x, I8, 1x, A, 3(1x, es15.7))') '>>>>>>iter_w_max', iter_w_max, 'at', iter_w_max_coord(1:dim)
+      END IF
+
   END SUBROUTINE calc_wall_model_BC
 
   SUBROUTINE get_funcs_on_el_closest_points(x_phys, ii_bnd, ixyz_cls_l)
@@ -467,7 +507,7 @@ CONTAINS
     REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN) :: x_phys
     INTEGER :: par, proc, i, idim, ip, ie, i_cls_vec(1), i_cls, i_field, ixyz_field(dim), nfunc
     INTEGER*8 :: ixyz_1d
-    INTEGER :: nn_bnd_max!, face_type, ii, j, k, j_df, wlt_type
+    INTEGER :: nn_bnd_max, ntmp1!, face_type, ii, j, k, j_df, wlt_type
     !INTEGER, DIMENSION(dim) :: face
     !INTEGER*8, DIMENSION(0:dim) :: i_p     
     !INTEGER, DIMENSION(1+dim, nwlt) :: ixyz2i
@@ -518,7 +558,7 @@ CONTAINS
     !!$!---------------------------------------------------------------------------------------------------
 
 
-    ! nn_bnd: see decleration on the top
+    ! nn_bnd: see declaration on the top
     IF(ALLOCATED(nn_bnd)) DEALLOCATE(nn_bnd)
     ALLOCATE(nn_bnd(par_size))
     nn_bnd = 0
@@ -526,6 +566,12 @@ CONTAINS
     CALL parallel_vector_sum( INTEGER=nn_bnd, LENGTH=par_size )
     nn_bnd_max = MAXVAL(nn_bnd(1:par_size))
     !IF(par_rank .EQ. 0) WRITE(*, '(A, I16)'), 'In wmles, total wall points at a surface ', SUM(nn_bnd(:))
+    IF(par_rank .EQ. 0) WRITE(*, '(A, 2(I16))') 'In wmles, the most wall points among all proc ', nn_bnd_max
+    ntmp1=0
+    do par=1,par_size
+      if(nn_bnd(par) .NE. 0) ntmp1 = ntmp1 + 1 
+    end do
+    IF(par_rank .EQ. 0) WRITE(*, '(A, 2(I16))') 'In wmles, no. proc w/ bottom wall points ', ntmp1
     
     ! ixyz_cls: see decleration on the top
     IF(ALLOCATED(ixyz_cls)) DEALLOCATE(ixyz_cls)
@@ -802,13 +848,13 @@ CONTAINS
       END DO
     END DO
 
-    !velocity divergent
+    !velocity divergence in terms of zero wall velocity u_w
     div = 0.0_pr
     DO i = 1,dim
       div = div + du(i,i)
     END DO
 
-    !strain rate components (without mu) in terms of zero wall velocity u_w
+    !stress tensor components (without mu) in terms of zero wall velocity u_w
     DO j = 1,dim
       DO i = 1,dim
         tau_ij(i,j) = du(i,j) + du(j,i)
@@ -832,7 +878,6 @@ CONTAINS
     Au(3,1) =                n_vec(1)*du_diag(3) 
     Au(3,2) =                                      n_vec(2)*du_diag(3) 
     Au(3,3) =                n_vec(1)*du_diag(1) + n_vec(2)*du_diag(2)
-
 
     f_tmp(1:dim) = tau_w(1:dim) - tau_ij_n_j(1:dim)
     
@@ -877,6 +922,9 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne*dim) :: F !flux
     REAL (pr), DIMENSION (ne*dim,ng,dim) :: dF, d2F
     REAL (pr), DIMENSION (ng,3) :: props
+    REAL (pr), DIMENSION (ng,3*(3+1)/2) :: S0_ij
+    REAL (pr), DIMENSION (ng) :: Smod
+    INTEGER, DIMENSION(dim,dim)             :: ij2k
 
     REAL (pr), DIMENSION(1:dim)                    :: normal_dir, tang_dir
     REAL (pr), DIMENSION(ng,dim)                    :: u_w
@@ -889,7 +937,7 @@ CONTAINS
 
     p(:) = Vprim(:,dim+Nspec+1) !pressure
     F(:,:) = 0.0_pr
-    !calculate the inviscid flux terms (more precisely the convective terms, not including the pressure) and make it updated for the no-penetration (or no-slip) condition on the wall
+    !Calculate the inviscid flux terms (more precisely the convective terms, not including the pressure) and make it updated for the no-penetration (or no-slip) condition on the wall
     DO j = 1, dim
       jshift=ne*(j-1)
       F(:,n_den+jshift) = F(:,n_den+jshift) + u_integrated(:,n_den)*Vprim(:,j) ! rho*u_j
@@ -962,7 +1010,8 @@ CONTAINS
        END DO
     END DO
 
-    !re-calculate the convective terms with no-penetration (or no-slip) velocity on the wall, with the sign switched
+    !Re-calculate the convective terms with no-penetration (or no-slip) velocity on the wall, with the sign switched.
+    !F will be zero on the away-wall points.
     DO j = 1, dim
       jshift=ne*(j-1)
       F(:,n_den+jshift) = F(:,n_den+jshift) - u_integrated(:,n_den)*u_w(:,j) ! rho*u_j
@@ -1004,7 +1053,7 @@ CONTAINS
     !CALL parallel_global_sum(REAL=tmp1)
     !IF(par_rank .EQ. 0) print *, 'sum of F on away-wall points', tmp1
 
-    !calculate the viscous work term in the viscous flux of the energy equation
+    !Calculate the viscous work term in the viscous flux of the energy equation
     props(:,1)=mu_in(Nspec)  !mu_Nspec = Re^(-1)
     !props(:,2)=kk_in(Nspec)  !kk_Nspec = Re^(-1)*Pra^(-1)*gamma/(gamma-1)
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
@@ -1013,9 +1062,21 @@ CONTAINS
       !props(:,2) = props(:,2) * calc_nondim_sutherland_visc( Vprim(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
       !CALL print_extrema(props(:,1),nwlt,'sutherland visc check in RHS')
     END IF 
-    p(:) = gradVprim(1,:,1) !reuse of a variable
-    DO i = 2, dim
-       p(:) = p(:) + gradVprim(i,:,i) !du_i/dx_i
+    CALL Sij_velgrad( gradVprim(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+    !p(:) = gradVprim(1,:,1) !reuse of a variable
+    !DO i = 2, dim
+    !   p(:) = p(:) + gradVprim(i,:,i) !du_i/dx_i
+    !END DO
+
+    ! mapping from (i,j) to 1:3*(3+1)/2
+    k = dim
+    DO i = 1, dim
+       ij2k(i,i) = i 
+       DO j = i+1, dim
+          k = k+1
+          ij2k(i,j) = k
+          ij2k(j,i) = k
+       END DO
     END DO
 
     !--Go through all Boundary points that are specified
@@ -1033,9 +1094,10 @@ CONTAINS
                DO j = 1, dim
                   jshift=ne*(j-1)
                   DO i = 1, dim
-                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) - ( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*( gradVprim(i,iloc(1:nloc),j)+gradVprim(j,iloc(1:nloc),i) )*Vprim(iloc(1:nloc),i)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                    !F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) - ( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*( gradVprim(i,iloc(1:nloc),j)+gradVprim(j,iloc(1:nloc),i) )*Vprim(iloc(1:nloc),i)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) - 2.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*Vprim(iloc(1:nloc),i)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
                   END DO
-                  F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) + 2.0_pr/3.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*p(iloc(1:nloc))*Vprim(iloc(1:nloc),j) 
+                  !F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) + 2.0_pr/3.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*p(iloc(1:nloc))*Vprim(iloc(1:nloc),j) 
                END DO
 
              ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 ) THEN ! top wall 
@@ -1043,9 +1105,10 @@ CONTAINS
                DO j = 1, dim
                   jshift=ne*(j-1)
                   DO i = 1, dim
-                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) - ( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*( gradVprim(i,iloc(1:nloc),j)+gradVprim(j,iloc(1:nloc),i) )*Vprim(iloc(1:nloc),i)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                    !F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) - ( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*( gradVprim(i,iloc(1:nloc),j)+gradVprim(j,iloc(1:nloc),i) )*Vprim(iloc(1:nloc),i)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) - 2.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*Vprim(iloc(1:nloc),i)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
                   END DO
-                  F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) + 2.0_pr/3.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*p(iloc(1:nloc))*Vprim(iloc(1:nloc),j) 
+                  !F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) + 2.0_pr/3.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*p(iloc(1:nloc))*Vprim(iloc(1:nloc),j) 
                END DO
 
              END IF
@@ -1084,7 +1147,7 @@ CONTAINS
     !CALL parallel_global_sum(REAL=tmp1)
     !IF(par_rank .EQ. 0) print *, 'sum of F on away-wall points', tmp1
 
-    !update left-hand-side fluxes (i.e. Flux from compressible_rhs) with the new convective fluxes on the wall and cancel out the stress work terms u_i*tau_ij on the wall
+    !Update left-hand-side fluxes (i.e. Flux from compressible_rhs) with the new convective fluxes on the wall and cancel out the stress work terms u_i*tau_ij on the wall
     F(:,:) = Flux(:,:) - F(:,:)
 
     tempintd=ne*dim

@@ -2098,8 +2098,15 @@ CONTAINS
 
     INTEGER  :: ixyzzone(2,dim)  !indeices of xyzzone coords (i.e. coord zone vertice coords)
 
+#ifdef timer_aux_db
+    REAL(pr) :: tmp1, tmp2
+
+    CALL CPU_TIME( tmp1 )
+#endif
+
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'starting zone_wlt_DB'
+
 
     !---------- exclude points outside or inside of the zone ------------------
 
@@ -2377,8 +2384,24 @@ CONTAINS
 
     !CALL parallel_global_sum(INTEGER=num2)
     !IF (par_rank .EQ. 0) PRINT *, 'all points j <= j_zone ', num2
+
+#ifdef timer_aux_db
+    CALL CPU_TIME( tmp2 )
+    tmp2 = tmp2 - tmp1
+    CALL parallel_global_sum( REALMAXVAL = tmp2)
+    IF (par_rank.EQ.0) PRINT *, 'CPU time for zone_wlt_DB stage 1 at the longest proc :', tmp2
     
+    CALL CPU_TIME( tmp1 )
+#endif
+
     CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
+
+#ifdef timer_aux_db
+    CALL CPU_TIME( tmp2 )
+    tmp2 = tmp2 - tmp1
+    CALL parallel_global_sum( REALMAXVAL = tmp2)
+    IF (par_rank.EQ.0) PRINT *, 'CPU time for zone_wlt_DB stage 2 at the longest proc :', tmp2
+#endif
     
     IF ( BTEST(debug_level,3) ) THEN
        PRINT *, 'ajacent points set            =', num1p
@@ -2405,6 +2428,12 @@ CONTAINS
     INTEGER :: proc
     INTEGER  :: i, idim, step, ixyz(1:dim), ixyz_plane(1:dim)
 
+#ifdef timer_aux_db
+    REAL(pr) :: tmp1, tmp2
+
+    CALL CPU_TIME( tmp1 )
+#endif
+
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'starting add_plane_DB'
     j_plane_loc = MIN(j_plane,j_lev)
@@ -2428,6 +2457,13 @@ CONTAINS
           CALL set_id(ixyz,j_mx,pos_adj,end_list)
        END IF
     END DO
+
+#ifdef timer_aux_db
+    CALL CPU_TIME( tmp2 )
+    tmp2 = tmp2 - tmp1
+    CALL parallel_global_sum( REALMAXVAL = tmp2)
+    IF (par_rank.EQ.0) PRINT *, 'CPU time for add_plane_DB at the longest proc :', tmp2
+#endif
 
   END SUBROUTINE add_plane_DB
 
@@ -2523,6 +2559,11 @@ CONTAINS
     INTEGER, DIMENSION(2*dim)::  ibch
     INTEGER  :: id
     
+#ifdef timer_aux_db
+    REAL(pr) :: tmp1, tmp2
+
+    CALL CPU_TIME(tmp1)
+#endif
     
     !Oleg: 04/06/2006 need to fix to accomodate wlt_fmly like it was done in wrk database
     
@@ -2606,6 +2647,12 @@ CONTAINS
 
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'finish reconstr_check_DB'
+
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in reconstr_check_DB at #0 :', tmp2
+#endif
 
   END SUBROUTINE reconstr_check_DB
 
@@ -5129,7 +5176,13 @@ CONTAINS
     INTEGER*8              :: i_p(0:dim)   
     INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index 
     INTEGER*8, POINTER     :: nodebuffer_recv(:) 
-   
+
+#ifdef timer_aux_db
+    REAL(pr) :: tmp1, tmp2
+
+    CALL CPU_TIME(tmp1)
+#endif
+
     NULLIFY(nodebuffer_recv)
  
     ! count the nodes to send to the other processors (j_mn_start-1 and lower levels has been added anyway)
@@ -5205,6 +5258,13 @@ CONTAINS
     DEALLOCATE( nodebuffer ) 
     
 #endif    
+
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in make_list_and_inform at #0 :', tmp2
+#endif
+   
   END SUBROUTINE make_list_and_inform
   
   
@@ -5250,6 +5310,11 @@ CONTAINS
     INTEGER, PARAMETER :: DU = 555        
 #endif                                    
 
+#ifdef timer_aux_db
+    REAL(pr) :: tmp1, tmp2
+
+    CALL CPU_TIME(tmp1)
+#endif
 
 
     IF (PRESENT(ACT)) THEN
@@ -5491,6 +5556,12 @@ CONTAINS
 
     ! clean the buffers
     DEALLOCATE( nodebuffer, valuebuffer, ivaluebuffer )
+#endif
+
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in make_list_and_request at #0 :', tmp2
 #endif
   END SUBROUTINE make_list_and_request
   

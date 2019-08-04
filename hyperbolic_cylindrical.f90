@@ -56,7 +56,7 @@ CONTAINS
   SUBROUTINE  hyper_setup () 
     USE PDE
     USE parallel
-    USE equations_comp_cyl
+    USE equations_compressible
     IMPLICIT NONE
     
     IF (par_rank.EQ.0) THEN

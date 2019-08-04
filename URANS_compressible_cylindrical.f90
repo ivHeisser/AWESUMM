@@ -14,7 +14,7 @@ MODULE URANS_compressible_cyl
   USE vector_util_mod_cylindrical
   USE spectra_module
   USE SGS_util 
-  USE equations_comp_cyl
+  USE equations_compressible
   USE compressible_mean_vars_cyl
   USE disturbance_func
   USE curvilinear
@@ -375,6 +375,15 @@ CONTAINS
        CALL SA_compressible_pre_process
     END IF
   END SUBROUTINE URANS_compressible_pre_process
+
+  SUBROUTINE URANS_compressible_post_process
+    USE variable_mapping
+    IMPLICIT NONE
+
+    IF( sgsmodel == compressible_SA ) THEN
+       CALL SA_compressible_post_process
+    END IF
+  END SUBROUTINE URANS_compressible_post_process
 
   SUBROUTINE URANS_compressible_primitive ( u_integrated, meth )
     IMPLICIT NONE

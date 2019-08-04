@@ -189,6 +189,8 @@ CONTAINS
      nd2_assym = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high/)
      nd2_assym_bnd = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high/)
 
+     !Extended assym and assym_bnd arraies for the diff schemes of methods 0:6 rather than 0:5
+     !Method 6 uses special stencils for wall-adjacent points in the WMLES method
      nd_assym_aux = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_high/)
      nd_assym_bnd_aux = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_high/)
      nd2_assym_aux = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd2_assym_high/)

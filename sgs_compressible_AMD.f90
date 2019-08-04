@@ -17,9 +17,9 @@ MODULE SGS_compressible_AMD
   USE pde
   USE sizes
   USE share_kry
-  USE vector_util_mod
+  !USE vector_util_mod
   USE input_file_reader
-  USE equations_compressible 
+  USE equations_compressible
   USE sgs_util 
   USE error_handling
 
@@ -75,7 +75,6 @@ CONTAINS
 
   ! Constant Ceofficient Smagorinsky 
   SUBROUTINE calc_AMD_eddy_visc( mu_t_out, kk_t_out, bd_t_out, u_in ) 
-    USE equations_compressible 
     USE variable_mapping 
     USE curvilinear
     USE curvilinear_mesh
@@ -105,12 +104,12 @@ CONTAINS
     CALL get_all_local_h (h_arr)
 
 
-    !! Calculate modulus of strain rate
-    !DO i = 1,dim
-    !   v(1:nwlt,i) = u_in(1:nwlt,n_mom(i)) / u_in(1:nwlt,n_den)
-    !END DO
-    ! Calculate derivatives of velocity on the computational grid
-    ! ERIC: control over the order should absolutely be reserved to the user (or otherwise controlled)
+    ! Calculate velocity components
+    DO i = 1,dim
+       v(1:nwlt,i) = u_in(1:nwlt,n_mom(i)) / u_in(1:nwlt,n_den)
+    END DO
+    !! Calculate derivatives of velocity on the computational grid
+    !! ERIC: control over the order should absolutely be reserved to the user (or otherwise controlled)
     !CALL c_diff_fast(v(:,1:dim), dv_comp(1:dim,:,:), S_ij_nonsymm(1:dim,:,:), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.TRUE.)
     !CALL c_diff_fast(v(:,1:dim), dv_phys(1:dim,:,:), S_ij_nonsymm(1:dim,:,:), j_lev, nwlt, HIGH_ORDER, 10, dim, 1, dim, FORCE_RECTILINEAR=.FALSE.)
     !! ERIC: should this be traceless?
@@ -126,7 +125,15 @@ CONTAINS
     !S_ij_nonsymm(3,:,2) = s_ij(:,6)
     !S_ij_nonsymm(3,:,3) = s_ij(:,3)
 
+    ! Calculate velocity gradient tensor
     dv_phys(1:dim,:,1:dim) = gradV(1:dim,:,1:dim) !gradV is evaluated in compressible_pre_process. Accordingly sgs_force who calls this subroutine calculating eddy visc should be called later than user_pre_process
+    IF(cylindrical_pde) THEN 
+      DO i = 1,dim
+      dv_phys(1,:,dim) = dv_phys(1,:,dim)/u(:,n_map(2))
+      END DO
+      dv_phys(2,:,dim) = dv_phys(2,:,dim) - v(:,3)/u(:,n_map(2))
+      dv_phys(3,:,dim) = dv_phys(3,:,dim) + v(:,2)/u(:,n_map(2))
+    END IF
 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
 
@@ -137,23 +144,30 @@ CONTAINS
     ELSE 
       h_phys (:, 1:dim) = h_arr(1:dim, :) 
     END IF !transform_dir
+    IF(cylindrical_pde) h_phys(:,dim) = u(:,n_map(2))*h_phys(:,dim) !r*dth
 
     v(:,:) = 0.0_pr
     DO i = 1,dim
       DO j = 1,dim
        !v(:,i) = v(:,i) + h_arr(j,:) * dv_comp(i,:,j)  ! Calculate intermediate term 
         v(:,i) = v(:,i) + h_phys(:,j) * dv_phys(i,:,j)  ! Calculate intermediate term 
-        S_ij_nonsymm(i,:,j) = 0.5_pr*(dv_phys(i,:,j) + dv_phys(j,:,i))
+       !Re-define S_ij_nonsymm as the velocity gradients tensor. 
+       !Acutally the strain rate tensor S_ij in the original formulation can be replaced by 
+       !the vel. grad. tensor with identical results. This is also compatible to cylindrical coordinates.
+       !S_ij_nonsymm(i,:,j) = 0.5_pr*(dv_phys(i,:,j) + dv_phys(j,:,i))
+        S_ij_nonsymm(i,:,j) = dv_phys(i,:,j) 
       END DO
     END DO
 
-    !the dilatational term
+    !the dilatational term for compressible flows
     num   = 0.0_pr
+    ! divergence of velocity
     DO i = 1,dim
-      num = num + S_ij_nonsymm(i,:,i) ! trace
+     !num = num + S_ij_nonsymm(i,:,i) 
+      num = num + dv_phys(i,:,i) 
     END DO
     DO i = i,dim
-      S_ij_nonsymm(i,:,i) = S_ij_nonsymm(i,:,i) + num
+      S_ij_nonsymm(i,:,i) = S_ij_nonsymm(i,:,i) + num ! add div of vel. to the diag. terms of S_ij
     END DO
 
     num   = 0.0_pr
@@ -231,7 +245,6 @@ CONTAINS
 
 
   SUBROUTINE calc_AMD_eddy_cond( kk_t_out, u_in ) 
-    USE equations_compressible 
     USE variable_mapping 
     USE curvilinear
     USE curvilinear_mesh
@@ -262,10 +275,10 @@ CONTAINS
 
     CALL get_all_local_h (h_arr)
 
-    !! Calculate velocity components
-    !DO i = 1,dim
-    !   v(1:nwlt,i) = u_in(1:nwlt,n_mom(i)) / u_in(1:nwlt,n_den)
-    !END DO
+    ! Calculate velocity components
+    DO i = 1,dim
+       v(1:nwlt,i) = u_in(1:nwlt,n_mom(i)) / u_in(1:nwlt,n_den)
+    END DO
     
     !! Temperature
     !!v(1:nwlt,dim+1) = u_in(1:nwlt,n_temp)
@@ -275,7 +288,15 @@ CONTAINS
     !! Calculate derivatives of temperature in phyical space
     !CALL c_diff_fast(v(:,dim+1), dv_phys(:,:), dv_tmp(1,:,:), j_lev, nwlt, HIGH_ORDER, 10, 1, 1, 1, FORCE_RECTILINEAR=.FALSE.)
 
+    ! Calculate velocity gradient tensor and temperature gradient vector
     dv_phys(1:dim+1,:,1:dim) = gradV(1:dim+1,:,1:dim) !gradV is evaluated in compressible_pre_process. Accordingly sgs_force who calls this subroutine calculating eddy visc should be called later than user_pre_process
+    IF(cylindrical_pde) THEN 
+      DO i = 1,dim+1
+      dv_phys(1,:,dim) = dv_phys(1,:,dim)/u(:,n_map(2))
+      END DO
+      dv_phys(2,:,dim) = dv_phys(2,:,dim) - v(:,3)/u(:,n_map(2))
+      dv_phys(3,:,dim) = dv_phys(3,:,dim) + v(:,2)/u(:,n_map(2))
+    END IF
 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
 
@@ -286,6 +307,7 @@ CONTAINS
     ELSE 
       h_phys (:, 1:dim) = h_arr(1:dim, :) 
     END IF !transform_dir
+    IF(cylindrical_pde) h_phys(:,dim) = u(:,n_map(2))*h_phys(:,dim) !r*dth
     
     v(:,:) = 0.0_pr
     DO i = 1,dim+1
@@ -295,6 +317,12 @@ CONTAINS
       END DO
     END DO
 
+    !the dilatational term
+    num   = 0.0_pr
+    DO i = 1,dim
+      num = num + dv_phys(i,:,i) ! div of velocity
+    END DO
+
 !    num   = 0.0_pr
 !    DO j = 1,dim
 !       num = num + MAX( -v(:,j) * v(:,dim+1) * dv_phys(:,j), 0.0_pr)  !Oleg: I am not sure if we need clipping here
@@ -302,7 +330,7 @@ CONTAINS
     !Oleg: if we do not do clipping on top, we can do global clipping here and get rid of loop
     !num(:) = MAX( -v(:,dim+1) * SUM(v(:,1:dim)*dv_phys(:,1:dim), DIM=2), 0.0_pr) 
     !denom(:) = SUM(dv_phys(:,1:dim)**2,DIM=2)
-    num(:) = MAX( -v(:,dim+1) * SUM(v(:,1:dim)*dv_phys(dim+1,:,1:dim), DIM=2), 0.0_pr) 
+    num(:) = MAX( -(v(:,dim+1) * SUM(v(:,1:dim)*dv_phys(dim+1,:,1:dim), DIM=2) + v(:,dim+1)*v(:,dim+1)*num(:)), 0.0_pr) 
     denom(:) = SUM(dv_phys(dim+1,:,1:dim)**2,DIM=2)
 
     !! Calculate the eddy diffusivitiy

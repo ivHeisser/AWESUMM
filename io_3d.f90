@@ -3926,12 +3926,12 @@ CONTAINS
          ' J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used')
 
   !Xuan: --------------------------------------------------------
-    xyzbox(1,:) = -1.0e12 ! default box inside of which the local_lowpass_filter is performed
+    xyzbox(1,:) = -1.0e12 ! default box inside of which the lowpass filter (either top-hat or wavelet LPfilter) is performed locally
     xyzbox(2,:) =  1.0e12
     call input_real_vector ('LPfilter_box_min',xyzbox(1,:),dim,'default', &
-         '  XMINzone, etc, the local low pass filter performed INSIDE of the box.')
+         '  XMINzone, etc, the low pass filter (either top-hat or wavelet LPfilter) performed INSIDE of the box.')
     call input_real_vector ('LPfilter_box_max',xyzbox(2,:),dim,'default', &
-         '  XMAXzone, etc, the local low pass filter performed INSIDE of the box.')
+         '  XMAXzone, etc, the low pass filter (either top-hat or wavelet LPfilter) performed INSIDE of the box.')
 
     zones_mult = 1
     call input_integer ('zones_mult',zones_mult,'default', &
@@ -3985,7 +3985,7 @@ CONTAINS
          '  XMAXzone, etc, Resolution is fixed INSIDE the zone.')
     ELSE
     call input_integer ('j_zn',j_zn,'default', &
-         ' j_zn, set level of resoluiton outised the zone to j_zn')
+         ' j_zn, set level of resoluiton outside the zone to j_zn')
     call input_real_vector ('coord_zone_min',xyzzone(1,:),dim,'default', &
          '  XMINzone, etc, Resolution is fixed OUTSIDE the zone.')
     call input_real_vector ('coord_zone_max',xyzzone(2,:),dim,'default', &
@@ -4011,7 +4011,7 @@ CONTAINS
     IF(ANY(xyzzone(1,:) > xyzlimits(1,:)) .OR. ANY(xyzzone(2,:) < xyzlimits(2,:)) ) THEN
        IF (par_rank.EQ.0) THEN
           WRITE(*,'(" ***************************************************************************")')
-          WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_mn outise of the wlt_zone  *")')
+          WRITE(*,'(" *  WARNING: wlt_zone will be enforced at j = j_zn outise of the wlt_zone  *")')
           IF(3*j_mn <= j_mx) THEN
 !!$          WRITE(*,'(" *           j_mn = ",I2," is too low, restart the simulations with j_mn > ",I2,"  *")') &
 !!$               j_mn, INT(j_mx/3)
@@ -4670,6 +4670,12 @@ CONTAINS
        call input_integer ('J_hyper',J_hyper,'default', &
          'j_hyper: level at which the viscosity is added')
     END IF
+
+    cylindrical_pde = .FALSE.
+    call input_logical ('cylindrical_pde',cylindrical_pde,'default', &
+         ' cylindrical_pde! TRUE - PDE is formulated in the cylindrical coordinate system')
+
+
 
     imask_obstacle = .FALSE.
     call input_logical ('obstacle',imask_obstacle,'default', &
