@@ -1829,6 +1829,7 @@ END SUBROUTINE user_initial_conditions
     IF(user_WMLES) THEN
       CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
 
+      IF (user_debug) THEN
          tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
          tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -1844,7 +1845,7 @@ END SUBROUTINE user_initial_conditions
            WRITE(*, '(A, es15.7, A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 5(1x, es15.7))'), 'temp max af', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1)
          END IF
 
-      IF (user_debug) THEN
+      !IF (user_debug) THEN
          tmp1 = SUM(u_integrated_aux(:,n_den))
          CALL parallel_global_sum( REAL = tmp1)
          IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of rho after wmles project BC', tmp1
@@ -3538,7 +3539,68 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
 
+    REAL (pr) :: tmp1, mu_t_max
+
+    INTEGER :: i, face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN     ! bottom wall 
+               mu_turb(iloc(1:nloc)) = 0.0_pr !mu_turb is forced to zero on the wall
+             ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 )  THEN ! top wall 
+               mu_turb(iloc(1:nloc)) = 0.0_pr !mu_turb is forced to zero on the wall
+             END IF
+          END IF
+       END IF
+    END DO
+
+    !mu_t_max = maxval(mu_turb(:))
+    !tmp1 = mu_t_max
+    !CALL parallel_global_sum(REALMAXVAL=mu_t_max)
+    !IF (tmp1 == mu_t_max) THEN
+    !   i = maxloc(mu_turb(:), dim=1)
+    !   write(*,'(A, 3(1x, es14.6), A, 8(1x, es14.6) )') ' mu_t max at ', u(i,n_map(1:dim)), ' w/ mu_t_max, mom, den ', mu_t_max, u_in(i,n_mom(1:dim)), u_in(i,n_den)
+    !   write(*,'(A, 8(1x, es14.6) )') ' w/ num, v, S_11, S_i2 ', num(i), v(i,1:dim), S_ij_nonsymm(1,i,1), S_ij_nonsymm(1:dim,i,2)
+    !   write(*,'(A, 6(1x, es14.6) )') ' w/ h_arr, h_phys ', h_arr(1:dim,i), h_phys(i,1:dim)
+    !   !DO idim = 1, dim-1
+    !   !write(*,'(A, (1x, es14.6) )', ADVANCE='NO',) 1.0_pr/SQRT( SUM(curvilinear_jacobian(idim,1:dim,i)**2, DIM=1 ) ), SQRT( SUM(curvilinear_coordgrad(1:dim,i,idim)**2, DIM=1 ) )
+    !   !END DO
+    !   !write(*,'(A, (1x, es14.6) )', ADVANCE='YES',) 1.0_pr/SQRT( SUM(curvilinear_jacobian(idim,1:dim,i)**2, DIM=1 ) ), SQRT( SUM(curvilinear_coordgrad(1:dim,i,idim)**2, DIM=1 ) )
+    !END IF
+
+    !mu_turb(:) = MIN(mu_in(Nspec)*50.0_pr, mu_turb(:))
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN     ! bottom wall 
+               kk_turb(iloc(1:nloc)) = 0.0_pr !kk_turb is forced to zero on the wall
+             ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 )  THEN ! top wall 
+               kk_turb(iloc(1:nloc)) = 0.0_pr !kk_turb is forced to zero on the wall
+             END IF
+          END IF
+       END IF
+    END DO
 
   END SUBROUTINE  user_sgs_force
 

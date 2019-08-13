@@ -452,7 +452,7 @@ PROGRAM wavelet_transform
         ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
         CALL test_alloc( io_status, 'c_sound in main', nwlt )
         c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
-        CALL hyper_additional_vars(u,nwlt,c_sound,0)
+        CALL hyper_additional_vars(u,nwlt,c_sound,0,user_modify_visc)
      END IF
      
      CALL user_scalar_vars( flag ) !update any user defined scalar variables
@@ -791,7 +791,7 @@ PROGRAM wavelet_transform
            ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
            CALL test_alloc( io_status, 'c_sound in main', nwlt )
            c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
-           CALL hyper_additional_vars(u,nwlt,c_sound,0)
+           CALL hyper_additional_vars(u,nwlt,c_sound,0,user_modify_visc)
         END IF
 
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
@@ -1242,7 +1242,7 @@ PROGRAM wavelet_transform
           IF(.NOT. user_WMLES) THEN
             CALL mdl_filt_by_type(u(1:nwlt,1:n_integrated),n_integrated,GRIDfilter)
           ELSE
-            CALL wlt_lowpass_filt_localbox(u(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_mx-1))
+            CALL wlt_lowpass_filt_localbox(u(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-wlt_LPfilt_jm))
           END IF
           
           !IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
@@ -1257,18 +1257,6 @@ PROGRAM wavelet_transform
     IF (par_rank == 0) PRINT *, 'from set_weight to before sgsmodel setup'
     CALL aux_db_timer()
 #endif
-     !
-     ! Calculate hyperbolic module variables
-     ! 
-     IF(hypermodel /= 0) THEN
-        !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
-        !      there is no mutual use of hyperbolic and user_case modules
-        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
-        ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
-        CALL test_alloc( io_status, 'c_sound in main', nwlt )
-        c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var, nwlt)
-        CALL hyper_pre_process(u,nwlt,n_var,c_sound)
-     END IF
 
      IF (imask_obstacle) THEN  
         !--Set up distance function
@@ -1318,6 +1306,20 @@ PROGRAM wavelet_transform
 #endif
      
      CALL user_pre_process(1)
+
+     !
+     ! Calculate hyperbolic module variables
+     ! 
+     !Moved after user_pre_process because user_modify_visc needs some results from user_pre_process
+     IF(hypermodel /= 0) THEN
+        !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
+        !      there is no mutual use of hyperbolic and user_case modules
+        IF(ALLOCATED(c_sound))DEALLOCATE(c_sound)
+        ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
+        CALL test_alloc( io_status, 'c_sound in main', nwlt )
+        c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var, nwlt)
+        CALL hyper_pre_process(u,nwlt,n_var,c_sound,user_modify_visc)
+     END IF
 
      !
      ! Calculate any SGS model forcing
@@ -1470,7 +1472,7 @@ PROGRAM wavelet_transform
      !
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
-     IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
+     IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1,user_modify_visc)
      !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
@@ -1524,7 +1526,7 @@ PROGRAM wavelet_transform
      ! The inverse wlt transform at the end of the loop is only done on the interpolated variables
      ! 
      CALL timer_reset(7); CALL timer_start(7)
-     CALL CPU_TIME( tmp1 )
+     !CALL CPU_TIME( tmp1 )
      CALL c_wlt_trns_mask(u, u, n_var, n_var_interpolate(:,1), (n_var_adapt(:,1) .OR. (t > twrite .AND. n_var_save )), .TRUE. ,&
           .FALSE., nwlt, &
           nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
@@ -1625,9 +1627,9 @@ PROGRAM wavelet_transform
 
      CALL adapt_grid( 1  ,eps , j_lev_old, j_lev_a, j_mn, j_mx, nxyz_a, ij_adj,&
           adj_type, scl , new_grid, user_set_ixyz_cls)
-     CALL CPU_TIME( tmp2 )
-     tmp2 = tmp2 - tmp1
-     IF (par_rank.EQ.0) PRINT *, 'CPU time (wlt_trns through adapt_gird) at #0 :', tmp2
+     !CALL CPU_TIME( tmp2 )
+     !tmp2 = tmp2 - tmp1
+     !IF (par_rank.EQ.0) PRINT *, 'CPU time (wlt_trns through adapt_gird) at #0 :', tmp2
      
      
      IF ( BTEST(verb_level,2) ) THEN

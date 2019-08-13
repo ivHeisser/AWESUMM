@@ -672,7 +672,7 @@ CONTAINS
      END DO
 
       IF ( sgsmodel == compressible_SA ) THEN
-        temp(:) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress
+        temp(:) = MAX( 1.0e-12_pr, (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress )
         ! constant viscosity
         props(:) = mu_in(Nspec)  ! Nspec=1
         ! variable viscosity
@@ -791,7 +791,7 @@ CONTAINS
      END DO
 
       IF ( sgsmodel == compressible_SA ) THEN
-        temp(:) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress
+        temp(:) = MAX( 1.0e-12_pr, (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/cv_in(Nspec)/u(:,n_den)/F_compress )
         ! constant viscosity
         props(:) = mu_in(Nspec)  ! Nspec=1
         ! variable viscosity
@@ -2295,7 +2295,7 @@ END SUBROUTINE user_initial_conditions
     END IF
 
     IF (adiabaticBtm .OR. inviscidTop) THEN
-       temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
+       temp(1:nlocal) = MAX( 1.0e-12_pr, (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den) )
        !pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
        !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
 
@@ -2974,6 +2974,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1) :: rho_inav_vec
 
     REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2, tmp1_old, tmp2_old
+    REAL (pr) :: p_min, p_max, T_min, T_max
     !REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
@@ -3185,6 +3186,40 @@ END SUBROUTINE user_initial_conditions
        !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
        !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
 
+         p_min = MINVAL(u(:,n_prs)); tmp1_old = p_min
+         p_max = MAXVAL(u(:,n_prs)); tmp2_old = p_max
+         CALL parallel_global_sum( REALMINVAL = p_min )
+         CALL parallel_global_sum( REALMAXVAL = p_max )
+
+         IF (tmp1_old == p_min) THEN
+           i = MINLOC( u(:,n_prs), DIM=1)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'p min at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, T and mut', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_temp), u(i,n_var_mu_t)
+         END IF
+
+         IF (tmp2_old == p_max) THEN
+           i = MAXLOC( u(:,n_prs), DIM=1)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'p max at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, T and mut', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_temp), u(i,n_var_mu_t)
+         END IF
+
+         T_min = MINVAL(u(:,n_temp)); tmp1_old = T_min
+         T_max = MAXVAL(u(:,n_temp)); tmp2_old = T_max
+         CALL parallel_global_sum( REALMINVAL = T_min )
+         CALL parallel_global_sum( REALMAXVAL = T_max )
+
+         IF (tmp1_old == T_min) THEN
+           i = MINLOC( u(:,n_temp), DIM=1)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'T min at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, P and mut', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_prs), u(i,n_var_mu_t)
+         END IF
+
+         IF (tmp2_old == T_max) THEN
+           i = MAXLOC( u(:,n_temp), DIM=1)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'T max at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, P and mut', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_prs), u(i,n_var_mu_t)
+         END IF
+
          tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
          tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -3192,18 +3227,23 @@ END SUBROUTINE user_initial_conditions
 
          IF (tmp1_old == tmp1) THEN
            i = MINLOC( u(:,n_den), DIM=1)
-           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 6(1x, es15.7))'), 'rho min at', u(i, n_map(1:dim)), ' w/ mom, P, T and mut', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp), u(i,n_var_mu_t)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'rho min at', u(i, n_map(1:dim)), ' w/ distw, mom, P, T and mut', distw_t(i), u(i,n_mom(:)), u(i,n_prs), u(i,n_temp), u(i,n_var_mu_t)
          END IF
 
          IF (tmp2_old == tmp2) THEN
            i = MAXLOC( u(:,n_den), DIM=1)
-           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es15.7), A, 6(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim)), ' w/ mom, P, T and mut', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp), u(i,n_var_mu_t)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'rho max at', u(i, n_map(1:dim)), ' w/ distw, mom, P, T and mut', distw_t(i), u(i,n_mom(:)), u(i,n_prs), u(i,n_temp), u(i,n_var_mu_t)
          END IF
+
 
          IF(par_rank == 0 ) THEN 
              PRINT *, '*********************************************************'
              !PRINT *, 'VOLUME        ', volume_total,               'RHO_M           ', rho_m
              PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
+             PRINT *, 'p   min       ', p_min,                      'p   max        ', p_max
+             PRINT *, 'T   min       ', T_min,                      'T   max        ', T_max
              !PRINT *, 'Bulk mass flux', vel_bulk,                   'RHO_M          ', rho_m
              !PRINT *, 'Re_m          ', Re_bulk,                    'Re_m (t avg)   ', SUM(Re_bulk_hist)/200.0_pr 
              !IF (additional_lines_active .OR. additional_planes_active) THEN
@@ -3255,18 +3295,6 @@ END SUBROUTINE user_initial_conditions
          CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
       END IF
     END IF
-
-
-    CALL compressible_additional_vars( t_local, flag )
-    CALL compressible_cal_mean( t_local, flag )
-    ! Reynolds-averaged variables
-    IF ( sgsmodel > sgsmodel_max ) THEN 
-       CALL URANS_compressible_additional_vars( t_local, flag )
-    END IF
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'end of URANS_compressible_add'
-    CALL aux_db_timer()
-#endif
 
 
     IF(flag .EQ. 1) THEN
@@ -3577,7 +3605,85 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
 
+    REAL (pr) :: tmp1, mu_t_max
+
+    INTEGER :: i, idim, face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    REAL(pr),DIMENSION(nwlt) :: distance
+
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN     ! bottom wall 
+               mu_turb(iloc(1:nloc)) = 0.0_pr !mu_turb is forced to zero on the wall
+             ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 )  THEN ! top wall 
+               mu_turb(iloc(1:nloc)) = 0.0_pr !mu_turb is forced to zero on the wall
+             END IF
+          END IF
+       END IF
+    END DO
+
+    !mu_t_max = maxval(mu_turb(:))
+    !tmp1 = mu_t_max
+    !CALL parallel_global_sum(REALMAXVAL=mu_t_max)
+    !IF (tmp1 == mu_t_max) THEN
+    !   i = maxloc(mu_turb(:), dim=1)
+    !   write(*,'(A, 3(1x, es14.6), A, 8(1x, es14.6) )') ' mu_t max at ', u(i,n_map(1:dim)), ' w/ mu_t_max, mom, den ', mu_t_max, u_in(i,n_mom(1:dim)), u_in(i,n_den)
+    !   write(*,'(A, 8(1x, es14.6) )') ' w/ num, v, S_11, S_i2 ', num(i), v(i,1:dim), S_ij_nonsymm(1,i,1), S_ij_nonsymm(1:dim,i,2)
+    !   write(*,'(A, 6(1x, es14.6) )') ' w/ h_arr, h_phys ', h_arr(1:dim,i), h_phys(i,1:dim)
+    !   !DO idim = 1, dim-1
+    !   !write(*,'(A, (1x, es14.6) )', ADVANCE='NO',) 1.0_pr/SQRT( SUM(curvilinear_jacobian(idim,1:dim,i)**2, DIM=1 ) ), SQRT( SUM(curvilinear_coordgrad(1:dim,i,idim)**2, DIM=1 ) )
+    !   !END DO
+    !   !write(*,'(A, (1x, es14.6) )', ADVANCE='YES',) 1.0_pr/SQRT( SUM(curvilinear_jacobian(idim,1:dim,i)**2, DIM=1 ) ), SQRT( SUM(curvilinear_coordgrad(1:dim,i,idim)**2, DIM=1 ) )
+    !END IF
+
+    !mu_turb(:) = MIN(mu_in(Nspec)*50.0_pr, mu_turb(:))
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN     ! bottom wall 
+               kk_turb(iloc(1:nloc)) = 0.0_pr !kk_turb is forced to zero on the wall
+             ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 )  THEN ! top wall 
+               kk_turb(iloc(1:nloc)) = 0.0_pr !kk_turb is forced to zero on the wall
+             END IF
+          END IF
+       END IF
+    END DO
+
+    !WARNING: inviscid_wall_zone is defined in user_read_input__VT
+    IF(ANY(inviscid_wall_zone .GT. 0)) THEN
+      DO idim = 1,dim
+        DO i = 1,2
+           IF (inviscid_zone_thickness(i,idim) .GT. 1.0e-10_pr .AND. inviscid_wall_zone(i,idim) .GT. 0) THEN
+             distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*((xyzlimits(i,idim) - x(:,idim)) - inviscid_zone_thickness(i,idim))/inviscid_zone_thickness(i,idim) ) )
+           END IF
+        END DO
+      END DO
+      distance(:) = MAX(1.0e-03_pr, distance(:)) !clip lower limit
+
+      !distance is the lower-bound value in the inviscid region and one in the viscous region
+      mu_turb(:) = mu_turb(:)*distance(:)
+      kk_turb(:) = kk_turb(:)*distance(:)
+    END IF ! inviscid_wall_zone
 
   END SUBROUTINE  user_sgs_force
 
@@ -3597,7 +3703,7 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
-    INTEGER :: i, flag_tmp
+    INTEGER :: i
     REAL (pr) :: tmp1, tmp2
 
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
@@ -3723,24 +3829,33 @@ END SUBROUTINE user_initial_conditions
                                                   + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
     END IF
 
-    IF (PRESENT(flag)) THEN
-      flag_tmp = flag
-    ELSE
-      flag_tmp = 0
-    END IF
+    !Do not affect hyperbolic rhs since visc is not directly used. Need to modify visc in set_diffusion(2) in the hyperbolic module
+    !!$!Zero out visc at the wall and the upstream of the leading edge of the bump 
+    !!$!This should be done after hyper_pre_process. However, in initializing stage,
+    !!$!user_pre_process is called before hyper_pre_process. While in time iteration
+    !!$!loop, user_pre_process is indeed called after hyper_pre_process.
 
-    !Zero out visc at the wall and the upstream of the leading edge of the bump 
-    !This should be done after hyper_pre_process. However, in initializing stage,
-    !user_pre_process is called before hyper_pre_process. While in time iteration
-    !loop, user_pre_process is indeed called after hyper_pre_process.
-
-    IF(flag_tmp .EQ. 1) THEN
-    IF(hypermodel .NE. 0 ) THEN
-      visc(:) = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(:) - BL_thickness)/BL_thickness))*(0.5_pr - 0.5_pr*TANH(10.0_pr*(-u(:,n_map(1)))/0.01_pr))*visc(:)
-    END IF
-    END IF
+    !!$IF(flag_local .EQ. 1) THEN
+    !!$IF(hypermodel .NE. 0 ) THEN
+    !!$  visc(:) = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(:) - BL_thickness)/BL_thickness))*(0.5_pr - 0.5_pr*TANH(10.0_pr*(-u(:,n_map(1)))/0.01_pr))*visc(:)
+    !!$  IF(par_rank .EQ. 0) WRITE(*,'(A)') 'Eliminating visc within the boundary layer and upstream of the bump for the hyperbolic shock capturing scheme'
+    !!$END IF
+    !!$END IF
 
   END SUBROUTINE user_pre_process
+
+  FUNCTION user_modify_visc(visc_local, nlocal)
+    USE precision
+    IMPLICIT NONE
+    INTEGER :: nlocal
+    REAL(pr), DIMENSION(nlocal) :: visc_local
+    REAL(pr), DIMENSION(nlocal) :: user_modify_visc
+    
+    IF(hypermodel .NE. 0 ) THEN
+      user_modify_visc(:) = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(:) - BL_thickness)/BL_thickness))*(0.5_pr - 0.5_pr*TANH(10.0_pr*(-u(:,n_map(1)))/0.01_pr))*visc_local(:)
+      IF(par_rank .EQ. 0) WRITE(*,'(A)') 'Eliminating visc within the boundary layer and upstream of the bump for the hyperbolic shock capturing scheme'
+    END IF
+  END FUNCTION
 
   SUBROUTINE  user_post_process
     USE variable_mapping
@@ -3763,7 +3878,7 @@ END SUBROUTINE user_initial_conditions
        filter_field_flag(2) = .TRUE.
     END IF
     IF ( (filter_field .OR. filter_box) .AND. ANY(filter_field_flag(1:2)) ) THEN
-       rho_m_before        = SUM(u(:,n_den)*dA)
+       rho_m_before        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
        u_aux(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
        IF(filter_field .AND. filter_field_flag(1)) THEN
          IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
@@ -3772,14 +3887,16 @@ END SUBROUTINE user_initial_conditions
        END IF
        IF(filter_box .AND. filter_field_flag(2)) THEN
          IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING BOX FOR STABILIZATION'
-         CALL local_lowpass_filt_localbox( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
-               lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+         !CALL local_lowpass_filt_localbox( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+         !      lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+         CALL wlt_lowpass_filt_localbox(u_aux(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-2))
        END IF
-       u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_aux(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+       !u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_aux(1:nwlt,1:n_integrated) ! To avoid zero coefficients
        ! maintain total mass
-       rho_m_after        = SUM(u(:,n_den)*dA)
+       rho_m_after        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
        CALL parallel_global_sum(REAL    = rho_m_before   )   
        CALL parallel_global_sum(REAL    = rho_m_after    )   
+       IF( par_rank .EQ. 0 ) PRINT *, 'rho_m_before / rho_m_after', rho_m_before, rho_m_after
        u(:,n_den) = u(:,n_den) * rho_m_before / rho_m_after
 
        !filter_field_flag = .FALSE.

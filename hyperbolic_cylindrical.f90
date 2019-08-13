@@ -30,7 +30,7 @@ MODULE hyperbolic_solver_cyl
   INTEGER, PUBLIC :: n_var_den_hyper
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
-  REAL (pr), DIMENSION (:), ALLOCATABLE, PUBLIC :: visc
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
@@ -139,11 +139,20 @@ CONTAINS
   !******************************** HYPERBOLIC MODULE ROUTINES ******************************
   !******************************************************************************************
 
-  SUBROUTINE hyper_pre_process (u,n,neq,c)
+  SUBROUTINE hyper_pre_process (u,n,neq,c,modify_visc)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
     REAL (pr), DIMENSION (n,neq), INTENT(IN) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n) :: c
+    INTERFACE
+        FUNCTION modify_visc(visc_local, nlocal)
+          USE precision
+          IMPLICIT NONE
+          INTEGER :: nlocal
+          REAL(pr), DIMENSION(nlocal) :: visc_local
+          REAL(pr), DIMENSION(nlocal) :: modify_visc
+        END FUNCTION
+    END INTERFACE
 
 !!$    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
 !!$    ALLOCATE(n_var_mtm(1:dim))
@@ -162,7 +171,7 @@ CONTAINS
 
     SELECT CASE (hypermodel)
     CASE(1) ! Wavelet based diffusion
-       CALL set_diffusion(u, n, neq, c)
+       CALL set_diffusion(u, n, neq, c, modify_visc)
     CASE(2) ! Flux limited method
        CALL set_diffusion2(u, n, neq, c)
     END SELECT
@@ -172,12 +181,21 @@ CONTAINS
     !CALL print_extrema(visc, nwlt, 'visc')
   END SUBROUTINE hyper_pre_process
 
-  SUBROUTINE hyper_additional_vars (u,nwlt,c,flag)
+  SUBROUTINE hyper_additional_vars (u,nwlt,c,flag,modify_visc)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nwlt,flag
     REAL (pr), DIMENSION (nwlt) :: c
     REAL (pr), DIMENSION (nwlt,n_var), INTENT(INOUT) :: u 
     LOGICAL, SAVE :: init_flag = .TRUE.
+    INTERFACE
+        FUNCTION modify_visc(visc_local, nlocal)
+          USE precision
+          IMPLICIT NONE
+          INTEGER :: nlocal
+          REAL(pr), DIMENSION(nlocal) :: visc_local
+          REAL(pr), DIMENSION(nlocal) :: modify_visc
+        END FUNCTION
+    END INTERFACE
 
     !visc is not calculated for the first call for IC_restart_mode==3 because 
     !scl_global required to calculate visc is not known on the first call
@@ -188,7 +206,7 @@ CONTAINS
     ELSE
 
     IF(flag.EQ.0) THEN
-       CALL hyper_pre_process (u, nwlt, n_var,c)
+       CALL hyper_pre_process (u, nwlt, n_var,c,modify_visc)
     END IF
 
     u(1:nwlt,n_visc) = visc(1:nwlt)
@@ -395,7 +413,7 @@ CONTAINS
 !
 ! Calculate wavelet based artificial viscosity
 !
-  SUBROUTINE set_diffusion (u, nlocal, ieq, c) !--Set Localized diffusion
+  SUBROUTINE set_diffusion (u, nlocal, ieq, c, modify_visc) !--Set Localized diffusion
     USE PDE
     USE parallel
     USE curvilinear
@@ -415,14 +433,17 @@ CONTAINS
     !REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (nlocal*2,dim) :: phiTemp
     LOGICAL :: tmpl
-    ! Get coefficients for maxima locations
+    INTERFACE
+        FUNCTION modify_visc(visc_local, nlocal)
+          USE precision
+          IMPLICIT NONE
+          INTEGER :: nlocal
+          REAL(pr), DIMENSION(nlocal) :: visc_local
+          REAL(pr), DIMENSION(nlocal) :: modify_visc
+        END FUNCTION
+    END INTERFACE
 
-    !! ============= SANITY CHECKS =======================================
-    !IF(dim .NE. 3) THEN
-    !   IF (par_rank.EQ.0) PRINT*,'ERROR: the hyperbolic_cylindrical module is ONLY valid for dim = 3'
-    !   STOP
-    !END IF 
-    !===================================================================
+    ! Get coefficients for maxima locations
 
     !CALL get_all_local_h (h_arr)
     !DO i=1,dim
@@ -529,6 +550,8 @@ CONTAINS
        END IF
 
     END IF
+
+    visc(1:nlocal) = modify_visc(visc(1:nlocal),nlocal)
 
     DO i=1,dim
        vMask(1:nlocal,i) = visc(1:nlocal)

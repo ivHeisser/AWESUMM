@@ -1220,7 +1220,7 @@ PROGRAM wavelet_transform
           IF(.NOT. user_WMLES) THEN
             CALL mdl_filt_by_type(u(1:nwlt,1:n_integrated),n_integrated,GRIDfilter)
           ELSE
-            CALL wlt_lowpass_filt_localbox(u(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_mx-1))
+            CALL wlt_lowpass_filt_localbox(u(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-wlt_LPfilt_jm))
           END IF
           
           !IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
