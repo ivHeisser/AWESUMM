@@ -414,7 +414,6 @@ PROGRAM wavelet_transform
            CALL URANS_compressible_stats ( u ,j_mn, flag)
         END IF
      END IF
-     CALL user_stats(u, j_mn, flag)
 
      !debug
      IF (BTEST(verb_level,2)) THEN
@@ -452,8 +451,9 @@ PROGRAM wavelet_transform
         ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
         CALL test_alloc( io_status, 'c_sound in main', nwlt )
         c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
-        CALL hyper_additional_vars(u,nwlt,c_sound,0,user_modify_visc)
+        CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
+     CALL user_stats(u, j_mn, flag)
      
      CALL user_scalar_vars( flag ) !update any user defined scalar variables
      
@@ -760,7 +760,6 @@ PROGRAM wavelet_transform
               CALL URANS_compressible_stats ( u ,j_mn, 0)
            END IF
         END IF
-        CALL user_stats(u, j_mn, 0)
 
         !
         ! Check Exact Solution if it exists before adapting grid. This will always show zero in the case  
@@ -791,8 +790,9 @@ PROGRAM wavelet_transform
            ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
            CALL test_alloc( io_status, 'c_sound in main', nwlt )
            c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
-           CALL hyper_additional_vars(u,nwlt,c_sound,0,user_modify_visc)
+           CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
+        CALL user_stats(u, j_mn, 0)
 
         CALL user_scalar_vars( 0 ) !update any user defined scalar variables
         
@@ -1242,7 +1242,7 @@ PROGRAM wavelet_transform
           IF(.NOT. user_WMLES) THEN
             CALL mdl_filt_by_type(u(1:nwlt,1:n_integrated),n_integrated,GRIDfilter)
           ELSE
-            CALL wlt_lowpass_filt_localbox(u(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-wlt_LPfilt_jm))
+            CALL wlt_lowpass_filt_localbox( u(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-wlt_LPfilt_jm) )
           END IF
           
           !IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
@@ -1310,7 +1310,7 @@ PROGRAM wavelet_transform
      !
      ! Calculate hyperbolic module variables
      ! 
-     !Moved after user_pre_process because user_modify_visc needs some results from user_pre_process
+     !Moved after user_pre_process 
      IF(hypermodel /= 0) THEN
         !NOTE: arrays allocation could be modified, once the stuctrue of the code reorganized such that
         !      there is no mutual use of hyperbolic and user_case modules
@@ -1318,7 +1318,7 @@ PROGRAM wavelet_transform
         ALLOCATE ( c_sound(1:nwlt), STAT=io_status )
         CALL test_alloc( io_status, 'c_sound in main', nwlt )
         c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var, nwlt)
-        CALL hyper_pre_process(u,nwlt,n_var,c_sound,user_modify_visc)
+        CALL hyper_pre_process(u,nwlt,n_var,c_sound)
      END IF
 
      !
@@ -1472,7 +1472,7 @@ PROGRAM wavelet_transform
      !
 
      IF( n_var_additional > 0 ) CALL user_additional_vars( t, 1 ) 
-     IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1,user_modify_visc)
+     IF ( hypermodel > 0 ) CALL hyper_additional_vars(u(1:nwlt,1:n_var),nwlt,u(1:nwlt,1)*0.0_pr,1)
      !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN

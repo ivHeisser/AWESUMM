@@ -3926,13 +3926,6 @@ CONTAINS
          ' J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used')
 
   !Xuan: --------------------------------------------------------
-    xyzbox(1,:) = -1.0e12 ! default box inside of which the lowpass filter (either top-hat or wavelet LPfilter) is performed locally
-    xyzbox(2,:) =  1.0e12
-    call input_real_vector ('LPfilter_box_min',xyzbox(1,:),dim,'default', &
-         '  XMINzone, etc, the low pass filter (either top-hat or wavelet LPfilter) performed INSIDE of the box.')
-    call input_real_vector ('LPfilter_box_max',xyzbox(2,:),dim,'default', &
-         '  XMAXzone, etc, the low pass filter (either top-hat or wavelet LPfilter) performed INSIDE of the box.')
-
     zones_mult = 1
     call input_integer ('zones_mult',zones_mult,'default', &
          ' zones_mult: num of multiple coordzones with extra zones being uniform grids inside of them')
@@ -3968,6 +3961,10 @@ CONTAINS
    
 
   IF(zones_mult .EQ. 1) THEN
+
+    assym_low_dir = 0
+    call input_integer_vector ('assym_low_dir',assym_low_dir,dim,'default', &
+         ' assym_low_dir: 0: use nd_assym_aux_low, 1: use nd_assym_aux (in db_tree.f90)')
 
     coordzone_inside = .FALSE.
     call input_logical ('coordzone_inside', coordzone_inside, 'default', &

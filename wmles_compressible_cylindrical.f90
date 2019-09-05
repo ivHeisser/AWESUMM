@@ -26,13 +26,15 @@ MODULE wmles_compressible_cyl
   REAL(pr) :: tt_scale      ! time scale = t_scale*tt_scale to relax the imposed fluxes BCs neat the inflow plane
   REAL(pr) :: t_scale_thickness      ! thickness of the region applying t_scale*tt_scale to relax the imposed fluxes BCs neat the inflow plane
 
-  REAL(pr), ALLOCATABLE, DIMENSION(:), PRIVATE :: gradT_w, mu_w, rho_w, p_w
+  REAL(pr), ALLOCATABLE, DIMENSION(:), PRIVATE :: gradT_w, T_w, mu_w, rho_w, p_w
   REAL(pr), ALLOCATABLE, DIMENSION(:,:), PRIVATE :: tau_w_vec
 
   INTEGER, ALLOCATABLE, DIMENSION(:)        , PRIVATE :: nn_bnd   !nn_bnd(1:par_size) contains # wall points on each processor with (par_rank+1) from 1 to par_size
   INTEGER, ALLOCATABLE, DIMENSION(:,:,:)    , PRIVATE :: ixyz_cls !coord indices of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: ixyz_cls(1:nn_bnd_max,1:dim,1:par_size) 
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:)  , PRIVATE :: func_cls !func values of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: func_cls(1:nn_bnd_max,1:nfunc,1:par_size)
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:,:), PRIVATE :: dfunc_cls!func grad values of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: dfunc_cls(1:nn_bnd_max,1:nfunc,1:dim,1:par_size)
+
+  INTEGER :: wmles_rhs_wall_type ! wall conditions for the convective terms and engery viscous disspation term applied in wmles_rhs, 0 -  no modification on rhs; 1 - no-penetration; 2 - no-slip
 
   PUBLIC :: &
           wmles_read_input, &
@@ -89,8 +91,11 @@ CONTAINS
          tt_scale = 1.0_pr
          CALL input_real ('tt_scale_wmles', tt_scale,'default', 'tt_scale_wmles: time scale = t_scale_wmles*tt_scale_wmles to relax the imposed fluxes BCs near the inflow plane')
          t_scale_thickness = -1.0_pr
-         CALL input_real ('t_scale_thickness', t_scale_thickness,'default', 't_scale_thickness: thickness (in comp. domain) of the region applying t_scale*tt_scale to relax the imposed fluxes BCs neat the inflow plane')
+         CALL input_real ('t_scale_thickness', t_scale_thickness,'default', 't_scale_thickness: thickness (in comp. domain) of the region applying t_scale*tt_scale to relax the imposed fluxes BCs near the inflow plane')
        END IF
+
+       wmles_rhs_wall_type = 2
+       CALL input_integer ('wmles_rhs_wall_type',wmles_rhs_wall_type,'default','wmles_rhs_wall_type: wall conditions for the convective terms and engery viscous disspation term applied in wmles_rhs, 0 -  no modification on rhs; 1 - no-penetration; 2 - no-slip ')
 
        CALL wall_model_read_input()
 
@@ -204,11 +209,13 @@ CONTAINS
     END INTERFACE
 
     IF(ALLOCATED(gradT_w)) DEALLOCATE(gradT_w)
+    IF(ALLOCATED(T_w)) DEALLOCATE(T_w)
     IF(ALLOCATED(mu_w)) DEALLOCATE(mu_w)
     IF(ALLOCATED(rho_w)) DEALLOCATE(rho_w)
     IF(ALLOCATED(p_w)) DEALLOCATE(p_w)
-    ALLOCATE(gradT_w(1:nwlt),mu_w(1:nwlt),rho_w(1:nwlt),p_w(1:nwlt))
+    ALLOCATE(gradT_w(1:nwlt),T_w(1:nwlt),mu_w(1:nwlt),rho_w(1:nwlt),p_w(1:nwlt))
     gradT_w = 0.0_pr
+    T_w     = 0.0_pr
     mu_w    = 0.0_pr
     rho_w   = 0.0_pr
     p_w     = 0.0_pr
@@ -429,7 +436,7 @@ CONTAINS
     END DO
 
     !share updated func_el to all proc returning a one-dimensional array func_el_1d(SUM(nn_bnd(:))*(dim+3))
-    CALL share_wall_values_func_in(func_el(:,1:dim+3,:), func_el_1d, MAXVAL(nn_bnd(:)), dim+3)
+    CALL share_wall_values_func_in(func_el(:,1:dim+3,:), func_el_1d, MAXVAL(nn_bnd(:)), dim+3) !dim+3 vars represent u_el_para(1:dim), p_el_local, T_el_local, yPlus(i.e. Re_tau)
 
     !load balancing for rans-ode calculations through all wall points
     n_wall_tot = SUM(nn_bnd(:))
@@ -459,7 +466,7 @@ CONTAINS
 
     !allocate outputs of RANS ODE calculations
     IF(ALLOCATED(func_w_1d)) DEALLOCATE(func_w_1d)
-    ALLOCATE( func_w_1d(n_wall_tot*(dim+1)) )
+    ALLOCATE( func_w_1d(n_wall_tot*5) ) ! 5 vars represent tau_w_local, gradT_w, T_w, mu_w, rho_w
     func_w_1d = 0.0_pr
 
     IF(ALLOCATED(nan_flag)) DEALLOCATE(nan_flag)
@@ -481,9 +488,9 @@ CONTAINS
        END IF
 
        !CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), &
-       !      tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd), nan_flag(i_bnd), iter_w(i_bnd))
+       !      tau_w_local, gradT_w(i_bnd), T_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd), nan_flag(i_bnd), iter_w(i_bnd))
        CALL wall_model_eq(func_el_1d(shift*(dim+3)+1:shift*(dim+3)+dim), func_el_1d(shift*(dim+3)+dim+1), func_el_1d(shift*(dim+3)+dim+2), func_el_1d(shift*(dim+3)+dim+3), &
-            func_w_1d(shift*(dim+1)+1), func_w_1d(shift*(dim+1)+2), func_w_1d(shift*(dim+1)+3), func_w_1d(shift*(dim+1)+dim+1), nan_flag(shift+1), iter_w(shift+1))
+            func_w_1d(shift*5+1), func_w_1d(shift*5+2), func_w_1d(shift*5+3), func_w_1d(shift*5+4), func_w_1d(shift*5+5), nan_flag(shift+1), iter_w(shift+1))
 
        IF(nan_flag(shift+1) == 1) THEN 
          !WRITE(*,'(A,6(1x,es15.7))') 'u_el_para, p_el, T_el, Re_tau', u_el_para(1:dim), p_el_local, T_el_local, u(i_bnd, n_var_yPlus)
@@ -497,7 +504,7 @@ CONTAINS
     IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for RANS ODE calculations at the longest proc', tmp2
 
     !share updated func_w_1d to all proc returning a three-dimensional array func_w(MAVAL(nn_bnd(:)),dim+1,par_size)
-    CALL share_wall_values_func_out(func_w, func_w_1d, n_wall_tot, dim+1)
+    CALL share_wall_values_func_out(func_w, func_w_1d, n_wall_tot, 5)
 
     !assign RAND ODE outputs to global wall variables
     ii_bnd = 0
@@ -517,10 +524,11 @@ CONTAINS
                         ii_bnd = ii_bnd + 1                                                                                
 
                         p_w(i_bnd) = func_el(ii_bnd,dim+1,par_rank+1)
-                        tau_w_vec(i_bnd,1:dim) = func_w(ii_bnd,1,par_rank+1)*para_dir(i_bnd,1:dim) ! wall stress vector. Note that the sign of tau_w_local is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate
+                        tau_w_vec(i_bnd,1:dim) = func_w(ii_bnd,1,par_rank+1)*para_dir(i_bnd,1:dim) ! wall stress vector. Note that the sign of tau_w_local (func_w) is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate, and is always positive from wall_model_eq
                         gradT_w(i_bnd) = func_w(ii_bnd,2,par_rank+1)
-                        mu_w(i_bnd)    = func_w(ii_bnd,3,par_rank+1)
-                        rho_w(i_bnd)   = func_w(ii_bnd,4,par_rank+1)
+                        T_w(i_bnd)     = func_w(ii_bnd,3,par_rank+1)
+                        mu_w(i_bnd)    = func_w(ii_bnd,4,par_rank+1)
+                        rho_w(i_bnd)   = func_w(ii_bnd,5,par_rank+1)
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(i_bnd,1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
                         u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
 
@@ -859,25 +867,28 @@ CONTAINS
 
   END SUBROUTINE get_funcs_on_el_closest_points
 
-  SUBROUTINE wmles_comp_pre_project_BC(u_integrated, meth, slip_wall)
+  SUBROUTINE wmles_comp_pre_project_BC(u_integrated, meth, slip_wall, adiab_wall)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
-    LOGICAL, INTENT(IN), OPTIONAL :: slip_wall
+    LOGICAL, INTENT(IN), OPTIONAL :: slip_wall !flag to modify wall velocity as no-penetration condition
+    LOGICAL, INTENT(IN), OPTIONAL :: adiab_wall !flag to modify wall temperature as adiabatic temperature
     REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_integrated
-    LOGICAL :: slip_local
+    LOGICAL :: slip_local, adiab_local
 
     slip_local = .FALSE.
     IF(PRESENT(slip_wall)) slip_local = slip_wall
+    adiab_local = .FALSE.
+    IF(PRESENT(adiab_wall)) adiab_local = adiab_wall
 
-    IF( wmles_surfaces(1,2) == 1) CALL wmles_comp_pre_project_BC_aux(u_integrated, meth, -1, slip_local)
+    IF( wmles_surfaces(1,2) == 1) CALL wmles_comp_pre_project_BC_aux(u_integrated, meth, -1, slip_local, adiab_local)
                                       
-    IF( wmles_surfaces(2,2) == 1) CALL wmles_comp_pre_project_BC_aux(u_integrated, meth,  1, slip_local)
+    IF( wmles_surfaces(2,2) == 1) CALL wmles_comp_pre_project_BC_aux(u_integrated, meth,  1, slip_local, adiab_local)
   END SUBROUTINE wmles_comp_pre_project_BC 
 
-  SUBROUTINE wmles_comp_pre_project_BC_aux(u_integrated, meth, flag, slip_wall)
+  SUBROUTINE wmles_comp_pre_project_BC_aux(u_integrated, meth, flag, slip_wall, adiab_wall)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth, flag
-    LOGICAL, INTENT(IN) :: slip_wall
+    LOGICAL, INTENT(IN) :: slip_wall, adiab_wall
     REAL (pr), DIMENSION (ng,ne), INTENT(INOUT) :: u_integrated
     INTEGER :: face_type, wlt_type, j, k, j_df, i, idim, i_bnd
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -887,7 +898,8 @@ CONTAINS
     REAL (pr), DIMENSION(1:nwlt,1:dim)             :: du_diag, d2u_diag
     REAL (pr), DIMENSION(1:dim)                    :: u_w
 
-    REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old, v_tmp(dim+Nspec+1,2), f_tmp
+    REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old, v_tmp(dim+Nspec+1,2), f_tmp, p_min, p_max, T_tmp
+    INTEGER   :: i_bnd_p_min, i_bnd_p_max
 
     IF(ransodes_debug) THEN
        tmp1 = SUM(gradVprim(1:dim+1,:,1:dim))
@@ -896,6 +908,9 @@ CONTAINS
     END IF
 
     IF(.NOT. t_scale_flag) t_scale = dt
+
+    p_min = 1.0e+12_pr
+    p_max =-1.0e+12_pr
 
     CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nwlt, meth, meth, 10)
     DO j = 1, j_lev
@@ -925,33 +940,56 @@ CONTAINS
                         CALL tau_w_to_u_w(u_w(1:dim), tau_w_vec(i_bnd,1:dim)/mu_w(i_bnd)/mu_in(Nspec), u_integrated(i_bnd,n_mom(1:dim))/u_integrated(i_bnd,n_den), gradVprim(1:dim,i_bnd,1:dim), du_diag(i_bnd, 1:dim), normal_dir(1:dim), u(i_bnd,n_map(2)))
                         END IF
 
+                      IF (adiab_wall) THEN
+                        !Modify wall temperature as adiabatic temperature
+                        T_tmp = T_w(i_bnd)
+                      ELSE
                         !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=gradT_w. It assumes that diagonal term is correct and there is no coupling
-                        tmp1 = Vprim(i_bnd,dim+1) - (normal_dir(1)*gradVprim(dim+1,i_bnd,1) + normal_dir(2)*gradVprim(dim+1,i_bnd,2) - gradT_w(i_bnd))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+                        T_tmp = Vprim(i_bnd,dim+1) - (normal_dir(1)*gradVprim(dim+1,i_bnd,1) + normal_dir(2)*gradVprim(dim+1,i_bnd,2) - gradT_w(i_bnd))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+                      END IF !adiab_wall
 
                         !Relaxation operation (soft BC) for the primitive wall values
+                      IF( t_scale_flag ) THEN
                         v_tmp(1:dim,1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,1:dim) + dt/t_scale*u_w(1:dim)
-                        v_tmp(dim+1,1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+1) + dt/t_scale*tmp1
+                        v_tmp(dim+1,1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+1) + dt/t_scale*T_tmp
                         v_tmp(dim+Nspec+1,1) = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+Nspec+1) + dt/t_scale*p_w(i_bnd)
 
                         v_tmp(1:dim,2)       = (1.0_pr - dt/(t_scale*tt_scale))*Vprim(i_bnd,1:dim) + dt/(t_scale*tt_scale)*u_w(1:dim)
-                        v_tmp(dim+1,2)       = (1.0_pr - dt/(t_scale*tt_scale))*Vprim(i_bnd,dim+1) + dt/(t_scale*tt_scale)*tmp1
+                        v_tmp(dim+1,2)       = (1.0_pr - dt/(t_scale*tt_scale))*Vprim(i_bnd,dim+1) + dt/(t_scale*tt_scale)*T_tmp
                         v_tmp(dim+Nspec+1,2) = (1.0_pr - dt/(t_scale*tt_scale))*Vprim(i_bnd,dim+Nspec+1) + dt/(t_scale*tt_scale)*p_w(i_bnd)
 
                         f_tmp = 0.5_pr*(1.0_pr + tanh(20.0_pr*(x(i_bnd,1) - xyzlimits(1,1) - t_scale_thickness)/t_scale_thickness))
-                        Vprim(i_bnd,1:dim)       = (1.0_pr - f_tmp)*v_tmp(1:dim,2)       + f_tmp*v_tmp(1:dim,1)      
-                        Vprim(i_bnd,dim+1)       = (1.0_pr - f_tmp)*v_tmp(dim+1,2)       + f_tmp*v_tmp(dim+1,1)      
-                        Vprim(i_bnd,dim+Nspec+1) = (1.0_pr - f_tmp)*v_tmp(dim+Nspec+1,2) + f_tmp*v_tmp(dim+Nspec+1,1)
+                        Vprim(i_bnd,1:dim)       = (1.0_pr - f_tmp)*v_tmp(1:dim,2)       + f_tmp*v_tmp(1:dim,1)           !velocity   
+                        Vprim(i_bnd,dim+1)       = (1.0_pr - f_tmp)*v_tmp(dim+1,2)       + f_tmp*v_tmp(dim+1,1)           !temperature
+                        Vprim(i_bnd,dim+Nspec+1) = (1.0_pr - f_tmp)*v_tmp(dim+Nspec+1,2) + f_tmp*v_tmp(dim+Nspec+1,1)     !pressure
+                      ELSE !t_scale_flag
+                        Vprim(i_bnd,1:dim)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,1:dim) + dt/t_scale*u_w(1:dim)       !velocity
+                        Vprim(i_bnd,dim+1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+1) + dt/t_scale*T_tmp            !temperature
+                        Vprim(i_bnd,dim+Nspec+1) = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+Nspec+1) + dt/t_scale*p_w(i_bnd) !pressure
+                      END IF !t_scale_flag
 
-                        IF (slip_wall) THEN
-                           !below is true because normal_dir(3) = 0
-                           tmp1 = Vprim(i_bnd,1)*tang_dir(1)+Vprim(i_bnd,2)*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
-                           Vprim(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
-                           Vprim(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
-                        END IF !slip_wall
+                      ! Modify wall velocity as no-penetration condition
+                      IF (slip_wall) THEN
+                        !below is true because normal_dir(3) = 0
+                        tmp1 = Vprim(i_bnd,1)*tang_dir(1)+Vprim(i_bnd,2)*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
+                        Vprim(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+                        Vprim(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                      END IF !slip_wall
 
                         u_integrated(i_bnd,n_den) = Vprim(i_bnd,dim+Nspec+1)/R_in(Nspec)/Vprim(i_bnd,dim+1)
                         u_integrated(i_bnd,n_mom(1:dim)) = u_integrated(i_bnd,n_den)*Vprim(i_bnd,1:dim)
                         u_integrated(i_bnd,n_eng) = 0.5_pr*u_integrated(i_bnd,n_den)*SUM(Vprim(i_bnd,1:dim)**2) + Vprim(i_bnd,dim+1) * cv_in(Nspec) * F_compress * u_integrated(i_bnd,n_den) !Calculate total energy 
+
+                      IF( t_scale_flag ) THEN
+                        IF(p_min .GT. Vprim(i_bnd, dim+Nspec+1)) THEN 
+                           p_min = Vprim(i_bnd, dim+Nspec+1)
+                           i_bnd_p_min = i_bnd
+                        END IF
+                        IF(p_max .LT. Vprim(i_bnd, dim+Nspec+1)) THEN 
+                           p_max = Vprim(i_bnd, dim+Nspec+1)
+                           i_bnd_p_max = i_bnd
+                        END IF
+                      END IF !t_scale_flag
 
                    END DO
                 END DO
@@ -959,6 +997,23 @@ CONTAINS
           END IF
        END DO
     END DO
+
+    IF( t_scale_flag ) THEN
+         tmp1_old = p_min
+         tmp2_old = p_max
+         CALL parallel_global_sum( REALMINVAL = p_min )
+         CALL parallel_global_sum( REALMAXVAL = p_max )
+
+         IF (tmp1_old == p_min) THEN
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'wall p min at', u(i_bnd_p_min, n_map(1:dim)), ' w/ p, and p_w (p_el)', Vprim(i_bnd_p_min,dim+Nspec+1), p_w(i_bnd_p_min)
+         END IF
+
+         IF (tmp2_old == p_max) THEN
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'wall p max at', u(i_bnd_p_max, n_map(1:dim)), ' w/ p, and p_w (p_el)', Vprim(i_bnd_p_max,dim+Nspec+1), p_w(i_bnd_p_max)
+         END IF
+    END IF !t_scale_flag
 
     IF(ransodes_debug) THEN
          tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
@@ -1123,6 +1178,7 @@ CONTAINS
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                      IF(wmles_rhs_wall_type == 1) THEN ! no-penetration
                         normal_dir = 0.0_pr
                         tang_dir = 0.0_pr
                         tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
@@ -1136,8 +1192,10 @@ CONTAINS
                         u_w(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
                         u_w(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
 
-                        !!$!no-slip condition for the convective flux terms on the wall
-                        !!$u_w(i_bnd,:) = 0.0_pr
+                      ELSE IF(wmles_rhs_wall_type == 2) THEN ! no-slip
+                        !no-slip condition for the convective flux terms on the wall
+                        u_w(i_bnd,:) = 0.0_pr
+                      END IF
 
                    END DO
                 END DO
@@ -1148,6 +1206,7 @@ CONTAINS
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                      IF(wmles_rhs_wall_type == 1) THEN ! no-penetration
                         normal_dir = 0.0_pr
                         tang_dir = 0.0_pr
                         tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
@@ -1161,8 +1220,10 @@ CONTAINS
                         u_w(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
                         u_w(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
 
-                        !!$!no-slip condition for the convective flux terms on the wall
-                        !!$u_w(i_bnd,:) = 0.0_pr
+                      ELSE IF(wmles_rhs_wall_type == 2) THEN ! no-slip
+                        !no-slip condition for the convective flux terms on the wall
+                        u_w(i_bnd,:) = 0.0_pr
+                      END IF
 
                    END DO
                 END DO

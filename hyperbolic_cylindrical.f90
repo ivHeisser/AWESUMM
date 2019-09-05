@@ -139,20 +139,11 @@ CONTAINS
   !******************************** HYPERBOLIC MODULE ROUTINES ******************************
   !******************************************************************************************
 
-  SUBROUTINE hyper_pre_process (u,n,neq,c,modify_visc)
+  SUBROUTINE hyper_pre_process (u,n,neq,c)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: n, neq
     REAL (pr), DIMENSION (n,neq), INTENT(IN) :: u !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (n) :: c
-    INTERFACE
-        FUNCTION modify_visc(visc_local, nlocal)
-          USE precision
-          IMPLICIT NONE
-          INTEGER :: nlocal
-          REAL(pr), DIMENSION(nlocal) :: visc_local
-          REAL(pr), DIMENSION(nlocal) :: modify_visc
-        END FUNCTION
-    END INTERFACE
 
 !!$    IF(ALLOCATED(n_var_mtm))DEALLOCATE(n_var_mtm)
 !!$    ALLOCATE(n_var_mtm(1:dim))
@@ -171,7 +162,7 @@ CONTAINS
 
     SELECT CASE (hypermodel)
     CASE(1) ! Wavelet based diffusion
-       CALL set_diffusion(u, n, neq, c, modify_visc)
+       CALL set_diffusion(u, n, neq, c)
     CASE(2) ! Flux limited method
        CALL set_diffusion2(u, n, neq, c)
     END SELECT
@@ -181,21 +172,12 @@ CONTAINS
     !CALL print_extrema(visc, nwlt, 'visc')
   END SUBROUTINE hyper_pre_process
 
-  SUBROUTINE hyper_additional_vars (u,nwlt,c,flag,modify_visc)
+  SUBROUTINE hyper_additional_vars (u,nwlt,c,flag)
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nwlt,flag
     REAL (pr), DIMENSION (nwlt) :: c
     REAL (pr), DIMENSION (nwlt,n_var), INTENT(INOUT) :: u 
     LOGICAL, SAVE :: init_flag = .TRUE.
-    INTERFACE
-        FUNCTION modify_visc(visc_local, nlocal)
-          USE precision
-          IMPLICIT NONE
-          INTEGER :: nlocal
-          REAL(pr), DIMENSION(nlocal) :: visc_local
-          REAL(pr), DIMENSION(nlocal) :: modify_visc
-        END FUNCTION
-    END INTERFACE
 
     !visc is not calculated for the first call for IC_restart_mode==3 because 
     !scl_global required to calculate visc is not known on the first call
@@ -206,7 +188,7 @@ CONTAINS
     ELSE
 
     IF(flag.EQ.0) THEN
-       CALL hyper_pre_process (u, nwlt, n_var,c,modify_visc)
+       CALL hyper_pre_process (u, nwlt, n_var,c)
     END IF
 
     u(1:nwlt,n_visc) = visc(1:nwlt)
@@ -413,7 +395,7 @@ CONTAINS
 !
 ! Calculate wavelet based artificial viscosity
 !
-  SUBROUTINE set_diffusion (u, nlocal, ieq, c, modify_visc) !--Set Localized diffusion
+  SUBROUTINE set_diffusion (u, nlocal, ieq, c) !--Set Localized diffusion
     USE PDE
     USE parallel
     USE curvilinear
@@ -426,22 +408,13 @@ CONTAINS
     ! --------------- Viscosity Modifications ------------------------
     INTEGER :: adj_type 
     REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
-    REAL (pr) :: tmp1
+    REAL (pr) :: tmp1, tmp_array(1:4)
     REAL (pr), DIMENSION(nlocal,dim) :: v, v_tmp, c_vec
     REAL (pr), DIMENSION(nlocal) :: c_comp
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
     !REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (nlocal*2,dim) :: phiTemp
     LOGICAL :: tmpl
-    INTERFACE
-        FUNCTION modify_visc(visc_local, nlocal)
-          USE precision
-          IMPLICIT NONE
-          INTEGER :: nlocal
-          REAL(pr), DIMENSION(nlocal) :: visc_local
-          REAL(pr), DIMENSION(nlocal) :: modify_visc
-        END FUNCTION
-    END INTERFACE
 
     ! Get coefficients for maxima locations
 
@@ -478,7 +451,8 @@ CONTAINS
              ! Try volume filter
              vMask_loc = ABS(visc)
              CALL hyper_filter(vMask_loc, j_lev, nlocal, 1)
-             uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+             !uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+             uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i)/scaleCoeff(i))/((eps_high-eps_low)*scl_global(i)/scaleCoeff(i))) !cancel out scaleCoeff absorbed in scl_global
           END IF
        END DO
        vMask_loc = ABS(uTemp)
@@ -551,7 +525,32 @@ CONTAINS
 
     END IF
 
-    visc(1:nlocal) = modify_visc(visc(1:nlocal),nlocal)
+    tmp_array(1:2) = 5e+05
+    tmp_array(3:4) =-5e+05
+    DO i=1,nwlt
+      IF(visc(i) .GT. 1.0e-12_pr) THEN
+        IF(u(i,n_map(1)) .LT. tmp_array(1)) THEN
+          tmp_array(1) = u(i,n_map(1))
+        END IF
+        IF(u(i,n_map(2)) .LT. tmp_array(2)) THEN
+          tmp_array(2) = u(i,n_map(2))
+        END IF
+        IF(u(i,n_map(1)) .GT. tmp_array(3)) THEN
+          tmp_array(3) = u(i,n_map(1))
+        END IF
+        IF(u(i,n_map(2)) .GT. tmp_array(4)) THEN
+          tmp_array(4) = u(i,n_map(2))
+        END IF
+      END IF
+    END DO
+    CALL parallel_vector_sum(REALMINVAL=tmp_array(1:2),LENGTH=2)
+    CALL parallel_vector_sum(REALMAXVAL=tmp_array(3:4),LENGTH=2)
+    IF(par_rank .EQ. 0) THEN
+      WRITE(*,'(A, 1x, es15.7)') ' Minimum x coordinate with non-zero visc', tmp_array(1)
+      WRITE(*,'(A, 1x, es15.7)') ' Minimum r coordinate with non-zero visc', tmp_array(2)
+      WRITE(*,'(A, 1x, es15.7)') ' Maximum x coordinate with non-zero visc', tmp_array(3)
+      WRITE(*,'(A, 1x, es15.7)') ' Maximum r coordinate with non-zero visc', tmp_array(4)
+    END IF
 
     DO i=1,dim
        vMask(1:nlocal,i) = visc(1:nlocal)
@@ -585,13 +584,22 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: set_visc_zone
     INTEGER :: idim
 
-    DO idim = 1,dim 
-      WHERE( x(:,idim) .GT. visc_zone(2,idim) .OR. x(:,idim) .LT. visc_zone(1,idim) )  ! The boundary regions
-        set_visc_zone = 0.0_pr 
-      ELSEWHERE
-        set_visc_zone = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds 
-      END WHERE
-    END DO
+    !Xuan - This is a bug because set_visc_zone can be reassigned from 0 to 1 when idim switches to another dimension
+    !!$DO idim = 1,dim 
+    !!$  WHERE( x(:,idim) .GT. visc_zone(2,idim) .OR. x(:,idim) .LT. visc_zone(1,idim) )  ! The boundary regions
+    !!$    set_visc_zone = 0.0_pr 
+    !!$  ELSEWHERE
+    !!$    set_visc_zone = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds 
+    !!$  END WHERE
+    !!$END DO
+
+    WHERE( (x(:,1) .LE. visc_zone(2,1) .AND. x(:,1) .GE. visc_zone(1,1)) .AND. &
+           (x(:,2) .LE. visc_zone(2,2) .AND. x(:,2) .GE. visc_zone(1,2)) .AND. &
+           (x(:,3) .LE. visc_zone(2,3) .AND. x(:,3) .GE. visc_zone(1,3)) &  )  ! The boundary regions
+      set_visc_zone = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds 
+    ELSEWHERE
+      set_visc_zone = 0.0_pr  
+    END WHERE
 
   END FUNCTION set_visc_zone
 

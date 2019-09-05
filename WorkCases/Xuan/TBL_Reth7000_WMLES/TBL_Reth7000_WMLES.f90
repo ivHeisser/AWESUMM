@@ -2889,6 +2889,9 @@ END SUBROUTINE user_initial_conditions
     !variable thresholding
     CALL user_read_input__VT
 
+    !local filters inside a box
+    call filters_localbox_read_input()
+
   END SUBROUTINE user_read_input
 
   !

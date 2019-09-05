@@ -404,7 +404,6 @@ PROGRAM wavelet_transform
            CALL URANS_compressible_stats ( u ,j_mn, flag)
         END IF
      END IF
-     CALL user_stats(u, j_mn, flag)
 
      !debug
      IF (BTEST(verb_level,2)) THEN
@@ -444,6 +443,7 @@ PROGRAM wavelet_transform
         c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
         CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
+     CALL user_stats(u, j_mn, flag)
      !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
@@ -749,7 +749,6 @@ PROGRAM wavelet_transform
               CALL URANS_compressible_stats ( u ,j_mn, 0)
            END IF
         END IF
-        CALL user_stats(u, j_mn, 0)
 
         !
         ! Check Exact Solution if it exists before adapting grid. This will always show zero in the case  
@@ -782,6 +781,7 @@ PROGRAM wavelet_transform
            c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
            CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
+        CALL user_stats(u, j_mn, 0)
         !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
         IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
            IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN

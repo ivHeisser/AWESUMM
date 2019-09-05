@@ -2,7 +2,32 @@ MODULE wavelet_filters_localbox
   USE wavelet_filters_mod
   IMPLICIT NONE
 
+  !x, y, z, min-max limits where local_lowpass_filter is performed inside of the box 
+  REAL (pr), DIMENSION (2,3) :: xyzbox_post, xyzbox_pre
+  INTEGER, PARAMETER, PRIVATE :: lowpassFilterType_TOPHATPlane = 2
+
 CONTAINS
+
+  SUBROUTINE filters_localbox_read_input()
+    USE input_file_reader
+    IMPLICIT NONE
+
+    xyzbox_pre(1,:) = -1.0e12 ! default box inside of which the lowpass filter (LPfilter in ExplicitFilter) is performed locally
+    xyzbox_pre(2,:) =  1.0e12
+    call input_real_vector ('LPfilter_box_min',xyzbox_pre(1,:),dim,'default', &
+         '  XMINzone, etc, the low pass filter (LPfilter in ExplicitFilter) performed INSIDE of the box.')
+    call input_real_vector ('LPfilter_box_max',xyzbox_pre(2,:),dim,'default', &
+         '  XMAXzone, etc, the low pass filter (LPfilter in ExplicitFilter) performed INSIDE of the box.')
+
+    xyzbox_post(1,:) = -1.0e12 ! default box inside of which the lowpass filter (LPfilter in post_process) is performed locally
+    xyzbox_post(2,:) =  1.0e12
+    call input_real_vector ('LPfilter_post_box_min',xyzbox_post(1,:),dim,'default', &
+         '  XMINzone, etc, the low pass filter (LPfilter in post_process) performed INSIDE of the box.')
+    call input_real_vector ('LPfilter_post_box_max',xyzbox_post(2,:),dim,'default', &
+         '  XMAXzone, etc, the low pass filter (LPfilter in post_process) performed INSIDE of the box.')
+
+  END SUBROUTINE filters_localbox_read_input
+
 
   !
   ! Find local low-pass filtered u, vector version
@@ -14,7 +39,7 @@ CONTAINS
   ! u -> comes in unfiltered -> comes out filtered
   !If fitler coefficeints are positive, filter is positive, since it does not use wavelet transform to interpolate to
   !ghost points.
-  SUBROUTINE local_lowpass_filt_localbox(u_local, j_in, nlocal, ie, mn_var, mx_var, filter_support, lowpassFilterType, tensorialFilt )
+  SUBROUTINE local_lowpass_filt_localbox(u_local, j_in, nlocal, ie, mn_var, mx_var, filter_support, lowpassFilterType, tensorialFilt, flag, dir_plane )
     USE precision
     USE sizes
     USE wlt_vars
@@ -33,11 +58,15 @@ CONTAINS
     INTEGER, INTENT(IN) :: filter_support ! support of low-pass filter -filter_support:filter_support on thelocal scale
     INTEGER, INTENT(IN) :: lowpassFilterType ! 0 - top-hat volume averged, 1 - trapezoidal 
     LOGICAL, INTENT(IN) :: tensorialFilt ! if .TRUE. uses tensorial filter for comparison with lines
-    REAL (pr) :: wf_1d(-filter_support:filter_support)
+    INTEGER, INTENT(IN), OPTIONAL :: flag ! 0 - applied in ExplicitFilter, 1 - applied in post_process
+    INTEGER, INTENT(IN), OPTIONAL :: dir_plane ! If top-hat plane averaged
+    INTEGER :: flag_local, dir_plane_local
+    REAL (pr), DIMENSION (2,3) :: xyzbox
+    REAL (pr) :: wf_1d(-filter_support:filter_support, 1:dim)
     REAL (pr) :: wf((2*filter_support+1)**dim), wf_loc((2*filter_support+1)**dim), u_loc((2*filter_support+1)**dim,1:ie)
     INTEGER :: n_lowpassfilt, lowpassfilt_shift 
     INTEGER :: i_p(0:dim), i_p_f(0:dim), i_l(dim), i_h(dim), ixyz(dim), ixyz1(3)
-    INTEGER :: step, i, j, k, kk, idim                                                                    
+    INTEGER :: step, i, j, k, kk, idim, dir_1, dir_2
     LOGICAL :: mask_loc((2*filter_support+1)**dim)
     INTEGER :: ONE, i1(1), j_df, wlt_type, face_type
     REAL(pr) :: umm(2)
@@ -69,6 +98,17 @@ CONTAINS
 !!$    CALL make_list_and_request (var_mask, ie, list_sig, MIN(j_in,j_lev))
 #endif
 
+    flag_local = 0
+    IF(PRESENT(flag)) flag_local = flag
+    IF(flag_local == 0) THEN
+      xyzbox = xyzbox_pre
+    ELSE IF(flag_local == 1) THEN
+      xyzbox = xyzbox_post
+    END IF
+
+    dir_plane_local = 2
+    IF(PRESENT(dir_plane)) dir_plane_local = dir_plane
+
     nxyz_j_mx(1:dim) = mxyz(1:dim)*2**(j_mx-1)
     step = MAX(1,2**(j_mx - j_lev))
     i_p(1:dim) = INT((nxyz_j_mx(:)-prd(:))/step) + 1
@@ -92,10 +132,26 @@ CONTAINS
     wf_1d = 0.0_pr
     IF(lowpassFilterType == lowpassFilterType_TRAPEZOIDAL) THEN ! trapezoidal volume averaged filter
        DO ii = -1,1
-          wf_1d(ii) = 1.0_pr/REAL(2*2**ABS(ii),pr) 
+          wf_1d(ii,1:dim) = 1.0_pr/REAL(2*2**ABS(ii),pr) 
        END DO
+    ELSE IF(lowpassFilterType == lowpassFilterType_TOPHATPlane) THEN ! top-hat plane averaged filter
+       ! Determine in-plane directions
+       idim = 1
+       dir_1 = 0
+       dir_2 = 0
+       DO WHILE ( idim .LE. dim .AND. dir_1 .EQ. 0 ) 
+         IF( idim .NE. dir_plane_local ) dir_1 = idim
+         idim = idim + 1
+       END DO
+       DO WHILE ( idim .LE. dim .AND. dir_2 .EQ. 0 )
+         IF( idim .NE. dir_plane_local ) dir_2 = idim
+         idim = idim + 1
+       END DO
+       wf_1d(-filter_support:filter_support,dir_1) = 1.0_pr / REAL(n_lowpassfilt,pr)
+       wf_1d(-filter_support:filter_support,dir_2) = 1.0_pr / REAL(n_lowpassfilt,pr)
+       wf_1d(0,dir_plane_local) = 1.0_pr
     ELSE ! top-hat volume averaged filter with filter support filt_support
-       wf_1d(-filter_support:filter_support) = 1.0_pr / REAL(n_lowpassfilt,pr)
+       wf_1d(-filter_support:filter_support,1:dim) = 1.0_pr / REAL(n_lowpassfilt,pr)
     END IF
 
     IF( tensorialFilt ) THEN !tensorial filter
@@ -117,14 +173,14 @@ CONTAINS
        DO ii = 1,i_p_f(dim)
           ixyz(1:dim) = -filter_support + INT(MOD(ii-1,i_p_f(1:dim))/i_p_f(0:dim-1)) 
           DO idim = 1, dim
-             wf(ii) = wf(ii)*wf_1d(ixyz(idim))
+             wf(ii) = wf(ii)*wf_1d(ixyz(idim),idim)
           END DO
        END DO
 
        !=============================== new way ==============================================
        i_p_xyz(0) = 1
        DO i=1,dim
-          i_p_xyz(i) = i_p_xyz(i-1)*(1+nxyz(i))
+          i_p_xyz(i) = i_p_xyz(i-1)*(1+nxyz(i)-prd(i))
        END DO
 
 
@@ -207,12 +263,15 @@ CONTAINS
   END SUBROUTINE local_lowpass_filt_localbox
 
   ! wavelet low-pass filter: all wavelet coefficients at levels j>j_lowpass are set to zero
-  SUBROUTINE wlt_lowpass_filt_localbox(u,ie,j_lowpass)
+  SUBROUTINE wlt_lowpass_filt_localbox(u,ie,j_lowpass,flag)
     USE wlt_trns_vars      ! indx_DB
     USE parallel
     IMPLICIT NONE
     INTEGER,    INTENT (IN) :: ie, j_lowpass
     REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
+    INTEGER, INTENT(IN), OPTIONAL :: flag ! 0 - applied in ExplicitFilter, 1 - applied in post_process
+    INTEGER :: flag_local
+    REAL (pr), DIMENSION (2,3) :: xyzbox
 
     INTEGER :: j, j_df, wlt_type, face_type, k
 
@@ -226,6 +285,14 @@ CONTAINS
     IF (verb_level.GT.0) THEN
        PRINT *,'global_lowpass_filt(), nwlt = ',  nwlt
        PRINT *,'global_lowpass_filt(), ie = ',  ie
+    END IF
+
+    flag_local = 0
+    IF(PRESENT(flag)) flag_local = flag
+    IF(flag_local == 0) THEN
+      xyzbox = xyzbox_pre
+    ELSE IF(flag_local == 1) THEN
+      xyzbox = xyzbox_post
     END IF
 
     nxyz_j_mx(1:dim) = mxyz(1:dim)*2**(j_mx-1)
@@ -243,7 +310,7 @@ CONTAINS
 
     i_p_xyz(0) = 1
     DO i=1,dim
-       i_p_xyz(i) = i_p_xyz(i-1)*(1+nxyz(i))
+       i_p_xyz(i) = i_p_xyz(i-1)*(1+nxyz(i)-prd(i))
     END DO
 
     DO j = j_lowpass+1, j_lev

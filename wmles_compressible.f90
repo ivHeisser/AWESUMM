@@ -786,6 +786,7 @@ CONTAINS
                         tmp1 = Vprim(i_bnd,dim+1) - (normal_dir(1)*gradVprim(dim+1,i_bnd,1) + normal_dir(2)*gradVprim(dim+1,i_bnd,2) - gradT_w(i_bnd))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
 
                         !Relaxation operation (soft BC) for the primitive wall values
+                      IF( t_scale_flag ) THEN
                         v_tmp(1:dim,1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,1:dim) + dt/t_scale*u_w(1:dim)
                         v_tmp(dim+1,1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+1) + dt/t_scale*tmp1
                         v_tmp(dim+Nspec+1,1) = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+Nspec+1) + dt/t_scale*p_w(i_bnd)
@@ -798,6 +799,11 @@ CONTAINS
                         Vprim(i_bnd,1:dim)       = (1.0_pr - f_tmp)*v_tmp(1:dim,2)       + f_tmp*v_tmp(1:dim,1)      
                         Vprim(i_bnd,dim+1)       = (1.0_pr - f_tmp)*v_tmp(dim+1,2)       + f_tmp*v_tmp(dim+1,1)      
                         Vprim(i_bnd,dim+Nspec+1) = (1.0_pr - f_tmp)*v_tmp(dim+Nspec+1,2) + f_tmp*v_tmp(dim+Nspec+1,1)
+                      ELSE !t_scale_flag
+                        Vprim(i_bnd,1:dim)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,1:dim) + dt/t_scale*u_w(1:dim)
+                        Vprim(i_bnd,dim+1)       = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+1) + dt/t_scale*tmp1
+                        Vprim(i_bnd,dim+Nspec+1) = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+Nspec+1) + dt/t_scale*p_w(i_bnd)
+                      END IF !t_scale_flag
 
                         IF (slip_wall) THEN
                            !below is true because normal_dir(3) = 0

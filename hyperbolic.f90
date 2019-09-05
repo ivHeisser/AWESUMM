@@ -446,7 +446,8 @@ CONTAINS
              ! Try volume filter
              vMask_loc = ABS(visc)
              CALL hyper_filter(vMask_loc, j_lev, nlocal, 1)
-             uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+             !uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+             uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i)/scaleCoeff(i))/((eps_high-eps_low)*scl_global(i)/scaleCoeff(i))) !cancel out scaleCoeff absorbed in scl_global
           END IF
        END DO
        vMask_loc = ABS(uTemp)

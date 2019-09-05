@@ -3273,6 +3273,7 @@ END SUBROUTINE user_initial_conditions
           END DO
           DO WHILE ( idim .LE. dim .AND. dir_2 .EQ. 0 )
             IF( idim .NE. dir_planes(i_plane) ) dir_2 = idim
+            idim = idim + 1
           END DO
 
           !PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2

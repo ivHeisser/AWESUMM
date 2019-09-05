@@ -18,7 +18,7 @@ SUBROUTINE wall_model_read_input()
        CALL read_input_newton()
 END SUBROUTINE wall_model_read_input
 
-SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w_local, gradT_w_local, mu_w_local, rho_w_local, nan_flag, iter_w_local)
+SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w_local, gradT_w_local, T_w_local, mu_w_local, rho_w_local, nan_flag, iter_w_local)
 #ifndef TESTMODE
   USE parallel
   USE io_3D_vars
@@ -28,7 +28,7 @@ SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w
 
   integer, optional :: iter_w_local
   real(pr), intent(in) :: u_el_local(1:3), p_el_local, T_el_local, Re_tau_input
-  real(pr) :: tau_w_local, gradT_w_local, mu_w_local, rho_w_local
+  real(pr) :: tau_w_local, gradT_w_local, T_w_local, mu_w_local, rho_w_local
   real(pr) :: u_tau_local, Re_tau_local
   integer  :: nan_flag, iter_out
   integer, save :: head_flag = 0
@@ -67,6 +67,7 @@ SUBROUTINE wall_model_eq(u_el_local, p_el_local, T_el_local, Re_tau_input, tau_w
 
   tau_w_local   = tau_w
   gradT_w_local = dTdy_w
+  T_w_local     = temp_ode(1)
   mu_w_local    = mu_ode(1) !non-dimensional molecular viscosity (mu^*/mu_ref)
   rho_w_local   = rho_ode(1)
 
