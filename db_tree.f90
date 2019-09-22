@@ -2228,8 +2228,10 @@ CONTAINS
         ixyzzone(1,idim) = ceiling( (i_p(idim)-1)* MAX(0.0_pr, (xyzzone(1,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
         ixyzzone(2,idim) = floor  ( (i_p(idim)-1)* MIN(1.0_pr, (xyzzone(2,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
       END DO
+#ifdef FULL_PRINT
       IF (par_rank .EQ. 0) PRINT *, 'coordzone outside a box with limit indices on level j_zn: low/high bounds'
       IF (par_rank .EQ. 0) PRINT *, ixyzzone(1,1:dim), ixyzzone(2,1:dim)
+#endif
 
       i_p_face(0) = 1
       DO i=1,dim

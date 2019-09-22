@@ -4625,7 +4625,7 @@ CONTAINS
 
     lowpass_filt_type = 0
     call input_integer ('lowpass_filt_type', lowpass_filt_type, 'default', &
-         ' lowpass_filt_type: 0 - volume averged, 1 - trapezoidal ')
+         ' lowpass_filt_type: 0 - volume averged, 1 - trapezoidal, 2 - plane averaged')
 
     tensorial_filt = .FALSE.
     call input_logical ('tensorial_filt',tensorial_filt,'default', &

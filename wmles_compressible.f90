@@ -24,13 +24,15 @@ MODULE wmles_compressible
   REAL(pr) :: tt_scale      ! time scale = t_scale*tt_scale to relax the imposed fluxes BCs neat the inflow plane
   REAL(pr) :: t_scale_thickness      ! thickness of the region applying t_scale*tt_scale to relax the imposed fluxes BCs neat the inflow plane
 
-  REAL(pr), ALLOCATABLE, DIMENSION(:), PRIVATE :: gradT_w, mu_w, rho_w, p_w
+  REAL(pr), ALLOCATABLE, DIMENSION(:), PRIVATE :: gradT_w, T_w, mu_w, rho_w, p_w
   REAL(pr), ALLOCATABLE, DIMENSION(:,:), PRIVATE :: tau_w_vec
 
   INTEGER, ALLOCATABLE, DIMENSION(:)        , PRIVATE :: nn_bnd   !nn_bnd(1:par_size) contains # wall points on each processor with (par_rank+1) from 1 to par_size
   INTEGER, ALLOCATABLE, DIMENSION(:,:,:)    , PRIVATE :: ixyz_cls !coord indices of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: ixyz_cls(1:nn_bnd_max,1:dim,1:par_size) 
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:)  , PRIVATE :: func_cls !func values of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: func_cls(1:nn_bnd_max,1:nfunc,1:par_size)
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:,:), PRIVATE :: dfunc_cls!func grad values of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: dfunc_cls(1:nn_bnd_max,1:nfunc,1:dim,1:par_size)
+
+  INTEGER :: wmles_rhs_wall_type ! wall conditions for the convective terms and engery viscous disspation term applied in wmles_rhs, 0 -  no modification on rhs; 1 - no-penetration; 2 - no-slip
 
   PUBLIC :: &
           wmles_read_input, &
@@ -85,6 +87,9 @@ CONTAINS
          t_scale_thickness = -1.0_pr
          CALL input_real ('t_scale_thickness', t_scale_thickness,'default', 't_scale_thickness: thickness (in comp. domain) of the region applying t_scale*tt_scale to relax the imposed fluxes BCs neat the inflow plane')
        END IF
+
+       wmles_rhs_wall_type = 2
+       CALL input_integer ('wmles_rhs_wall_type',wmles_rhs_wall_type,'default','wmles_rhs_wall_type: wall conditions for the convective terms and engery viscous disspation term applied in wmles_rhs, 0 -  no modification on rhs; 1 - no-penetration; 2 - no-slip ')
 
        CALL wall_model_read_input()
 
@@ -201,8 +206,9 @@ CONTAINS
     IF(ALLOCATED(mu_w)) DEALLOCATE(mu_w)
     IF(ALLOCATED(rho_w)) DEALLOCATE(rho_w)
     IF(ALLOCATED(p_w)) DEALLOCATE(p_w)
-    ALLOCATE(gradT_w(1:nwlt),mu_w(1:nwlt),rho_w(1:nwlt),p_w(1:nwlt))
+    ALLOCATE(gradT_w(1:nwlt),T_w(1:nwlt),mu_w(1:nwlt),rho_w(1:nwlt),p_w(1:nwlt))
     gradT_w = 0.0_pr
+    T_w     = 0.0_pr
     mu_w    = 0.0_pr
     rho_w   = 0.0_pr
     p_w     = 0.0_pr
@@ -390,7 +396,7 @@ CONTAINS
                         u_el_para(1:dim) = u_el_local(1:dim) - SUM(normal_dir(1:dim)*u_el_local(1:dim))*normal_dir(1:dim) ! velocity component parallel to the wall
                         para_dir(1:dim)  = u_el_para(1:dim)/SQRT(SUM(u_el_para(1:dim)**2)) ! normalized vector of the parallel velocity direction
 
-                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd), nan_flag(i_bnd), iter_w(i_bnd))
+                        CALL wall_model_eq(u_el_para, p_el_local, T_el_local, u(i_bnd, n_var_yPlus), tau_w_local, gradT_w(i_bnd), T_w(i_bnd), mu_w(i_bnd), rho_w(i_bnd), nan_flag(i_bnd), iter_w(i_bnd))
                         IF(nan_flag(i_bnd) == 1) THEN 
                           WRITE(*,'(A,3(1x,es15.7))') 'loc_NaN ', u(i_bnd,n_map(1:dim))
                           WRITE(*,'(A,6(1x,es15.7))') 'u_el_para, p_el, T_el, Re_tau', u_el_para(1:dim), p_el_local, T_el_local, u(i_bnd, n_var_yPlus)
@@ -504,6 +510,7 @@ CONTAINS
 
   SUBROUTINE get_funcs_on_el_closest_points(x_phys, ii_bnd, ixyz_cls_l)
     USE db_tree
+    USE variable_mapping !n_integrated
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: ii_bnd, ixyz_cls_l(1:ii_bnd,1:dim)
     REAL (pr), DIMENSION(1:nwlt,1:dim), INTENT(IN) :: x_phys
@@ -963,21 +970,24 @@ CONTAINS
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                        !normal_dir = 0.0_pr
-                        !tang_dir = 0.0_pr
-                        !tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
-                        !tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
-                        !normal_dir(1) = -tang_dir(2)
-                        !normal_dir(2) =  tang_dir(1)
+                      IF(wmles_rhs_wall_type == 1) THEN ! no-penetration
+                        normal_dir = 0.0_pr
+                        tang_dir = 0.0_pr
+                        tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                        tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                        normal_dir(1) = -tang_dir(2)
+                        normal_dir(2) =  tang_dir(1)
 
-                        !!u_w is the wall parallel velocity for the no-penetration condition
-                        !!below is true because normal_dir(3) = 0
-                        !tmp1 = Vprim(i_bnd,1)*tang_dir(1)+Vprim(i_bnd,2)*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
-                        !u_w(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
-                        !u_w(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                        !u_w is the wall parallel velocity for the no-penetration condition
+                        !below is true because normal_dir(3) = 0
+                        tmp1 = Vprim(i_bnd,1)*tang_dir(1)+Vprim(i_bnd,2)*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
+                        u_w(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+                        u_w(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
 
+                      ELSE IF(wmles_rhs_wall_type == 2) THEN ! no-slip
                         !no-slip condition for the convective flux terms on the wall
                         u_w(i_bnd,:) = 0.0_pr
+                      END IF
 
                    END DO
                 END DO
@@ -988,21 +998,24 @@ CONTAINS
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                       i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                        !normal_dir = 0.0_pr
-                        !tang_dir = 0.0_pr
-                        !tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
-                        !tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
-                        !normal_dir(1) =  tang_dir(2)
-                        !normal_dir(2) = -tang_dir(1)
+                      IF(wmles_rhs_wall_type == 1) THEN ! no-penetration
+                        normal_dir = 0.0_pr
+                        tang_dir = 0.0_pr
+                        tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                        tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                        normal_dir(1) =  tang_dir(2)
+                        normal_dir(2) = -tang_dir(1)
 
-                        !!u_w is the wall parallel velocity for the no-penetration condition
-                        !!below is true because normal_dir(3) = 0
-                        !tmp1 = Vprim(i_bnd,1)*tang_dir(1)+Vprim(i_bnd,2)*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
-                        !u_w(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
-                        !u_w(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                        !u_w is the wall parallel velocity for the no-penetration condition
+                        !below is true because normal_dir(3) = 0
+                        tmp1 = Vprim(i_bnd,1)*tang_dir(1)+Vprim(i_bnd,2)*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
+                        u_w(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+                        u_w(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
 
+                      ELSE IF(wmles_rhs_wall_type == 2) THEN ! no-slip
                         !no-slip condition for the convective flux terms on the wall
                         u_w(i_bnd,:) = 0.0_pr
+                      END IF
 
                    END DO
                 END DO

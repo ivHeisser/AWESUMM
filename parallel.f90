@@ -2704,6 +2704,7 @@ CONTAINS
     
     
     !IF (verb) THEN
+#ifdef FULL_PRINT
     IF (par_rank .EQ. 0) THEN
        PRINT *, '  <--------------------------------------------------->'
        PRINT *, '   In parallel_domain_imbalanced:'
@@ -2721,6 +2722,7 @@ CONTAINS
        END IF
        PRINT *, '  <--------------------------------------------------->'
     END IF
+#endif
     
   END SUBROUTINE parallel_domain_imbalanced
   

@@ -40,7 +40,7 @@ MODULE hyperbolic_solver_cyl
   REAL (pr), PRIVATE :: visc_scale
 
   ! ERIC: visc zone is just a local hack, do not merge
-  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone 
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PUBLIC :: visc_zone 
   LOGICAL, PRIVATE :: use_visc_zone
   PRIVATE :: set_visc_zone
   
@@ -525,6 +525,7 @@ CONTAINS
 
     END IF
 
+#ifdef FULL_PRINT
     tmp_array(1:2) = 5e+05
     tmp_array(3:4) =-5e+05
     DO i=1,nwlt
@@ -551,6 +552,7 @@ CONTAINS
       WRITE(*,'(A, 1x, es15.7)') ' Maximum x coordinate with non-zero visc', tmp_array(3)
       WRITE(*,'(A, 1x, es15.7)') ' Maximum r coordinate with non-zero visc', tmp_array(4)
     END IF
+#endif
 
     DO i=1,dim
        vMask(1:nlocal,i) = visc(1:nlocal)
@@ -741,6 +743,9 @@ CONTAINS
     USE precision
     USE sizes
     USE wlt_vars
+#ifdef MULTIPROC
+    USE db_tree
+#endif
     !  USE share_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal, filter_type
@@ -759,6 +764,9 @@ CONTAINS
     INTEGER, DIMENSION(1:3**dim) :: i_nbhd
     INTEGER, DIMENSION(1:dim,1:3**dim) :: ixyz_nbhd
     REAL(pr), DIMENSION(1:3**dim) :: v_tmp
+
+    REAL(pr) :: u_filt(1)
+    LOGICAL :: mask_loc(1:3**dim), var_mask(1)
 
     
 !!$    IF (.NOT. ALLOCATED(ixyz_nbhd)) ALLOCATE(ixyz_nbhd(1:dim,1:(2**(j_in-j_hyper+1)+1)**dim))
@@ -809,6 +817,11 @@ CONTAINS
     !---------- filtering only on levels j>=j_J_hyper
     DO jj = j_in, J_hyper, -1
        u_tmp =  u
+#ifdef MULTIPROC
+    CALL  write_DB (u_tmp, nlocal, 1, 1, MIN(j_in,j_lev))
+    var_mask(1) = .TRUE.
+    CALL request_known_list (var_mask(1), 1, list_sig, MIN(j_in,j_lev))
+#endif
        ! Filter wavelets on j<jj levels of resolution
        DO j = 1,jj-1
           DO face_type = 0, 3**dim - 1
@@ -846,9 +859,18 @@ CONTAINS
                          ixyz_nbhd(1:dim,ii)=(1-prd(1:dim))*lxyz(1:dim) &
                               + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
                       END DO
+#ifdef MULTIPROC
+                      DO ii=1,i_p(dim)
+                         ! u_tmp from other processors are in the database, local processor u_tmp - in u_tmp(nwlt)
+                         CALL set_filter_window_values (1, 1, ixyz_nbhd(1:dim,ii), j_lev, mask_loc(ii), u_filt(1) )
+                         v_tmp(ii) = u_filt(1)
+                      END DO
+                      u(i) = MAXVAL(v_tmp(1:i_p(dim)),1,mask_loc(1:i_p(dim)))
+#else
                       CALL get_indices_by_coordinate(i_p(dim),ixyz_nbhd,j_lev,i_nbhd,0)
                       FORALL(ii = 1:i_p(dim), i_nbhd(ii)/=0) v_tmp(ii) = u_tmp(i_nbhd(ii))
                       u(i) = MAXVAL(v_tmp(1:i_p(dim)),1,i_nbhd(1:i_p(dim))/=0)
+#endif
                    END DO
                 END DO
              END DO

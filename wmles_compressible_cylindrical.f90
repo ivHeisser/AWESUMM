@@ -501,7 +501,9 @@ CONTAINS
     CALL CPU_TIME(tmp2)
     tmp2 = tmp2 - tmp1
     CALL parallel_global_sum( REALMAXVAL = tmp2)
+#ifdef FULL_PRINT
     IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for RANS ODE calculations at the longest proc', tmp2
+#endif
 
     !share updated func_w_1d to all proc returning a three-dimensional array func_w(MAVAL(nn_bnd(:)),dim+1,par_size)
     CALL share_wall_values_func_out(func_w, func_w_1d, n_wall_tot, 5)

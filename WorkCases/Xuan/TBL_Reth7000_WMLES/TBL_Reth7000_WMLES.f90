@@ -121,7 +121,7 @@ MODULE user_case
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   LOGICAL :: filter_field, filter_box
-  INTEGER :: filter_interval(2)
+  INTEGER :: filter_interval(2), filter_type
 
   ! Smagorinsky model
   LOGICAL :: user_smagorinsky = .FALSE.                  ! Flag for activating a user_case defined smagorinsky model
@@ -1782,6 +1782,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
 
+    REAL (pr), SAVE :: t_old = -1.0_pr
+
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     REAL (pr), DIMENSION (4,ng,dim) :: duF, d2u
     INTEGER :: face_type, nloc, meth_local
@@ -1826,7 +1828,9 @@ END SUBROUTINE user_initial_conditions
          !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp max bf', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1)
          !END IF
 
-    IF(user_WMLES) THEN
+    ! modify wall values based on wall modeled boundary conditions (only for the first stage with RK)
+    IF(user_WMLES .AND. t_old .NE. t) THEN
+      IF (par_rank == 0) PRINT *, 'CALL wmles_comp_pre_project_BC'
       CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
 
       IF (user_debug) THEN
@@ -2010,6 +2014,8 @@ END SUBROUTINE user_initial_conditions
        CALL hyperbolic(u_integrated_aux,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
+
+    t_old = t
 
   END FUNCTION user_rhs
 
@@ -2569,10 +2575,14 @@ END SUBROUTINE user_initial_conditions
         DO j = 1, ny_plane
           y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
           WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau, &
-                                              (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, plane_avg(ix, j, n_den_avg)
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg)/u_tau**2, plane_avg(ix, j, n_den_avg)
+                                              !(plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              !(plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              !(plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              !(plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, plane_avg(ix, j, n_den_avg)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
@@ -2586,10 +2596,14 @@ END SUBROUTINE user_initial_conditions
         DO j = 1, ny_plane
           y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
           WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau, &
-                                              (plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
-                                              (plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, plane_avg(ix, j, n_den_avg)
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg)/u_tau**2, plane_avg(ix, j, n_den_avg)
+                                              !(plane_avg(ix, j, n_stress_avg(1)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              !(plane_avg(ix, j, n_stress_avg(2)) - plane_avg(ix, j, n_mom_avg(1))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              !(plane_avg(ix, j, n_stress_avg(3)) - plane_avg(ix, j, n_mom_avg(2))*plane_avg(ix, j, n_mom_avg(2))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
+                                              !(plane_avg(ix, j, n_stress_avg(6)) - plane_avg(ix, j, n_mom_avg(3))*plane_avg(ix, j, n_mom_avg(3))/plane_avg(ix, j, n_den_avg))/plane_avg(ix, j, n_den_avg)/u_tau**2, plane_avg(ix, j, n_den_avg)
         END DO
         CLOSE(UNIT=431, STATUS= 'KEEP')
 
@@ -2684,6 +2698,8 @@ END SUBROUTINE user_initial_conditions
     filter_interval = 10
     IF(filter_field .OR. filter_box) THEN
     call input_integer_vector ('filter_interval',filter_interval(1:2),2,'default','  filter_interval: number of iteration intervals to apply lowpass filter once for stablization. 1st index for the field filter and 2nd index for the box filter')
+    filter_type = 1
+    call input_integer ('filter_type',filter_type,'default','  filter_type: type of the filter for the box filter: 1 - top-hat on integrated vars, 2 - wavelet (j_lev-2) on integrated vars, 3 - top-hat on specified vars, 4 - wavelet (j_lev-2) on specified vars')
     END IF
  
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
@@ -2987,6 +3003,21 @@ END SUBROUTINE user_initial_conditions
     CALL aux_db_timer()
 #endif
     CALL compressible_cal_mean( t_local, flag )
+    IF(stats_post_process) THEN
+      IF(header_flag) THEN
+        ! Reynolds stresses
+          u(:,n_stress_avg(1)) =  u(:,n_stress_avg(1)) - u(:,n_mom_avg(1))*u(:,n_mom_avg(1))/u(:,n_den_avg)
+        IF( dim .GE. 2 ) THEN
+          u(:,n_stress_avg(2)) =  u(:,n_stress_avg(2)) - u(:,n_mom_avg(1))*u(:,n_mom_avg(2))/u(:,n_den_avg) 
+          u(:,n_stress_avg(3)) =  u(:,n_stress_avg(3)) - u(:,n_mom_avg(2))*u(:,n_mom_avg(2))/u(:,n_den_avg) 
+        END IF
+        IF( dim .GE. 3 ) THEN
+          u(:,n_stress_avg(4)) =  u(:,n_stress_avg(4)) - u(:,n_mom_avg(1))*u(:,n_mom_avg(3))/u(:,n_den_avg) 
+          u(:,n_stress_avg(5)) =  u(:,n_stress_avg(5)) - u(:,n_mom_avg(2))*u(:,n_mom_avg(3))/u(:,n_den_avg) 
+          u(:,n_stress_avg(6)) =  u(:,n_stress_avg(6)) - u(:,n_mom_avg(3))*u(:,n_mom_avg(3))/u(:,n_den_avg) 
+        END IF
+      END IF ! header_flag
+    END IF !stats_post_process
 #ifdef timer_aux_db
     IF (par_rank == 0) PRINT *, 'end of compressible_cal_mean'
     CALL aux_db_timer()
@@ -3300,7 +3331,7 @@ END SUBROUTINE user_initial_conditions
           END IF  
        END IF
 
-
+    header_flag = .FALSE.
   END SUBROUTINE user_additional_vars
 
   SUBROUTINE nearest_wall_dist(nlocal, distance)
@@ -3544,10 +3575,11 @@ END SUBROUTINE user_initial_conditions
 
     REAL (pr) :: tmp1, mu_t_max
 
-    INTEGER :: i, face_type, nloc
+    INTEGER :: i, idim, face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+    REAL(pr),DIMENSION(nwlt) :: distance
 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
 
@@ -3604,6 +3636,22 @@ END SUBROUTINE user_initial_conditions
           END IF
        END IF
     END DO
+
+    !WARNING: inviscid_wall_zone is defined in user_read_input__VT
+    IF(ANY(inviscid_wall_zone .GT. 0)) THEN
+      DO idim = 1,dim
+        DO i = 1,2
+           IF (inviscid_zone_thickness(i,idim) .GT. 1.0e-10_pr .AND. inviscid_wall_zone(i,idim) .GT. 0) THEN
+             distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*((xyzlimits(i,idim) - x(:,idim)) - inviscid_zone_thickness(i,idim))/inviscid_zone_thickness(i,idim) ) )
+           END IF
+        END DO
+      END DO
+      distance(:) = MAX(1.0e-03_pr, distance(:)) !clip lower limit
+
+      !distance is the lower-bound value in the inviscid region and one in the viscous region
+      mu_turb(:) = mu_turb(:)*distance(:)
+      kk_turb(:) = kk_turb(:)*distance(:)
+    END IF ! inviscid_wall_zone
 
   END SUBROUTINE  user_sgs_force
 
@@ -3756,11 +3804,20 @@ END SUBROUTINE user_initial_conditions
     USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
+    REAL (pr), DIMENSION(nwlt) :: pres, temp
+    REAL (pr), DIMENSION(nwlt,dim) :: velo
 
     REAL (pr)                  :: rho_m_before, rho_m_after 
     !LOGICAL, SAVE :: filter_field_flag = .TRUE.
     LOGICAL :: filter_field_flag(2) !1st index do filtering once at initialization stage, 2nd index do filtering at regular intervals
     LOGICAL, SAVE :: first_call = .TRUE.
+    INTEGER :: i
+
+    pres(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated)
+    temp(:) = pres(:)/R_in(Nspec)/u(:,n_den)
+    DO i =1,dim
+      velo(:,i) = u(:,n_mom(i))/u(:,n_den)
+    END DO
 
     filter_field_flag = .FALSE.
     IF(first_call) THEN 
@@ -3773,27 +3830,83 @@ END SUBROUTINE user_initial_conditions
        filter_field_flag(2) = .TRUE.
     END IF
     IF ( (filter_field .OR. filter_box) .AND. ANY(filter_field_flag(1:2)) ) THEN
-       rho_m_before        = SUM(u(:,n_den)*dA)
-       u_aux(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
+       rho_m_before        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
+       IF(filter_type == 1 .OR. filter_type == 2) THEN
+         u_aux(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
+       ELSE IF(filter_type == 3 .OR. filter_type == 4) THEN
+         u_aux(1:nwlt,1) = pres(1:nwlt)
+         u_aux(1:nwlt,2) = temp(1:nwlt)
+       END IF
+
        IF(filter_field .AND. filter_field_flag(1)) THEN
          IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
-         CALL local_lowpass_filt( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
-               lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+         IF( filter_type == 1) THEN !filter conservative vars
+           CALL local_lowpass_filt( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+           u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_aux(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+         ELSE IF( filter_type == 2) THEN !filter conservative vars
+           CALL wlt_lowpass_filt(u_aux(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-2))
+           u(1:nwlt,1:n_integrated) = u_aux(1:nwlt,1:n_integrated)
+         ELSE IF( filter_type == 3) THEN !filter pressure and temperature
+           CALL local_lowpass_filt( u_aux(:,1:2), j_lev, nwlt, 2, 1, 2,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+           pres(:)    = 0.75_pr*pres(:)    + 0.25_pr*u_aux(:,1) ! To avoid zero coefficients
+           temp(:)    = 0.75_pr*temp(:)    + 0.25_pr*u_aux(:,2) ! To avoid zero coefficients 
+           u(:,n_den) = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         ELSE IF( filter_type == 4) THEN !filter pressure and temperature
+           CALL wlt_lowpass_filt(u_aux(:,1:2),2,MAX(1,j_lev-2))
+           pres(:)    = u_aux(:,1) 
+           temp(:)    = u_aux(:,2)  
+           u(:,n_den) = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         END IF
        END IF
        IF(filter_box .AND. filter_field_flag(2)) THEN
          IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING BOX FOR STABILIZATION'
-         CALL local_lowpass_filt_localbox( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
-               lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+         IF( filter_type == 1) THEN !filter conservative vars
+           CALL local_lowpass_filt_localbox( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt, 1)
+           u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_aux(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+         ELSE IF( filter_type == 2) THEN !filter conservative vars
+           CALL wlt_lowpass_filt_localbox(u_aux(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-2), 1)
+           u(1:nwlt,1:n_integrated) = u_aux(1:nwlt,1:n_integrated)
+         ELSE IF( filter_type == 3) THEN !filter pressure and temperature
+           CALL local_lowpass_filt_localbox( u_aux(:,1:2), j_lev, nwlt, 2, 1, 2,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt, 1, 2)
+           pres(:)    = 0.75_pr*pres(:)    + 0.25_pr*u_aux(:,1) ! To avoid zero coefficients
+           temp(:)    = 0.75_pr*temp(:)    + 0.25_pr*u_aux(:,2) ! To avoid zero coefficients 
+           u(:,n_den) = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         ELSE IF( filter_type == 4) THEN !filter pressure and temperature
+           CALL wlt_lowpass_filt_localbox(u_aux(:,1:2),2,MAX(1,j_lev-2), 1)
+           pres(:)    = u_aux(:,1) 
+           temp(:)    = u_aux(:,2)  
+           u(:,n_den) = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         END IF
        END IF
-       u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_aux(1:nwlt,1:n_integrated) ! To avoid zero coefficients
        ! maintain total mass
-       rho_m_after        = SUM(u(:,n_den)*dA)
+       rho_m_after        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
        CALL parallel_global_sum(REAL    = rho_m_before   )   
        CALL parallel_global_sum(REAL    = rho_m_after    )   
+       IF( par_rank .EQ. 0 ) PRINT *, 'rho_m_before / rho_m_after', rho_m_before, rho_m_after
        u(:,n_den) = u(:,n_den) * rho_m_before / rho_m_after
 
        !filter_field_flag = .FALSE.
-    END IF  
+    END IF !(filter_field .OR. filter_box) .AND. ANY(filter_field_flag(1:2))
 
     CALL compressible_post_process() 
     IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_post_process()

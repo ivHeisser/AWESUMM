@@ -3311,7 +3311,7 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
        PRINT *, '**********************************************************'
        PRINT *, 'case:    ', file_gen(1:LEN_TRIM(file_gen)-1)
-       PRINT *, 'max Ma = ', maxMa
+       !PRINT *, 'max Ma = ', maxMa
        PRINT *, 'max SoS = ', maxsos
        PRINT *, 'CFL    = ', cfl_out,        '  CFLacou = ', CFLacou
        PRINT *, 'CFLconv= ', cflconv,        '  CFLnonl = ', CFLnonl
