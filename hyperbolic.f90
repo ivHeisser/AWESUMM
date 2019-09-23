@@ -24,12 +24,14 @@ MODULE hyperbolic_solver
 
   REAL (pr) :: nu, hyper_mode, eps_high, eps_low, q_wght, visc_tail_thickness
   INTEGER :: n_visc
+  !INTEGER, PUBLIC :: n_ducros
   INTEGER :: limiter_type
   INTEGER, DIMENSION(:), ALLOCATABLE, PUBLIC :: n_var_mom_hyper
-  INTEGER, PUBLIC :: n_var_den_hyper
+  INTEGER, PUBLIC :: n_var_den_hyper,n_var_ducros_hyper
+  LOGICAL, PUBLIC :: ducros_filter_hyper = .FALSE.
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
-  REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: visc!,ducros_val
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
@@ -41,6 +43,7 @@ MODULE hyperbolic_solver
   ! ERIC: visc zone is just a local hack, do not merge
   REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone 
   LOGICAL, PRIVATE :: use_visc_zone
+  !LOGICAL, PUBLIC :: ducros_filter = .FALSE.
   PRIVATE :: set_visc_zone
   
 CONTAINS
@@ -73,6 +76,10 @@ CONTAINS
     ! TODO: are all saved variables required for restart?
     CALL register_var( 'visc            ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=savevisc, req_restart=.FALSE. )
 
+!!$    IF (ducros_filter) THEN
+!!$       CALL register_var( 'ducros_val   ', .FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=savevisc, req_restart=.FALSE. )
+!!$    END IF
+ 
   END SUBROUTINE hyper_setup
 
   ! Called after all variables and mappings and counts are established
@@ -82,6 +89,11 @@ CONTAINS
     IMPLICIT NONE
     
      n_visc = get_index('visc            ')
+
+     !IF (ducros_filter) THEN
+     !   n_ducros = get_index('ducros_val')
+     !END IF
+
      IF(.NOT.ALLOCATED(n_var_hyper)) THEN
         ALLOCATE(n_var_hyper(1:n_var))
         n_var_hyper = .FALSE.
@@ -106,6 +118,8 @@ CONTAINS
     ALLOCATE(max_wall_type(1:dim))
 
     call input_real ('eps_high',eps_high,'stop',' eps_high: error upper bound')
+    visc_tail_thickness = 2.0_pr
+    call input_real ('visc_tail_thickness',visc_tail_thickness,'default','thickness theta for tail of artificial viscosity')
     call input_real ('eps_low',eps_low,'stop',' eps_low: error lower bound')
     call input_real ('hyper_mode',hyper_mode,'stop',' hyper_mode: hyper_mode used by hyperbolic solver')
     ! Default limiter type is van Leer
@@ -131,6 +145,8 @@ CONTAINS
       call input_real_vector ('max_visc_zone', visc_zone(2,1:dim),dim,'stop',&
          ' max_visc_zone: Specifies the maximum values of the viscous zone, over which to apply hyperbolic viscosity') 
     END IF
+
+    !call input_logical ('ducros_filter', ducros_filter,'default','apply ducros-based filtering of the equations or not!')
 
   END SUBROUTINE hyper_read_input
 
@@ -159,6 +175,11 @@ CONTAINS
     IF(ALLOCATED(visc)) DEALLOCATE(visc)
     ALLOCATE(visc(n))
 
+    !IF (ducros_filter) THEN
+    !   IF(ALLOCATED(ducros_val)) DEALLOCATE(ducros_val)
+    !   ALLOCATE(ducros_val(n))
+    !END IF
+
     SELECT CASE (hypermodel)
     CASE(1) ! Wavelet based diffusion
        CALL set_diffusion(u, n, neq, c)
@@ -180,7 +201,10 @@ CONTAINS
        CALL hyper_pre_process (u, nwlt, n_var,c)
     END IF
 
-    u(1:nwlt,n_visc) = visc(1:nwlt)
+    u(1:nwlt,n_visc)   = visc(1:nwlt)
+    !IF (ducros_filter) THEN
+    !   u(1:nwlt,n_ducros) = ducros_val(1:nwlt)
+    !END IF
 
   END SUBROUTINE hyper_additional_vars
 
@@ -200,11 +224,20 @@ CONTAINS
     REAL (pr) :: tmp1
     REAL (pr), DIMENSION(n) :: c, one
     REAL (pr), DIMENSION (dim,n) :: h_arr
+    REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (n,dim) :: phiTemp
     LOGICAL :: tmpl
     REAL (pr), DIMENSION (n,dim) :: r_back, r_for, phi, phi_tmp
     REAL (pr), DIMENSION (n) :: phiMin, vMax
     REAL (pr) :: tmp2
+
+
+    CALL get_all_local_h (h_arr)
+    DO i=1,dim
+       hh(i) = MINVAL(h_arr(i,:))
+       CALL parallel_global_sum( REALMINVAL=hh(i) )
+    END DO
+    ! ----------------------------------------------------------------
 
     IF(ALLOCATED(visc)) THEN
        IF(SIZE(visc) /= n) THEN
@@ -376,16 +409,27 @@ CONTAINS
     INTEGER, INTENT (IN)  :: nlocal, ieq
     REAL (pr), DIMENSION (nlocal, ieq), INTENT (IN) :: u
     REAL (pr), DIMENSION (nlocal), INTENT(IN) :: c
-    INTEGER :: i
+    INTEGER :: i,j,meth=1
     ! --------------- Viscosity Modifications ------------------------
-    INTEGER :: adj_type 
+    INTEGER :: adj_type,idim 
+
     REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
-    REAL (pr) :: tmp1
-    REAL (pr), DIMENSION(nlocal,dim) :: v, stretch
+    REAL (pr) :: tmp1!,eps_ducros
+    REAL (pr), DIMENSION(nlocal,dim) :: v
     REAL (pr), DIMENSION(nlocal) :: c_comp
     REAL (pr), DIMENSION (dim,nlocal) :: h_arr
+    REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (nlocal,dim) :: phiTemp
     LOGICAL :: tmpl
+    REAL (pr) :: ducros_threshold
+    ! Get coefficients for maxima locations
+
+    CALL get_all_local_h (h_arr)
+    DO i=1,dim
+       hh(i) = MINVAL(h_arr(i,:))
+       CALL parallel_global_sum( REALMINVAL=hh(i) )
+    END DO
+    ! ----------------------------------------------------------------
 
     IF(ALLOCATED(visc)) THEN
        IF(SIZE(visc) /= nlocal) THEN
@@ -396,43 +440,75 @@ CONTAINS
        ALLOCATE(visc(1:nlocal))
     END IF
 
+!!$    IF (ducros_filter) THEN
+!!$       IF(ALLOCATED(ducros_val)) THEN
+!!$          IF(SIZE(ducros_val) /= nlocal) THEN
+!!$             DEALLOCATE(ducros_val)
+!!$             ALLOCATE(ducros_val(1:nlocal))
+!!$          END IF
+!!$       ELSE
+!!$          ALLOCATE(ducros_val(1:nlocal))
+!!$       END IF
+!!$    END IF
     ! --------------- Add diffusion on the finest scale
     adj_type = 1
-
     visc = 0.0_pr
-
-    IF(j_lev >= J_hyper) THEN
-
+    
+   IF(j_lev >= J_hyper) THEN
+       
        uTemp = 0.0_pr
        
        DO i=1,n_var
           IF(n_var_hyper(i)) THEN
              visc(1:nlocal)=u(1:nlocal,i)
-             CALL c_wlt_trns (visc, 1, 1, 1, 1, 1)
              
-             ! Try volume filter
+!!$             CALL c_wlt_trns (visc, 1, 1, 1, 1, 1)             
+                ! Try volume filter
+!!$             vMask_loc = ABS(visc)
+!!$             CALL hyper_filter(vMask_loc, j_lev, nlocal, 1)
+!!$             uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+              
+             !!$ NEW formulation based on the solution not the wavelet coeffs:
+
+             vMask_loc = visc
+             
+             CALL wlt_lowpass_filt(vMask_loc,1,j_mx-1)
+             
+             visc = visc - vMask_loc
+             
              vMask_loc = ABS(visc)
-             CALL hyper_filter(vMask_loc, j_lev, nlocal, 1)
+
+             DO j=1,2
+                CALL local_lowpass_filt (vMask_loc(1:nlocal), j_lev, nlocal, 1, 1, 1, 1, 1, .FALSE. )
+             END DO
+
              uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+
           END IF
        END DO
-       vMask_loc = ABS(uTemp)
        
+       vMask_loc = ABS(uTemp)
+
        DO i=1,nlocal
           vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
        END DO
-       
+
+!!$       DO i=1,5
+!!$          CALL local_lowpass_filt (vMask_loc(1:nlocal), j_lev, nlocal, 1, 1, 1, 1, 1, .FALSE. )
+!!$       END DO
+!!$       vMask_loc(1:nlocal) = 2.0_pr*vMask_loc(1:nlocal)   
+!! ******* !! ******************** ADDING THE DUCROS FILTER !!!!!!!!!!!!!!!!
+       !IF(ducros_filter_hyper) THEN
+       !   vMask_loc = u(:,n_var_ducros_hyper)*vMask_loc       
+       !END IF
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+       !! SPEED of SOUND correction
        c_comp = c
        IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic 
           c_comp = 0.0_pr   ! Temporary usage
-          IF(.NOT.ALLOCATED(n_var_mom_hyper) .OR. (ALLOCATED(n_var_mom_hyper) .AND. MAXVAL(ABS(n_var_mom_hyper    )) == 0) .OR. n_var_den_hyper .EQ. 0) THEN  ! Compressible variables not defined
-             phiTemp(:,1:dim) = 1.0_pr
-          ELSE
-             phiTemp(:,1:dim) = u(:,n_var_mom_hyper(1:dim))
-          END IF
-          CALL calc_mesh_stretching( v, stretch, phiTemp, MESH_STRETCHING_PHYS ) ! Find contravarient momentum vector
           DO i=1,dim
-             c_comp = MAX( c_comp, c * stretch(:,i) )
+             c_comp = MAX( c_comp, c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
           END DO
        END IF
        !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
@@ -443,19 +519,19 @@ CONTAINS
           !visc = MAX(c_comp, tmp1*vMask_loc)*vMask_loc
           visc = c_comp*vMask_loc
        ELSE
-          visc = 0.0_pr
+             visc = 0.0_pr
           IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
-
-             !visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
+             v(:,1:dim) = transform_vector_to_comp( u(:,n_var_mom_hyper(1:dim)) )         ! Find contravarient momentum vector
+             visc = MAX(SQRT(SUM(v(:,1:dim)**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
                 !visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) )
-                visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) + c * stretch(:,i) )  
+                visc = MAX( visc, ABS(v(:,i)/u(:,n_var_den_hyper)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
              END DO
           ELSE
              !visc = MAX(SQRT(SUM(u(:,n_var_mom_hyper    (1:dim))**2,DIM=2)/u(:,n_var_den_hyper)**2)+c_comp, tmp1*vMask_loc)*vMask_loc
              DO i=1,dim
-                !visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)))
-                visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)) + c )  
+                visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)) + c)
+                !visc = MAX( visc, ABS(u(:,n_var_mom_hyper(i))/u(:,n_var_den_hyper)) + c * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
              END DO
           END IF
           !visc = MAX(visc+c_comp, tmp1*vMask_loc)*vMask_loc
@@ -463,40 +539,59 @@ CONTAINS
           visc = visc*vMask_loc
        END IF
        
-       visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
-       
+!!$       visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
+
        ! Scale the viscosity function
        visc = visc_scale * visc
        ! Smooth the viscosity function
        visc = MAX(0.0_pr*visc,visc)
-       DO i=1,2
-          CALL local_lowpass_filt (visc(1:nlocal), j_lev, nlocal, 1, 1, 1, 1, 1, .FALSE. )
-       END DO
+
+       ducros_threshold = 0.1_pr
+
        
-       ! Time average viscosity
-       !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
-       !      we need to play with this parameter to make it as large as possible, yet have quality results.
-       visc_tail_thickness = 2.0_pr
-       q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(h(j_lev,1:dim))),0.5_pr)
+       !visc_tail_thickness = 0.1_pr !! smaller value increase the scale of the decaying ie larger tail 
+       q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(hh)),0.5_pr)
        CALL parallel_global_sum( REALMAXVAL=q_wght )
        
        tmpl = (MAXVAL(u(1:nlocal,n_visc)) > 0.0_pr)
        CALL parallel_global_sum( LOGICALOR=tmpl )
        IF(tmpl) THEN
-          visc(1:nlocal) = MAX(exp(-q_wght)*u(1:nlocal,n_visc),visc)
+          visc(1:nlocal) = MAX(exp(-q_wght)*MAX(u(1:nlocal,n_visc),0.0_pr),visc) !! Take the max of the current viscosity and the tail*prev(viscosity)
           IF ( use_visc_zone ) visc(:) = visc(:) * set_visc_zone(nlocal)
           IF (imask_obstacle) visc(:) = visc(:)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
 
        END IF
 
+      DO i=1,2
+
+          IF (ducros_filter_hyper) THEN 
+             visc(:) = visc(:)*(1.0_pr + SIGN(1.0_pr,u(:,n_var_ducros_hyper) - ducros_threshold))*0.5_pr/(1.0_pr - ducros_threshold)
+          END IF
+
+          CALL local_lowpass_filt (visc(1:nlocal), j_lev, nlocal, 1, 1, 1, 1, 1, .FALSE. )
+       END DO
+
+
+       !! Test for Ducros filter:
+       ! Time average viscosity
+       !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
+       !      we need to play with this parameter to make it as large as possible, yet have quality results.
+
+!!$       visc_tail_thickness = 2.0_pr !! smaller value increase the scale of the decaying ie larger tail 
+!!$       q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(hh)),0.5_pr)
+!!$       CALL parallel_global_sum( REALMAXVAL=q_wght )
+!!$       
+!!$       tmpl = (MAXVAL(u(1:nlocal,n_visc)) > 0.0_pr)
+!!$       CALL parallel_global_sum( LOGICALOR=tmpl )
+!!$       IF(tmpl) THEN
+!!$          visc(1:nlocal) = MAX(exp(-q_wght)*MAX(u(1:nlocal,n_visc),0.0_pr),visc) !! Take the max of the current viscosity and the tail*prev(viscosity)
+!!$          IF ( use_visc_zone ) visc(:) = visc(:) * set_visc_zone(nlocal)
+!!$          IF (imask_obstacle) visc(:) = visc(:)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
+!!$
+!!$       END IF
+
+
     END IF
-
-
-!!!!!!!! ADDED TO MASK DIFFUSION INSIDE THE INFLOW/OUTFLOW REGION
-    WHERE (x(:,1) .GT. 0.0_pr .AND. x(:,1) .LT. 100.0_pr) 
-       	  visc(:) = 0.0_pr
-    END WHERE
-!!!!!!!!!!! ***************************************
 
     DO i=1,dim
        vMask(1:nlocal,i) = visc(1:nlocal)
@@ -507,12 +602,21 @@ CONTAINS
     CALL shift_by(vMask, phiTemp, nlocal, -1)
     v_back(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
 
+   !! method 2 to impose the ducros filter:
+!!$    IF(ducros_filter_hyper) THEN
+!!$       DO i=1,dim
+!!$          v_for (1:nlocal,i) = v_for (1:nlocal,i)*u(:,n_var_ducros_hyper)
+!!$          v_back(1:nlocal,i) = v_back(1:nlocal,i)*u(:,n_var_ducros_hyper)
+!!$       END DO
+!!$    END IF
+
 !08.15.2012, Oleg: I commented this, because it is non-conservative
 !!$    ! Non-conservative formulation
 !!$    DO i=1,dim
 !!$       v_for(1:nlocal,i) = visc(1:nlocal)
 !!$       v_back(1:nlocal,i) = visc(1:nlocal)
 !!$    END DO
+
 
   END SUBROUTINE set_diffusion
 
@@ -623,6 +727,8 @@ CONTAINS
     INTEGER :: meth
     REAL (pr), DIMENSION (n) :: highpass,delta_k, mask
 
+
+
   END SUBROUTINE hyper_post_process
 
   SUBROUTINE shift_by (phiFlux, newPhi, n, dir) !--Maintain Monotonicity
@@ -664,8 +770,7 @@ CONTAINS
     REAL (pr), DIMENSION (1:nlocal) :: u_tmp
     INTEGER :: i,ii,j,k
 
-    INTEGER, DIMENSION (0:dim) :: i_p
-    INTEGER*8, DIMENSION (0:dim) :: i_p_nxyz
+    INTEGER, DIMENSION (0:dim) :: i_p, i_p_nxyz
     INTEGER, DIMENSION (1:dim) :: ixyz,lxyz, ixyz_l, ixyz_h
     INTEGER :: j_df, wlt_type, face_type, step, jj
 !!$    INTEGER, DIMENSION(:), ALLOCATABLE :: i_nbhd
@@ -697,7 +802,6 @@ CONTAINS
     DO i=1,dim
        i_p_nxyz(i) = i_p_nxyz(i-1)*(1+nxyz(i))
     END DO
-
 
 !!$ u_tmp = 0.0_pr
 !!$  testpoint: DO i=1,nlocal
@@ -744,7 +848,8 @@ CONTAINS
                 DO j_df = j, j_in
                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length  
                       i = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                      ixyz(1:dim) = INT(MOD(indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
+                      ii = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz
+                      ixyz(1:dim) = INT(MOD(ii-1,i_p_nxyz(1:dim))/i_p_nxyz(0:dim-1))
                       ! check if point on the boundary
                       ixyz_l=0; ixyz_h=0
                       ixyz_l(1:dim) = MAX(0,ixyz(1:dim)-step)
@@ -793,6 +898,7 @@ CONTAINS
     REAL (pr), DIMENSION (n_integrated,ng,dim) :: du_back, du_for, d2u
     INTEGER :: shift, i
     REAL (pr), DIMENSION(dim,ng) :: h_arr
+    REAL (pr), DIMENSION(dim) :: hhx
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -802,6 +908,12 @@ CONTAINS
     i_p_face(0) = 1
     DO i=1,dim
        i_p_face(i) = i_p_face(i-1)*3
+    END DO
+
+    CALL get_all_local_h (h_arr)
+    DO i=1,dim
+       hhx(i)=MINVAL(h_arr(i,:))
+       CALL parallel_global_sum( REALMINVAL=hhx(i) )
     END DO
 
     IF (hyper_mode == 1) THEN
@@ -826,7 +938,7 @@ CONTAINS
           END IF
        END DO
 
-    ELSE ! Non-conservative formulation: visc -> visc * h(i)
+    ELSE ! Non-conservative formulation
        F(1:ng,1:n_integrated) = uh(1:ng,1:n_integrated)
        CALL c_diff_fast(F(1:ng,1:n_integrated), du_back(1:n_integrated,1:ng,1:dim), &
             d2u(1:n_integrated,1:ng,1:dim), j_lev, ng, 0, 01, n_integrated, 1, n_integrated, FORCE_RECTILINEAR=.TRUE. ) 
@@ -839,7 +951,7 @@ CONTAINS
                    shift=(ieq-1)*ng
                    DO idim=1,dim
                       rhs(shift+iloc(1:nloc)) = rhs(shift+iloc(1:nloc)) + (1.0_pr-face_wall_type(face_type,idim)) * &
-                                                0.5_pr*h(j_lev,idim)*visc(iloc(1:nloc))*d2u(ieq,iloc(1:nloc),idim)
+                                                0.5_pr*visc(iloc(1:nloc))*d2u(ieq,iloc(1:nloc),idim)
                    END DO
                 END IF
              END DO
@@ -854,11 +966,10 @@ CONTAINS
     REAL (pr), DIMENSION (ng*n_integrated), INTENT (INOUT) :: rhs
     REAL (pr), DIMENSION (ng,dim) :: du_back, du_for, d2u
     INTEGER :: shift
-    REAL (pr), DIMENSION(dim,ng) :: h_arr
 
     IF (hyper_mode == 1) THEN
-       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10, FORCE_RECTILINEAR=.TRUE. ) 
-       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10, FORCE_RECTILINEAR=.TRUE. ) 
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,2,2,10) 
+       CALL c_diff_diag(du_for(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,4,4,10) 
 
        DO ieq=1,n_integrated
           IF(n_var_hyper_active(ieq)) THEN
@@ -871,15 +982,14 @@ CONTAINS
           END IF
        END DO
     ELSE ! Non-conservative formulation
-
-       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01, FORCE_RECTILINEAR=.TRUE. ) 
+       CALL c_diff_diag(du_back(1:ng,1:dim),d2u(1:ng,1:dim),j_lev,ng,0,0,01) 
 
        DO ieq=1,n_integrated
           IF(n_var_hyper_active(ieq)) THEN
              DO idim=1,dim
                 shift=(ieq-1)*ng
                 rhs(shift+1:shift+ng) = rhs(shift+1:shift+ng) &
-                     + 0.5_pr*h(j_lev,idim)*visc(1:ng)*d2u(1:ng,idim)
+                     + 0.5_pr*visc(1:ng)*d2u(1:ng,idim)
              END DO
           END IF
        END DO

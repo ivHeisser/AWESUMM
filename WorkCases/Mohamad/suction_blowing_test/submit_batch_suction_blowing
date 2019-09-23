@@ -1,0 +1,19 @@
+#!/bin/bash
+#SBATCH --job-name="TS_wave_LBL_case_suc_bl_test"
+#SBATCH -o job_output_suction_blowing.dat
+#SBATCH -e job_error_suction_blowing.dat
+#SBATCH --partition=compute
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=24
+#SBATCH --export=ALL
+#SBATCH -t 0-48:00:00
+#SBATCH --mail-type="ALL"
+
+#Generate a hostfile from the slurm node list
+# #export SLURM_NODEFILE=`generate_pbs_nodefile`
+
+#Run the job using mpirun_rsh
+# ibrun -v ./wlt_3d_parallel_LBL_TS_wave.out TS_wave_test.inp
+mpirun -np 24 ./wlt_3d_parallel_LBL_TS_wave.out TS_wave_suction_blowing.inp
+
+

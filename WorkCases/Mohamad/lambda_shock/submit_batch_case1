@@ -1,0 +1,19 @@
+#!/bin/bash
+#SBATCH --job-name="2D_shock_tube_1"
+#SBATCH -o job_output_1_eps_Re_1000.dat
+#SBATCH -e job_error_1_eps_Re_1000.dat
+#SBATCH --partition=compute
+#SBATCH --nodes=2
+#SBATCH --ntasks-per-node=24
+#SBATCH --export=ALL
+#SBATCH -t 0-48:00:00
+#SBATCH --mail-type="ALL"
+
+#Generate a hostfile from the slurm node list
+# #export SLURM_NODEFILE=`generate_pbs_nodefile`
+
+#Run the job using mpirun_rsh
+# ibrun -v ./wlt_3d_parallel_LBL_TS_wave.out TS_wave_test.inp
+mpirun -np 48 ./wlt_3d_parallel_2D_shock_tube.out 2D_shock_tube_case1.inp
+
+
