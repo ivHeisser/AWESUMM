@@ -4795,6 +4795,7 @@ CONTAINS
     USE parallel                       ! procbuffer, etc.
     USE wlt_vars                       ! j_mx
     USE db_tree_vars                   ! pointer
+    USE sizes ! nwlt
     LOGICAL, INTENT(IN) :: do_ghosts   ! true - recursion is allowed (true for calls from adapt_grid, init_db)
     INTEGER, INTENT(IN) :: n_var_comm  ! maximum number of variables to transmit
     
@@ -4983,6 +4984,8 @@ CONTAINS
        ! set global n_transfer_send n_transfer_recv for _log file
        n_transfer_send = SUM( procbuffer_to_send(1:j_mx,0:par_size-1) )
        n_transfer_recv = SUM( procbuffer_to_recv(1:j_mx,0:par_size-1) )
+
+       IF(par_rank .EQ. 0) PRINT *, 'sum procbuffer_to_recv and nwlt', n_transfer_recv, nwlt
        
        DO i=1,n_transfer_send
           ixyz(1:dim) = INT(MOD(nodebuffer_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))

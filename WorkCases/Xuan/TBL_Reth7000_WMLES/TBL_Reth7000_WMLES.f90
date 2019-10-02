@@ -1828,7 +1828,8 @@ END SUBROUTINE user_initial_conditions
          !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp max bf', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), Vprim(i,dim+Nspec+1)
          !END IF
 
-    ! modify wall values based on wall modeled boundary conditions (only for the first stage with RK)
+    !!$IF(user_WMLES) THEN
+    ! Modify wall values based on wall modeled boundary conditions (only for the first stage of RK)
     IF(user_WMLES .AND. t_old .NE. t) THEN
       IF (par_rank == 0) PRINT *, 'CALL wmles_comp_pre_project_BC'
       CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
@@ -1879,6 +1880,10 @@ END SUBROUTINE user_initial_conditions
 #endif
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
+    !!$! Modify wall fluxes with wall shear stresses and heat flux obtained from the RANS wall model (only for the first stage of RK)
+    !!$IF(user_WMLES .AND. t_old .NE. t) THEN
+    !!$  CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
+    !!$END IF
 
 !--------------------------------------------------------------------------------------------------------------
 !--------------------------------------------------LODI NSCBC--------------------------------------------------

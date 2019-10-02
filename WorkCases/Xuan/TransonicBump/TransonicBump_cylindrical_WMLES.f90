@@ -130,7 +130,7 @@ MODULE user_case
   REAL (pr), DIMENSION(:), ALLOCATABLE :: user_mu_turb   ! Eddy viscosity
   REAL (pr) :: user_pr_turb, user_sc_turb, user_van_driest, user_cs
 
-  LOGICAL :: init_user, init_user_restart, user_debug, stats_post_process
+  LOGICAL :: init_user, init_user_restart, user_debug
   !LOGICAL :: slipBC    
   LOGICAL :: adiabatic !adiabatic BC imposed in algebraic_BC
   LOGICAL :: viscousTop
@@ -146,6 +146,7 @@ MODULE user_case
   LOGICAL :: user_domain_size
   LOGICAL :: freestreamTop
 
+  INTEGER :: LODI_mean_type
   INTEGER :: freund_inoutflow_type
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
   INTEGER, ALLOCATABLE :: n_mom_init(:)
@@ -155,13 +156,16 @@ MODULE user_case
 
   REAL (pr) :: BL_thickness
 
-  LOGICAL, PRIVATE :: use_frozen_zone, use_freund_buffer, frozen_zone_restart, tmp_limiter
+  LOGICAL, PRIVATE :: use_frozen_zone, use_freund_buffer, frozen_zone_restart, tmp_limiter, tmp_average
   LOGICAL, PRIVATE :: use_buffer_pres, buffer_pres_restart
   REAL (pr), PRIVATE :: x_frozen_zone, x_frozen_zone_restart, frozen_param, freund_buffer_size, conv_c, damp_c
   INTEGER :: frozen_zone_restart_type
 
   REAL (pr), SAVE, ALLOCATABLE, DIMENSION(:) :: pres_old
   INTEGER :: n_prs_init, n_temp_init
+
+  LOGICAL :: stats_post_process, write_2D_post_process
+  INTEGER :: j_additional_planes_user
 
 CONTAINS
 
@@ -612,14 +616,20 @@ CONTAINS
 
      IF (init_user .AND. freund_inoutflow_type == 2) THEN
 
+     !IF (dim .EQ. 3) THEN
+     !  IF(sgsmodel == compressible_SA) THEN
+     !    n_int_soln = n_integrated - 1
+     !  ELSE IF(sgsmodel_compress == sgsmodel_compress_AMD .OR. sgsmodel_compress == sgsmodel_compress_VM) THEN
+     !    n_int_soln = n_integrated
+     !  ELSE
+     !    CALL error('The used turbulence model is not supported for init_user using user input-data initialization. CHECK the user_case module!')
+     !  END IF
+     !ELSE IF (dim .EQ. 2) THEN
+     !  n_int_soln = n_integrated
+     !END IF
+
      IF (dim .EQ. 3) THEN
-       IF(sgsmodel == compressible_SA) THEN
-         n_int_soln = n_integrated - 1
-       ELSE IF(sgsmodel_compress == sgsmodel_compress_AMD .OR. sgsmodel_compress == sgsmodel_compress_VM) THEN
-         n_int_soln = n_integrated
-       ELSE
-         CALL error('The used turbulence model is not supported for init_user using user input-data initialization. CHECK the user_case module!')
-       END IF
+       n_int_soln = n_integrated - 1
      ELSE IF (dim .EQ. 2) THEN
        n_int_soln = n_integrated
      END IF
@@ -2027,6 +2037,40 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION set_frozen_zone
 
+  !set a visc zone for one direction in the physical domain 
+  FUNCTION set_frozen_zone1( nlocal, coords1D_local, x_local, buffer_size_local )
+    USE util_vars
+    USE curvilinear
+    USE curvilinear_mesh
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal), INTENT(IN) :: coords1D_local 
+    REAL (pr), INTENT (IN) :: x_local(1:2), buffer_size_local
+    REAL (pr), DIMENSION(nlocal) :: set_frozen_zone1, distance
+    INTEGER :: idim
+
+    distance(:) =  ( x_local(1) - coords1D_local(:) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    ! Ramp up from 0 to 1 until x_local(1)
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_frozen_zone1(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_frozen_zone1(:) = 0.0_pr
+    ELSEWHERE
+      set_frozen_zone1(:) = 1.0_pr
+    END WHERE
+
+    distance(:) =  ( coords1D_local(:) - x_local(2) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    ! Ramp down from 1 to 0 from x_local(2)
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_frozen_zone1(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_frozen_zone1(:) = 0.0_pr
+    END WHERE
+
+  END FUNCTION set_frozen_zone1
+
   FUNCTION user_rhs (u_integrated,scalar)
     USE shared_gradU
 #ifdef timer_aux_db
@@ -2052,10 +2096,11 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (ng) :: sos,press,Uvel,f_u,f_T,f_P,fp_u !,fp_T,fp_P,fp_rho
+    REAL (pr), DIMENSION (ng) :: sos,press,Uvel,f_rho,f_u,f_T,f_P,fp_u !,fp_T,fp_P,fp_rho
     !REAL (pr), DIMENSION (ng) :: tmp_field
     REAL (pr), DIMENSION (ng,4) :: aux_var
     REAL (pr), DIMENSION (ng, 1:dim) :: aux_vec_fluc
+    REAL (pr), DIMENSION(ng) :: pres_init, temp_init
 
     INTEGER :: wlt_type, j, k, j_df, imin, i_bnd, shift
 
@@ -2080,7 +2125,8 @@ END SUBROUTINE user_initial_conditions
     END IF
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated_aux, meth)
 
-    ! modify wall values based on wall modeled boundary conditions (only for the first stage with RK)
+    !!$IF(user_WMLES) THEN
+    ! Modify wall values based on wall modeled boundary conditions (only for the first stage of RK)
     IF(user_WMLES .AND. t_old .NE. t) THEN
 #ifdef FULL_PRINT
       IF (par_rank == 0) PRINT *, 'CALL wmles_comp_pre_project_BC'
@@ -2132,14 +2178,27 @@ END SUBROUTINE user_initial_conditions
 #endif
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
+    !!$! Modify wall fluxes with wall shear stresses and heat flux obtained from the RANS wall model (only for the first stage of RK)
+    !!$IF(user_WMLES .AND. t_old .NE. t) THEN
+    !!$  CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
+    !!$END IF
 
 !--------------------------------------------------------------------------------------------------------------
 !--------------------------------------------------LODI NSCBC--------------------------------------------------
 !--------------------------------------------------------------------------------------------------------------
     !! Calculate mean u, v, pressure and temperature
     IF(.NOT. saveReyAvgInt) CALL error('The LODI NSCBC requires the time-averaged conserative variables')
-    f_u(:) = u(:,n_mom_avg(1)) / u(:,n_den_avg)
 
+    IF (freund_inoutflow_type == 2 .AND. LODI_mean_type ==1) THEN
+       f_rho(:) = u(:,n_den_init)
+       f_u(:) = u(:,n_mom_init(1)) / u(:,n_den_init)
+       f_P(:) = (u(:,n_eng_init)-0.5_pr*SUM(u(:,n_mom_init(1:dim))**2,DIM=2)/u(:,n_den_init))/cv_in(Nspec)*R_in(Nspec)/F_compress
+       f_T(:) = f_P(:)/R_in(Nspec)/u(:,n_den_init)
+
+    ELSE ! freund_inoutflow_type
+
+       f_rho(:) = u(:,n_den_avg)
+       f_u(:) = u(:,n_mom_avg(1)) / u(:,n_den_avg)
     IF(n_prs_avg .EQ. 0 .AND. n_temp_avg .EQ. 0) THEN
        f_P(:) = (u(:,n_eng_avg) - 0.5_pr*SUM(u(:,n_mom_avg(1:dim))**2,DIM=2)/u(:,n_den_avg))/(cv_in(Nspec)/R_in(Nspec)*F_compress)
        f_T(:) = f_P(:) / u(:,n_den_avg)
@@ -2154,6 +2213,8 @@ END SUBROUTINE user_initial_conditions
        f_T(:) = u(:,n_temp_avg)
     END IF
 
+    END IF ! freund_inoutflow_type
+
     !! Calculate the speed of sounds
     sos(:) = SQRT(F_compress*gamm(1)*R_in(Nspec)*f_T(:))! Speed of sounds based on mean flow
     !! calculate the pressure 
@@ -2165,8 +2226,13 @@ END SUBROUTINE user_initial_conditions
 
     aux_var(:,1) = Uvel(:)  - f_u(:) ! u fluctuation
     aux_var(:,2) = press(:) - f_P(:) ! p fluctuation
+    IF (freund_inoutflow_type == 2 .AND. LODI_mean_type ==1) THEN
+    aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_init(2))  ! R mom fluctuation
+    aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_init(3))  ! T mom fluctuation
+    ELSE
     aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_avg(2))  ! R mom fluctuation
     aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_avg(3))  ! T mom fluctuation
+    END IF
 
     !tmp_field(:) = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(:) - BL_thickness)/BL_thickness))
     !aux_var(:,1) = (1.0_pr - tmp_field(:))*(Uvel(:)  - f_u(:)) + tmp_field(:)*f_u(:) ! u fluctuation
@@ -2247,11 +2313,11 @@ END SUBROUTINE user_initial_conditions
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 user_rhs(shift+iloc(1:nloc)) = - gamm(1)*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2 &
-                                               * (duF(2,iloc(1:nloc),1)*F_compress - u(iloc(1:nloc),n_den_avg)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
+                                               * (duF(2,iloc(1:nloc),1)*F_compress - f_rho(iloc(1:nloc))*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
                                                - duF(3,iloc(1:nloc),2) - duF(4,iloc(1:nloc),3)/u(iloc(1:nloc),n_map(2)) - aux_var(iloc(1:nloc),3)/u(iloc(1:nloc),n_map(2))
                 IF(STG_flag .AND. dim .EQ. 3) THEN 
                   IF (stg_ransmodel == compressible_SA .OR. stg_ransmodel == compressible_KOMET) THEN
-                  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - u(iloc(1:nloc),n_den_avg)*( - gamm(1)/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
+                  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - f_rho(iloc(1:nloc))*( - gamm(1)/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
                   END IF
                 END IF
 
@@ -2645,10 +2711,13 @@ END SUBROUTINE user_initial_conditions
     LOGICAL :: test_forcewrite
     LOGICAL, SAVE :: delete_forcewrite = .FALSE.
 
+  IF( additional_lines_active .OR. additional_planes_active ) THEN
     !
     !check control file <run name>.forcewrite in working directory,
     !
     INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+    CALL parallel_global_sum(LOGICALOR=test_forcewrite)
 
     IF(delete_forcewrite) THEN 
       IF(par_rank .EQ. 0) THEN
@@ -2661,6 +2730,7 @@ END SUBROUTINE user_initial_conditions
 
     x_phys(:,:) = user_mapping(x, nwlt, t )
     x_phys(:,2) = x_phys(:,2) - r0
+  END IF
 
     IF( additional_lines_active ) THEN
 
@@ -2864,7 +2934,7 @@ END SUBROUTINE user_initial_conditions
 
         END DO !i_line
 
-        delete_forcewrite = .TRUE.
+        IF(test_forcewrite) delete_forcewrite = .TRUE.
 
       END IF ! t >= twrite .OR. test_forcewrite
 
@@ -2879,10 +2949,10 @@ END SUBROUTINE user_initial_conditions
     IF( dim .EQ. 3 .AND. n_additional_planes .EQ. 2 .AND. .NOT. stats_post_process ) THEN
 
       !IF (t  >= twrite .OR. test_forcewrite ) THEN
-      IF (test_forcewrite ) THEN
+      IF (test_forcewrite .OR. write_2D_post_process) THEN
         WRITE(it_string,'(I4.4)') iwrite
 
-        j_plane_loc = MIN(j_additional_planes-1,j_lev)
+        j_plane_loc = MIN(j_additional_planes_user,j_lev)
         step = MAX(1,2**(j_lev-j_plane_loc))
 
         ! Determine in-plane directions
@@ -2974,13 +3044,17 @@ END SUBROUTINE user_initial_conditions
 
         END IF !par_rank .EQ. 0
 
-        delete_forcewrite = .TRUE.
+        IF(test_forcewrite) delete_forcewrite = .TRUE.
 
       END IF ! test_forcewrite
 
     END IF !dim .EQ. 3 .AND. n_additional_planes .EQ. 2
 
     END IF !additional_planes_active
+
+  IF( additional_lines_active .OR. additional_planes_active ) THEN
+    CALL parallel_global_sum(LOGICALOR=delete_forcewrite)
+  END IF
 
   END SUBROUTINE user_stats
 
@@ -3043,7 +3117,11 @@ END SUBROUTINE user_initial_conditions
     END IF
 
     tmp_limiter = .FALSE.
-    call input_logical ('tmp_limiter', tmp_limiter,'default',' tmp_limiter: a limiter for numerical instability')
+    call input_logical ('tmp_limiter', tmp_limiter,'default',' tmp_limiter: a temporary limiter for numerical instability')
+    IF(tmp_limiter) THEN
+    tmp_average = .FALSE.
+    call input_logical ('tmp_average', tmp_average,'default',' tmp_average: a temporary average for numerical instability')
+    END IF
 
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
@@ -3112,14 +3190,14 @@ END SUBROUTINE user_initial_conditions
     freund_inoutflow_type = 0
     call input_integer ('freund_inoutflow_type',freund_inoutflow_type,'default','freund_inoutflow_type: 0 - use x-dir invarious profiles, 1 - use runtime mean variables, 2 - use initial conditions (usually steady RANS solutions')
 
+    LODI_mean_type = 0
+    call input_integer ('LODI_mean_type',LODI_mean_type,'default','LODI_mean_type: 0 - use u(avg), 1 - use u(init)')
+
     !presBC = 1
     !call input_integer ('presBC',presBC,'default','presBC: 1 - constant pressure BC, 2 - zero pressure grad BC')
 
     user_debug = .FALSE.
     call input_logical ('user_debug',user_debug,'default', 'user_debug: T to print out some debug results' )
-
-    stats_post_process = .FALSE.
-    call input_logical ('stats_post_process',stats_post_process,'default', 'stats_post_process: T to activate user_stats functionalities' )
 
     BL_thickness = 0.07_pr
     call input_real ('BL_thickness',BL_thickness,'default', 'BL_thickness: inlet boundary layer thickness for inflow boundary conditions ' )
@@ -3150,6 +3228,16 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('use_buffer_pres', use_buffer_pres,'default',' use_buffer_pres: use a frozen pressure field registered in u(n_prs_init)')
     buffer_pres_restart = .FALSE.
     call input_logical ('buffer_pres_restart', buffer_pres_restart,'default',' buffer_pres_restart: restart the frozen pressure field registered in u(n_prs_init)')
+
+    stats_post_process = .FALSE.
+    call input_logical ('stats_post_process',stats_post_process,'default', 'stats_post_process: T to activate user_stats functionalities' )
+
+    write_2D_post_process = .FALSE.
+    call input_logical ('write_2D_post_process',write_2D_post_process,'default', 'write_2D_post_process: T to activate user_stats functionalities' )
+
+    j_additional_planes_user = j_additional_planes
+    call input_integer ('j_additional_planes_user',j_additional_planes_user,'default','j_additional_planes_user: level at which points on the planes are added in user_case')
+
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -3324,6 +3412,7 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER :: tmp1_iloc
     REAL (pr) :: Retau_min, Retau_max, Retau_min_old, Retau_max_old, Retau_min_coord(1:dim), Retau_max_coord(1:dim)
+    REAL (pr) :: p_min_in, p_max_in
 
     !x_phys(:,:) = user_mapping(x, nwlt, t )
 
@@ -3385,9 +3474,7 @@ END SUBROUTINE user_initial_conditions
     !Wall averaging:
 
     CALL cpu_time(tmp1)
-  IF(it .NE. 0 .AND. MOD(it,print_interval) == 0) THEN 
     IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
-  END IF
 
     !DO i = 1,dim
     !   v(:,i) = u(:,n_mom(i))/u(:,n_den)
@@ -3529,7 +3616,6 @@ END SUBROUTINE user_initial_conditions
        !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
        !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
 
-       IF(it .NE. 0 .AND. MOD(it,print_interval) == 0) THEN 
          p_min = MINVAL(u(:,n_prs)); tmp1_old = p_min
          p_max = MAXVAL(u(:,n_prs)); tmp2_old = p_max
          CALL parallel_global_sum( REALMINVAL = p_min )
@@ -3601,7 +3687,43 @@ END SUBROUTINE user_initial_conditions
              !END IF
              PRINT *,'**********************************************************'
          END IF
-       END IF
+
+
+         IF(user_debug) THEN
+           p_min_in =  1.0e+12_pr
+           p_max_in = -1.0e+12_pr
+           !--Go through all Boundary points that are specified
+           i_p_face(0) = 1
+           DO i=1,dim
+              i_p_face(i) = i_p_face(i-1)*3
+           END DO
+           DO face_type = 0, 3**dim - 1
+              face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+              IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+                 CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                 IF(nloc > 0 ) THEN 
+                    IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  ! inlet
+                      tmp1 = MINVAL(u(iloc(1:nloc),n_prs))
+                      IF (p_min_in .GT. tmp1) THEN
+                         p_min_in = tmp1
+                      END IF
+                      tmp1 = MAXVAL(u(iloc(1:nloc),n_prs))
+                      IF (p_max_in .LT. tmp1) THEN 
+                         p_max_in = tmp1
+                      END IF
+                    END IF
+                 END IF
+              END IF
+           END DO
+
+           CALL parallel_global_sum (REALMINVAL=p_min_in)
+           CALL parallel_global_sum (REALMAXVAL=p_max_in)
+           IF(par_rank .EQ. 0) THEN
+              WRITE(*, '(A, 1x, es15.7)') '>>>>>>p_min_inlet', p_min_in
+              WRITE(*, '(A, 1x, es15.7)') '>>>>>>p_max_inlet', p_max_in
+           END IF 
+         END IF ! user_debug
+
 
     END IF
        Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
@@ -3961,6 +4083,9 @@ END SUBROUTINE user_initial_conditions
 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
 
+    !Enforce zero mu_turb and kk_turb on the wall
+    !This is also ture for WMLES because only the laminar shear stress tau_w from the RANS wall model should be used to drive the flow from the wall
+
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
@@ -4217,9 +4342,9 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
     REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
     REAL (pr), DIMENSION(nwlt) :: pres, temp
-    REAL (pr), DIMENSION(nwlt) :: pres_init, temp_init
+    REAL (pr), DIMENSION(nwlt) :: pres_init, temp_init, pres_tmp, temp_tmp
     REAL (pr), DIMENSION(nwlt,dim) :: velo
-    REAL (pr), DIMENSION(2,2) :: filt_lim
+    REAL (pr) :: filt_lim(2,2), avg_zone(2)
 
     REAL (pr)                  :: rho_m_before, rho_m_after 
     !LOGICAL, SAVE :: filter_field_flag = .TRUE.
@@ -4249,7 +4374,7 @@ END SUBROUTINE user_initial_conditions
 
        IF(tmp_limiter .AND. filter_field_flag(1)) THEN
 #ifdef FULL_PRINT
-         IF( par_rank .EQ. 0 ) PRINT *, 'A limiter for numerical instability. ONLY for temporory use'
+         IF( par_rank .EQ. 0 ) PRINT *, 'A limiter for numerical instability. ONLY for temporary use'
 #endif
 
          filt_lim(1,1) = 0.25_pr ! min of pres
@@ -4257,18 +4382,36 @@ END SUBROUTINE user_initial_conditions
          filt_lim(2,1) = 1.40_pr ! max of pres
          filt_lim(2,2) = 1.60_pr ! max of temp
 
-         !!$pres_init(:) = (u(:,n_eng_init)-0.5_pr*SUM(u(:,n_mom_init(1:dim))**2,DIM=2)/u(:,n_den_init))/cv_in(Nspec)*R_in(Nspec)/F_compress
-         !!$temp_init(:) = pres_init(:)/R_in(Nspec)/u(:,n_den_init)
-         !!$! use weighted instant and RANS pressure between streamwise visc_zone and below wall-normal visc_zone
-         !!$WHERE(x(:,1) .GE. visc_zone(1,1) .AND. x(:,1) .LE. visc_zone(2,1) .AND. x(:,2) .LE. visc_zone(1,2))
-         !!$  pres(:) = 0.20_pr*pres(:) + 0.80_pr*pres_init(:)
-         !!$  temp(:) = 0.20_pr*temp(:) + 0.80_pr*temp_init(:)
-         !!$END WHERE
+         avg_zone(1) = 0.60_pr
+         avg_zone(2) = 0.70_pr
+
+         IF (freund_inoutflow_type == 2) THEN
+           pres_init(:) = (u(:,n_eng_init)-0.5_pr*SUM(u(:,n_mom_init(1:dim))**2,DIM=2)/u(:,n_den_init))/cv_in(Nspec)*R_in(Nspec)/F_compress
+           temp_init(:) = pres_init(:)/R_in(Nspec)/u(:,n_den_init)
+         ELSE
+           CALL error('u(:,n_den_init), etc., are not registered.')
+         END IF
+         ! use weighted average of instant and RANS pressure/temperature in the vicinity of shock and near the wall
+         IF(tmp_average) THEN
+           !pres_tmp(:) = pres(:)
+           temp_tmp(:) = temp(:)
+           !WHERE(x(:,1) .GE. visc_zone(1,1) .AND. x(:,1) .LE. visc_zone(2,1) .AND. x(:,2) .LE. visc_zone(1,2))
+           WHERE(u(:,n_map(1)) .GE. avg_zone(1) .AND. u(:,n_map(1)) .LE. avg_zone(2) .AND. distw_t(:) .LE. 1.0e-05_pr)
+             !pres_tmp(:) = 0.10_pr*pres(:) + 0.90_pr*pres_init(:)
+             temp_tmp(:) = 0.10_pr*temp(:) + 0.90_pr*temp_init(:)
+           END WHERE
+           !pres_tmp(:) = set_frozen_zone1( nwlt, u(:,n_map(1)), avg_zone(1:2), 0.01_pr ) * pres_tmp(:)
+           !pres(:) = (1.0_pr - set_frozen_zone1( nwlt, u(:,n_map(1)), avg_zone(1:2), 0.01_pr ) ) * pres(:)
+           !pres(:) = pres(:) + pres_tmp(:)
+           temp_tmp(:) = set_frozen_zone1( nwlt, u(:,n_map(1)), avg_zone(1:2), 0.01_pr ) * temp_tmp(:)
+           temp(:) = (1.0_pr - set_frozen_zone1( nwlt, u(:,n_map(1)), avg_zone(1:2), 0.01_pr ) ) * temp(:)
+           temp(:) = temp(:) + temp_tmp(:)
+         END IF ! tmp_average
 
          !!$!u_aux(1:nwlt,1) = pres(1:nwlt)
          !!$!u_aux(1:nwlt,2) = temp(1:nwlt)
          !!$!!u_aux(1:nwlt,2+1:2+dim) = velo(1:nwlt,1:dim)
-         !!$!!!A local point filter when pres or temp exceeds a specific limiting bound. ONLY for temporory use
+         !!$!!!A local point filter when pres or temp exceeds a specific limiting bound. ONLY for temporary use
          !!$!!CALL local_lowpass_filt_localpoints( u_aux(:,1:2+dim), j_lev, nwlt, 2+dim, 1, 2+dim,&
          !!$!!      4, lowpass_filt_type, tensorial_filt, filt_lim(1:2,1:2), n_var_crt=2, dir_plane=2 )
          !!$!CALL local_lowpass_filt_localpoints( u_aux(:,1), j_lev, nwlt, 1, 1, 1,&
@@ -4278,10 +4421,10 @@ END SUBROUTINE user_initial_conditions
          !!$!pres(:)    = 0.75_pr*pres(:)    + 0.25_pr*u_aux(:,1) ! To avoid zero coefficients
          !!$!temp(:)    = 0.75_pr*temp(:)    + 0.25_pr*u_aux(:,2) ! To avoid zero coefficients 
 
-         !A limiter for numerical instability. ONLY for temporory use
+         !A limiter for numerical instability. ONLY for temporary use
          !WHERE(u(:,n_map(1)) .LE. x_frozen_zone_restart)
            !!$pres(:) = MAX(filt_lim(1,1), MIN(filt_lim(2,1), pres(:)))
-           temp(:) = MAX(filt_lim(1,2), MIN(filt_lim(2,2), temp(:)))
+           !temp(:) = MAX(filt_lim(1,2), MIN(filt_lim(2,2), temp(:)))
 
            u(:,n_den) = pres(:)/R_in(Nspec)/temp(:)
            u(:,n_mom(1)) = u(:,n_den)*velo(:,1)
@@ -4340,6 +4483,8 @@ END SUBROUTINE user_initial_conditions
          ELSE IF( filter_type == 3) THEN !filter pressure and temperature
            CALL local_lowpass_filt_localbox( u_aux(:,1:2), j_lev, nwlt, 2, 1, 2,&
                  lowpassfilt_support, lowpass_filt_type, tensorial_filt, 1, 2)
+           !CALL local_lowpass_filt_localbox( u_aux(:,2), j_lev, nwlt, 1, 1, 1,&
+           !      lowpassfilt_support, lowpass_filt_type, tensorial_filt, 1, 2)
            IF(use_buffer_pres) THEN
              u_aux(:,1) = set_frozen_zone(nwlt, x_frozen_zone, 0.1_pr)*pres(:) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone, 0.1_pr))*u_aux(:,1)
              u_aux(:,2) = set_frozen_zone(nwlt, x_frozen_zone, 0.1_pr)*temp(:) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone, 0.1_pr))*u_aux(:,2) 

@@ -947,7 +947,7 @@ CONTAINS
     INTEGER, DIMENSION(dim,dim)             :: ij2k
 
     REAL (pr), DIMENSION(1:dim)                    :: normal_dir, tang_dir
-    REAL (pr), DIMENSION(ng,dim)                    :: u_w
+    REAL (pr), DIMENSION(ng,dim)                   :: u_w, gradT
 
     INTEGER :: face_type, nloc, wlt_type
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -1038,28 +1038,23 @@ CONTAINS
       F(:,n_eng+jshift) = F(:,n_eng+jshift) + ( u_integrated(:,n_eng) + F_compress * p(:) )*(Vprim(:,j) - u_w(:,j)) ! (rho*e+p)*u_j
     END DO
 
-    !!$!Re-calculate the convective terms with no-penetration (or no-slip) velocity on the wall, with the sign switched.
-    !!$!F will be zero on the away-wall points.
-    !!$DO j = 1, dim
-    !!$  jshift=ne*(j-1)
-    !!$  F(:,n_den+jshift) = F(:,n_den+jshift) - u_integrated(:,n_den)*u_w(:,j) ! rho*u_j
-    !!$  DO i = 1, dim
-    !!$    F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - u_integrated(:,n_mom(i))*u_w(:,j) ! rho*u_i*u_j
-    !!$  END DO
-    !!$  !F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) - F_compress * p(:) ! rho*u_i^2+p
-    !!$  F(:,n_eng+jshift) = F(:,n_eng+jshift) - ( u_integrated(:,n_eng) + F_compress * p(:) )*u_w(:,j) ! (rho*e+p)*u_j
-    !!$END DO
 
-    !Update the viscous work term in the viscous flux of the energy equation
+
+
+    !UPDATE the viscous terms 
+    !!!****** NOTE that all viscous terms need to be updated because mu_w from the RANS wall model should be used rather that props obtained from equation_compressible based on the incorrect wall temperature  ******!!!
+    !!!****** The incorrect wall temperature is only used to impose gradT_w, not used to evaluate wall props ******!!!
+
     props(:,1)=mu_in(Nspec)  !mu_Nspec = Re^(-1)
-    !props(:,2)=kk_in(Nspec)  !kk_Nspec = Re^(-1)*Pra^(-1)*gamma/(gamma-1)
+    props(:,2)=kk_in(Nspec)  !kk_Nspec = Re^(-1)*Pra^(-1)*gamma/(gamma-1)
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
       !CALL print_extrema(v(:,dim+1),nwlt,'temperature check in RHS')
       props(:,1) = props(:,1) * calc_nondim_sutherland_visc( Vprim(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
-      !props(:,2) = props(:,2) * calc_nondim_sutherland_visc( Vprim(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
+      props(:,2) = props(:,2) * calc_nondim_sutherland_visc( Vprim(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
       !CALL print_extrema(props(:,1),nwlt,'sutherland visc check in RHS')
     END IF 
     CALL Sij_velgrad( gradVprim(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+    gradT(1:ng, 1:dim)   = gradVprim(dim+1,:,1:dim)
     !p(:) = gradVprim(1,:,1) !reuse of a variable
     !DO i = 2, dim
     !   p(:) = p(:) + gradVprim(i,:,i) !du_i/dx_i
@@ -1091,11 +1086,18 @@ CONTAINS
                DO j = 1, dim
                   jshift=ne*(j-1)
                   DO i = 1, dim
-                    !F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) - ( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*( gradVprim(i,iloc(1:nloc),j)+gradVprim(j,iloc(1:nloc),i) )*Vprim(iloc(1:nloc),i)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
-                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &
-                     - 2.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*(Vprim(iloc(1:nloc),i) - u_w(iloc(1:nloc),i))  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                     F(iloc(1:nloc),n_mom(i)+jshift) = F(iloc(1:nloc),n_mom(i)+jshift) &  !rho*u_i*u_j - tau_ij
+                     - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j)) &
+                     + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))
                   END DO
-                  !F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) + 2.0_pr/3.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*p(iloc(1:nloc))*Vprim(iloc(1:nloc),j) 
+                  DO i = 1, dim
+                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                     - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*Vprim(iloc(1:nloc),i) &
+                     + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*u_w(iloc(1:nloc),i)  
+                  END DO
+                  F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &  !q_j
+                     - F_compress * ( props(iloc(1:nloc),2)           + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),j) &
+                     + F_compress * ( mu_w(iloc(1:nloc))*kk_in(Nspec) + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),j) 
                END DO
 
              ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 ) THEN ! top wall 
@@ -1103,11 +1105,18 @@ CONTAINS
                DO j = 1, dim
                   jshift=ne*(j-1)
                   DO i = 1, dim
-                    !F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) - ( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*( gradVprim(i,iloc(1:nloc),j)+gradVprim(j,iloc(1:nloc),i) )*Vprim(iloc(1:nloc),i)  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
-                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &
-                     - 2.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*(Vprim(iloc(1:nloc),i) - u_w(iloc(1:nloc),i))  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                     F(iloc(1:nloc),n_mom(i)+jshift) = F(iloc(1:nloc),n_mom(i)+jshift) &  !rho*u_i*u_j - tau_ij
+                     - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j)) &
+                     + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))
                   END DO
-                  !F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) + 2.0_pr/3.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*p(iloc(1:nloc))*Vprim(iloc(1:nloc),j) 
+                  DO i = 1, dim
+                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                     - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*Vprim(iloc(1:nloc),i) &
+                     + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*u_w(iloc(1:nloc),i)  
+                  END DO
+                  F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &  !q_j
+                     - F_compress * ( props(iloc(1:nloc),2)           + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),j) &
+                     + F_compress * ( mu_w(iloc(1:nloc))*kk_in(Nspec) + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),j) 
                END DO
 
              END IF
@@ -1147,7 +1156,7 @@ CONTAINS
     !!$IF(par_rank .EQ. 0) print *, 'sum of F on away-wall points', tmp1
 
 
-    !Update left-hand-side fluxes (i.e. Flux from compressible_rhs) with the new convective fluxes on the wall and cancel out the stress work terms u_i*tau_ij on the wall
+    !UPDATE left-hand-side fluxes (i.e. Flux from compressible_rhs) with the new convective fluxes on the wall and cancel out the stress work terms u_i*tau_ij on the wall
     F(:,:) = Flux(:,:) - F(:,:)
 
     tempintd=ne*dim

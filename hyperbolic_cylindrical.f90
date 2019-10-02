@@ -40,9 +40,14 @@ MODULE hyperbolic_solver_cyl
   REAL (pr), PRIVATE :: visc_scale
 
   ! ERIC: visc zone is just a local hack, do not merge
-  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PUBLIC :: visc_zone 
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PUBLIC  :: visc_zone 
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone_phys
+  REAL (pr), DIMENSION(:), ALLOCATABLE, PRIVATE :: buff_zone_phys
   LOGICAL, PRIVATE :: use_visc_zone
-  PRIVATE :: set_visc_zone
+  PRIVATE :: set_visc_zone, set_visc_zone1, set_visc_zone_1D_phys
+
+  REAL (pr), PRIVATE :: visc_param
+  INTEGER, PRIVATE :: j_hyper1
   
 CONTAINS
   
@@ -120,6 +125,9 @@ CONTAINS
     visc_scale = 1.0_pr
     call input_real ('visc_scale',visc_scale,'default',' visc_scale: Scaling coefficient for controlling the computed viscosity')
 
+    visc_param = 1.0_pr
+    call input_real ('visc_param',visc_param,'default',' visc_param: coefficient for computing the velocity divergence based viscosity')
+
     ! Use of a viscous zone on the computational domain
     use_visc_zone = .FALSE.
     call input_logical ('use_visc_zone', use_visc_zone,'default',' use_visc_zone: define a computational coordinate zone over which the hyperbolic viscosity is applied')
@@ -131,7 +139,26 @@ CONTAINS
 
       call input_real_vector ('max_visc_zone', visc_zone(2,1:dim),dim,'stop',&
          ' max_visc_zone: Specifies the maximum values of the viscous zone, over which to apply hyperbolic viscosity') 
+
+      IF ( ALLOCATED( visc_zone_phys ) ) DEALLOCATE( visc_zone_phys )
+      ALLOCATE(visc_zone_phys(1:2,1:dim))
+      visc_zone_phys(1,1:dim) = -5e+05_pr
+      visc_zone_phys(2,1:dim) =  5e+05_pr
+      call input_real_vector ('min_visc_zone_phys', visc_zone_phys(1,1:dim),dim,'default',&
+         ' min_visc_zone_phys: Specifies the minimum values of the viscous zone in physical domain, over which to apply hyperbolic viscosity') 
+
+      call input_real_vector ('max_visc_zone_phys', visc_zone_phys(2,1:dim),dim,'default',&
+         ' max_visc_zone_phys: Specifies the maximum values of the viscous zone in physical domain, over which to apply hyperbolic viscosity') 
+
+      IF ( ALLOCATED( buff_zone_phys ) ) DEALLOCATE( buff_zone_phys )
+      ALLOCATE(buff_zone_phys(1:dim))
+      buff_zone_phys(1:dim) = 0.0_pr
+      call input_real_vector ('buff_zone_phys', buff_zone_phys(1:dim),dim,'default',&
+         ' buff_zone_phys: Specifies the buffer zone size of the viscous zone in physical domain, over which to apply hyperbolic viscosity') 
     END IF
+
+    j_hyper1 = J_hyper - 1
+    call input_integer ('j_hyper1',j_hyper1,'stop',' j_hyper1: j_hyper for the set_diffusion_mix')
 
   END SUBROUTINE hyper_read_input
 
@@ -165,6 +192,10 @@ CONTAINS
        CALL set_diffusion(u, n, neq, c)
     CASE(2) ! Flux limited method
        CALL set_diffusion2(u, n, neq, c)
+    CASE(3) ! mixing diffusion
+       CALL set_diffusion_mix(u, n, neq, c)
+    CASE(4) ! mixing diffusion
+       CALL set_diffusion_mix(u, n, neq, c)
     END SELECT
 
     CALL add_bc(n, j_lev)
@@ -180,10 +211,11 @@ CONTAINS
     LOGICAL, SAVE :: init_flag = .TRUE.
 
     !visc is not calculated for the first call for IC_restart_mode==3 because 
-    !scl_global required to calculate visc is not known on the first call
+    !scl_global required to calculate visc is not known on the first call.
+    !For IC_restart_mode==1 or 2, scl_global is obtained from read_solution.
     IF (IC_restart_mode .EQ. 3 .AND. init_flag) THEN
 
-    ! do nothing
+    u(1:nwlt,n_visc) = 0.0_pr
 
     ELSE
 
@@ -525,10 +557,400 @@ CONTAINS
 
     END IF
 
+!#ifdef FULL_PRINT
+!    tmp_array(1:2) = 5e+05
+!    tmp_array(3:4) =-5e+05
+!    DO i=1,nlocal
+!      IF(visc(i) .GT. 1.0e-12_pr) THEN
+!        IF(u(i,n_map(1)) .LT. tmp_array(1)) THEN
+!          tmp_array(1) = u(i,n_map(1))
+!        END IF
+!        IF(u(i,n_map(2)) .LT. tmp_array(2)) THEN
+!          tmp_array(2) = u(i,n_map(2))
+!        END IF
+!        IF(u(i,n_map(1)) .GT. tmp_array(3)) THEN
+!          tmp_array(3) = u(i,n_map(1))
+!        END IF
+!        IF(u(i,n_map(2)) .GT. tmp_array(4)) THEN
+!          tmp_array(4) = u(i,n_map(2))
+!        END IF
+!      END IF
+!    END DO
+!    CALL parallel_vector_sum(REALMINVAL=tmp_array(1:2),LENGTH=2)
+!    CALL parallel_vector_sum(REALMAXVAL=tmp_array(3:4),LENGTH=2)
+!    IF(par_rank .EQ. 0) THEN
+!      WRITE(*,'(A, 1x, es15.7)') ' Minimum x coordinate with non-zero visc', tmp_array(1)
+!      WRITE(*,'(A, 1x, es15.7)') ' Minimum r coordinate with non-zero visc', tmp_array(2)
+!      WRITE(*,'(A, 1x, es15.7)') ' Maximum x coordinate with non-zero visc', tmp_array(3)
+!      WRITE(*,'(A, 1x, es15.7)') ' Maximum r coordinate with non-zero visc', tmp_array(4)
+!    END IF
+!#endif
+
+    DO i=1,dim
+       vMask(1:nlocal,i) = visc(1:nlocal)
+    END DO
+
+    !CALL shift_by(vMask, phiTemp, nlocal, 1)
+    !v_for(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
+    !CALL shift_by(vMask, phiTemp, nlocal, -1)
+    !v_back(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
+
+    CALL shift_by(vMask, phiTemp, nlocal)
+    v_for(1:nlocal,1:dim)  = MAX(vMask(1:nlocal,1:dim), phiTemp(1:nlocal,1:dim))
+    v_back(1:nlocal,1:dim) = MAX(vMask(1:nlocal,1:dim), phiTemp(nlocal+1:nlocal*2,1:dim))
+
+!08.15.2012, Oleg: I commented this, because it is non-conservative
+!!$    ! Non-conservative formulation
+!!$    DO i=1,dim
+!!$       v_for(1:nlocal,i) = visc(1:nlocal)
+!!$       v_back(1:nlocal,i) = visc(1:nlocal)
+!!$    END DO
+
+
+  END SUBROUTINE set_diffusion
+
+!
+! Calculate wavelet based artificial viscosity
+!
+  SUBROUTINE set_diffusion0 (u, nlocal, ieq, c, visc_loc, j_hyper_inp) !--Set Localized diffusion
+    USE PDE
+    USE parallel
+    USE curvilinear
+    USE curvilinear_mesh
+    IMPLICIT NONE
+    INTEGER, INTENT (IN)  :: nlocal, ieq
+    REAL (pr), DIMENSION (nlocal, ieq), INTENT (IN) :: u
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: c
+    INTEGER, INTENT(IN), OPTIONAL :: j_hyper_inp
+    INTEGER :: i
+    ! --------------- Viscosity Modifications ------------------------
+    INTEGER :: adj_type 
+    REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
+    REAL (pr) :: tmp1, tmp_array(1:4)
+    REAL (pr), DIMENSION(nlocal,dim) :: v, v_tmp, c_vec
+    REAL (pr), DIMENSION(nlocal) :: c_comp
+    REAL (pr), DIMENSION (dim,nlocal) :: h_arr
+    !REAL (pr), DIMENSION (dim) :: hh
+    LOGICAL :: tmpl
+
+    REAL (pr), DIMENSION(nlocal) :: visc_loc 
+
+    INTEGER :: j_hyper_loc
+
+    j_hyper_loc = J_hyper
+    IF(PRESENT(j_hyper_inp)) j_hyper_loc = j_hyper_inp
+
+    ! --------------- Add diffusion on the finest scale
+    adj_type = 1
+
+    visc_loc = 0.0_pr
+
+    IF(j_lev >= j_hyper_loc) THEN
+
+       uTemp = 0.0_pr
+       
+       DO i=1,n_var
+          IF(n_var_hyper(i)) THEN
+             visc_loc(1:nlocal)=u(1:nlocal,i)
+             CALL c_wlt_trns (visc_loc, 1, 1, 1, 1, 1)
+             
+             ! Try volume filter
+             vMask_loc = ABS(visc_loc)
+             CALL hyper_filter(vMask_loc, j_lev, nlocal, 1, j_hyper_loc)
+             !uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+             uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i)/scaleCoeff(i))/((eps_high-eps_low)*scl_global(i)/scaleCoeff(i))) !cancel out scaleCoeff absorbed in scl_global
+          END IF
+       END DO
+       vMask_loc = ABS(uTemp)
+       
+       DO i=1,nlocal
+          vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
+       END DO
+       
+       c_vec(:,1) =  c(:) 
+       c_vec(:,2) =  c(:) 
+       IF(dim==3) c_vec(:,3) =  c(:) / u(:,n_map(2)) !Angular speed d(theta)/dt 
+       c_comp(:) = MAXVAL(c_vec(:,1:dim), DIM=2)
+       IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic 
+          c_comp = 0.0_pr   ! Temporary usage
+          DO i=1,dim
+             c_comp = MAX( c_comp, c_vec(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+          END DO
+       END IF
+       !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
+       !       the form below assumes that u(:,1)=density and u(:,n_var_mom_hyper) is momentum
+       !tmp1 = MAXVAL(c_comp)
+       !CALL parallel_global_sum( REALMAXVAL=tmp1 )
+       IF(.NOT.ALLOCATED(n_var_mom_hyper)     .OR. (ALLOCATED(n_var_mom_hyper)     .AND. MAXVAL(ABS(n_var_mom_hyper    )) == 0) .OR. n_var_den_hyper .EQ. 0) THEN  ! Compressible variables not defined
+          !visc_loc = MAX(c_comp, tmp1*vMask_loc)*vMask_loc
+          visc_loc = c_comp*vMask_loc
+       ELSE
+          visc_loc = 0.0_pr
+          v_tmp(:,1:2) =  u(:,n_var_mom_hyper(1:2)) 
+          IF(dim==3) v_tmp(:,3)   =  u(:,n_var_mom_hyper(3)) / u(:,n_map(2)) !Angular speed d(theta)/dt 
+          IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+             v(:,1:dim) = transform_vector_to_comp( v_tmp(:,1:dim) )         ! Find contravarient momentum vector
+             DO i=1,dim
+                visc_loc = MAX( visc_loc, ABS(v(:,i)/u(:,n_var_den_hyper)) + c_vec(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+             END DO
+          ELSE
+             DO i=1,dim
+                visc_loc = MAX( visc_loc, ABS(v_tmp(:,i)/u(:,n_var_den_hyper)) + c_vec(:,i) )  
+             END DO
+          END IF
+          !visc_loc = MAX(visc_loc+c_comp, tmp1*vMask_loc)*vMask_loc
+          !visc_loc = MAX(visc_loc, tmp1*vMask_loc)*vMask_loc
+          visc_loc = visc_loc*vMask_loc
+       END IF
+       
+       visc_loc = visc_loc*2.0_pr**MAX(0,j_lev-j_hyper_loc) !increase viscosity to accomodate coarseing of effective resolution
+       
+    END IF
+
+  END SUBROUTINE set_diffusion0
+
+!
+! Calculate velocity divergence based artificial viscosity (Ducros's Sensor JCP 1999)
+!
+  SUBROUTINE set_diffusion1 (u_in, nlocal, ieq, c, visc_loc, j_hyper_inp) !--Set Localized diffusion
+    USE PDE
+    USE parallel
+    USE curvilinear
+    USE curvilinear_mesh
+    USE equations_compressible
+    IMPLICIT NONE
+    INTEGER, INTENT (IN)  :: nlocal, ieq
+    REAL (pr), DIMENSION (nlocal, ieq), INTENT (IN) :: u_in
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: c
+    INTEGER, INTENT(IN), OPTIONAL :: j_hyper_inp
+    INTEGER :: i
+    ! --------------- Viscosity Modifications ------------------------
+    INTEGER :: adj_type 
+    REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
+    REAL (pr) :: tmp1, tmp_array(1:4), tmpmax, tmpmin, scl_Linf
+    REAL (pr), DIMENSION(nlocal,dim) :: v, v_tmp, c_vec
+    REAL (pr), DIMENSION(nlocal) :: c_comp
+    REAL (pr), DIMENSION (dim,nlocal) :: h_arr
+    !REAL (pr), DIMENSION (dim) :: hh
+    LOGICAL :: tmpl
+
+    REAL (pr), DIMENSION(nlocal) :: visc_loc 
+    REAL (pr), DIMENSION(nlocal) :: divg, Wmod, corrector
+    REAL (pr), DIMENSION(dim,nlocal,dim) :: dv_phys
+
+    INTEGER :: j_hyper_loc
+
+    j_hyper_loc = J_hyper
+    IF(PRESENT(j_hyper_inp)) j_hyper_loc = j_hyper_inp
+
+    ! --------------- Add diffusion on the finest scale
+    adj_type = 1
+
+    visc_loc = 0.0_pr
+
+    IF(j_lev >= j_hyper_loc) THEN
+
+       IF(.NOT.ALLOCATED(n_var_mom_hyper)     .OR. (ALLOCATED(n_var_mom_hyper)     .AND. MAXVAL(ABS(n_var_mom_hyper    )) == 0) .OR. n_var_den_hyper .EQ. 0) THEN  ! Compressible variables not defined
+          CALL error('WRONG setup: Compressible variables not defined. Cannot use set_diffusion1')
+       END IF
+
+       ! Calculate velocity components
+       DO i = 1,dim
+          v(1:nlocal,i) = u_in(1:nlocal,n_var_mom_hyper(i)) / u_in(1:nlocal,n_var_den_hyper)
+       END DO
+       ! Calculate velocity gradient tensor
+       dv_phys(1:dim,:,1:dim) = gradV(1:dim,:,1:dim) !gradV is evaluated in compressible_pre_process. Accordingly sgs_force who calls this subroutine calculating eddy visc_loc should be called later than user_pre_process
+       IF(cylindrical_pde) THEN 
+         DO i = 1,dim
+         dv_phys(1,:,dim) = dv_phys(1,:,dim)/u(:,n_map(2))
+         END DO
+         dv_phys(2,:,dim) = dv_phys(2,:,dim) - v(:,3)/u(:,n_map(2))
+         dv_phys(3,:,dim) = dv_phys(3,:,dim) + v(:,2)/u(:,n_map(2))
+       END IF
+       divg  = 0.0_pr
+       ! divergence of velocity
+       DO i = 1,dim
+         divg = divg + dv_phys(i,:,i) 
+       END DO
+       ! magnitude of rotation-rate or vorticity
+       CALL cal_magvort_velgrad_cylindrical( v(:,1:dim), gradV(1:dim,:,1:dim), Wmod, nlocal ) 
+
+       !!L_inf scale of divg
+       !tmpmax=MAXVAL ( divg(:) )
+       !tmpmin=MINVAL ( divg(:) )
+       !CALL parallel_global_sum(REALMAXVAL=tmpmax)
+       !CALL parallel_global_sum(REALMINVAL=tmpmin)
+       !tmp1 = 0.5_pr*(tmpmax+tmpmin)
+       !scl_Linf= MAXVAL ( ABS( divg(:) - tmp1 ) )
+       !CALL parallel_global_sum( REALMAXVAL=scl_Linf )
+
+       !DO i=1,nlocal
+       !  vMask_loc(i) = MIN( ABS(divg(i))/MAX(1.0e-12_pr, ABS(divg(i)) + Wmod(i)), visc_param*ABS(divg(i))/scl_Linf )
+       !END DO
+       !CALL hyper_filter(vMask_loc, j_lev, nlocal, 1, j_hyper_loc)
+
+       uTemp = 0.0_pr
+       
+       DO i=1,n_var
+          IF(n_var_hyper(i)) THEN
+             visc_loc(1:nlocal)=u(1:nlocal,i)
+             CALL c_wlt_trns (visc_loc, 1, 1, 1, 1, 1)
+             
+             ! Try volume filter
+             vMask_loc = ABS(visc_loc)
+             CALL hyper_filter(vMask_loc, j_lev, nlocal, 1, j_hyper_loc)
+             !uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+             uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i)/scaleCoeff(i))/((eps_high-eps_low)*scl_global(i)/scaleCoeff(i))) !cancel out scaleCoeff absorbed in scl_global
+          END IF
+       END DO
+       vMask_loc = ABS(uTemp)
+
+       vMask_loc(:) = vMask_loc(:)*divg(:)**2/MAX(1.0e-12_pr, divg(:)**2 + Wmod(:)**2)*(1.0_pr + SIGN(1.0_pr,divg(:)))*0.5_pr
+       
+       DO i=1,nlocal
+          vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
+       END DO
+       
+       c_vec(:,1) =  c(:) 
+       c_vec(:,2) =  c(:) 
+       IF(dim==3) c_vec(:,3) =  c(:) / u(:,n_map(2)) !Angular speed d(theta)/dt 
+       c_comp(:) = MAXVAL(c_vec(:,1:dim), DIM=2)
+       IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic 
+          c_comp = 0.0_pr   ! Temporary usage
+          DO i=1,dim
+             c_comp = MAX( c_comp, c_vec(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+          END DO
+       END IF
+       !NOTE:  if used for non-conserved variables or other purposes, need to be twicked
+       !       the form below assumes that u(:,1)=density and u(:,n_var_mom_hyper) is momentum
+       !tmp1 = MAXVAL(c_comp)
+       !CALL parallel_global_sum( REALMAXVAL=tmp1 )
+       IF(.NOT.ALLOCATED(n_var_mom_hyper)     .OR. (ALLOCATED(n_var_mom_hyper)     .AND. MAXVAL(ABS(n_var_mom_hyper    )) == 0) .OR. n_var_den_hyper .EQ. 0) THEN  ! Compressible variables not defined
+          !visc_loc = MAX(c_comp, tmp1*vMask_loc)*vMask_loc
+          visc_loc = c_comp*vMask_loc
+       ELSE
+          visc_loc = 0.0_pr
+          v_tmp(:,1:2) =  u_in(:,n_var_mom_hyper(1:2)) 
+          IF(dim==3) v_tmp(:,3)   =  u_in(:,n_var_mom_hyper(3)) / u(:,n_map(2)) !Angular speed d(theta)/dt 
+          IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
+             v(:,1:dim) = transform_vector_to_comp( v_tmp(:,1:dim) )         ! Find contravarient momentum vector
+             DO i=1,dim
+                visc_loc = MAX( visc_loc, ABS(v(:,i)/u_in(:,n_var_den_hyper)) + c_vec(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+             END DO
+          ELSE
+             DO i=1,dim
+                visc_loc = MAX( visc_loc, ABS(v_tmp(:,i)/u_in(:,n_var_den_hyper)) + c_vec(:,i) )  
+             END DO
+          END IF
+          !visc_loc = MAX(visc_loc+c_comp, tmp1*vMask_loc)*vMask_loc
+          !visc_loc = MAX(visc_loc, tmp1*vMask_loc)*vMask_loc
+          visc_loc = visc_loc*vMask_loc
+       END IF
+       
+       visc_loc = visc_loc*2.0_pr**MAX(0,j_lev-j_hyper_loc) !increase viscosity to accomodate coarseing of effective resolution
+
+    END IF
+       
+  END SUBROUTINE set_diffusion1
+
+!
+! Calculate mixing wavelet and velocity divergence based artificial viscosity
+!
+  SUBROUTINE set_diffusion_mix (u_in, nlocal, ieq, c) !--Set Localized diffusion
+    USE PDE
+    USE parallel
+    USE curvilinear
+    USE curvilinear_mesh
+    USE equations_compressible
+    IMPLICIT NONE
+    INTEGER, INTENT (IN)  :: nlocal, ieq
+    REAL (pr), DIMENSION (nlocal, ieq), INTENT (IN) :: u_in
+    REAL (pr), DIMENSION (nlocal), INTENT(IN) :: c
+
+    INTEGER :: i
+    REAL (pr) :: tmp1, tmp_array(1:4)
+    REAL (pr), DIMENSION(nlocal,dim) :: c_vec
+    REAL (pr), DIMENSION(nlocal) :: c_comp
+
+    REAL (pr), DIMENSION (nlocal*2,dim) :: phiTemp
+    REAL (pr), DIMENSION(nlocal) :: visc_loc0, visc_loc1
+    LOGICAL :: tmpl
+
+    IF(ALLOCATED(visc)) THEN
+       IF(SIZE(visc) /= nlocal) THEN
+          DEALLOCATE(visc)
+          ALLOCATE(visc(1:nlocal))
+       END IF
+    ELSE
+       ALLOCATE(visc(1:nlocal))
+    END IF
+
+    ! --------------- Add diffusion on the finest scale
+
+    visc = 0.0_pr
+
+    IF(j_lev >= J_hyper) THEN
+
+       CALL set_diffusion0(u_in, nlocal, ieq, c, visc_loc0)           ! wavelet based diffusion
+       IF(hypermodel .EQ. 3) THEN
+         CALL set_diffusion0(u_in, nlocal, ieq, c, visc_loc1, j_hyper1) ! wavelet based diffusion
+       ELSEIF(hypermodel .EQ. 4) THEN
+         CALL set_diffusion1(u_in, nlocal, ieq, c, visc_loc1, j_hyper1) ! velocity divergence based diffusion
+       END IF
+       IF ( use_visc_zone ) THEN 
+         !Above lower bound of visc zone in dir=2, use visc_loc0. Below that, use visc_loc1
+         !visc_loc0(:) = visc_loc0(:) * set_visc_zone(nlocal)
+         !visc_loc1(:) = visc_loc1(:) * set_visc_zone1(nlocal)
+         !Ramp up and down between visc_zone_phys(1:2,1) along the streamwise direction
+          visc_loc0(:) = visc_loc0(:) *           set_visc_zone_1D_phys(nlocal, u(:,n_map(1)), visc_zone_phys(1:2,1), buff_zone_phys(1))
+          visc_loc1(:) = visc_loc1(:) *           set_visc_zone_1D_phys(nlocal, u(:,n_map(1)), visc_zone_phys(1:2,1), buff_zone_phys(1))
+         !Above visc_zone_phys(2,1) along the wall distance, use visc_loc0. Below that, use visc_loc1
+          visc_loc0(:) = visc_loc0(:) * (1.0_pr - set_visc_zone_1D_phys(nlocal, distw_t(:),    visc_zone_phys(1:2,2), buff_zone_phys(2)))
+          visc_loc1(:) = visc_loc1(:) *           set_visc_zone_1D_phys(nlocal, distw_t(:),    visc_zone_phys(1:2,2), buff_zone_phys(2))
+          visc(:) = visc_loc0(:) + visc_loc1(:)
+       ELSE
+          CALL error('WRONG setup: use_visc_zone = F, but it must be T when using set_diffusion_mix')
+       END IF
+
+       ! Scale the viscosity function
+       visc = visc_scale * visc
+       ! Smooth the viscosity function
+       visc = MAX(0.0_pr*visc,visc)
+       DO i=1,2
+          CALL local_lowpass_filt (visc(1:nlocal), j_lev, nlocal, 1, 1, 1, 1, 1, .FALSE. )
+       END DO
+
+       c_vec(:,1) =  c(:) 
+       c_vec(:,2) =  c(:) 
+       IF(dim==3) c_vec(:,3) =  c(:) / u(:,n_map(2)) !Angular speed d(theta)/dt 
+       c_comp(:) = MAXVAL(c_vec(:,1:dim), DIM=2)
+       IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN  ! Transform acoustic characteristic 
+          c_comp = 0.0_pr   ! Temporary usage
+          DO i=1,dim
+             c_comp = MAX( c_comp, c_vec(:,i) * SQRT( SUM(curvilinear_jacobian(i,1:dim,:)**2, DIM=1 ) ) )  
+          END DO
+       END IF
+       ! Time average viscosity
+       !Oleg: visc_tail_thickness controlls the thickness of the in viscosity. The larger it is, the thiner is the tail. 
+       !      we need to play with this parameter to make it as large as possible, yet have quality results.
+       visc_tail_thickness = 2.0_pr
+       !q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(hh)),0.5_pr)
+       q_wght = MIN( visc_tail_thickness*MAXVAL(c_comp*dt/MINVAL(h(j_lev,1:dim))),0.5_pr)
+       CALL parallel_global_sum( REALMAXVAL=q_wght )
+       
+       tmpl = (MAXVAL(u_in(1:nlocal,n_visc)) > 0.0_pr)
+       CALL parallel_global_sum( LOGICALOR=tmpl )
+       IF(tmpl) THEN
+          visc(1:nlocal) = MAX(exp(-q_wght)*u_in(1:nlocal,n_visc),visc)
+          IF (imask_obstacle) visc(:) = visc(:)*(1.0_pr - penal) ! Nurlybek, make mask 0 inside the obstacle
+       END IF
+
+    END IF
+
 #ifdef FULL_PRINT
     tmp_array(1:2) = 5e+05
     tmp_array(3:4) =-5e+05
-    DO i=1,nwlt
+    DO i=1,nlocal
       IF(visc(i) .GT. 1.0e-12_pr) THEN
         IF(u(i,n_map(1)) .LT. tmp_array(1)) THEN
           tmp_array(1) = u(i,n_map(1))
@@ -575,7 +997,42 @@ CONTAINS
 !!$    END DO
 
 
-  END SUBROUTINE set_diffusion
+
+  END SUBROUTINE set_diffusion_mix
+
+  !set a visc zone for one direction in the physical domain 
+  FUNCTION set_visc_zone_1D_phys( nlocal, coords1D_local, x_local, buffer_size_local )
+    USE util_vars
+    USE curvilinear
+    USE curvilinear_mesh
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal), INTENT(IN) :: coords1D_local 
+    REAL (pr), INTENT (IN) :: x_local(1:2), buffer_size_local
+    REAL (pr), DIMENSION(nlocal) :: set_visc_zone_1D_phys, distance
+    INTEGER :: idim
+
+    distance(:) =  ( x_local(1) - coords1D_local(:) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    ! Ramp up from 0 to 1 until x_local(1)
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_visc_zone_1D_phys(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_visc_zone_1D_phys(:) = 0.0_pr
+    ELSEWHERE
+      set_visc_zone_1D_phys(:) = 1.0_pr
+    END WHERE
+
+    distance(:) =  ( coords1D_local(:) - x_local(2) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    ! Ramp down from 1 to 0 from x_local(2)
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_visc_zone_1D_phys(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_visc_zone_1D_phys(:) = 0.0_pr
+    END WHERE
+
+  END FUNCTION set_visc_zone_1D_phys
 
   ! Create a visc zone by defining a bounding box.  There is no hyperbolic
   ! viscosity outside of the box
@@ -604,6 +1061,24 @@ CONTAINS
     END WHERE
 
   END FUNCTION set_visc_zone
+
+  FUNCTION set_visc_zone1( nlocal )
+    USE util_vars
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal) :: set_visc_zone1
+    INTEGER :: idim
+
+    WHERE( (x(:,1) .LE. visc_zone(2,1) .AND. x(:,1) .GE. visc_zone(1,1)) .AND. &
+           (x(:,2) .LT. visc_zone(1,2)) .AND. & ! active below lower bound in dir=2
+           (x(:,3) .LE. visc_zone(2,3) .AND. x(:,3) .GE. visc_zone(1,3)) &  )  ! The boundary regions
+      set_visc_zone1 = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds 
+    ELSEWHERE
+      set_visc_zone1 = 0.0_pr  
+    END WHERE
+
+  END FUNCTION set_visc_zone1
+
 
   SUBROUTINE add_BC (nlocal, jlev)
     IMPLICIT NONE
@@ -739,16 +1214,17 @@ CONTAINS
 
   END SUBROUTINE shift_by
 
-  SUBROUTINE hyper_filter(u, j_in, nlocal, filter_type)
+  SUBROUTINE hyper_filter(u, j_in, nlocal, filter_type, j_hyper_inp)
     USE precision
     USE sizes
     USE wlt_vars
-#ifdef MULTIPROC
-    USE db_tree
-#endif
+!#ifdef MULTIPROC
+!    USE db_tree
+!#endif
     !  USE share_vars
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: j_in, nlocal, filter_type
+    INTEGER, INTENT(IN), OPTIONAL :: j_hyper_inp
     REAL (pr), DIMENSION (1:nlocal), INTENT (INOUT) :: u
     REAL (pr), DIMENSION (1:nlocal) :: u_tmp
     INTEGER :: i,ii,j,k
@@ -765,8 +1241,15 @@ CONTAINS
     INTEGER, DIMENSION(1:dim,1:3**dim) :: ixyz_nbhd
     REAL(pr), DIMENSION(1:3**dim) :: v_tmp
 
-    REAL(pr) :: u_filt(1)
-    LOGICAL :: mask_loc(1:3**dim), var_mask(1)
+!#ifdef MULTIPROC
+!    REAL(pr) :: u_filt(1)
+!    LOGICAL :: mask_loc(1:3**dim), var_mask(1)
+!#endif
+
+    INTEGER :: j_hyper_loc
+
+    j_hyper_loc = J_hyper
+    IF(PRESENT(j_hyper_inp)) j_hyper_loc = j_hyper_inp
 
     
 !!$    IF (.NOT. ALLOCATED(ixyz_nbhd)) ALLOCATE(ixyz_nbhd(1:dim,1:(2**(j_in-j_hyper+1)+1)**dim))
@@ -815,13 +1298,13 @@ CONTAINS
     !******************* Filtering  ******************************************
 
     !---------- filtering only on levels j>=j_J_hyper
-    DO jj = j_in, J_hyper, -1
+    DO jj = j_in, j_hyper_loc, -1
        u_tmp =  u
-#ifdef MULTIPROC
-    CALL  write_DB (u_tmp, nlocal, 1, 1, MIN(j_in,j_lev))
-    var_mask(1) = .TRUE.
-    CALL request_known_list (var_mask(1), 1, list_sig, MIN(j_in,j_lev))
-#endif
+!#ifdef MULTIPROC
+!    CALL  write_DB (u_tmp, nlocal, 1, 1, MIN(j_in,j_lev))
+!    var_mask(1) = .TRUE.
+!    CALL request_known_list (var_mask(1), 1, list_sig, MIN(j_in,j_lev))
+!#endif
        ! Filter wavelets on j<jj levels of resolution
        DO j = 1,jj-1
           DO face_type = 0, 3**dim - 1
@@ -859,18 +1342,18 @@ CONTAINS
                          ixyz_nbhd(1:dim,ii)=(1-prd(1:dim))*lxyz(1:dim) &
                               + prd(1:dim)*MOD(lxyz(1:dim)+9*nxyz(1:dim),nxyz(1:dim))
                       END DO
-#ifdef MULTIPROC
-                      DO ii=1,i_p(dim)
-                         ! u_tmp from other processors are in the database, local processor u_tmp - in u_tmp(nwlt)
-                         CALL set_filter_window_values (1, 1, ixyz_nbhd(1:dim,ii), j_lev, mask_loc(ii), u_filt(1) )
-                         v_tmp(ii) = u_filt(1)
-                      END DO
-                      u(i) = MAXVAL(v_tmp(1:i_p(dim)),1,mask_loc(1:i_p(dim)))
-#else
+!#ifdef MULTIPROC
+!                      DO ii=1,i_p(dim)
+!                         ! u_tmp from other processors are in the database, local processor u_tmp - in u_tmp(nlocal)
+!                         CALL set_filter_window_values (1, 1, ixyz_nbhd(1:dim,ii), j_lev, mask_loc(ii), u_filt(1) )
+!                         v_tmp(ii) = u_filt(1)
+!                      END DO
+!                      u(i) = MAXVAL(v_tmp(1:i_p(dim)),1,mask_loc(1:i_p(dim)))
+!#else
                       CALL get_indices_by_coordinate(i_p(dim),ixyz_nbhd,j_lev,i_nbhd,0)
                       FORALL(ii = 1:i_p(dim), i_nbhd(ii)/=0) v_tmp(ii) = u_tmp(i_nbhd(ii))
                       u(i) = MAXVAL(v_tmp(1:i_p(dim)),1,i_nbhd(1:i_p(dim))/=0)
-#endif
+!#endif
                    END DO
                 END DO
              END DO
