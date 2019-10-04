@@ -3495,6 +3495,7 @@ END SUBROUTINE user_initial_conditions
        !CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
 
 #ifdef FULL_PRINT
+     IF(user_debug) THEN
        Retau_min = 1.0e+012_pr
        Retau_max =-1.0e+012_pr       
        !--Go through all Boundary points that are specified
@@ -3536,6 +3537,7 @@ END SUBROUTINE user_initial_conditions
       IF(Retau_max_old == Retau_max) THEN
         WRITE(*, '(A, 1x, es15.7, 1x, A, 3(1x, es15.7))') '>>>>>>Retau_max', Retau_max, 'at', Retau_max_coord(1:dim)
       END IF
+    END IF
 #endif
 
        !Bulk averaged values

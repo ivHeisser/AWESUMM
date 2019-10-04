@@ -1,5 +1,3 @@
-!!$#define COMM_ONE2ONE_WMLES
-
 MODULE wmles_compressible_cyl
   USE precision
   USE wlt_vars
@@ -36,7 +34,10 @@ MODULE wmles_compressible_cyl
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:)  , PRIVATE :: func_cls !func values of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: func_cls(1:nn_bnd_max,1:nfunc,1:par_size)
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:,:), PRIVATE :: dfunc_cls!func grad values of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: dfunc_cls(1:nn_bnd_max,1:nfunc,1:dim,1:par_size)
 
+  INTEGER, ALLOCATABLE, DIMENSION(:)        , PRIVATE :: nn_bnd_new !nn_bnd_new(1:par_size) contains # wall points almost evenly distributed on each processor with (par_rank+1) from 1 to par_size
+
   INTEGER :: wmles_rhs_wall_type ! wall conditions for the convective terms and engery viscous disspation term applied in wmles_rhs, 0 -  no modification on rhs; 1 - no-penetration; 2 - no-slip
+  
 
   PUBLIC :: &
           wmles_read_input, &
@@ -293,7 +294,6 @@ CONTAINS
     REAL(pr):: iter_w_max_coord(1:dim)
 
     INTEGER :: n_wall_tot, n_wall_avg, n_wall_mod, shift
-    INTEGER, ALLOCATABLE, DIMENSION(:) :: nn_bnd_new
     REAL(pr), ALLOCATABLE, DIMENSION(:) :: func_el_1d, func_w_1d
     REAL(pr), ALLOCATABLE, DIMENSION(:,:,:) :: func_el, func_w
 
@@ -440,31 +440,7 @@ CONTAINS
     !share updated func_el to all proc returning a one-dimensional array func_el_1d(SUM(nn_bnd(:))*(dim+3))
     CALL share_wall_values_func_in(func_el(:,1:dim+3,:), func_el_1d, MAXVAL(nn_bnd(:)), dim+3) !dim+3 vars represent u_el_para(1:dim), p_el_local, T_el_local, yPlus(i.e. Re_tau)
 
-    !load balancing for rans-ode calculations through all wall points
     n_wall_tot = SUM(nn_bnd(:))
-    n_wall_avg = n_wall_tot/par_size
-    n_wall_mod = MOD(n_wall_tot,par_size)
-    !IF(par_rank .EQ. 0) write(*,'(A, 3(1x, I8))') 'n_wall_tot/avg/mod', n_wall_tot, n_wall_avg, n_wall_mod
-
-    IF(ALLOCATED(nn_bnd_new)) DEALLOCATE(nn_bnd_new)
-    ALLOCATE(nn_bnd_new(par_size))
-    nn_bnd_new(:) = 0
-
-    !IF(par_rank .LE. n_wall_mod-1) THEN 
-    !  nn_bnd_new(par_rank+1) = n_wall_avg + 1
-    !ELSE
-    !  nn_bnd_new(par_rank+1) = n_wall_avg
-    !END IF
-    !CALL parallel_vector_sum(INTEGER=nn_bnd_new, LENGTH=par_size)
-
-    DO par = 1,par_size
-      IF(par .LE. n_wall_mod) THEN 
-        nn_bnd_new(par) = n_wall_avg + 1
-      ELSE
-        nn_bnd_new(par) = n_wall_avg
-      END IF
-    END DO
-    !IF(par_rank .EQ. 0) write(*,'(A, 1x, I8)') 'n_wall_tot from nn_bnd_new', SUM(nn_bnd_new(:))
 
     !allocate outputs of RANS ODE calculations
     IF(ALLOCATED(func_w_1d)) DEALLOCATE(func_w_1d)
@@ -507,8 +483,8 @@ CONTAINS
     IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for RANS ODE calculations at the longest proc', tmp2
 #endif
 
-    !share updated func_w_1d to all proc returning a three-dimensional array func_w(MAVAL(nn_bnd(:)),dim+1,par_size)
-    CALL share_wall_values_func_out(func_w, func_w_1d, n_wall_tot, 5)
+    !share updated func_w_1d to all proc returning a three-dimensional array func_w(MAVAL(nn_bnd(:)),5,par_size)
+    CALL share_wall_values_func_out(func_w, func_w_1d, n_wall_tot, 5) !tau_w, gradT_w, T_w, mu_w, rho_w
 
     !assign RAND ODE outputs to global wall variables
     ii_bnd = 0
@@ -597,6 +573,8 @@ CONTAINS
     REAL (pr) :: tmp1, tmp2, tmp3
     LOGICAL   :: cls_error
 
+    INTEGER :: n_wall_avg, n_wall_mod
+
     cls_error = .FALSE.
 
     !!$!------------------------generate a map between ixyz at j_mx and i in 1:nwlt------------------------
@@ -637,13 +615,29 @@ CONTAINS
 
 
     ! nn_bnd: see declaration on the top
-    IF(ALLOCATED(nn_bnd)) DEALLOCATE(nn_bnd)
-    ALLOCATE(nn_bnd(par_size))
+    IF(.NOT. ALLOCATED(nn_bnd)) ALLOCATE(nn_bnd(par_size)) 
     nn_bnd = 0
     nn_bnd(par_rank+1) = ii_bnd
     CALL parallel_vector_sum( INTEGER=nn_bnd, LENGTH=par_size )
     nn_bnd_max = MAXVAL(nn_bnd(1:par_size))
     nn_bnd_tot = SUM(nn_bnd(1:par_size))
+
+    IF(.NOT. ALLOCATED(nn_bnd_new)) ALLOCATE(nn_bnd_new(par_size)) 
+    nn_bnd_new(:) = 0
+
+    !load balancing for rans-ode calculations through all wall points
+    n_wall_avg = nn_bnd_tot/par_size
+    n_wall_mod = MOD(nn_bnd_tot,par_size)
+    !IF(par_rank .EQ. 0) write(*,'(A, 3(1x, I8))') 'nn_bnd_tot/avg/mod', nn_bnd_tot, n_wall_avg, n_wall_mod
+    DO par = 1,par_size
+      IF(par .LE. n_wall_mod) THEN 
+        nn_bnd_new(par) = n_wall_avg + 1
+      ELSE
+        nn_bnd_new(par) = n_wall_avg
+      END IF
+    END DO
+    !IF(par_rank .EQ. 0) write(*,'(A, 1x, I8)') 'n_bnd_tot from nn_bnd_new', SUM(nn_bnd_new(:))
+
 
     !IF(par_rank .EQ. 0) WRITE(*, '(A, I16)') 'In wmles, total wall points at a surface ', SUM(nn_bnd(:))
     !IF(par_rank .EQ. 0) WRITE(*, '(A, 2(I16))') 'In wmles, the most wall points among all proc ', nn_bnd_max
@@ -1607,33 +1601,11 @@ CONTAINS
 
   SUBROUTINE share_wall_values_ifunc_io(func, n_max, n_func)
     IMPLICIT NONE
-    INTEGER :: n_max, n_func
+    INTEGER, INTENT(IN) :: n_max, n_func
     INTEGER, DIMENSION(n_max,n_func,par_size), INTENT(INOUT) :: func
     INTEGER, ALLOCATABLE, DIMENSION(:) :: func_1d
     INTEGER :: n_tot, i, shift, par
     REAL(pr) :: tmp1, tmp2
-
-#ifdef COMM_ONE2ONE_WMLES
-    INTEGER, ALLOCATABLE :: &         
-         procwall_to_send(:),                  & ! number of wall nodes (1:par_size)
-         procwall_to_recv(:)
-
-    INTEGER, ALLOCATABLE :: &         
-         valuewall_to_send(:),                  & ! values of wall nodes (nn_bnd_tot*nfunc)
-         valuewall_to_recv(:)
-
-    INTEGER :: ierror, proc, k, kk, starti, startkk, &
-         size_node_to_recv, size_node_to_send, &
-         pbs(0:par_size-1), pbr(0:par_size-1), &
-         sdispl(0:par_size-1), rdispl(0:par_size-1)                 ! send/recv displacements
-    INTEGER :: sreq(par_size), &
-         rreq(par_size), &                      ! MPI_Request
-         sstat(MPI_STATUS_SIZE,par_size), &
-         rstat(MPI_STATUS_SIZE,par_size), &     ! MPI_Status
-         scount, rcount
-
-    INTEGER, ALLOCATABLE, DIMENSION(:) :: func_1d_tmp
-#endif
 
     IF(.NOT. ALLOCATED(nn_bnd)) THEN
       IF(par_rank .EQ. 0) PRINT *, 'ERROR: nn_bnd is not allocated. Stop...'
@@ -1641,9 +1613,6 @@ CONTAINS
       STOP
     END IF
 
-#ifdef COMM_ONE2ONE_WMLES
-    CALL CPU_TIME(tmp1)
-#endif
     !reorganize func to put together infomation of all wall points, excluding trivial info from proc w/o wall points
     n_tot = SUM(nn_bnd(1:par_size))
     IF(ALLOCATED(func_1d)) DEALLOCATE(func_1d)
@@ -1662,12 +1631,7 @@ CONTAINS
     END IF
 
     CALL parallel_vector_sum( INTEGER=func_1d(:), LENGTH=n_tot*n_func)
-#ifdef COMM_ONE2ONE_WMLES
-    CALL CPU_TIME(tmp2)
-    tmp2 = tmp2 - tmp1
-    CALL parallel_global_sum( REALMAXVAL = tmp2)
-    IF (par_rank .EQ. 0) WRITE(*,'(A, es15.7)'), 'CPU time for share_wall_values_ifunc_io', tmp2
-#endif
+
 
     DO par = 1,par_size
        IF (nn_bnd(par) /= 0) THEN
@@ -1681,117 +1645,7 @@ CONTAINS
           END DO
        END IF
     END DO
-
-
-#ifdef COMM_ONE2ONE_WMLES
-
-    CALL CPU_TIME(tmp1)
-    IF (.NOT.ALLOCATED(procwall_to_recv) ) THEN
-      ALLOCATE (procwall_to_recv(0:par_size-1))
-      ALLOCATE (procwall_to_send(0:par_size-1))
-    END IF
-
-    procwall_to_recv = 0
-    procwall_to_send = 0
-    DO proc=0, par_size-1
-      IF (proc.NE.par_rank) &
-         procwall_to_recv(proc) = nn_bnd(proc+1) !number of points to receive by the current proc from each other proc
-    END DO
-
-    pbr = 1
-    sdispl(0) = 0
-    DO proc=1, par_size-1
-       sdispl(proc) = sdispl(proc-1) + 1
-    END DO
-    CALL MPI_ALLTOALLV( procwall_to_recv,  &
-         pbr,                                &
-         sdispl, MPI_INTEGER,                &
-         procwall_to_send,                 &     !number of points to send by the current proc to each other proc
-         pbr,                                &
-         sdispl, MPI_INTEGER,                &
-         MPI_COMM_WORLD, ierror )
-
-    pbr(0:par_size-1) = procwall_to_recv(0:par_size-1)
-    pbs(0:par_size-1) = procwall_to_send(0:par_size-1)
-    size_node_to_recv = SUM( pbr(0:par_size-1) )
-    size_node_to_send = SUM( pbs(0:par_size-1) )
-
-    IF(ALLOCATED(valuewall_to_recv)) DEALLOCATE (valuewall_to_recv)
-    IF(ALLOCATED(valuewall_to_send)) DEALLOCATE (valuewall_to_send)
-    ALLOCATE(valuewall_to_recv(size_node_to_recv*n_func))
-    ALLOCATE(valuewall_to_send(size_node_to_send*n_func))
-
-    startkk = 1
-    DO proc=0, par_size-1
-       kk = startkk
-       DO i=1, pbs(proc)
-
-          DO k=1,n_func
-             valuewall_to_send(kk) = func(i,k,par_rank+1) !values to send by the current proc to each other proc in a 1D array
-             kk = kk + 1
-          END DO
-       END DO
-       startkk = startkk + pbs(proc)*n_func
-    END DO
-
-    !get values to receive by the current proc from each other proc in a 1D array
-    pbs = pbs*n_func
-    pbr = pbr*n_func
-    sdispl(0) = 0
-    rdispl(0) = 0
-    DO proc=1, par_size-1
-       sdispl(proc) = sdispl(proc-1) + pbr(proc-1)
-       rdispl(proc) = rdispl(proc-1) + pbs(proc-1)
-    END DO
-
-    scount = 0
-    rcount = 0
-
-    DO proc=0, par_size-1
-       IF ( pbr(proc).NE.0 ) THEN
-          rcount = rcount + 1
-          CALL MPI_IRECV( valuewall_to_recv(sdispl(proc)+1), pbr(proc), MPI_INTEGER, &
-               proc, proc, MPI_COMM_WORLD, rreq(rcount), ierror ) !source, tag, etc.
-       END IF
-    END DO
-    DO proc=0, par_size-1
-       IF ( pbs(proc).NE.0 ) THEN
-          scount = scount + 1
-          CALL MPI_ISEND( valuewall_to_send(rdispl(proc)+1), pbs(proc), MPI_INTEGER, &
-               proc, par_rank, MPI_COMM_WORLD, sreq(scount), ierror ) !dest, tag, etc.
-       END IF
-    END DO
-
-    CALL MPI_WAITALL( scount, sreq, sstat, ierror)
-    CALL MPI_WAITALL( rcount, rreq, rstat, ierror)
-
-    !get full func_1d
-    IF(ALLOCATED(func_1d_tmp)) DEALLOCATE(func_1d_tmp)
-    ALLOCATE( func_1d_tmp(n_tot*n_func) )
-    func_1d_tmp = 0
-
-    DO proc=0, par_rank-1
-      shift = sdispl(proc)
-      func_1d_tmp(shift+1:shift+pbr(proc)) = valuewall_to_recv(shift+1:shift+pbr(proc))
-    END DO
-    DO i=1, nn_bnd(par_rank+1)
-      shift = sdispl(par_rank) + (i-1)*n_func
-      func_1d_tmp(shift+1:shift+n_func) = func(i,1:n_func,par_rank+1)
-    END DO
-    DO proc=par_rank+1,par_size-1
-      shift = sdispl(proc)
-      func_1d_tmp(shift+1:shift+pbr(proc)) = valuewall_to_recv(shift+1:shift+pbr(proc))
-    END DO
-    CALL CPU_TIME(tmp2)
-    tmp2 = tmp2 - tmp1
-    CALL parallel_global_sum( REALMAXVAL = tmp2)
-    IF (par_rank .EQ. 0) WRITE(*,'(A, es15.7)'), 'CPU time for share_wall_values_ifunc_io', tmp2
-
-    IF(par_rank .EQ. 0) PRINT *, 'n_tot and size_node_to_recv+nn_bnd(par_rank+1) ', n_tot, size_node_to_recv+nn_bnd(par_rank+1)
-    IF(par_rank .EQ. 0) PRINT *, 'MAXVAL(valuewall_to_recv - func_1d))', MAXVAL(ABS(valuewall_to_recv(1:size_node_to_recv*n_func) - func_1d(nn_bnd(par_rank+1)*n_func+1:n_tot*n_func)))
-    IF(par_rank .EQ. 0) PRINT *, 'MAXVAL(ABS(func_1d_tmp - func_1d))', MAXVAL(ABS(func_1d_tmp - func_1d))
-    
-#endif
-    
+ 
   END SUBROUTINE share_wall_values_ifunc_io
+
 END MODULE wmles_compressible_cyl

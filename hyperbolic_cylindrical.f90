@@ -947,34 +947,34 @@ CONTAINS
 
     END IF
 
-#ifdef FULL_PRINT
-    tmp_array(1:2) = 5e+05
-    tmp_array(3:4) =-5e+05
-    DO i=1,nlocal
-      IF(visc(i) .GT. 1.0e-12_pr) THEN
-        IF(u(i,n_map(1)) .LT. tmp_array(1)) THEN
-          tmp_array(1) = u(i,n_map(1))
-        END IF
-        IF(u(i,n_map(2)) .LT. tmp_array(2)) THEN
-          tmp_array(2) = u(i,n_map(2))
-        END IF
-        IF(u(i,n_map(1)) .GT. tmp_array(3)) THEN
-          tmp_array(3) = u(i,n_map(1))
-        END IF
-        IF(u(i,n_map(2)) .GT. tmp_array(4)) THEN
-          tmp_array(4) = u(i,n_map(2))
-        END IF
-      END IF
-    END DO
-    CALL parallel_vector_sum(REALMINVAL=tmp_array(1:2),LENGTH=2)
-    CALL parallel_vector_sum(REALMAXVAL=tmp_array(3:4),LENGTH=2)
-    IF(par_rank .EQ. 0) THEN
-      WRITE(*,'(A, 1x, es15.7)') ' Minimum x coordinate with non-zero visc', tmp_array(1)
-      WRITE(*,'(A, 1x, es15.7)') ' Minimum r coordinate with non-zero visc', tmp_array(2)
-      WRITE(*,'(A, 1x, es15.7)') ' Maximum x coordinate with non-zero visc', tmp_array(3)
-      WRITE(*,'(A, 1x, es15.7)') ' Maximum r coordinate with non-zero visc', tmp_array(4)
-    END IF
-#endif
+!#ifdef FULL_PRINT
+!    tmp_array(1:2) = 5e+05
+!    tmp_array(3:4) =-5e+05
+!    DO i=1,nlocal
+!      IF(visc(i) .GT. 1.0e-12_pr) THEN
+!        IF(u(i,n_map(1)) .LT. tmp_array(1)) THEN
+!          tmp_array(1) = u(i,n_map(1))
+!        END IF
+!        IF(u(i,n_map(2)) .LT. tmp_array(2)) THEN
+!          tmp_array(2) = u(i,n_map(2))
+!        END IF
+!        IF(u(i,n_map(1)) .GT. tmp_array(3)) THEN
+!          tmp_array(3) = u(i,n_map(1))
+!        END IF
+!        IF(u(i,n_map(2)) .GT. tmp_array(4)) THEN
+!          tmp_array(4) = u(i,n_map(2))
+!        END IF
+!      END IF
+!    END DO
+!    CALL parallel_vector_sum(REALMINVAL=tmp_array(1:2),LENGTH=2)
+!    CALL parallel_vector_sum(REALMAXVAL=tmp_array(3:4),LENGTH=2)
+!    IF(par_rank .EQ. 0) THEN
+!      WRITE(*,'(A, 1x, es15.7)') ' Minimum x coordinate with non-zero visc', tmp_array(1)
+!      WRITE(*,'(A, 1x, es15.7)') ' Minimum r coordinate with non-zero visc', tmp_array(2)
+!      WRITE(*,'(A, 1x, es15.7)') ' Maximum x coordinate with non-zero visc', tmp_array(3)
+!      WRITE(*,'(A, 1x, es15.7)') ' Maximum r coordinate with non-zero visc', tmp_array(4)
+!    END IF
+!#endif
 
     DO i=1,dim
        vMask(1:nlocal,i) = visc(1:nlocal)
