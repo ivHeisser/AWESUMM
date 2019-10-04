@@ -2703,10 +2703,12 @@ CONTAINS
     
     
     
-    IF (verb) THEN
+    !IF (verb) THEN
+#ifdef FULL_PRINT
+    IF (par_rank .EQ. 0) THEN
        PRINT *, '  <--------------------------------------------------->'
        PRINT *, '   In parallel_domain_imbalanced:'
-       WRITE (*,'(A,2(I12,X))')    '     min/max = ', MINVAL(buff), MAXVAL(buff)
+    !   WRITE (*,'(A,2(I12,X))')    '     min/max = ', MINVAL(buff), MAXVAL(buff)
        WRITE (*,'(A,F7.5)')      '     imbalance = ', res
        WRITE (*,'(A,3(F5.3,2X))') '     tol (par,rep,ref) = ', domain_imbalance_tol(1:3)
        IF (out_task.EQ.0) THEN
@@ -2720,6 +2722,7 @@ CONTAINS
        END IF
        PRINT *, '  <--------------------------------------------------->'
     END IF
+#endif
     
   END SUBROUTINE parallel_domain_imbalanced
   

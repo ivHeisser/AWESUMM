@@ -33,7 +33,7 @@ contains
     floor = 1.0e-13_pr
     maxit = 1000
 
-    !coles's law
+    !cole's law
     pi = (kappa/2.0_pr)*(u_plus_mx - 1.0_pr/kappa*(log(Re_tau)+a))
     g = (1.0_pr+6.0_pr*pi)*(y/Re_tau)**2 - (1.0_pr+4.0_pr*pi)*(y/Re_tau)**3
     yn = y * exp(g) ! y^+ * exp(g) = f(u^+)

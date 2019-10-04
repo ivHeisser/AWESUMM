@@ -2412,7 +2412,7 @@ CONTAINS
       ALLOCATE( gradVprim_p(1:dim+Nspec,1:nwlt,1:dim) )
 
       IF(sgsmodel_compress /= sgsmodel_compress_none .AND. user_WMLES) THEN
-        !Do RANS calculation, fluxes need to pass to RANS modules
+        !Do WMLES calculation, fluxes need to pass to WMLES modules
         IF( ALLOCATED(Flux) )       DEALLOCATE( Flux )
         ALLOCATE( Flux(nwlt,n_integrated*dim) )
       END IF
@@ -2651,7 +2651,7 @@ CONTAINS
 
   END FUNCTION calc_conductivity
 
-  ! Calculating viscosity
+  ! Calculating spec diffusion
   PURE FUNCTION calc_spec_diffusion( u_int )
     USE variable_mapping
     IMPLICIT NONE

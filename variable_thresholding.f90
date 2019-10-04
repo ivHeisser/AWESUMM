@@ -162,7 +162,7 @@ CONTAINS
     uni_base = .FALSE. 
     call input_logical ('uni_base',  uni_base,  'default',     ' uni_base: T to use uniform eps as the base field')
     eps_r_h = 1.0e02_pr
-    call input_real    ('eps_r_h',  eps_r_h,  'default',     ' eps_r_h: upper bound of relative eps (eps/epe_base)')
+    call input_real    ('eps_r_h',  eps_r_h,  'default',     ' eps_r_h: relative eps in an inviscid wall ratio (ratio of eps to epe_base)')
 
     Forcing_Type__AdpEpsSp = -1       !default
     do_varying_Goal        = .FALSE.  !default
@@ -1261,18 +1261,25 @@ END IF  !IF (  (IC_restart  ....
          DO idim = 1,dim
            DO i = 1,2
               IF (inviscid_zone_thickness(i,idim) .GT. 1.0e-10_pr .AND. inviscid_wall_zone(i,idim) .GT. 0) THEN
-                distance(:) = ABS( (xyzlimits(i,idim) - x(:,idim)) / inviscid_zone_thickness(i,idim) ) ! distance from the boundary edge, normalized and unsigned
-                WHERE( distance(:) .LE. 1.0_pr )
-                  !reuse distnace
-                  distance(:) = 0.5_pr + 0.5_pr * TANH( 4.0_pr * ( distance(:) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 4.0_pr  ) + 1.0e-10_pr ) !clustering of type tanh and normalizing into range from 0 and 1
-                ELSEWHERE
-                  distance(:) = 1.0_pr
-                END WHERE
+                !distance(:) = ABS( (xyzlimits(i,idim) - x(:,idim)) / inviscid_zone_thickness(i,idim) ) ! distance from the boundary edge, normalized and unsigned
+                !WHERE( distance(:) .LE. 1.0_pr )
+                !  !reuse distnace
+                !  distance(:) = 0.5_pr + 0.5_pr * TANH( 4.0_pr * ( distance(:) - 0.5_pr  ) ) / ( TANH( 0.5_pr * 4.0_pr  ) + 1.0e-10_pr ) !clustering of type tanh and normalizing into range from 0 and 1
+                !ELSEWHERE
+                !  distance(:) = 1.0_pr
+                !END WHERE
+                distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*((xyzlimits(i,idim) - x(:,idim)) - inviscid_zone_thickness(i,idim))/inviscid_zone_thickness(i,idim) ) )
               END IF
            END DO
          END DO
          distance(:) = distance(:) * (1.0_pr - eps_r_h) + eps_r_h !rescaling clustering                 
          u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*distance(:)
+
+         DO i=1,n_var_adapt_max
+           IF(n_var_sclcoeff_Spatial(i,1)) THEN
+             sclcoeff_in_SpatialSpace(:,i) = sclcoeff_in_SpatialSpace(:,i)/distance(:)
+           END IF
+         END DO
        END IF ! inviscid_wall_zone
 
     END IF   ! IF( do_Adp_Eps_Spatial==.TRUE. ) 

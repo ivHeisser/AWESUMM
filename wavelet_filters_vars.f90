@@ -32,5 +32,7 @@ MODULE wavelet_filters_vars
  INTEGER, PARAMETER:: MDL_FILT_2EPSexpl     = 9  ! u > 2eps_explicit filter  
  INTEGER, PARAMETER:: MDL_FILT_2EPSexplplus = 10 ! u > 2eps_explicit filter + adjecent zone 
 
+ INTEGER :: wlt_LPfilt_jm !apply wavelet lowpass filter with level up to j_lev-wlt_LPfilt_jm
+
 END MODULE wavelet_filters_vars
 

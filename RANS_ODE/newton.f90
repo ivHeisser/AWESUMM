@@ -28,12 +28,12 @@ subroutine read_input_newton()
   tol = 1.0e-07_pr
 end subroutine read_input_newton
 
-subroutine newton(ulocal, temp, nlocal)
+subroutine newton(ulocal, temp, nlocal, iter_out)
   USE precision
   USE odes
   USE thomas
   implicit none
-  integer :: nlocal
+  integer :: nlocal, iter_out
   real(pr), dimension(nlocal) :: ulocal, temp
   real(pr), dimension(nlocal) :: dulocal, dtemp
   real(pr), dimension(nlocal) :: dudy, g_u, g_temp, diag_l, diag_m, diag_h
@@ -80,6 +80,8 @@ subroutine newton(ulocal, temp, nlocal)
 #ifdef TESTMODE
   close(11)
 #endif
+
+  iter_out = i-1
 
 end subroutine newton
 

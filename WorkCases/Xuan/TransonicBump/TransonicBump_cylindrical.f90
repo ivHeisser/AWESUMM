@@ -46,7 +46,7 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver_cyl
-  USE equations_comp_cyl
+  USE equations_compressible
   USE freundBC 
   USE URANS_compressible_cyl
   USE URANS_compressible_SA_cyl
@@ -1685,6 +1685,17 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_mapping
 
+  FUNCTION user_set_ixyz_cls(ixyz_w, flag)
+    USE wlt_vars!, ONLY: dim 
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag
+    INTEGER, DIMENSION (dim), INTENT (IN) :: ixyz_w
+    INTEGER, DIMENSION (dim) :: user_set_ixyz_cls
+
+    user_set_ixyz_cls = ixyz_w
+
+  END FUNCTION user_set_ixyz_cls
+
   FUNCTION user_rhs (u_integrated,scalar)
     USE shared_gradU
 #ifdef timer_aux_db
@@ -1698,7 +1709,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, PARAMETER :: meth = HIGH_ORDER
     INTEGER :: meth0
 
-    CALL compressible_primitive(u_integrated, meth)
+    CALL compressible_primitive_cylindrical(u_integrated, meth)
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
 
     CALL compressible_rhs_cylindrical ( user_rhs, u_integrated, meth) 
@@ -1743,7 +1754,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
     INTEGER :: meth0
 
-    CALL compressible_primitive_pert(u_p, u_prev, meth)
+    CALL compressible_primitive_pert_cylindrical(u_p, u_prev, meth)
     IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
 
     CALL compressible_Drhs_cylindrical ( user_Drhs, u_p, u_prev, meth ) 
@@ -2008,7 +2019,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     !REAL (pr), DIMENSION(1:dim) :: force 
     
-    INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane
+    INTEGER :: ie, i, ii, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane
     INTEGER :: j_line_loc, proc, inwlt(1)
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys
@@ -2022,7 +2033,13 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION (1:nwlt,dim*(dim+1)/2)  :: s_ij, tau_ij
     REAL (pr), DIMENSION (1:nwlt,3*(3+1)/2)  :: s_ij, tau_ij
 
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_out                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+
     LOGICAL :: test_forcewrite
+
+    x_phys(:,:) = user_mapping(x, nlocal, t )
+    x_phys(:,2) = x_phys(:,2) - r0
 
     IF( additional_lines_active ) THEN
 
@@ -2077,12 +2094,76 @@ END SUBROUTINE user_initial_conditions
       IF (ALLOCATED(profiles_y)) DEALLOCATE(profiles_y)
       ALLOCATE(profiles_y(ny_plane,n_var+2))
 
+      IF (ALLOCATED(x_phys_out)) DEALLOCATE(x_phys_out)
+      ALLOCATE(x_phys_out(nx_plane, ny_plane,dim))
+      IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
+      !ALLOCATE(result_tmp(nx_plane, ny_plane,n_integrated))
+      ALLOCATE(result_tmp(nx_plane, ny_plane,n_var))
+
+      x_phys_out = 0.0_pr
+      result_tmp = 0.0_pr
+
+      jj = 0
+      DO j=0,nxyz(2)-prd(2),STEP
+        jj = jj + 1
+        ii = 0
+        DO i=0,nxyz(1)-prd(1),STEP
+          ii = ii + 1
+          ixyz(1) = i
+          ixyz(2) = j
+
+          CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+          IF (proc.EQ.par_rank) THEN
+            CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+            DO idim = 1, dim
+                x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
+            END DO
+
+            DO ie = 1, n_var
+              result_tmp(ii,jj,ie) = u(inwlt(1),ie)
+            END DO
+            !overwrite 1:n_integrated by mean variables
+            result_tmp(ii,jj,1) = u(inwlt(1),n_den_avg)
+            result_tmp(ii,jj,1+1:1+dim) = u(inwlt(1),n_mom_avg(1:dim))
+            result_tmp(ii,jj,dim+2) = u(inwlt(1),n_eng_avg)
+            IF (sgsmodel == compressible_SA) result_tmp(ii,jj,dim+3) = u(inwlt(1),n_var_MT_avg)
+
+          END IF
+          CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:dim), LENGTH=dim)
+          CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_var), LENGTH=n_var)
+        END DO
+      END DO
+
       !
       !check control file <run name>.forcewrite in working directory,
       !
       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
       IF (t  >= twrite .OR. test_forcewrite ) THEN
+
+         IF (par_rank .EQ. 0) THEN 
+            IF (IC_restart_mode .NE. 0) THEN
+
+            OPEN(536, FILE='xy_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+            OPEN(537, FILE='solutions_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+
+            WRITE(536) nx_plane, ny_plane
+            WRITE(537) nx_plane, ny_plane
+
+            DO idim = 1,dim
+              WRITE(536)((x_phys_out(i,j,idim),i=1,nx_plane),j=1,ny_plane)
+            END DO
+            DO ie = 1,n_integrated
+              WRITE(537)((result_tmp(i,j,ie),i=1,nx_plane),j=1,ny_plane)
+            END DO
+
+            CLOSE(536, STATUS='KEEP')
+            CLOSE(537, STATUS='KEEP')
+
+           END IF ! IC_restart_mode
+
+         END IF ! par_rank .EQ. 0
 
         DO i_line = 1, n_additional_lines
 

@@ -82,6 +82,12 @@ endif
 %.cc.o : C++/%.cxx
 	$(CC) $(CCFLAG) -c $< -o $@
 
+# Define rule to make .f90 files in RANS_ODE/
+%.ode.o : RANS_ODE/%.f90
+	$(FC) -c $(FFLAGS) $(FPPFLAGS) $< -o $@
+
+RANS_ODE_OBJ = wgh_ddy.ode.o wgh_d2dy.ode.o init_setups.ode.o ddy.ode.o d2dy.ode.o spalding.ode.o odes.ode.o thomas.ode.o newton.ode.o wall_model.ode.o
+
 # Database related flags to be passed to the makefiles in subdirectories
 #  db_tree is the default one for visualization and other postprocessing
 #  which will initialize db_tree regardless of the main database used.
@@ -112,7 +118,7 @@ else
 # TREE_VERSION=3 - sizes are fixed in user_case_db module
 ifeq ($(DB),db_treef)
 CC_OBJ =
-DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o additional_sample_nodes.o wavelet_3d_tree.o
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o db_tree_f.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=3
 DATA_STRUCT_SPECIFIC_VT = 
@@ -122,7 +128,7 @@ else
 # Tree DB (C++ quad tree with fixed size nodes)
 ifeq ($(DB),db_tree1)
 CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
-DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o additional_sample_nodes.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DBEXTRAFLAG = -DTREE_VERSION=1
 DATA_STRUCT_SPECIFIC_VT = 
@@ -132,7 +138,7 @@ else
 # Tree DB (C++ variable size nodes)
 ifeq ($(DB),db_tree)
 CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
-DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o additional_sample_nodes.o wavelet_3d_tree.o $(CC_OBJ)
 DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
 DATA_STRUCT_SPECIFIC_VT = variable_thresholding.o
 ifdef MP
@@ -255,15 +261,16 @@ OBJ     =  ${SHARED_OBJ} \
 		$(VARS) $(FFT) \
 		fft/fft_util.o $(LOCALMATH) curvilinear.o autoCAD_geometry.o \
 		wavelet_3d.o coord_mapping.o \
-		$(DOMAIN_DECOMPOSITION) parallel.o error_handling.o variable_mapping.o additional_nodes.o \
+		$(DOMAIN_DECOMPOSITION) parallel.o error_handling.o variable_mapping.o additional_nodes.o input_files_reader.o\
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
-		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o curvilinear_mesh.o vector_util_cylindrical.o distance.o \
+		wavelet_filters.o wavelet_filters_localbox.o vector_util.o  util_3d.o curvilinear_mesh.o vector_util_cylindrical.o distance.o \
 		geometry_helper.o shared_gradU.o\
-		sgs_util.o freundBC.o equations_compressible_cylindrical.o equations_compressible_utils.o\
+		sgs_util.o freundBC.o equations_compressible_generalCoord.o equations_compressible_utils.o\
 		compressible_mean_vars_cylindrical.o disturbance_func.o\
-		sgs_incompressible.o sgs_compressible_AMD.o sgs_compressible.o\
+		sgs_incompressible.o sgs_compressible_AMD.o sgs_compressible_VM.o sgs_compressible_SM.o sgs_compressible_keqn.o sgs_compressible.o\
 		URANS_compressible_SA_cylindrical.o URANS_compressible_cylindrical.o synthetic_turb_generator_cylindrical.o\
 		hyperbolic_cylindrical.o elliptic_solve_3d.o wlt_FWH.o \
+		$(RANS_ODE_OBJ) wmles_compressible_cylindrical.o\
 		lagrangian.o nonlinear_solver.o\
 		$(DATA_STRUCT_SPECIFIC_VT) \
 		$(addsuffix .o, $(USER_MODULES) ) $(CASE).o \

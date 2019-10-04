@@ -404,7 +404,6 @@ PROGRAM wavelet_transform
            CALL URANS_compressible_stats ( u ,j_mn, flag)
         END IF
      END IF
-     CALL user_stats(u, j_mn, flag)
 
      !debug
      IF (BTEST(verb_level,2)) THEN
@@ -444,6 +443,7 @@ PROGRAM wavelet_transform
         c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
         CALL hyper_additional_vars(u,nwlt,c_sound,0)
      END IF
+     CALL user_stats(u, j_mn, flag)
      !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
      IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
         IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
@@ -749,7 +749,6 @@ PROGRAM wavelet_transform
               CALL URANS_compressible_stats ( u ,j_mn, 0)
            END IF
         END IF
-        CALL user_stats(u, j_mn, 0)
 
         !
         ! Check Exact Solution if it exists before adapting grid. This will always show zero in the case  
@@ -782,6 +781,7 @@ PROGRAM wavelet_transform
            c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var,nwlt)
            CALL hyper_additional_vars(u,nwlt,c_sound,0)
         END IF
+        CALL user_stats(u, j_mn, 0)
         !IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) CALL write_curvilinear_mappings( user_mapping(nwlt,t) )  
         IF ( ANY( transform_dir(1:dim) .EQ. 1 ) ) THEN
            IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
@@ -1176,20 +1176,25 @@ PROGRAM wavelet_transform
      IF(  ( sgsmodel >= 1 .OR. sgsmodel_compress > sgsmodel_compress_none ) .OR. ExplicitFilter .OR. ExplicitFilterNL ) THEN
         IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Finding mdl filter masks '
         
+        ! Xuan -
         IF ( ExplicitFilter ) THEN
 
-        IF((ExplicitFilter_intv .LT. 0) .OR. (MOD(it-1,ExplicitFilter_intv) == 0 .AND. ExplicitFilter_intv .GT. 0)) THEN
-        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
-             mdl_filt_type_grid, mdl_filt_type_test ) 
-        ELSE   !ExplicitFilter_intv
-        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
-             MDL_FILT_NONE, mdl_filt_type_test ) 
-        END IF !ExplicitFilter_intv
+          IF((ExplicitFilter_intv .LT. 0) .OR. (MOD(it-1,ExplicitFilter_intv) == 0 .AND. ExplicitFilter_intv .GT. 0)) THEN
+
+            IF(.NOT. user_WMLES) CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
+                 mdl_filt_type_grid, mdl_filt_type_test ) 
+
+          ELSE   !ExplicitFilter_intv
+
+            IF(.NOT. user_WMLES) CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
+                 MDL_FILT_NONE, mdl_filt_type_test ) 
+
+          END IF !ExplicitFilter_intv
 
         ELSE   !ExplicitFilter
 
-        CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
-             mdl_filt_type_grid, mdl_filt_type_test ) 
+          CALL make_mdl_filts( u(1:nwlt,1:n_integrated), n_integrated, scl, &
+               mdl_filt_type_grid, mdl_filt_type_test ) 
 
         END IF !ExplicitFilter
         
@@ -1206,16 +1211,22 @@ PROGRAM wavelet_transform
      ! Apply grid filter if an explicit filter is called for 
      !
      IF ( ExplicitFilter ) THEN
+        ! Xuan -
         IF((ExplicitFilter_intv .LT. 0) .OR. (MOD(it-1,ExplicitFilter_intv) == 0 .AND. ExplicitFilter_intv .GT. 0)) THEN
+          IF (par_rank.EQ.0) PRINT *,'Apply grid filter as an explicit filter'
 
-        !IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter'
-        IF (par_rank.EQ.0) PRINT *,'Apply grid filter as an explicit filter'
+          !IF (par_rank.EQ.0 .AND. verb_level.GT.0) PRINT *,'Apply grid filter as an explicit filter'
 
-        CALL mdl_filt_by_type(u(1:nwlt,1:n_integrated),n_integrated,GRIDfilter)
-        
-        IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
-           WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
-        END IF
+          IF(.NOT. user_WMLES) THEN
+            CALL mdl_filt_by_type(u(1:nwlt,1:n_integrated),n_integrated,GRIDfilter)
+          ELSE
+            CALL wlt_lowpass_filt_localbox(u(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-wlt_LPfilt_jm))
+          END IF
+          
+          !IF(par_rank.EQ.0.AND.GRIDfilter == MDL_FILT_LPlocal) THEN
+          IF(par_rank.EQ.0.AND.mdl_filt_type_grid == MDL_FILT_LPlocal) THEN
+             WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
+          END IF
 
         END IF
      END IF

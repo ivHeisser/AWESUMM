@@ -44,9 +44,9 @@ MODULE SGS_compressible
     calc_NS_momentum_residual 
 
   ! Eddy viscosity
-  LOGICAL, PRIVATE :: save_eddy_visc = .FALSE., save_SGSD = .FALSE., save_diss_ratio = .FALSE., save_delta = .FALSE.
+  LOGICAL, PRIVATE :: save_eddy_cond = .FALSE., save_eddy_visc = .FALSE., save_SGSD = .FALSE., save_diss_ratio = .FALSE., save_delta = .FALSE.
   INTEGER, PRIVATE :: n_var_mu_ratio, n_var_kk_ratio, n_var_bD_ratio, n_var_delta 
-  INTEGER, PROTECTED :: n_var_mu_t
+  INTEGER, PROTECTED :: n_var_kk_t, n_var_mu_t
 
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &
@@ -98,6 +98,7 @@ CONTAINS
       ! All Eddy Viscosity 
       IF( use_comp_eddy_visc ) THEN 
         call input_logical ('save_eddy_visc',save_eddy_visc,'stop','save_eddy_visc: save the eddy viscosity (mu_T)') 
+        call input_logical ('save_eddy_cond',save_eddy_cond,'stop','save_eddy_cond: save the eddy conductivity (kk_T)') 
         call input_logical ('save_SGSD',save_SGSD,'stop','save_SGSD: save the subgrid scale dissipations (SijTij, QkRk, DkSk)') 
         call input_logical ('save_diss_ratio',save_diss_ratio,'stop','save_diss_radio: save modeled to physical dissipation ratios')
         call input_logical ('save_delta',save_delta,'stop','save_delta: save filter width for post processing')
@@ -160,6 +161,11 @@ CONTAINS
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
       END IF
 
+      IF( use_comp_eddy_visc .AND. save_eddy_cond ) THEN 
+        CALL register_var( 'kk_turb',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+      END IF
+
       IF( use_comp_eddy_visc .AND. save_delta ) THEN 
         CALL register_var( 'Delta',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
@@ -192,6 +198,7 @@ CONTAINS
       IMPLICIT NONE
 
       n_var_mu_t = get_index('Mu_turb')
+      n_var_kk_t = get_index('kk_turb')
       IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
         CALL keqn_compress_finalize_setup_pde  
       END IF
@@ -227,16 +234,17 @@ CONTAINS
     IF ( nlocal /= nlocal_last) THEN
       IF( ALLOCATED(mu_turb) )         DEALLOCATE( mu_turb )
                                        ALLOCATE(   mu_turb(1:nlocal) )
-      mu_turb = 0.0_pr
-
       IF( ALLOCATED(kk_turb) )         DEALLOCATE( kk_turb )
                                        ALLOCATE(   kk_turb(1:nlocal) )
-      kk_turb = 0.0_pr
-
       IF( ALLOCATED(bD_turb) )         DEALLOCATE( bD_turb )
                                        ALLOCATE(   bD_turb(1:nlocal) )
-      bD_turb = 0.0_pr
     END IF
+
+    mu_turb = 0.0_pr
+
+    kk_turb = 0.0_pr
+
+    bD_turb = 0.0_pr
 
     ! Set up Ksgs model
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
@@ -245,7 +253,9 @@ CONTAINS
 
     IF ( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
     ! Setup filter widths 
-    CALL sgs_delta_setup( nlocal )
+      IF ( sgsmodel_compress .NE. sgsmodel_compress_AMD ) THEN 
+        CALL sgs_delta_setup( nlocal )
+      END IF
     END IF
     
     nlocal_last = nlocal
@@ -321,6 +331,10 @@ CONTAINS
       IF( ALLOCATED(mu_turb) ) u(:,n_var_mu_t) = mu_turb(:) 
     END IF
 
+    IF( use_comp_eddy_visc .AND. save_eddy_cond ) THEN 
+      IF( ALLOCATED(kk_turb) ) u(:,n_var_kk_t) = kk_turb(:) 
+    END IF
+
     IF( use_comp_eddy_visc .AND. save_diss_ratio ) THEN
       IF( ALLOCATED(mu_turb) ) u(:,n_var_mu_ratio) = mu_turb(:) / calc_dynamic_viscosity(u)  
       IF( ALLOCATED(kk_turb) ) u(:,n_var_kk_ratio) = kk_turb(:) / calc_conductivity(u)  
@@ -386,6 +400,7 @@ CONTAINS
       CALL calc_fixSM_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_AMD ) THEN 
       CALL calc_AMD_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
+      CALL calc_AMD_eddy_cond( kk_turb, u_in )    ! modify kk_turb (evaluated in eddy_visc based on Pra_t_in)
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_VM ) THEN 
       CALL calc_VM_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_RBEVM ) THEN 

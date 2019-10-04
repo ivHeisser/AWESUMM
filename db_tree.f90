@@ -455,7 +455,7 @@ CONTAINS
     INTEGER  :: meth, order
     INTEGER :: idim, wlt_fmly, trnsf_type, step, step2, step_j, step_jj
     INTEGER, DIMENSION(2*dim)::  ibch
-    INTEGER, DIMENSION(0:n_df_aux) :: nDD ,ii_l, ii_h, ZERO, ONE
+    INTEGER, DIMENSION(0:n_df_aux) :: nDD ,ii_l, ii_h, ZERO, ONE, nd_assym_local, nd_assym_bnd_local, nd2_assym_local, nd2_assym_bnd_local
     REAL (pr) :: dxyz(1:dim)
     INTEGER:: do_reset
     INTEGER, PARAMETER :: INI = 15
@@ -611,24 +611,31 @@ CONTAINS
                    ii_l = ii_h-2*nDD
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                    ii_h = (1-prd_DB(idim))*MIN(MAX(ii_h,ZERO),ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
+                   IF(assym_low_dir(idim) == 1) THEN
+                     nd_assym_local = nd_assym_aux_low
+                     nd_assym_bnd_local = nd_assym_bnd_aux_low
+                   ELSE IF (assym_low_dir(idim) == 0) THEN
+                     nd_assym_local = nd_assym_aux
+                     nd_assym_bnd_local = nd_assym_bnd_aux
+                   END IF
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
                       ii_l = ii_l+forward_bias_aux
                       ii_h = ii_h-backward_bias_aux
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h > 0)        ! the right boundary
                       !swapping the backward_bias_aux <-> forward_bias_aux 
-                      ii_l = MIN(MAX(ii_l,-ii_h-nd_assym_aux,-ONE*i/step_jj),ii_h-ONE)           
+                      ii_l = MIN(MAX(ii_l,-ii_h-nd_assym_local,-ONE*i/step_jj),ii_h-ONE)           
 !OLD                      ii_l = ii_l+backward_bias_aux !swapping the rigth boundary only
 !OLD                      ii_h = ii_h-forward_bias_aux
 !!$                      ii_l = ii_l+forward_bias_aux !swapping the rigth boundary only
 !!$                      ii_h = ii_h-backward_bias_aux
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h == 0)                         ! right on the right boundary
-                      ii_l = MIN(MAX(ii_l,-nd_assym_bnd_aux,-ONE*i/step_jj),ii_h-ONE)
+                      ii_l = MIN(MAX(ii_l,-nd_assym_bnd_local,-ONE*i/step_jj),ii_h-ONE)
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l < 0 )       !  the left boundary
-                      ii_h = MAX(MIN(ii_h,-ii_l+nd_assym_aux,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
+                      ii_h = MAX(MIN(ii_h,-ii_l+nd_assym_local,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
 !!$                      ii_l = ii_l+forward_bias_aux
 !!$                      ii_h = ii_h-backward_bias_aux
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
-                      ii_h = MAX(MIN(ii_h,nd_assym_bnd_aux,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
+                      ii_h = MAX(MIN(ii_h,nd_assym_bnd_local,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                    END WHERE
                    IF(ANY(ii_l >= ii_h)) THEN
                       PRINT *, 'ii_l >= ii_h'
@@ -678,18 +685,25 @@ CONTAINS
                    ii_h = ii_l+2*nDD
                    ii_h = MIN(ii_h, ONE*(nxyz_DB(idim)-i)/step_jj)
                    ii_l = ii_h-2*nDD
+                   IF(assym_low_dir(idim) == 1) THEN
+                     nd2_assym_local = nd2_assym_aux_low
+                     nd2_assym_bnd_local = nd2_assym_bnd_aux_low
+                   ELSE IF (assym_low_dir(idim) == 0) THEN
+                     nd2_assym_local = nd2_assym_aux
+                     nd2_assym_bnd_local = nd2_assym_bnd_aux
+                   END IF
                    WHERE( ii_l > -nDD ) ii_h = ii_h+ONE
                    WHERE( ii_h < nDD ) ii_l = ii_l-ONE
                    ii_l = (1-prd_DB(idim))*MAX(ii_l,-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                    ii_h = (1-prd_DB(idim))*MIN(ii_h,ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
                    WHERE(ii_l+ii_h<0) &
-                        ii_l = MIN(MAX(ii_l,-ii_h-nd2_assym_aux),ii_h-2*ONE)
+                        ii_l = MIN(MAX(ii_l,-ii_h-nd2_assym_local),ii_h-2*ONE)
                    WHERE(ii_l+ii_h>0) &
-                        ii_h = MAX(MIN(ii_h,-ii_l+nd2_assym_aux),ii_l+2*ONE)
+                        ii_h = MAX(MIN(ii_h,-ii_l+nd2_assym_local),ii_l+2*ONE)
                    WHERE(ii_l+ii_h < 0 .AND. ii_h == 0 ) &
-                        ii_l = MIN(MAX(ii_l,-nd2_assym_bnd_aux,-ONE*i/step_jj),ii_h-2*ONE)
+                        ii_l = MIN(MAX(ii_l,-nd2_assym_bnd_local,-ONE*i/step_jj),ii_h-2*ONE)
                    WHERE(ii_l+ii_h > 0 .AND. ii_l == 0 ) &
-                        ii_h = MAX(MIN(ii_h,nd2_assym_bnd_aux,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+2*ONE)
+                        ii_h = MAX(MIN(ii_h,nd2_assym_bnd_local,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+2*ONE)
 
                    ! special stencils for wall-adjacent points in the WMLES method, not using the surface points
                    ! 2nd order one-side stencil for the first point away from the surface
@@ -736,16 +750,26 @@ CONTAINS
        idim = 2
        DO j = 1,j_mx
          step_j = 2**(j_mx-j)
-         WRITE(*,'(A, 7(I8))') 'wall normal stencils near walls', j, step_j, 2*step_j, 3*step_j, &
-         lh_diff(n_df_aux,1,low_limit ,j,step_j,idim), lh_diff(n_df_aux,1,low_limit ,j,2*step_j,idim), lh_diff(n_df_aux,1,low_limit ,j,3*step_j,idim)
-         WRITE(*,'(A, 7(I8))') 'wall normal stencils near walls', j, step_j, 2*step_j, 3*step_j, &
-         lh_diff(n_df_aux,1,high_limit,j,step_j,idim), lh_diff(n_df_aux,1,high_limit,j,2*step_j,idim), lh_diff(n_df_aux,1,high_limit,j,3*step_j,idim)
-         WRITE(*,'(A, 7(I8))') 'wall normal stencils near walls', j, nxyz_DB(idim)-prd_DB(idim)-step_j, nxyz_DB(idim)-prd_DB(idim)-2*step_j, nxyz_DB(idim)-prd_DB(idim)-3*step_j, &
-         lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - step_j,2), &
+         WRITE(*,'(A, 9(I8))') 'wall normal stencils near walls', j, 0*step_j, 1*step_j, 2*step_j, 3*step_j, &
+         lh_diff(n_df_aux,1,low_limit,j,0*step_j,idim), &
+         lh_diff(n_df_aux,1,low_limit,j,1*step_j,idim), &
+         lh_diff(n_df_aux,1,low_limit,j,2*step_j,idim), &
+         lh_diff(n_df_aux,1,low_limit,j,3*step_j,idim)
+         WRITE(*,'(A, 9(I8))') 'wall normal stencils near walls', j, 0*step_j, 1*step_j, 2*step_j, 3*step_j, &
+         lh_diff(n_df_aux,1,high_limit,j,0*step_j,idim), &
+         lh_diff(n_df_aux,1,high_limit,j,1*step_j,idim), &
+         lh_diff(n_df_aux,1,high_limit,j,2*step_j,idim), &
+         lh_diff(n_df_aux,1,high_limit,j,3*step_j,idim)
+         WRITE(*,'(A, 9(I8))') 'wall normal stencils near walls', j, &
+         nxyz_DB(idim)-prd_DB(idim), nxyz_DB(idim)-prd_DB(idim)-step_j, nxyz_DB(idim)-prd_DB(idim)-2*step_j, nxyz_DB(idim)-prd_DB(idim)-3*step_j, &
+         lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - 0*step_j,2), &
+         lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - 1*step_j,2), &
          lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - 2*step_j,2), &
          lh_diff(n_df_aux,1,low_limit ,j,nxyz_DB(idim)-prd_DB(idim) - 3*step_j,2)
-         WRITE(*,'(A, 7(I8))') 'wall normal stencils near walls', j, nxyz_DB(idim)-prd_DB(idim)-step_j, nxyz_DB(idim)-prd_DB(idim)-2*step_j, nxyz_DB(idim)-prd_DB(idim)-3*step_j, &
-         lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - step_j,2), &
+         WRITE(*,'(A, 9(I8))') 'wall normal stencils near walls', j, &
+         nxyz_DB(idim)-prd_DB(idim), nxyz_DB(idim)-prd_DB(idim)-step_j, nxyz_DB(idim)-prd_DB(idim)-2*step_j, nxyz_DB(idim)-prd_DB(idim)-3*step_j, &
+         lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - 0*step_j,2), &
+         lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - 1*step_j,2), &
          lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - 2*step_j,2), &
          lh_diff(n_df_aux,1,high_limit,j,nxyz_DB(idim)-prd_DB(idim) - 3*step_j,2)
        END DO
@@ -2098,8 +2122,15 @@ CONTAINS
 
     INTEGER  :: ixyzzone(2,dim)  !indeices of xyzzone coords (i.e. coord zone vertice coords)
 
+#ifdef timer_aux_db
+    REAL(pr) :: tmp1, tmp2
+
+    CALL CPU_TIME( tmp1 )
+#endif
+
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'starting zone_wlt_DB'
+
 
     !---------- exclude points outside or inside of the zone ------------------
 
@@ -2197,8 +2228,10 @@ CONTAINS
         ixyzzone(1,idim) = ceiling( (i_p(idim)-1)* MAX(0.0_pr, (xyzzone(1,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
         ixyzzone(2,idim) = floor  ( (i_p(idim)-1)* MIN(1.0_pr, (xyzzone(2,idim)-xyzlimits(1,idim))/(xyzlimits(2,idim)-xyzlimits(1,idim)) ) )
       END DO
+#ifdef FULL_PRINT
       IF (par_rank .EQ. 0) PRINT *, 'coordzone outside a box with limit indices on level j_zn: low/high bounds'
       IF (par_rank .EQ. 0) PRINT *, ixyzzone(1,1:dim), ixyzzone(2,1:dim)
+#endif
 
       i_p_face(0) = 1
       DO i=1,dim
@@ -2377,8 +2410,24 @@ CONTAINS
 
     !CALL parallel_global_sum(INTEGER=num2)
     !IF (par_rank .EQ. 0) PRINT *, 'all points j <= j_zone ', num2
+
+#ifdef timer_aux_db
+    CALL CPU_TIME( tmp2 )
+    tmp2 = tmp2 - tmp1
+    CALL parallel_global_sum( REALMAXVAL = tmp2)
+    IF (par_rank.EQ.0) PRINT *, 'CPU time for zone_wlt_DB stage 1 at the longest proc :', tmp2
     
+    CALL CPU_TIME( tmp1 )
+#endif
+
     CALL DB_MOVE_ZERO_SIG_TO_GHO  !moves zero id from sig_list to ghost list
+
+#ifdef timer_aux_db
+    CALL CPU_TIME( tmp2 )
+    tmp2 = tmp2 - tmp1
+    CALL parallel_global_sum( REALMAXVAL = tmp2)
+    IF (par_rank.EQ.0) PRINT *, 'CPU time for zone_wlt_DB stage 2 at the longest proc :', tmp2
+#endif
     
     IF ( BTEST(debug_level,3) ) THEN
        PRINT *, 'ajacent points set            =', num1p
@@ -2405,6 +2454,12 @@ CONTAINS
     INTEGER :: proc
     INTEGER  :: i, idim, step, ixyz(1:dim), ixyz_plane(1:dim)
 
+#ifdef timer_aux_db
+    REAL(pr) :: tmp1, tmp2
+
+    CALL CPU_TIME( tmp1 )
+#endif
+
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'starting add_plane_DB'
     j_plane_loc = MIN(j_plane,j_lev)
@@ -2428,6 +2483,13 @@ CONTAINS
           CALL set_id(ixyz,j_mx,pos_adj,end_list)
        END IF
     END DO
+
+#ifdef timer_aux_db
+    CALL CPU_TIME( tmp2 )
+    tmp2 = tmp2 - tmp1
+    CALL parallel_global_sum( REALMAXVAL = tmp2)
+    IF (par_rank.EQ.0) PRINT *, 'CPU time for add_plane_DB at the longest proc :', tmp2
+#endif
 
   END SUBROUTINE add_plane_DB
 
@@ -2523,6 +2585,11 @@ CONTAINS
     INTEGER, DIMENSION(2*dim)::  ibch
     INTEGER  :: id
     
+#ifdef timer_aux_db
+    REAL(pr) :: tmp1, tmp2
+
+    CALL CPU_TIME(tmp1)
+#endif
     
     !Oleg: 04/06/2006 need to fix to accomodate wlt_fmly like it was done in wrk database
     
@@ -2606,6 +2673,12 @@ CONTAINS
 
     IF ( BTEST(debug_level,3) ) &
          PRINT *, 'finish reconstr_check_DB'
+
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in reconstr_check_DB at #0 :', tmp2
+#endif
 
   END SUBROUTINE reconstr_check_DB
 
@@ -4722,6 +4795,7 @@ CONTAINS
     USE parallel                       ! procbuffer, etc.
     USE wlt_vars                       ! j_mx
     USE db_tree_vars                   ! pointer
+    USE sizes ! nwlt
     LOGICAL, INTENT(IN) :: do_ghosts   ! true - recursion is allowed (true for calls from adapt_grid, init_db)
     INTEGER, INTENT(IN) :: n_var_comm  ! maximum number of variables to transmit
     
@@ -4910,6 +4984,8 @@ CONTAINS
        ! set global n_transfer_send n_transfer_recv for _log file
        n_transfer_send = SUM( procbuffer_to_send(1:j_mx,0:par_size-1) )
        n_transfer_recv = SUM( procbuffer_to_recv(1:j_mx,0:par_size-1) )
+
+       IF(par_rank .EQ. 0) PRINT *, 'sum procbuffer_to_recv and nwlt', n_transfer_recv, nwlt
        
        DO i=1,n_transfer_send
           ixyz(1:dim) = INT(MOD(nodebuffer_to_send(i)-1,i_p(1:dim))/i_p(0:dim-1))
@@ -5129,7 +5205,13 @@ CONTAINS
     INTEGER*8              :: i_p(0:dim)   
     INTEGER*8, ALLOCATABLE :: nodebuffer(:)             ! store 1D node index 
     INTEGER*8, POINTER     :: nodebuffer_recv(:) 
-   
+
+#ifdef timer_aux_db
+    REAL(pr) :: tmp1, tmp2
+
+    CALL CPU_TIME(tmp1)
+#endif
+
     NULLIFY(nodebuffer_recv)
  
     ! count the nodes to send to the other processors (j_mn_start-1 and lower levels has been added anyway)
@@ -5205,6 +5287,13 @@ CONTAINS
     DEALLOCATE( nodebuffer ) 
     
 #endif    
+
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in make_list_and_inform at #0 :', tmp2
+#endif
+   
   END SUBROUTINE make_list_and_inform
   
   
@@ -5250,6 +5339,11 @@ CONTAINS
     INTEGER, PARAMETER :: DU = 555        
 #endif                                    
 
+#ifdef timer_aux_db
+    REAL(pr) :: tmp1, tmp2
+
+    CALL CPU_TIME(tmp1)
+#endif
 
 
     IF (PRESENT(ACT)) THEN
@@ -5491,6 +5585,12 @@ CONTAINS
 
     ! clean the buffers
     DEALLOCATE( nodebuffer, valuebuffer, ivaluebuffer )
+#endif
+
+#ifdef timer_aux_db
+    CALL CPU_TIME(tmp2)
+    tmp2 = tmp2 - tmp1
+    IF (par_rank.EQ.0) PRINT *, 'CPU time in make_list_and_request at #0 :', tmp2
 #endif
   END SUBROUTINE make_list_and_request
   

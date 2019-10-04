@@ -29,7 +29,7 @@ MODULE hyperbolic_solver
   INTEGER, PUBLIC :: n_var_den_hyper
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: v_back, v_for
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: vMask
-  REAL (pr), DIMENSION (:), ALLOCATABLE, PUBLIC :: visc
+  REAL (pr), DIMENSION (:), ALLOCATABLE :: visc
   INTEGER, DIMENSION (:), ALLOCATABLE :: min_wall_type, max_wall_type
   REAL (pr), DIMENSION(:), ALLOCATABLE, PUBLIC :: c_sound 
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: face_wall_type
@@ -179,9 +179,10 @@ CONTAINS
 
     !visc is not calculated for the first call for IC_restart_mode==3 because 
     !scl_global required to calculate visc is not known on the first call
+    !For IC_restart_mode==1 or 2, scl_global is obtained from read_solution.
     IF (IC_restart_mode .EQ. 3 .AND. init_flag) THEN
 
-    ! do nothing
+    u(1:nwlt,n_visc) = 0.0_pr
 
     ELSE
 
@@ -446,7 +447,8 @@ CONTAINS
              ! Try volume filter
              vMask_loc = ABS(visc)
              CALL hyper_filter(vMask_loc, j_lev, nlocal, 1)
-             uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+             !uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
+             uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i)/scaleCoeff(i))/((eps_high-eps_low)*scl_global(i)/scaleCoeff(i))) !cancel out scaleCoeff absorbed in scl_global
           END IF
        END DO
        vMask_loc = ABS(uTemp)

@@ -332,9 +332,9 @@ void ZOLTAN_DOMAIN_PARTITIONING(
 			   &exportToPart);           /* Partition  to which          each        vertex  will belong */
 
   time1 = clock() - time1;
-  if (myRank == 0) {
-    cout << "CPU time for Zoltan_LB_Partition " << ((float)time1)/CLOCKS_PER_SEC << " seconds.\n";
-  }
+  //if (myRank == 0) {
+  //  cout << "CPU time for Zoltan_LB_Partition " << ((float)time1)/CLOCKS_PER_SEC << " seconds.\n";
+  //}
 
   if (rc != ZOLTAN_OK){
     if (rc == ZOLTAN_WARN && Partitioning_Method == 4){    // Warning potentially with HSFC violating domain imbalance, not fatal

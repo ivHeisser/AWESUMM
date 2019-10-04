@@ -77,7 +77,7 @@ MODULE SGS_util
 !
   INTEGER, PARAMETER:: compressible_KEPS  = sgsmodel_max + 1   !  k/epsilon model (KEPS)   NOT READY             
   INTEGER, PARAMETER:: compressible_KOME  = sgsmodel_max + 2   !  k/omega model (KOME)
-  INTEGER, PARAMETER:: compressible_KOMET = sgsmodel_max + 3   !  k/tau model (KOMET)      NOT READY
+  INTEGER, PARAMETER:: compressible_KOMET = sgsmodel_max + 3   !  k/omega-SST model (KOMET)      NOT READY
   INTEGER, PARAMETER:: compressible_SA    = sgsmodel_max + 4   !  Spalart-Allmaras model
 
   PUBLIC :: &
@@ -101,6 +101,9 @@ CONTAINS
     USE variable_mapping 
     USE wavelet_filters_vars
     USE wavelet_filters_mod
+    USE field !u(:,n_map(1:dim))
+    USE curvilinear
+    USE curvilinear_mesh
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal
     
@@ -140,7 +143,11 @@ CONTAINS
     END IF
     
     IF( ANY(transform_dir(1:dim)>0) ) THEN
+     IF(.NOT. cylindrical_pde) THEN
        delta = calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt)**(-1.0_pr/REAL(dim,pr))*delta
+     ELSE
+       delta = ( u(:,n_map(2)) / calc_jacobian_determinant( curvilinear_jacobian, dim, nwlt) )**(1.0_pr/REAL(dim,pr))*delta
+     END IF
     END IF
     
     IF (verb_level.GT.0) THEN
@@ -154,7 +161,5 @@ CONTAINS
     nlocal_last = nlocal
 
   END SUBROUTINE sgs_delta_setup
-
-
 
 END MODULE SGS_util

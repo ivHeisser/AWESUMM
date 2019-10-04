@@ -14,7 +14,7 @@ MODULE URANS_compressible_SA_cyl
   USE vector_util_mod_cylindrical
   USE spectra_module
   USE SGS_util 
-  USE equations_comp_cyl
+  USE equations_compressible
   USE compressible_mean_vars_cyl
   USE disturbance_func
   USE curvilinear
@@ -24,6 +24,7 @@ MODULE URANS_compressible_SA_cyl
   PUBLIC :: &
        SA_compressible_additional_vars, &
        SA_compressible_pre_process, &
+       SA_compressible_post_process, &
        SA_compressible_setup, &
        SA_compressible_finalize_setup, &
        SA_compressible_read_input, &
@@ -591,9 +592,9 @@ CONTAINS
     CALL cal_magvort_velgrad_cylindrical( Vprim(:,1:dim), gradVprim(1:dim,:,1:dim), Wmod, ng )            ! magnitude of rotation-rate or vorticity
 
     ! cross terms in mu_til equation
-    gradT(1:ng, 1:dim)   = grad_velgrad_cylindrical(gradVprim(dimp1,:,1:dim),ng) 
-    gradRho(1:ng, 1:dim) = grad_velgrad_cylindrical(gradVprim(dimp2,:,1:dim),ng)
-    gradNut(1:ng, 1:dim) = grad_velgrad_cylindrical(gradVprim(dimp3,:,1:dim),ng)
+    gradT(1:ng, 1:dim)   = grad_cylindrical(gradVprim(dimp1,:,1:dim),ng) 
+    gradRho(1:ng, 1:dim) = grad_cylindrical(gradVprim(dimp2,:,1:dim),ng)
+    gradNut(1:ng, 1:dim) = grad_cylindrical(gradVprim(dimp3,:,1:dim),ng)
     cross1(:) = C1_RANS/C2_RANS*SUM(gradNut(:,1:dim)*gradNut(:,1:dim),DIM=2)*u_integrated(:,n_den)
     cross2(:) = (props(:)+u_integrated(:,n_var_MT))/(C2_RANS*u_integrated(:,n_den))*SUM(gradRho(:,1:dim)*gradNut(:,1:dim),DIM=2)
 
@@ -947,12 +948,12 @@ CONTAINS
     CALL cal_magvort_velgrad_cylindrical( Vprim(:,1:dim), gradVprim(1:dim,:,1:dim), Wmod(:,1), ng )            ! |W| magnitude of rotation-rate or vorticity
     CALL cal_magvort_velgrad_cylindrical( Vprim_p(:,1:dim), gradVprim_p(1:dim,:,1:dim), Wmod(:,2), ng )            ! |W|' magnitude of rotation-rate or vorticity
 
-    gradT(1:ng, 1:dim)   = grad_velgrad_cylindrical(gradVprim(dimp1,:,1:dim),ng) 
-    gradRho(1:ng, 1:dim) = grad_velgrad_cylindrical(gradVprim(dimp2,:,1:dim),ng)
-    gradNut(1:ng, 1:dim) = grad_velgrad_cylindrical(gradVprim(dimp3,:,1:dim),ng)
-    gradT(1:ng, dim+1:2*dim)   = grad_velgrad_cylindrical(gradVprim_p(dimp1,:,1:dim),ng) 
-    gradRho(1:ng, dim+1:2*dim) = grad_velgrad_cylindrical(gradVprim_p(dimp2,:,1:dim),ng)
-    gradNut(1:ng, dim+1:2*dim) = grad_velgrad_cylindrical(gradVprim_p(dimp3,:,1:dim),ng)
+    gradT(1:ng, 1:dim)   = grad_cylindrical(gradVprim(dimp1,:,1:dim),ng) 
+    gradRho(1:ng, 1:dim) = grad_cylindrical(gradVprim(dimp2,:,1:dim),ng)
+    gradNut(1:ng, 1:dim) = grad_cylindrical(gradVprim(dimp3,:,1:dim),ng)
+    gradT(1:ng, dim+1:2*dim)   = grad_cylindrical(gradVprim_p(dimp1,:,1:dim),ng) 
+    gradRho(1:ng, dim+1:2*dim) = grad_cylindrical(gradVprim_p(dimp2,:,1:dim),ng)
+    gradNut(1:ng, dim+1:2*dim) = grad_cylindrical(gradVprim_p(dimp3,:,1:dim),ng)
     ! cross1 term for mu_til equation
     cross1(:,1) = SUM(gradNut(:,1:dim)*gradNut(:,1:dim),DIM=2)
     cross1(:,2) = C1_RANS/C2_RANS*(u_p(:,n_den)*cross1(:,1)+2.0_pr*u_prev(:,n_den)*SUM(gradNut(:,dim+1:2*dim)*gradNut(:,1:dim), DIM=2))
@@ -991,9 +992,13 @@ CONTAINS
        ELSE 
 
          DO idim = 1, dim
-           du(idim,:,1:dim) = grad_velgrad_cylindrical(gradVprim(idim,:,1:dim),ng)
-           du(vshift+idim,:,1:dim) = grad_velgrad_cylindrical(gradVprim_p(idim,:,1:dim),ng)
+           du(idim,:,1:dim) = grad_cylindrical(gradVprim(idim,:,1:dim),ng)
+           du(vshift+idim,:,1:dim) = grad_cylindrical(gradVprim_p(idim,:,1:dim),ng)
          END DO
+         du(2,:,3) = du(2,:,3) - Vprim(:,3)/u(:,n_map(2))
+         du(3,:,3) = du(3,:,3) + Vprim(:,2)/u(:,n_map(2))
+         du(vshift+2,:,3) = du(vshift+2,:,3) - Vprim_p(:,3)/u(:,n_map(2))
+         du(vshift+3,:,3) = du(vshift+3,:,3) + Vprim_p(:,2)/u(:,n_map(2))
 
          gradUsqr = 0.0_pr
          DO idim = 1, dim
@@ -1273,9 +1278,9 @@ CONTAINS
 
     CALL cal_magvort_velgrad_cylindrical( Vprim(:,1:dim), gradVprim(1:dim,:,1:dim), Wmod, ng )            ! |W| magnitude of rotation-rate or vorticity
 
-    grad_diag(1:ng, 1:dim)   = grad_velgrad_cylindrical(du_diag(:,1:dim),ng) 
-    gradRho(1:ng, 1:dim) = grad_velgrad_cylindrical(gradVprim(dimp2,:,1:dim),ng)
-    gradNut(1:ng, 1:dim) = grad_velgrad_cylindrical(gradVprim(dimp3,:,1:dim),ng)
+    grad_diag(1:ng, 1:dim)   = grad_cylindrical(du_diag(:,1:dim),ng) 
+    gradRho(1:ng, 1:dim) = grad_cylindrical(gradVprim(dimp2,:,1:dim),ng)
+    gradNut(1:ng, 1:dim) = grad_cylindrical(gradVprim(dimp3,:,1:dim),ng)
     ! cross1 term for mu_til equation
     cross1(:,1) = SUM(gradNut(:,1:dim)*gradNut(:,1:dim),DIM=2)
     cross1(:,2) = C1_RANS/C2_RANS*2.0_pr*SUM(grad_diag(:,1:dim)*gradNut(:,1:dim), DIM=2)
@@ -1312,8 +1317,10 @@ CONTAINS
        ELSE 
 
          DO idim = 1, dim
-           du(idim,:,1:dim) = grad_velgrad_cylindrical(gradVprim(idim,:,1:dim),ng)
+           du(idim,:,1:dim) = grad_cylindrical(gradVprim(idim,:,1:dim),ng)
          END DO
+         du(2,:,3) = du(2,:,3) - Vprim(:,3)/u(:,n_map(2))
+         du(3,:,3) = du(3,:,3) + Vprim(:,2)/u(:,n_map(2))
 
          gradUsqr = 0.0_pr
          DO idim = 1, dim
@@ -1503,8 +1510,11 @@ CONTAINS
 
     !CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
     DO idim = 1, dim
-      du(idim,:,1:dim) = grad_velgrad_cylindrical(gradV(idim,:,1:dim),nlocal)
+      du(idim,:,1:dim) = grad_cylindrical(gradV(idim,:,1:dim),nlocal)
     END DO
+    du(2,:,3) = du(2,:,3) - v(:,3)/u(:,n_map(2))
+    du(3,:,3) = du(3,:,3) + v(:,2)/u(:,n_map(2))
+
     gradUsqr = 0.0_pr
     DO idim = 1, dim
       DO i = 1,dim
@@ -1644,8 +1654,11 @@ CONTAINS
 
     !CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nlocal, HIGH_ORDER, 10, dim, 1, dim )  
     DO idim = 1, dim
-      du(idim,:,1:dim) = grad_velgrad_cylindrical(gradV(idim,:,1:dim),nlocal)
+      du(idim,:,1:dim) = grad_cylindrical(gradV(idim,:,1:dim),nlocal)
     END DO
+    du(2,:,3) = du(2,:,3) - v(:,3)/u(:,n_map(2))
+    du(3,:,3) = du(3,:,3) + v(:,2)/u(:,n_map(2))
+
     gradUsqr = 0.0_pr
     DO idim = 1, dim
       DO i = 1,dim
@@ -1768,5 +1781,11 @@ CONTAINS
 
   
   END SUBROUTINE SA_compressible_pre_process
+
+  SUBROUTINE SA_compressible_post_process
+    USE variable_mapping
+    IMPLICIT NONE
+
+  END SUBROUTINE SA_compressible_post_process
 
 END MODULE URANS_compressible_SA_cyl

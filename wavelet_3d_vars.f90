@@ -56,6 +56,8 @@ MODULE wlt_vars
   INTEGER, DIMENSION(0:n_df) ::  nd_assym, nd_assym_bnd, nd2_assym, nd2_assym_bnd
   INTEGER, DIMENSION(0:n_df) ::  backward_bias = (/0,0,1,1,0,0/), forward_bias = (/0,0,0,0,1,1/) !Note if backward_bias=1, forward_bias=0 or vise versa
   INTEGER, DIMENSION(0:n_df_aux) ::  nd_assym_aux, nd_assym_bnd_aux, nd2_assym_aux, nd2_assym_bnd_aux
+  INTEGER, DIMENSION(0:n_df_aux) ::  nd_assym_aux_low, nd_assym_bnd_aux_low, nd2_assym_aux_low, nd2_assym_bnd_aux_low
+  INTEGER ,DIMENSION(3)        :: assym_low_dir ! 0: use nd_assym_aux_low, 1: use nd_assym_aux (in db_tree.f90)
   INTEGER, DIMENSION(0:n_df_aux) ::  backward_bias_aux = (/0,0,1,1,0,0,0/), forward_bias_aux = (/0,0,0,0,1,1,0/) !Note if backward_bias=1, forward_bias=0 or vise versa
   INTEGER, DIMENSION(0:n_wlt_fmly) ::  wlt_backward_bias = (/0,0/), wlt_forward_bias = (/0,0/) !Note if backward_bias=1, forward_bias=0 or vise versa
   LOGICAL :: BNDzone
@@ -79,9 +81,6 @@ MODULE wlt_vars
   INTEGER :: zones_mult
   INTEGER, ALLOCATABLE, DIMENSION(:) :: j_zn_mult
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: xyzzones_mult
-
-  !x, y, z, min-max limits where local_lowpass_filter is performed inside of the box 
-  REAL (pr), DIMENSION (2,3) :: xyzbox 
   !--------------------------------------------------------
 
   LOGICAL :: additional_planes_active

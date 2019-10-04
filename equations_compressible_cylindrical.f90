@@ -124,6 +124,8 @@ MODULE equations_comp_cyl
     compressible_cal_cfl,  &
     compressible_read_input, &
     compressible_scales, &
+    compressible_primitive, &
+    compressible_primitive_pert, &
     compressible_rhs_cylindrical, &
     navier_stokes_rhs, &
     compressible_drhs_cylindrical, &
@@ -164,7 +166,7 @@ MODULE equations_comp_cyl
     !fraction_avg2, &
     !fraction_avg3
 
- PUBLIC ::  calc_nondim_sutherland_visc
+  PUBLIC ::  calc_nondim_sutherland_visc
 
 
 CONTAINS
@@ -310,12 +312,12 @@ CONTAINS
     IF ( adaptspc .LT. 0 .OR. adaptspc .GT. 2 )     fail = .TRUE. 
     IF ( adaptprs .LT. 0 .OR. adaptprs .GT. 2 )     fail = .TRUE. 
     IF ( adapttmp .LT. 0 .OR. adapttmp .GT. 2 )     fail = .TRUE. 
-    IF ( adaptMagVort .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE. 
-    IF ( adaptComVort .LT. 0 .OR. adapttmp .GT. 2 ) fail = .TRUE. 
-    IF ( adaptMagVel .LT. 0 .OR. adapttmp .GT. 2 )  fail = .TRUE. 
-    IF ( adaptNormS .LT. 0 .OR. adapttmp .GT. 2 )   fail = .TRUE. 
-    IF ( adaptGradY .LT. 0 .OR. adapttmp .GT. 2 )   fail = .TRUE. 
-    IF ( adaptbuoy .LT. 0 .OR. adapttmp .GT. 2 )    fail = .TRUE. 
+    IF ( adaptMagVort .LT. 0 .OR. adaptMagVort .GT. 2 ) fail = .TRUE. 
+    IF ( adaptComVort .LT. 0 .OR. adaptComVort .GT. 2 ) fail = .TRUE. 
+    IF ( adaptMagVel .LT. 0 .OR. adaptMagVel .GT. 2 )  fail = .TRUE.  
+    IF ( adaptNormS .LT. 0 .OR. adaptNormS .GT. 2 )   fail = .TRUE.   
+    IF ( adaptGradY .LT. 0 .OR. adaptGradY .GT. 2 )   fail = .TRUE.   
+    IF ( adaptbuoy .LT. 0 .OR. adaptbuoy .GT. 2 )    fail = .TRUE.    
     IF ( fail ) THEN
        IF (par_rank .EQ. 0) PRINT *, "ERROR: bad value for one of the adapt flags.  Pleach check that all are between 0 and 2.  Exiting..."
        CALL parallel_finalize()
@@ -855,7 +857,7 @@ CONTAINS
     p(:) = 1.0_pr
     props(:,1) = p(:)*cp_in(Nspec) !cp_Nspec
     props(:,2) = p(:)*R_in(Nspec) !R_Nspec
-    p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
+    p(:) = MAX(floor, (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress)  !pressure
     Vprim(:,dim+1) = p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
     DO i = 1, dim
        Vprim(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
@@ -863,7 +865,7 @@ CONTAINS
     Vprim(:,dim+Nspec+1) = p(:)
     IF(NS) THEN 
        !For C-N, user_rhs is called only once. The primitive derivatives are only calculated in pre_process functions.
-       IF ( time_integration_method .NE. TIME_INT_Crank_Nicholson ) THEN
+       IF ( (time_integration_method .NE. TIME_INT_Crank_Nicholson) .OR. (sgsmodel_compress /= sgsmodel_compress_none)) THEN
        CALL c_diff_fast(Vprim(:,1:dim+Nspec), gradVprim(1:dim+Nspec,:,:), d2u(1:dim+Nspec,:,:), j_lev, ng, meth, 10, dim+Nspec, 1,dim+Nspec) ! du_i/dx_j & dT/dx_j & dY_l/dx_j
        ELSE
        gradVprim(1:dim+Nspec,:,:) = gradV(1:dim+Nspec,:,:) 
@@ -1031,7 +1033,7 @@ CONTAINS
        ! laminar stresses
        CALL Sij_velgrad_cylindrical( Vprim(:,1:dim), gradVprim(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
        DO idim = 1, nStress
-          tau_ij(:,idim) = 2.0_pr*(props(:,1)+mu_turb(:))+*S0_ij(:,idim)
+          tau_ij(:,idim) = 2.0_pr*(props(:,1)+mu_turb(:))*S0_ij(:,idim)
        END DO
 
        ! mapping from (i,j) to 1:nStress
@@ -1052,7 +1054,7 @@ CONTAINS
        ij2k(2,1) = 4 !This is for consistency with the order of S0_ij from Sij_velgrad_cylindriacl because tau_ij(:,3)=tau_33 is needed and non-zero
        END IF
 
-       gradT(1:ng, 1:dim)   = grad_velgrad_cylindrical(gradVprim(dim+1,:,1:dim),ng) 
+       gradT(1:ng, 1:dim)   = grad_cylindrical(gradVprim(dim+1,:,1:dim),ng) 
        DO j = 1, dim
           jshift=ne*(j-1)
           DO i = 1, dim
@@ -1095,6 +1097,10 @@ CONTAINS
     !END DO
 
   IF (sgsmodel .LE. sgsmodel_max) THEN 
+
+  IF (sgsmodel_compress /= sgsmodel_compress_none .AND. user_WMLES)  THEN
+    Flux = F
+  ELSE !user_WMLES
     tempintd=ne*dim
     CALL c_diff_fast(F(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  !du(i,:,k)=dF_ij/dx_k
 
@@ -1111,7 +1117,9 @@ CONTAINS
        int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - du(i+ne*2,:,3)/u(:,n_map(2))  ! -dF_i3/d(th)/r
     END DO
     END IF
-  ELSE
+  END IF !user_WMLES
+
+  ELSE !sgsmodel
       Flux = F
   END IF !sgsmodel
 
@@ -1175,7 +1183,7 @@ CONTAINS
     props(:,1)      = p(:)*cp_in(Nspec) !cp'_Nspec
     props(:,2)      = p(:)*R_in(Nspec) !R'_Nspec
     !props(:,2)      = p(:)/MW_in(Nspec) !R'_Nspec
-    p_prev(:) = (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/(props_prev(:,1)/props_prev(:,2)-1.0_pr) / F_compress  !pressure
+    p_prev(:) = MAX(floor, (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/(props_prev(:,1)/props_prev(:,2)-1.0_pr) / F_compress)  !pressure
     p(:) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)) * (props_prev(:,1)*props(:,2)-props(:,1)*props_prev(:,2)) / (props_prev(:,1)-props_prev(:,2))**2 + &
            (u_p(:,n_eng)+0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2*u_p(:,n_den)-SUM(u_prev(:,n_mom(1):n_mom(dim))*u_p(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den)) /  &
              (props_prev(:,1)/props_prev(:,2)-1.0_pr) ) / F_compress !pressure_prime
@@ -1390,8 +1398,8 @@ CONTAINS
        ij2k(2,1) = 4 !This is for consistency with the order of S0_ij from Sij_velgrad_cylindriacl because tau_ij(:,3)=tau_33 is needed and non-zero
        END IF
 
-       gradT(1:ng, 1:dim)   = grad_velgrad_cylindrical(gradVprim(dim+1,:,1:dim),ng) !gradT
-       gradT(1:ng, dim+1:2*dim)   = grad_velgrad_cylindrical(gradVprim_p(dim+1,:,1:dim),ng) !gradT'
+       gradT(1:ng, 1:dim)   = grad_cylindrical(gradVprim(dim+1,:,1:dim),ng) !gradT
+       gradT(1:ng, dim+1:2*dim)   = grad_cylindrical(gradVprim_p(dim+1,:,1:dim),ng) !gradT'
 
        DO j = 1, dim
           jshift=ne*(j-1)
@@ -1503,7 +1511,7 @@ CONTAINS
     props_prev(:,5) = kk_in(Nspec)  !kk0
 
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN ! ERIC: Only approximate, since it is slowly varying (consistent with DRHS)
-       props_prev(:,3) = ( (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/( u_prev(:,n_den) * (props_prev(:,1) - props_prev(:,2)) ) / F_compress)   !temperature
+       props_prev(:,3) = MAX(floor, (u_prev(:,n_eng)-0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den))/( u_prev(:,n_den) * (props_prev(:,1) - props_prev(:,2)) ) / F_compress)   !temperature
       !CALL print_extrema(props_prev(:,3), nwlt, 'temperature check in NS_diag')       
 
        props_prev(:,4) = props_prev(:,4) * calc_nondim_sutherland_visc( props_prev(:,3), nwlt, sutherland_const ) 
@@ -1568,7 +1576,7 @@ CONTAINS
        shift=(n_mom(1)-1)*ng
        int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,4)+mu_turb(:))/u_prev(:,n_den)*( 4.0_pr/3.0_pr*d2u_diag(:,1) + d2u_diag(:,2) + d2u_diag(:,3)/(u(:,n_map(2)))**2 + du_diag(:,2)/u(:,n_map(2)) )
        shift=(n_mom(2)-1)*ng
-       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,4)+mu_turb(:)/u_prev(:,n_den)*( d2u_diag(:,1) + 4.0_pr/3.0_pr*d2u_diag(:,2) - 2.0_pr/3.0_pr*du_diag(:,2)/u(:,n_map(2)) &
+       int_diag(shift+1:shift+ng) = int_diag(shift+1:shift+ng) + (props_prev(:,4)+mu_turb(:))/u_prev(:,n_den)*( d2u_diag(:,1) + 4.0_pr/3.0_pr*d2u_diag(:,2) - 2.0_pr/3.0_pr*du_diag(:,2)/u(:,n_map(2)) &
                                                                  + d2u_diag(:,3)/(u(:,n_map(2)))**2 + (4.0_pr/3.0_pr*du_diag(:,2) - 2.0_pr/3.0_pr/u(:,n_map(2)))/u(:,n_map(2)) &
                                                                  - (4.0_pr/3.0_pr/u(:,n_map(2)) - 2.0_pr/3.0_pr*du_diag(:,2))/u(:,n_map(2)) ) 
        shift=(n_mom(3)-1)*ng
@@ -1672,7 +1680,7 @@ CONTAINS
           !d2u(1,:,1) = d2u(1,:,1) + u(:,n_spc(l))/u(:,n_den)/MW_in(l) !R
        END DO
     END IF
-    u(:,n_prs) = (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr) / F_compress ! p
+    u(:,n_prs) =  MAX(1.0e-12_pr, (u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1):n_mom(dim))**2,DIM=2)/u(:,n_den))/(d2u(1,:,2)/d2u(1,:,1)-1.0_pr) / F_compress) ! p
 
     IF (adapttmp .GT. 0 .OR. savetmp) u(:,n_temp) = u(:,n_prs)/u(:,n_den)/d2u(1,:,1)
 
@@ -2152,8 +2160,8 @@ CONTAINS
     END DO
     IF ( use_comp_eddy_visc ) THEN
        props1 = props1 + mu_turb 
-       props2 = props2 + kk_turb  
-       IF(Nspec.GT.1) props3 = props3 + bD_turb 
+       props3 = props3 + kk_turb  
+       IF(Nspec.GT.1) props2 = props2 + bD_turb 
     END IF
     ! ERIC: and check kinevisc and division by density and cv, see below
     IF (kinevisc .GT. 0) THEN
@@ -2166,7 +2174,7 @@ CONTAINS
        tmpArray = calc_nondim_sutherland_visc( tmpArray, nwlt, sutherland_const ) 
        !CALL print_extrema(tmpArray,nwlt,'Sutherland Scaling in CFL')
        props1(:) = props1(:) * tmpArray 
-       props2(:) = props2(:) * tmpArray 
+       props3(:) = props3(:) * tmpArray 
        !CALL print_extrema(props1(:),nwlt,'CFL: sutherland visc check in RHS')
     END IF 
     IF (eqn_comp_debug) THEN
@@ -2185,7 +2193,7 @@ CONTAINS
     CALL parallel_global_sum(REALMAXVAL=CFLspec)
     CALL parallel_global_sum(REALMAXVAL=CFLthrm)
 
-    END IF
+    END IF !eqn_comp_debug
 
     !ERIC: what is the point of this? 
     !delxyz(1:dim)=(xyzlimits(2,1:dim)-xyzlimits(1,1:dim))/REAL(mxyz(1:dim)*2**(j_lev-1),pr) 
@@ -2198,19 +2206,24 @@ CONTAINS
     CFLbfft = flor
     CFLbffs = flor
 
+    IF (eqn_comp_debug) THEN
+
     CFLtemp = 0.0_pr
-    !IF (ComboIMEXRK) THEN
-    !   IF (visccfl>0.0_pr) CFLtemp = MAX(CFLtemp,CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
-    !   IF (CFLtemp .GT. imexcfl) THEN
-    !      time_integration_method = TIME_INT_IMEX
-    !   ELSE
-    !      time_integration_method = TIME_INT_RK
-    !   END IF
+    IF (ComboIMEXRK) THEN
+       IF (visccfl>0.0_pr) CFLtemp = MAX(CFLtemp,CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs)
+       IF (CFLtemp .GT. imexcfl) THEN
+          time_integration_method = TIME_INT_IMEX
+       ELSE
+          time_integration_method = TIME_INT_RK
+       END IF
+    END IF
+
+    !IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK)) THEN
+       !IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs))
+       IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,1.0_pr/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs))
     !END IF
 
-    !!IF (time_integration_method == TIME_INT_RK .AND. NOT(ComboIMEXRK)) THEN
-    !   IF (visccfl>0.0_pr) CFLreport = MAX(CFLreport,cflmax/ABS(visccfl)*MAX(CFLvisc,CFLthrm,CFLspec,CFLbffv,CFLbfft,CFLbffs))
-    !!END IF
+    END IF !eqn_comp_debug
 
     mynwlt_global = nwlt
     fullnwlt = PRODUCT(mxyz(1:dim))
@@ -2221,13 +2234,13 @@ CONTAINS
     END DO
     avgnwlt = mynwlt_global/par_size 
     maxnwlt = nwlt
-    !minnwlt = -nwlt
     CALL parallel_global_sum(INTEGERMAXVAL=maxnwlt)
     IF (eqn_comp_debug) THEN
+    minnwlt = -nwlt
     CALL parallel_global_sum(INTEGERMAXVAL=minnwlt)
     minnwlt=-minnwlt
-    MAreport = maxMa
-    END IF
+    !MAreport = maxMa
+    END IF !eqn_comp_debug
     IF (convcfl) THEN
        cfl_out = MAX(cfl_out, CFLconv)
     ELSE
@@ -2272,8 +2285,7 @@ CONTAINS
        PRINT *, 'sum nwlt_ndist', SUM(nwlt_ndist(0:9))
     END IF
 
-    END IF
-      
+    END IF !eqn_comp_debug
   END SUBROUTINE compressible_cal_cfl
 
   SUBROUTINE  compressible_pre_process
@@ -2289,7 +2301,8 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt) :: p
     REAL (pr), DIMENSION (nwlt,3) :: props
     REAL (pr), DIMENSION (dim+Nspec+1,nwlt,dim) :: d2u
-    INTEGER, PARAMETER :: meth = HIGH_ORDER
+    !INTEGER, PARAMETER :: meth = HIGH_ORDER
+    INTEGER, PARAMETER :: meth = 6 ! use spetical stencils for adjacent points to walls if stencil_diff_nopnt_surf is active, otherwise the same as meth = HIGH_ORDER
 
     IF (boundY .AND. Nspec>1 ) THEN
        DO i=1,nwlt
@@ -2330,6 +2343,12 @@ CONTAINS
       IF( ALLOCATED(gradVprim_p) )       DEALLOCATE( gradVprim_p )
       ALLOCATE( gradVprim_p(1:dim+Nspec,1:nwlt,1:dim) )
 
+      IF(sgsmodel_compress /= sgsmodel_compress_none .AND. user_WMLES) THEN
+        !Do WMLES calculation, fluxes need to pass to WMLES modules
+        IF( ALLOCATED(Flux) )       DEALLOCATE( Flux )
+        ALLOCATE( Flux(nwlt,n_integrated*dim) )
+      END IF
+
     ELSE
 
       !Do RANS calculation, fluxes need to pass to RANS modules
@@ -2343,6 +2362,7 @@ CONTAINS
   SUBROUTINE  compressible_post_process
     USE field
     IMPLICIT NONE
+    IF (boundY .AND. Nspec>1 ) &
     CALL compressible_pre_process
   END SUBROUTINE compressible_post_process
 
@@ -2375,7 +2395,8 @@ CONTAINS
     END DO
     gam(:) = gam(:)/(gam(:)-props(:))
 
-    calc_speed_of_sound(:) = SQRT(gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den))! spd of snd = sqrt(gamma p/rho), F_compress cancels
+
+    calc_speed_of_sound(:) = SQRT( MAX(1.0e-12_pr, gam(:)*(gam(:)-1.0_pr)*(ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))**2,DIM=2)/ulocal(:,n_den))/ulocal(:,n_den)) )! spd of snd = sqrt(gamma p/rho), F_compress cancels
 
   END FUNCTION calc_speed_of_sound 
 
@@ -2404,8 +2425,8 @@ CONTAINS
        R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
     END DO
 
-    calc_temperature(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-        /( ulocal(:,n_den) * ( cp_field - R_field) ) / F_compress
+    calc_temperature(:) = MAX(1.0e-12_pr, ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
+        /( ulocal(:,n_den) * ( cp_field - R_field) ) / F_compress )
 
   END FUNCTION calc_temperature
 
@@ -2434,8 +2455,8 @@ CONTAINS
        R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
     END DO
 
-    calc_pressure(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-        /(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
+    calc_pressure(:) = MAX(1.0e-12_pr, ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
+        /(cp_field(:)/R_field(:)-1.0_pr) / F_compress ) !pressure
 
   END FUNCTION calc_pressure
 
