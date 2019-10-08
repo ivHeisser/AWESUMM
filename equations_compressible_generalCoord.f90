@@ -307,8 +307,10 @@ CONTAINS
     call input_real    ('L_distw',L_distw,'default',         '   L_distw: length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.')
     !=================================================================
 
+    IF(cylindrical_pde) THEN
     saveCartesian = .FALSE.
     call input_logical ('saveCartesian',saveCartesian,'stop',       'saveCartesian: if T adds and saves Cartesian coordinates and Momemtum')
+    END IF
 
     eqn_comp_debug = .TRUE.
     call input_logical ('eqn_comp_debug',eqn_comp_debug,'default',         'eqn_comp_debug: T to print out some deubg results.')

@@ -144,6 +144,7 @@ MODULE user_case
   LOGICAL :: user_domain_size
   LOGICAL :: freestreamTop
   
+  INTEGER :: LODI_mean_type
   INTEGER :: freund_inoutflow_type
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
   INTEGER, ALLOCATABLE :: n_mom_init(:)
@@ -1790,7 +1791,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (ng) :: sos,press,Uvel,f_u,f_T,f_P,fp_u !,fp_T,fp_P,fp_rho
+    REAL (pr), DIMENSION (ng) :: sos,press,Uvel,f_rho,f_u,f_T,f_P,fp_u !,fp_T,fp_P,fp_rho
     !REAL (pr), DIMENSION (ng) :: tmp_field
     REAL (pr), DIMENSION (ng,4) :: aux_var
     REAL (pr), DIMENSION (ng, 1:dim) :: aux_vec_fluc
@@ -1890,8 +1891,17 @@ END SUBROUTINE user_initial_conditions
 !--------------------------------------------------------------------------------------------------------------
     !! Calculate mean u, v, pressure and temperature
     IF(.NOT. saveReyAvgInt) CALL error('The LODI NSCBC requires the time-averaged conserative variables')
-    f_u(:) = u(:,n_mom_avg(1)) / u(:,n_den_avg)
 
+    IF (freund_inoutflow_type == 2 .AND. LODI_mean_type ==1) THEN
+       f_rho(:) = u(:,n_den_init)
+       f_u(:) = u(:,n_mom_init(1)) / u(:,n_den_init)
+       f_P(:) = (u(:,n_eng_init)-0.5_pr*SUM(u(:,n_mom_init(1:dim))**2,DIM=2)/u(:,n_den_init))/cv_in(Nspec)*R_in(Nspec)/F_compress
+       f_T(:) = f_P(:)/R_in(Nspec)/u(:,n_den_init)
+
+    ELSE ! freund_inoutflow_type
+
+       f_rho(:) = u(:,n_den_avg)
+       f_u(:) = u(:,n_mom_avg(1)) / u(:,n_den_avg)
     IF(n_prs_avg .EQ. 0 .AND. n_temp_avg .EQ. 0) THEN
        f_P(:) = (u(:,n_eng_avg) - 0.5_pr*SUM(u(:,n_mom_avg(1:dim))**2,DIM=2)/u(:,n_den_avg))/(cv_in(Nspec)/R_in(Nspec)*F_compress)
        f_T(:) = f_P(:) / u(:,n_den_avg)
@@ -1906,6 +1916,8 @@ END SUBROUTINE user_initial_conditions
        f_T(:) = u(:,n_temp_avg)
     END IF
 
+    END IF ! freund_inoutflow_type
+
     !! Calculate the speed of sounds
     sos(:) = SQRT(F_compress*gamm(1)*R_in(Nspec)*f_T(:))! Speed of sounds based on mean flow
     !! calculate the pressure 
@@ -1917,8 +1929,13 @@ END SUBROUTINE user_initial_conditions
 
     aux_var(:,1) = Uvel(:)  - f_u(:) ! u fluctuation
     aux_var(:,2) = press(:) - f_P(:) ! p fluctuation
+    IF (freund_inoutflow_type == 2 .AND. LODI_mean_type ==1) THEN
+    aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_init(2))  ! Y mom fluctuation
+    aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_init(3))  ! Z mom fluctuation
+    ELSE
     aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_avg(2))  ! Y mom fluctuation
     aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_avg(3))  ! Z mom fluctuation
+    END IF
 
     !tmp_field(:) = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(:) - BL_thickness)/BL_thickness))
     !aux_var(:,1) = (1.0_pr - tmp_field(:))*(Uvel(:)  - f_u(:)) + tmp_field(:)*f_u(:) ! u fluctuation
@@ -1983,10 +2000,10 @@ END SUBROUTINE user_initial_conditions
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 user_rhs(shift+iloc(1:nloc)) = - gamm(1)*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2 &
-                                               * (duF(2,iloc(1:nloc),1)*F_compress - u(iloc(1:nloc),n_den_avg)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
+                                               * (duF(2,iloc(1:nloc),1)*F_compress - f_rho(iloc(1:nloc))*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
                                                - duF(3,iloc(1:nloc),2) - duF(4,iloc(1:nloc),3)
                 IF(STG_flag .AND. dim .EQ. 3 .AND. stg_ransmodel == compressible_SA) THEN
-                  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - u(iloc(1:nloc),n_den_avg)*( - gamm(1)/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
+                  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - f_rho(iloc(1:nloc))*( - gamm(1)/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
                 END IF
 
             END IF
@@ -2781,6 +2798,9 @@ END SUBROUTINE user_initial_conditions
     init_thickness = 10.0_pr
     call input_real ('init_thickness',init_thickness,'default', 'init_thickness: init_thickness * zone_thickness is the inflow support thickness parameter of initial fields for spatially variable inflow Freund targets ' )
     END IF
+
+    LODI_mean_type = 0
+    call input_integer ('LODI_mean_type',LODI_mean_type,'default','LODI_mean_type: 0 - use u(avg), 1 - use u(init)')
 
     BL_thickness = 0.07_pr
     call input_real ('BL_thickness',BL_thickness,'default', 'BL_thickness: inlet boundary layer thickness for inflow boundary conditions ' )
