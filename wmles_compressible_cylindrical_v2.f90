@@ -34,7 +34,10 @@ MODULE wmles_compressible_cyl
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:)  , PRIVATE :: func_cls !func values of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: func_cls(1:nn_bnd_max,1:nfunc,1:par_size)
   REAL (pr), ALLOCATABLE, DIMENSION(:,:,:,:), PRIVATE :: dfunc_cls!func grad values of points closest to their el counterparts (closest points) connecting to all wall points of a certain proc: dfunc_cls(1:nn_bnd_max,1:nfunc,1:dim,1:par_size)
 
+  INTEGER, ALLOCATABLE, DIMENSION(:)        , PRIVATE :: nn_bnd_new !nn_bnd_new(1:par_size) contains # wall points almost evenly distributed on each processor with (par_rank+1) from 1 to par_size
+
   INTEGER :: wmles_rhs_wall_type ! wall conditions for the convective terms and engery viscous disspation term applied in wmles_rhs, 0 -  no modification on rhs; 1 - no-penetration; 2 - no-slip
+  
 
   PUBLIC :: &
           wmles_read_input, &
@@ -291,7 +294,6 @@ CONTAINS
     REAL(pr):: iter_w_max_coord(1:dim)
 
     INTEGER :: n_wall_tot, n_wall_avg, n_wall_mod, shift
-    INTEGER, ALLOCATABLE, DIMENSION(:) :: nn_bnd_new
     REAL(pr), ALLOCATABLE, DIMENSION(:) :: func_el_1d, func_w_1d
     REAL(pr), ALLOCATABLE, DIMENSION(:,:,:) :: func_el, func_w
 
@@ -399,9 +401,9 @@ CONTAINS
                           ixyz_w(1:dim) = ixyz_w(1:dim)*2**(j_mx - j_lev)              !3D indices at j_mx
                           WRITE(*, '(A, 8(1x, I8))') 'par_rank, ii_bnd, ixyz_w, ixyz_cls', par_rank, ii_bnd, ixyz_w(1:dim), ixyz_cls(ii_bnd,1:dim,par_rank+1) 
                           WRITE(*, '(A, 9(1x, es15.7))') 'x_phys, coord_el, coord_cls', x_phys(i_bnd,1:dim), coord_el(1:dim), func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1)
-                          PRINT *, '************************'
-                          cls_error = .TRUE.
-                          GOTO 421
+                          PRINT *, '*********cls_error**********'
+                          !cls_error = .TRUE.
+                          !GOTO 421
                         END IF
 
                         du_el(1:dim+2) = 0.0_pr
@@ -438,31 +440,7 @@ CONTAINS
     !share updated func_el to all proc returning a one-dimensional array func_el_1d(SUM(nn_bnd(:))*(dim+3))
     CALL share_wall_values_func_in(func_el(:,1:dim+3,:), func_el_1d, MAXVAL(nn_bnd(:)), dim+3) !dim+3 vars represent u_el_para(1:dim), p_el_local, T_el_local, yPlus(i.e. Re_tau)
 
-    !load balancing for rans-ode calculations through all wall points
     n_wall_tot = SUM(nn_bnd(:))
-    n_wall_avg = n_wall_tot/par_size
-    n_wall_mod = MOD(n_wall_tot,par_size)
-    !IF(par_rank .EQ. 0) write(*,'(A, 3(1x, I8))') 'n_wall_tot/avg/mod', n_wall_tot, n_wall_avg, n_wall_mod
-
-    IF(ALLOCATED(nn_bnd_new)) DEALLOCATE(nn_bnd_new)
-    ALLOCATE(nn_bnd_new(par_size))
-    nn_bnd_new(:) = 0
-
-    !IF(par_rank .LE. n_wall_mod-1) THEN 
-    !  nn_bnd_new(par_rank+1) = n_wall_avg + 1
-    !ELSE
-    !  nn_bnd_new(par_rank+1) = n_wall_avg
-    !END IF
-    !CALL parallel_vector_sum(INTEGER=nn_bnd_new, LENGTH=par_size)
-
-    DO par = 1,par_size
-      IF(par .LE. n_wall_mod) THEN 
-        nn_bnd_new(par) = n_wall_avg + 1
-      ELSE
-        nn_bnd_new(par) = n_wall_avg
-      END IF
-    END DO
-    !IF(par_rank .EQ. 0) write(*,'(A, 1x, I8)') 'n_wall_tot from nn_bnd_new', SUM(nn_bnd_new(:))
 
     !allocate outputs of RANS ODE calculations
     IF(ALLOCATED(func_w_1d)) DEALLOCATE(func_w_1d)
@@ -477,7 +455,7 @@ CONTAINS
     ALLOCATE( iter_w(n_wall_tot) )
     iter_w = 0
 
-    CALL CPU_TIME(tmp1)
+!    CALL CPU_TIME(tmp1)
 
     !RANS ODE calculations through all wall points organized in a 1D array with nice load balancing
     DO i = 1, nn_bnd_new(par_rank+1)
@@ -498,13 +476,15 @@ CONTAINS
        END IF
     END DO
 
-    CALL CPU_TIME(tmp2)
-    tmp2 = tmp2 - tmp1
-    CALL parallel_global_sum( REALMAXVAL = tmp2)
-    IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for RANS ODE calculations at the longest proc', tmp2
+!    CALL CPU_TIME(tmp2)
+!    tmp2 = tmp2 - tmp1
+!    CALL parallel_global_sum( REALMAXVAL = tmp2)
+!#ifdef FULL_PRINT
+!    IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for RANS ODE calculations at the longest proc', tmp2
+!#endif
 
-    !share updated func_w_1d to all proc returning a three-dimensional array func_w(MAVAL(nn_bnd(:)),dim+1,par_size)
-    CALL share_wall_values_func_out(func_w, func_w_1d, n_wall_tot, 5)
+    !share updated func_w_1d to all proc returning a three-dimensional array func_w(MAVAL(nn_bnd(:)),5,par_size)
+    CALL share_wall_values_func_out(func_w, func_w_1d, n_wall_tot, 5) !tau_w, gradT_w, T_w, mu_w, rho_w
 
     !assign RAND ODE outputs to global wall variables
     ii_bnd = 0
@@ -539,13 +519,13 @@ CONTAINS
        END DO
     END DO
 
-!jump from the cls_error assignment inside the above nested loops when the distance between an el point and its closest grid points are greater than 0.5*el_hgt
-421 CALL parallel_global_sum ( LOGICALOR = cls_error )
-    IF(cls_error) THEN
-      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'The found physical coordinates of some el closest points are wrong during calculations of the wall-model BC. Stop ...'
-      CALL parallel_finalize
-      STOP
-    END IF
+!!jump from the cls_error assignment inside the above nested loops when the distance between an el point and its closest grid points are greater than 0.5*el_hgt
+!421 CALL parallel_global_sum ( LOGICALOR = cls_error )
+!    IF(cls_error) THEN
+!      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'The found physical coordinates of some el closest points are wrong during calculations of the wall-model BC. Stop ...'
+!      CALL parallel_finalize
+!      STOP
+!    END IF
 
     IF(ANY(nan_flag(:) == 1)) nan_logic = .TRUE.
     !DO i = 1,nwlt
@@ -593,6 +573,8 @@ CONTAINS
     REAL (pr) :: tmp1, tmp2, tmp3
     LOGICAL   :: cls_error
 
+    INTEGER :: n_wall_avg, n_wall_mod
+
     cls_error = .FALSE.
 
     !!$!------------------------generate a map between ixyz at j_mx and i in 1:nwlt------------------------
@@ -633,13 +615,29 @@ CONTAINS
 
 
     ! nn_bnd: see declaration on the top
-    IF(ALLOCATED(nn_bnd)) DEALLOCATE(nn_bnd)
-    ALLOCATE(nn_bnd(par_size))
+    IF(.NOT. ALLOCATED(nn_bnd)) ALLOCATE(nn_bnd(par_size)) 
     nn_bnd = 0
     nn_bnd(par_rank+1) = ii_bnd
     CALL parallel_vector_sum( INTEGER=nn_bnd, LENGTH=par_size )
     nn_bnd_max = MAXVAL(nn_bnd(1:par_size))
     nn_bnd_tot = SUM(nn_bnd(1:par_size))
+
+    IF(.NOT. ALLOCATED(nn_bnd_new)) ALLOCATE(nn_bnd_new(par_size)) 
+    nn_bnd_new(:) = 0
+
+    !load balancing for rans-ode calculations through all wall points
+    n_wall_avg = nn_bnd_tot/par_size
+    n_wall_mod = MOD(nn_bnd_tot,par_size)
+    !IF(par_rank .EQ. 0) write(*,'(A, 3(1x, I8))') 'nn_bnd_tot/avg/mod', nn_bnd_tot, n_wall_avg, n_wall_mod
+    DO par = 1,par_size
+      IF(par .LE. n_wall_mod) THEN 
+        nn_bnd_new(par) = n_wall_avg + 1
+      ELSE
+        nn_bnd_new(par) = n_wall_avg
+      END IF
+    END DO
+    !IF(par_rank .EQ. 0) write(*,'(A, 1x, I8)') 'n_bnd_tot from nn_bnd_new', SUM(nn_bnd_new(:))
+
 
     !IF(par_rank .EQ. 0) WRITE(*, '(A, I16)') 'In wmles, total wall points at a surface ', SUM(nn_bnd(:))
     !IF(par_rank .EQ. 0) WRITE(*, '(A, 2(I16))') 'In wmles, the most wall points among all proc ', nn_bnd_max
@@ -998,7 +996,7 @@ CONTAINS
        END DO
     END DO
 
-    IF( t_scale_flag ) THEN
+    IF( t_scale_flag .AND. ransodes_debug) THEN
          tmp1_old = p_min
          tmp2_old = p_max
          CALL parallel_global_sum( REALMINVAL = p_min )
@@ -1155,7 +1153,7 @@ CONTAINS
     INTEGER, DIMENSION(dim,dim)             :: ij2k
 
     REAL (pr), DIMENSION(1:dim)                    :: normal_dir, tang_dir
-    REAL (pr), DIMENSION(ng,dim)                    :: u_w
+    REAL (pr), DIMENSION(ng,dim)                   :: u_w, gradT
 
     INTEGER :: face_type, nloc, wlt_type
     INTEGER, DIMENSION(0:dim) :: i_p_face
@@ -1246,7 +1244,7 @@ CONTAINS
       F(:,n_eng+jshift) = F(:,n_eng+jshift) + ( u_integrated(:,n_eng) + F_compress * p(:) )*(Vprim(:,j) - u_w(:,j)) ! (rho*e+p)*u_j
     END DO
 
-    !Update the source terms derived from the cylindrical system
+    !UPDATE the source terms derived from the cylindrical system
     int_rhs(:) = 0.0_pr
     IF(cylindrical_pde) THEN
       shift = (n_den-1)*ng   
@@ -1261,46 +1259,27 @@ CONTAINS
       int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) + ( u_integrated(:,n_eng) + F_compress * p(:) )*(Vprim(:,2) - u_w(:,2)) !(rho*e+p)*u_r
     END IF
 
-    !!$!Re-calculate the convective terms with no-penetration (or no-slip) velocity on the wall, with the sign switched.
-    !!$!F will be zero on the away-wall points.
-    !!$DO j = 1, dim
-    !!$  jshift=ne*(j-1)
-    !!$  F(:,n_den+jshift) = F(:,n_den+jshift) - u_integrated(:,n_den)*u_w(:,j) ! rho*u_j
-    !!$  DO i = 1, dim
-    !!$    F(:,n_mom(i)+jshift) = F(:,n_mom(i)+jshift) - u_integrated(:,n_mom(i))*u_w(:,j) ! rho*u_i*u_j
-    !!$  END DO
-    !!$  !F(:,n_mom(j)+jshift) = F(:,n_mom(j)+jshift) - F_compress * p(:) ! rho*u_i^2+p
-    !!$  F(:,n_eng+jshift) = F(:,n_eng+jshift) - ( u_integrated(:,n_eng) + F_compress * p(:) )*u_w(:,j) ! (rho*e+p)*u_j
-    !!$END DO
 
-    !!$!Re-calculate the source terms derived from the cylindrical system
-    !!$!int_rhs will be zero on the away-wall points.
-    !!$IF(cylindrical_pde) THEN
-    !!$  shift = (n_den-1)*ng   
-    !!$  int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,n_den)*u_w(:,2) !rho*u_r
-    !!$  shift = (n_mom(1)-1)*ng   
-    !!$  int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - u_integrated(:,n_mom(1))*u_w(:,2) !rho*u_x*u_r
-    !!$  shift = (n_mom(2)-1)*ng   
-    !!$  int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - (u_integrated(:,n_mom(2))*u_w(:,2) - u_integrated(:,n_mom(3))*u_w(:,3)) !(rho*u_r*u_r - rho*u_th*u_th)
-    !!$  shift = (n_mom(3)-1)*ng   
-    !!$  int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - 2.0_pr*u_integrated(:,n_mom(3))*u_w(:,2) !2*rho*u_th*u_r
-    !!$  shift = (n_eng-1)*ng   
-    !!$  int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng) - ( u_integrated(:,n_eng) + F_compress * p(:) )*u_w(:,2) !(rho*e+p)*u_r
-    !!$END IF
 
-    !Update the viscous work term in the viscous flux of the energy equation
+
+    !UPDATE the viscous terms 
+    !!!****** NOTE that all viscous terms need to be updated because mu_w from the RANS wall model should be used rather that props obtained from equation_compressible based on the incorrect wall temperature  ******!!!
+    !!!****** The incorrect wall temperature is only used to impose gradT_w, not used to evaluate wall props ******!!!
+
     props(:,1)=mu_in(Nspec)  !mu_Nspec = Re^(-1)
-    !props(:,2)=kk_in(Nspec)  !kk_Nspec = Re^(-1)*Pra^(-1)*gamma/(gamma-1)
+    props(:,2)=kk_in(Nspec)  !kk_Nspec = Re^(-1)*Pra^(-1)*gamma/(gamma-1)
     IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
       !CALL print_extrema(v(:,dim+1),nwlt,'temperature check in RHS')
       props(:,1) = props(:,1) * calc_nondim_sutherland_visc( Vprim(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
-      !props(:,2) = props(:,2) * calc_nondim_sutherland_visc( Vprim(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
+      props(:,2) = props(:,2) * calc_nondim_sutherland_visc( Vprim(:,dim+1), nwlt, sutherland_const ) !(1.0_pr+sutherland_const)/(v(:,dim+1) +sutherland_const)*(v(:,dim+1))**(1.5_pr)
       !CALL print_extrema(props(:,1),nwlt,'sutherland visc check in RHS')
     END IF 
     IF(.NOT. cylindrical_pde) THEN 
        CALL Sij_velgrad( gradVprim(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+       gradT(1:ng, 1:dim)   = gradVprim(dim+1,:,1:dim)
     ELSE
        CALL Sij_velgrad_cylindrical( Vprim(:,1:dim), gradVprim(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+       gradT(1:ng, 1:dim)   = grad_cylindrical(gradVprim(dim+1,:,1:dim),ng) 
     END IF
     !p(:) = gradVprim(1,:,1) !reuse of a variable
     !DO i = 2, dim
@@ -1333,17 +1312,42 @@ CONTAINS
                DO j = 1, dim
                   jshift=ne*(j-1)
                   DO i = 1, dim
-                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &
-                     - 2.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*(Vprim(iloc(1:nloc),i) - u_w(iloc(1:nloc),i))  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                     F(iloc(1:nloc),n_mom(i)+jshift) = F(iloc(1:nloc),n_mom(i)+jshift) &  !rho*u_i*u_j - tau_ij
+                     - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j)) &
+                     + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))
                   END DO
+                  DO i = 1, dim
+                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                     - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*Vprim(iloc(1:nloc),i) &
+                     + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*u_w(iloc(1:nloc),i)  
+                  END DO
+                  F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &  !q_j
+                     - F_compress * ( props(iloc(1:nloc),2)           + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),j) &
+                     + F_compress * ( mu_w(iloc(1:nloc))*kk_in(Nspec) + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),j) 
                END DO
                IF(cylindrical_pde) THEN
                  !source terms derived from the cylindrical system
+                 shift = (n_mom(1)-1)*ng   
+                 int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) & !+ tau_ij(:,4) !tau_12
+                   - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),4) &
+                   + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),4)
+                 shift = (n_mom(2)-1)*ng   
+                 int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) & !+ (tau_ij(:,2) - tau_ij(:,3)) !(tau_22 - tau_33)
+                   - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*(S0_ij(iloc(1:nloc),2) - S0_ij(iloc(1:nloc),3)) &
+                   + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*(S0_ij(iloc(1:nloc),2) - S0_ij(iloc(1:nloc),3))
+                 shift = (n_mom(3)-1)*ng   
+                 int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) & !+ 2.0_pr*tau_ij(:,6) !2*tau_23
+                   - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),6)*2.0_pr &
+                   + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),6)*2.0_pr
                  shift = (n_eng-1)*ng   
                  DO i = 1, dim
-                   int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) & 
-                   - 2.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc), ij2k(i,2))*(Vprim(iloc(1:nloc),i) - u_w(iloc(1:nloc),i))   !2*mu*S_i2 * u_i
+                   int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) &  !2*mu*S_i2 * u_i
+                   - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc), ij2k(i,2))*Vprim(iloc(1:nloc),i) & 
+                   + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc), ij2k(i,2))*u_w(iloc(1:nloc),i)
                  END DO
+                 int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) & !-q_2
+                   - F_compress * ( props(iloc(1:nloc),2)           + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),2) &
+                   + F_compress * ( mu_w(iloc(1:nloc))*kk_in(Nspec) + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),2)  
                END IF
 
              ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 ) THEN ! top wall 
@@ -1351,17 +1355,42 @@ CONTAINS
                DO j = 1, dim
                   jshift=ne*(j-1)
                   DO i = 1, dim
-                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &
-                     - 2.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*(Vprim(iloc(1:nloc),i) - u_w(iloc(1:nloc),i))  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                     F(iloc(1:nloc),n_mom(i)+jshift) = F(iloc(1:nloc),n_mom(i)+jshift) &  !rho*u_i*u_j - tau_ij
+                     - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j)) &
+                     + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))
                   END DO
+                  DO i = 1, dim
+                     F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &  !(e+p)*u_j - u_i*2*mu*S_ij/Re 
+                     - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*Vprim(iloc(1:nloc),i) &
+                     + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),ij2k(i,j))*u_w(iloc(1:nloc),i)  
+                  END DO
+                  F(iloc(1:nloc),n_eng+jshift) =  F(iloc(1:nloc),n_eng+jshift) &  !q_j
+                     - F_compress * ( props(iloc(1:nloc),2)           + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),j) &
+                     + F_compress * ( mu_w(iloc(1:nloc))*kk_in(Nspec) + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),j) 
                END DO
                IF(cylindrical_pde) THEN
                  !source terms derived from the cylindrical system
+                 shift = (n_mom(1)-1)*ng   
+                 int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) & !+ tau_ij(:,4) !tau_12
+                   - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),4) &
+                   + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),4)
+                 shift = (n_mom(2)-1)*ng   
+                 int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) & !+ (tau_ij(:,2) - tau_ij(:,3)) !(tau_22 - tau_33)
+                   - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*(S0_ij(iloc(1:nloc),2) - S0_ij(iloc(1:nloc),3)) &
+                   + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*(S0_ij(iloc(1:nloc),2) - S0_ij(iloc(1:nloc),3))
+                 shift = (n_mom(3)-1)*ng   
+                 int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) & !+ 2.0_pr*tau_ij(:,6) !2*tau_23
+                   - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),6)*2.0_pr &
+                   + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc),6)*2.0_pr
                  shift = (n_eng-1)*ng   
                  DO i = 1, dim
-                   int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) &
-                   - 2.0_pr*( props(iloc(1:nloc),1) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc), ij2k(i,2))*(Vprim(iloc(1:nloc),i) - u_w(iloc(1:nloc),i))  !2*mu*S_i2 * u_i
+                   int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) &  !2*mu*S_i2 * u_i
+                   - 2.0_pr*( props(iloc(1:nloc),1)           + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc), ij2k(i,2))*Vprim(iloc(1:nloc),i) & 
+                   + 2.0_pr*( mu_w(iloc(1:nloc))*mu_in(Nspec) + mu_turb(iloc(1:nloc)) )*S0_ij(iloc(1:nloc), ij2k(i,2))*u_w(iloc(1:nloc),i)
                  END DO
+                 int_rhs(shift+iloc(1:nloc)) = int_rhs(shift+iloc(1:nloc)) & !-q_2
+                   - F_compress * ( props(iloc(1:nloc),2)           + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),2) &
+                   + F_compress * ( mu_w(iloc(1:nloc))*kk_in(Nspec) + kk_turb(iloc(1:nloc)) )*gradT(iloc(1:nloc),2)  
                END IF
 
              END IF
@@ -1401,17 +1430,18 @@ CONTAINS
     !!$IF(par_rank .EQ. 0) print *, 'sum of F on away-wall points', tmp1
 
 
+
     IF(cylindrical_pde) THEN
       !(source terms)/r
       DO i = 1, dim+1+Nspec
          shift=(i-1)*ng
          int_rhs(shift+1:shift+ng) = int_rhs(shift+1:shift+ng)/u(1:ng,n_map(2))
       END DO
-      !Update wmles_rhs with modified source terms for the no-penetration (or no-slip) condition on the wall
+      !UPDATE wmles_rhs with modified source terms for the no-penetration (or no-slip) condition on the wall
       wmles_rhs(:) = wmles_rhs(:) + int_rhs(:)
     END IF
 
-    !Update left-hand-side fluxes (i.e. Flux from compressible_rhs) with the new convective fluxes on the wall and cancel out the stress work terms u_i*tau_ij on the wall
+    !UPDATE left-hand-side fluxes (i.e. Flux from compressible_rhs) with the new convective fluxes on the wall and cancel out the stress work terms u_i*tau_ij on the wall
     F(:,:) = Flux(:,:) - F(:,:)
 
     tempintd=ne*dim
@@ -1571,10 +1601,11 @@ CONTAINS
 
   SUBROUTINE share_wall_values_ifunc_io(func, n_max, n_func)
     IMPLICIT NONE
-    INTEGER :: n_max, n_func
+    INTEGER, INTENT(IN) :: n_max, n_func
     INTEGER, DIMENSION(n_max,n_func,par_size), INTENT(INOUT) :: func
     INTEGER, ALLOCATABLE, DIMENSION(:) :: func_1d
     INTEGER :: n_tot, i, shift, par
+    REAL(pr) :: tmp1, tmp2
 
     IF(.NOT. ALLOCATED(nn_bnd)) THEN
       IF(par_rank .EQ. 0) PRINT *, 'ERROR: nn_bnd is not allocated. Stop...'
@@ -1601,6 +1632,7 @@ CONTAINS
 
     CALL parallel_vector_sum( INTEGER=func_1d(:), LENGTH=n_tot*n_func)
 
+
     DO par = 1,par_size
        IF (nn_bnd(par) /= 0) THEN
           DO i = 1, nn_bnd(par)
@@ -1613,5 +1645,7 @@ CONTAINS
           END DO
        END IF
     END DO
+ 
   END SUBROUTINE share_wall_values_ifunc_io
+
 END MODULE wmles_compressible_cyl

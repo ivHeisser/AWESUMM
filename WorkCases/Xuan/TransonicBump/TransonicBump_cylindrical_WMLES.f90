@@ -322,7 +322,7 @@ CONTAINS
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
        n_var_hyper(n_den) = .TRUE.
-       n_var_hyper(n_mom(1:dim)) = .TRUE.
+       !n_var_hyper(n_mom(1:dim)) = .TRUE.
        n_var_hyper(n_eng) = .TRUE.
        IF ( n_prs .GT. 0) n_var_hyper(n_prs) = .TRUE.  ! Then the pressure is being tracked and saved
        !IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
@@ -4354,6 +4354,8 @@ END SUBROUTINE user_initial_conditions
     LOGICAL, SAVE :: first_call = .TRUE.
     INTEGER :: i
 
+    REAL (pr), DIMENSION(nwlt) :: distance
+
     pres(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated)
     temp(:) = pres(:)/R_in(Nspec)/u(:,n_den)
     DO i =1,dim
@@ -4550,15 +4552,26 @@ END SUBROUTINE user_initial_conditions
       IF (uni_base) CALL user_post_process__VT(1) !VT with uniform base field. Used for inviscid BC.
 
       !use uniform eps outside shock vinicity
-      WHERE(x(:,1) < visc_zone(1,1) .OR. x(:,1) > visc_zone(2,1) )
+      WHERE(x(:,1) < visc_zone(1,1))
          u(:,n_var_Epsilon) = eps_uni 
          eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
       END WHERE
 
+      !increase eps downstream of shock
+      distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*(x(:,1) - visc_zone(2,1) - 0.01_pr)/0.01_pr ) )
+      WHERE(x(:,1) > visc_zone(2,1) )
+         u(:,n_var_Epsilon) = eps_uni * (2.0_pr*distance(:) + (1.0_pr - distance(:))) 
+         eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
+      END WHERE
+
+      !uniform absolute threshold for adaptation on physical coordinates (n_var_sclcoeff_Spatial(n_map(:),1) are .true.)
       DO i=1,n_var_adapt_max
         IF(n_var_sclcoeff_Spatial(i,1)) THEN
-          WHERE(x(:,1) < visc_zone(1,1) .OR. x(:,1) > visc_zone(2,1) )
+          WHERE(x(:,1) < visc_zone(1,1))
             sclcoeff_in_SpatialSpace(:,i) = 1.0_pr
+          END WHERE
+          WHERE(x(:,1) > visc_zone(2,1) )
+            sclcoeff_in_SpatialSpace(:,i) = 1.0_pr/(2.0_pr*distance(:) + (1.0_pr - distance(:)))
           END WHERE
         END IF
       END DO

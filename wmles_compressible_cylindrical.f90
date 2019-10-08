@@ -401,9 +401,9 @@ CONTAINS
                           ixyz_w(1:dim) = ixyz_w(1:dim)*2**(j_mx - j_lev)              !3D indices at j_mx
                           WRITE(*, '(A, 8(1x, I8))') 'par_rank, ii_bnd, ixyz_w, ixyz_cls', par_rank, ii_bnd, ixyz_w(1:dim), ixyz_cls(ii_bnd,1:dim,par_rank+1) 
                           WRITE(*, '(A, 9(1x, es15.7))') 'x_phys, coord_el, coord_cls', x_phys(i_bnd,1:dim), coord_el(1:dim), func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1)
-                          PRINT *, '************************'
-                          cls_error = .TRUE.
-                          GOTO 421
+                          PRINT *, '*********cls_error**********'
+                          !cls_error = .TRUE.
+                          !GOTO 421
                         END IF
 
                         du_el(1:dim+2) = 0.0_pr
@@ -455,7 +455,7 @@ CONTAINS
     ALLOCATE( iter_w(n_wall_tot) )
     iter_w = 0
 
-    CALL CPU_TIME(tmp1)
+!    CALL CPU_TIME(tmp1)
 
     !RANS ODE calculations through all wall points organized in a 1D array with nice load balancing
     DO i = 1, nn_bnd_new(par_rank+1)
@@ -476,12 +476,12 @@ CONTAINS
        END IF
     END DO
 
-    CALL CPU_TIME(tmp2)
-    tmp2 = tmp2 - tmp1
-    CALL parallel_global_sum( REALMAXVAL = tmp2)
-#ifdef FULL_PRINT
-    IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for RANS ODE calculations at the longest proc', tmp2
-#endif
+!    CALL CPU_TIME(tmp2)
+!    tmp2 = tmp2 - tmp1
+!    CALL parallel_global_sum( REALMAXVAL = tmp2)
+!#ifdef FULL_PRINT
+!    IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for RANS ODE calculations at the longest proc', tmp2
+!#endif
 
     !share updated func_w_1d to all proc returning a three-dimensional array func_w(MAVAL(nn_bnd(:)),5,par_size)
     CALL share_wall_values_func_out(func_w, func_w_1d, n_wall_tot, 5) !tau_w, gradT_w, T_w, mu_w, rho_w
@@ -519,13 +519,13 @@ CONTAINS
        END DO
     END DO
 
-!jump from the cls_error assignment inside the above nested loops when the distance between an el point and its closest grid points are greater than 0.5*el_hgt
-421 CALL parallel_global_sum ( LOGICALOR = cls_error )
-    IF(cls_error) THEN
-      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'The found physical coordinates of some el closest points are wrong during calculations of the wall-model BC. Stop ...'
-      CALL parallel_finalize
-      STOP
-    END IF
+!!jump from the cls_error assignment inside the above nested loops when the distance between an el point and its closest grid points are greater than 0.5*el_hgt
+!421 CALL parallel_global_sum ( LOGICALOR = cls_error )
+!    IF(cls_error) THEN
+!      IF(par_rank .EQ. 0) WRITE(*, '(A)') 'The found physical coordinates of some el closest points are wrong during calculations of the wall-model BC. Stop ...'
+!      CALL parallel_finalize
+!      STOP
+!    END IF
 
     IF(ANY(nan_flag(:) == 1)) nan_logic = .TRUE.
     !DO i = 1,nwlt
@@ -996,7 +996,7 @@ CONTAINS
        END DO
     END DO
 
-    IF( t_scale_flag ) THEN
+    IF( t_scale_flag .AND. ransodes_debug) THEN
          tmp1_old = p_min
          tmp2_old = p_max
          CALL parallel_global_sum( REALMINVAL = p_min )

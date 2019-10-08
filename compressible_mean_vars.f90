@@ -5,17 +5,17 @@ MODULE compressible_mean_vars
 
   INTEGER,              PROTECTED :: &
     n_den_avg   = 0, &       ! Density Reynolds Average
-    n_den_flt   = 0, &   ! Density Reynolds Fluctuation root mean square
+    n_den_flt   = 0, &       ! Density Reynolds Fluctuation
     n_den_flt_rms   = 0, &   ! Density Reynolds Fluctuation root mean square
     n_eng_avg   = 0, &       ! Energy Reynolds Average
-    n_eng_flt   = 0, &      ! Energy Reynolds Fluctuation root mean square
-    n_eng_flt_rms   = 0, &      ! Energy Reynolds Fluctuation root mean square
+    n_eng_flt   = 0, &       ! Energy Reynolds Fluctuation
+    n_eng_flt_rms   = 0, &   ! Energy Reynolds Fluctuation root mean square
     n_prs_avg   = 0, &       ! Pressure Reynolds Average
-    n_prs_flt   = 0, &   ! Pressure Reynolds Fluctuation root mean square
+    n_prs_flt   = 0, &       ! Pressure Reynolds Fluctuation
     n_prs_flt_rms   = 0, &   ! Pressure Reynolds Fluctuation root mean square
     n_temp_avg   = 0, &      ! Temperature Reynolds Average
-    n_temp_flt   = 0, &! Temperature Reynolds Fluctuation root mean square
-    n_temp_flt_rms   = 0  ! Temperature Reynolds Fluctuation root mean square
+    n_temp_flt   = 0, &      ! Temperature Reynolds Fluctuation
+    n_temp_flt_rms   = 0     ! Temperature Reynolds Fluctuation root mean square
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom_avg(:), &          ! Momentum vector Reynolds Average
     n_mom_flt(:), &          ! Momemtum vector Reynolds Fluctuation components
