@@ -49,6 +49,13 @@ ifeq ($(LOCAL_COMPILE_MODE),0)
 	F77FLAGS	=	-fpp -O3  -warn nousage #-w95 -w90  -cm
 	CCFLAG		=	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 else
+ifeq ($(LOCAL_COMPILE_MODE),10)### INTEL in debug mode ###
+  #optimize, debug, profile
+  FFLAGS   =    -O0  -g -debug -fpp -DPTR_INTEGER8 -check bounds -traceback
+  F77FLAGS =    -O0  -g -debug -fpp -traceback -check bounds
+  CCFLAG   =    -O0  -g -debug -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE # -DEBUG_SAFE
+
+else
 ifeq ($(LOCAL_COMPILE_MODE),1)
 	#optimized + Timers + -DCOP_1
 	FFLAGS   =  -fpp -DPTR_INTEGER8 -warn nousage -O1 -DCOP_1 -DUSE_DEBUG_TIMERS
@@ -146,7 +153,7 @@ endif
 endif
 endif
 endif
-
+endif
 
 
 
