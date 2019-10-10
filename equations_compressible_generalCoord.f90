@@ -84,8 +84,9 @@ MODULE equations_compressible
   !LOGICAL, PRIVATE :: adaptAt
 
   ! Variables control
+  INTEGER, PROTECTED :: adaptmom = 0
+  INTEGER, PRIVATE :: adaptden = 0, adapteng = 0, adaptspc = 0, adaptprs = 0, adapttmp = 0
   INTEGER, PRIVATE :: adaptMagVort = 0, adaptComVort = 0, adaptMagVel = 0, adaptNormS = 0, adaptGradY = 0, adaptbuoy = 0
-  INTEGER, PRIVATE :: adaptden = 0, adaptmom = 0, adapteng = 0, adaptspc = 0, adaptprs = 0, adapttmp = 0
   INTEGER, PRIVATE :: adaptDivU = 0
   REAL (pr), PRIVATE :: magVortScale=1.0_pr, comVortScale=1.0_pr, magVelScale=1.0_pr, normSScale=1.0_pr, gradYScale=1.0_pr, buoyScale=1.0_pr
   REAL (pr), PRIVATE :: denScale=1.0_pr, momScale=1.0_pr, engScale=1.0_pr, specScale=1.0_pr, prsScale=1.0_pr, tempScale=1.0_pr

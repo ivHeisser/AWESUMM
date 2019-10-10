@@ -25,8 +25,9 @@ MODULE compressible_mean_vars
     n_spc_flt_rms(:), &      ! Species mass fraction array
     n_stress_avg(:)          ! Reynolds stresses
 
-  INTEGER, PRIVATE :: adaptmom_avg = 0, adaptden_avg = 0, adapteng_avg = 0, adaptspc_avg = 0, adaptprs_avg = 0, adapttmp_avg = 0
-  INTEGER, PRIVATE :: adaptmom_flt = 0 
+  INTEGER, PROTECTED :: adaptmom_avg = 0
+  INTEGER, PRIVATE :: adaptden_avg = 0, adapteng_avg = 0, adaptspc_avg = 0, adaptprs_avg = 0, adapttmp_avg = 0
+  INTEGER, PROTECTED :: adaptmom_flt = 0 
   INTEGER, PRIVATE :: adaptden_flt = 0, adapteng_flt = 0, adaptspc_flt = 0, adaptprs_flt = 0, adapttmp_flt = 0      ! these flags for root mean square variables
   INTEGER, PRIVATE :: adaptden_flt_ = 0, adapteng_flt_ = 0, adaptspc_flt_ = 0, adaptprs_flt_ = 0, adapttmp_flt_ = 0 ! these flags for original fluctuating variables
   INTEGER, PRIVATE :: adaptmom_flt_sclcoeff_Spatial = 0, adaptden_flt_sclcoeff_Spatial = 0, adapteng_flt_sclcoeff_Spatial = 0, adaptspc_flt_sclcoeff_Spatial = 0, adaptprs_flt_sclcoeff_Spatial = 0, adapttmp_flt_sclcoeff_Spatial = 0
@@ -416,8 +417,8 @@ CONTAINS
     IF (adaptden_flt_ .GT. 0) scaleCoeff(n_den_flt)    = denScale_flt
     IF (adaptden_flt .GT. 0) scaleCoeff(n_den_flt_rms)    = denScale_flt
 
-    IF (adaptmom_avg .GT. 0) scaleCoeff(n_mom_avg(1):n_mom_avg(dim))    = momScale_avg
-    IF (adaptmom_flt .GT. 0) scaleCoeff(n_mom_flt(1):n_mom_flt(dim))    = momScale_flt
+    IF (adaptmom_avg .GT. 0) scaleCoeff(n_mom_avg(1:dim))    = momScale_avg
+    IF (adaptmom_flt .GT. 0) scaleCoeff(n_mom_flt(1:dim))    = momScale_flt
 
     IF (adapteng_avg .GT. 0) scaleCoeff(n_eng_avg)    = engScale_avg
     IF (adapteng_flt_ .GT. 0) scaleCoeff(n_eng_flt)    = engScale_flt
@@ -723,11 +724,11 @@ CONTAINS
         ! the vector norm method defaults to global Scale_Meth, but can be
         ! overridden by an optional input parameter: vel_vect_scale
         IF( vel_vect_scale == 1 ) THEN ! Use Linf scale
-           scl(n_mom_avg(1):n_mom_avg(dim)) = MAXVAL(scl(n_mom_avg(1):n_mom_avg(dim)))
+           scl(n_mom_avg(1:dim)) = MAXVAL(scl(n_mom_avg(1:dim)))
         ELSE IF ( vel_vect_scale == 2 ) THEN ! Use L2 scale
-           scl(n_mom_avg(1):n_mom_avg(dim)) = SQRT(SUM(scl(n_mom_avg(1):n_mom_avg(dim))**2)) !now velocity vector length, rather than individual component
+           scl(n_mom_avg(1:dim)) = SQRT(SUM(scl(n_mom_avg(1:dim))**2)) !now velocity vector length, rather than individual component
         ELSE IF ( vel_vect_scale == 3 ) THEN ! Use L2 scale using dA
-           scl(n_mom_avg(1):n_mom_avg(dim)) = SQRT(SUM(scl(n_mom_avg(1):n_mom_avg(dim))**2)) !now velocity vector length, rather than individual component
+           scl(n_mom_avg(1:dim)) = SQRT(SUM(scl(n_mom_avg(1:dim))**2)) !now velocity vector length, rather than individual component
         END IF
 
         IF (saveReyAvgFlt) THEN
@@ -826,11 +827,11 @@ CONTAINS
             END IF
           END IF !Scale_Meth /= 1 .AND. flt_scale_meth ==1
           IF( vel_vect_scale == 1 ) THEN ! Use Linf scale
-             scl(n_mom_flt(1):n_mom_flt(dim)) = MAXVAL(scl(n_mom_flt(1):n_mom_flt(dim)))
+             scl(n_mom_flt(1:dim)) = MAXVAL(scl(n_mom_flt(1:dim)))
           ELSE IF ( vel_vect_scale == 2 ) THEN ! Use L2 scale
-             scl(n_mom_flt(1):n_mom_flt(dim)) = SQRT(SUM(scl(n_mom_flt(1):n_mom_flt(dim))**2)) !now velocity vector length, rather than individual component
+             scl(n_mom_flt(1:dim)) = SQRT(SUM(scl(n_mom_flt(1:dim))**2)) !now velocity vector length, rather than individual component
           ELSE IF ( vel_vect_scale == 3 ) THEN ! Use L2 scale using dA
-             scl(n_mom_flt(1):n_mom_flt(dim)) = SQRT(SUM(scl(n_mom_flt(1):n_mom_flt(dim))**2)) !now velocity vector length, rather than individual component
+             scl(n_mom_flt(1:dim)) = SQRT(SUM(scl(n_mom_flt(1:dim))**2)) !now velocity vector length, rather than individual component
           END IF
         END IF !saveReyAvgFlt
 
@@ -993,8 +994,8 @@ CONTAINS
     IF (adaptden_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_den_flt_rms,0)    = denScale_flt_RANS
     IF (adaptden_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_den_flt_rms,1)    = denScale_flt_LES
 
-    IF (adaptmom_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_mom_flt(1):n_mom_flt(dim),0)    = momScale_flt_RANS
-    IF (adaptmom_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_mom_flt(1):n_mom_flt(dim),1)    = momScale_flt_LES
+    IF (adaptmom_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_mom_flt(1:dim),0)    = momScale_flt_RANS
+    IF (adaptmom_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_mom_flt(1:dim),1)    = momScale_flt_LES
 
     IF (adapteng_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_eng_flt,0)    = engScale_flt_RANS
     IF (adapteng_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_eng_flt,1)    = engScale_flt_LES
