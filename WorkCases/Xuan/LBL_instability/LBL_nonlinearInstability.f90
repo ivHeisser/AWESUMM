@@ -327,6 +327,8 @@ CONTAINS
     REAL (pr) :: Coef_tot0,Coef_tot1,Coef_tot2,Coef_tot3,Coef_tot4
 !!$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
+    LOGICAL, SAVE :: first_call = .TRUE.
+
     volume_total = SUM(dA)
     CALL parallel_global_sum(REAL = volume_total)   
     IF(par_rank .EQ. 0) PRINT *, 'INITIAL CONDITIONS VOLUME: ', volume_total
@@ -341,6 +343,7 @@ CONTAINS
        IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)      
     END DO
 
+    IF(first_call) THEN
        !IF ( par_rank .EQ. 0 ) THEN
        OPEN (251, FILE='inflow.dat')
            DO ii = 1,909
@@ -349,6 +352,8 @@ CONTAINS
            END DO
        CLOSE(251)
        !END IF
+       first_call = .FALSE.
+    END IF
 
        !OPEN (31, FILE='high_res_blasius.dat')
        !DO i = 1,2261
@@ -356,11 +361,11 @@ CONTAINS
        !END DO
        !CLOSE(31)
 
-       maxval_v = MAXVAL(Finp(:,3))
-       CALL parallel_global_sum( REALMAXVAL=maxval_v )
-
  !!!!!!!!!! ************************** FRESH START for BL problem ******************* !!!!!!!!!!!!!!!!!!
         IF (IC_restart_mode .EQ. 0 ) THEN !in the case of restart
+
+          maxval_v = MAXVAL(Finp(:,3))
+          CALL parallel_global_sum( REALMAXVAL=maxval_v )
 
           !! Similarity solution for boundary layer   
           DO jj=1,nlocal
@@ -527,11 +532,11 @@ CONTAINS
           u(:,n_den)    = u(:,n_BL_den)
           u(:,n_mom(1)) = u(:,n_BL_vel(1))*u(:,n_den)
           u(:,n_mom(2)) = u(:,n_BL_vel(2))*u(:,n_den)
-          IF(dim .EQ. 3) u(:,n_mom(3)) = 0.0_pr
+          IF(dim .EQ. 3) u(:,n_mom(dim)) = 0.0_pr
           u(:,n_eng)    = 1.0_pr/(gamma_inp-1.0_pr)*F_compress + &
                           0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den)
 
-	  END IF
+	END IF
 
      ! Initialize Cf and Yplus fields
      IF ( saveCfyPlus) THEN
@@ -847,7 +852,7 @@ CONTAINS
                 !      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*f_u(iloc(1:nloc))       !Dirichlet conditions
                 !   ELSE IF(ie == n_mom(2)) THEN  !Momentums
                 !      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*f_v(iloc(1:nloc))       !Dirichlet conditions
-                !   ELSE IF(dim .EQ. 3 .AND. ie == n_mom(3)) THEN  !Momentums
+                !   ELSE IF(dim .EQ. 3 .AND. ie == n_mom(dim)) THEN  !Momentums
                 !      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                 !   ELSE IF(ie == n_eng) THEN
                 !      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*(S_eng(iloc(1:nloc))/(gamma_inp-1.0_pr)*F_compress + 0.5_pr*(f_u(iloc(1:nloc))**2 + f_v(iloc(1:nloc))**2))       !Dirichlet conditions - Isothermal, no slip
@@ -874,7 +879,7 @@ CONTAINS
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_mom(2)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))  - u(denshift+iloc(1:nloc))*uwall(iloc(1:nloc))
-                   ELSE IF(dim .EQ. 3 .AND. ie == n_mom(3)) THEN  !Momentums
+                   ELSE IF(dim .EQ. 3 .AND. ie == n_mom(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN   
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))/(gamma_inp - 1.0_pr)*F_compress*T_recover !! T_wall(iloc(1:nloc))    !Dirichlet conditions - Isothermal, no slip
@@ -1420,11 +1425,11 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     IF (inflow_mean) THEN
       aux_var(:,3) = u_integrated(:,n_mom(2)) - u(:,n_mom_avg(2))  ! Y mom fluctuation
       IF(dim .EQ. 3) &
-      aux_var(:,4) = u_integrated(:,n_mom(3)) - u(:,n_mom_avg(3))  ! Z mom fluctuation
+      aux_var(:,4) = u_integrated(:,n_mom(dim)) - u(:,n_mom_avg(3))  ! Z mom fluctuation
     ELSE
       aux_var(:,3) = u_integrated(:,n_mom(2)) - u(:,n_BL_den)*u(:,n_BL_vel(2))  ! Y mom fluctuation
       IF(dim .EQ. 3) &
-      aux_var(:,4) = u_integrated(:,n_mom(3))                                   ! Z mom fluctuation
+      aux_var(:,4) = u_integrated(:,n_mom(dim))                                   ! Z mom fluctuation
     END IF
 
     !! Forward derivative
@@ -1534,7 +1539,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     ELSE IF(dim .EQ. 3) THEN
       aux_var(:,dim+1) = f_u(:)           ! <u>
       aux_var(:,dim+2) = u_p(:,n_mom(2))  ! (rho v)'
-      aux_var(:,dim+3) = u_p(:,n_mom(3))  ! (rho w)'
+      aux_var(:,dim+3) = u_p(:,n_mom(dim))  ! (rho w)'
     END IF
 
     CALL c_diff_fast( aux_var(:,1:dim+3), duF(1:dim+3,1:nwlt,1:dim), d2u(1:dim+3,1:nwlt,1:dim), j_lev, nwlt, 1, 10, dim+3, 1, dim+3) !! derivatives are low order downwind or forward-biased
@@ -1772,6 +1777,9 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     wlt_filtering = .FALSE.
     call input_logical ('wlt_filtering',wlt_filtering,'default', 'wlt_filtering: filter wavelet coef on jmax' )
 
+    IC_with_Avg = .FALSE.
+    call input_logical ('IC_with_Avg',IC_with_Avg,'default', 'IC_with_Avg: USE Rey Avg values for Initial Condition')
+
     IC_with_TS = .FALSE.
     call input_logical ('IC_with_TS',IC_with_TS,'default', 'IC_with_TS: Add TS waves on top of the intial condition' )
 
@@ -1831,9 +1839,6 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     call input_real    ('mom_flt_ScaleU',mom_flt_ScaleU,'default',       ' U Momentum Fluctuation Scale') 
     call input_real    ('mom_flt_ScaleV',mom_flt_ScaleV,'default',       ' V Momentum Fluctuation Scale') 
     call input_real    ('mom_flt_ScaleW',mom_flt_ScaleW,'default',       ' W Momentum Fluctuation Scale') 
-
-    IC_with_Avg = .FALSE.
-    call input_logical ('IC_with_Avg',IC_with_Avg,'stop', 'IC_with_Avg: USE Rey Avg values for Initial Condition')
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  
@@ -2074,8 +2079,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     END IF
     
     IF(dim .EQ. 3) THEN
-       min_w = MINVAL(ulocal(:,n_mom(3))/ulocal(:,n_den))
-       max_w = MAXVAL(ulocal(:,n_mom(3))/ulocal(:,n_den))
+       min_w = MINVAL(ulocal(:,n_mom(dim))/ulocal(:,n_den))
+       max_w = MAXVAL(ulocal(:,n_mom(dim))/ulocal(:,n_den))
        CALL parallel_global_sum(REALMINVAL=min_w)
        CALL parallel_global_sum(REALMAXVAL=max_w)
     END IF
@@ -2374,7 +2379,7 @@ IF(enforce_BL_inflow) THEN
                       u(iloc(1:nloc),ie) = u(iloc(1:nloc),n_den)*f_u(iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_mom(2)) THEN  !Momentums
                       u(iloc(1:nloc),ie) = u(iloc(1:nloc),n_den)*f_v(iloc(1:nloc))       !Dirichlet conditions
-                   ELSE IF(dim == 3 .AND. ie == n_mom(3)) THEN  !Momentums
+                   ELSE IF(dim == 3 .AND. ie == n_mom(dim)) THEN  !Momentums
                       u(iloc(1:nloc),ie) = 0.0_pr                                        !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       u(iloc(1:nloc),ie) = u(iloc(1:nloc),n_den)*(S_eng(iloc(1:nloc))/(gamma_inp-1.0_pr)*F_compress + 0.5_pr*(f_u(iloc(1:nloc))**2 + f_v(iloc(1:nloc))**2))       !Dirichlet conditions - Isothermal, no slip
