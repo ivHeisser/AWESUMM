@@ -744,11 +744,6 @@ CONTAINS
     REAL(pr) :: tmp, den_tmp
     REAL(pr), DIMENSION (nlocal) :: sos, Ma_loc
     REAL (pr), DIMENSION(nlocal, ne_local) :: u_integrated
-    u_integrated(1:nlocal, 1:ne_local) = RESHAPE(u(:), (/nlocal, ne_local/))
-
-    !speed of sound
-    sos(:) = calc_speed_of_sound( u_integrated, nlocal, ne_local )
-    Ma_loc = SQRT(SUM(u_integrated(:,n_mom(1:dim))**2,DIM=2)/u_integrated(:,n_den)**2)/sos(:)
 
     !REAL (pr), DIMENSION (nlocal) :: eigen_p,eigen_u,eigen_v,eigen_T,eigen_rho
  
@@ -759,14 +754,25 @@ CONTAINS
     END DO
     eshift    = nlocal*(n_eng-1)
 
-    DO i = 1,2
-       velBshift(i) = nlocal*(n_BL_vel(i)-1)
-    END DO
+    !DO i = 1,2
+    !   velBshift(i) = nlocal*(n_BL_vel(i)-1)
+    !END DO
     
+  IF(time_integration_method == TIME_INT_RK) THEN
+    DO ie = 1, ne_local
+       shift=(ie-1)*nlocal
+       u_integrated(1:nlocal,ie) = u(shift+1:shift+nlocal)
+    END DO
+
+    !speed of sound
+    sos(:) = calc_speed_of_sound( u_integrated, nlocal, ne_local )
+    Ma_loc = SQRT(SUM(u_integrated(:,n_mom(1:dim))**2,DIM=2)/u_integrated(:,n_den)**2)/sos(:)
+
     f_rho(:) = inflow_aux(:,1)
     f_u(:)   = inflow_aux(:,2)!u(:,n_mom_avg(1))/u(:,n_den_avg)
     f_v(:)   = inflow_aux(:,3)!u(:,n_mom_avg(2))/u(:,n_den_avg)
     S_eng(:) = inflow_aux(:,4)/inflow_aux(:,1)!u(:,n_temp_avg)
+  END IF
     
 !!$    eigen_p = 0.0_pr
 !!$    eigen_u = 0.0_pr
@@ -809,6 +815,8 @@ CONTAINS
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                         !For RK, u(:) is varying at diff stages
+                         IF(time_integration_method == TIME_INT_RK) THEN
                            tmp = 0.5_pr*(1.0_pr + tanh(200.0_pr*(Ma_loc(i_bnd) - 1.0_pr)))
                            den_tmp = u(denshift+i_bnd)*(1.0_pr - tmp) + f_rho(i_bnd)*tmp
 
@@ -821,6 +829,19 @@ CONTAINS
                            END IF
                            Lu(eshift+i_bnd) = u(eshift+i_bnd) - (cv_in(Nspec) * F_compress * den_tmp * S_eng(i_bnd) &
                                             + 0.5_pr*den_tmp*(f_u(i_bnd)**2 + f_v(i_bnd)**2))    !Dirichlet conditions
+                         END IF
+
+                         !For CN, u is actually du when this subroutine is called by Lcn. So the way like RK does above is wrong for CN.
+                         IF(time_integration_method == TIME_INT_Crank_Nicholson) THEN
+                           ! assign conservative variables
+                           Lu(denshift+i_bnd)    = u(denshift+i_bnd) 
+                           Lu(velshift(1)+i_bnd) = u(velshift(1)+i_bnd)                          !Dirichlet conditions
+                           Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd)                          !Dirichlet conditions
+                           IF (dim .EQ. 3) THEN 
+                             Lu(velshift(3)+i_bnd) = u(velshift(3)+i_bnd)                        !Dirichlet conditions
+                           END IF
+                           Lu(eshift+i_bnd) = u(eshift+i_bnd)                                    !Dirichlet conditions
+                         END IF
                       END DO
                    END DO
                 END DO
@@ -1090,6 +1111,7 @@ CONTAINS
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
+    USE variable_mapping
     !--Sets rhs for boundary conditions
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: ne_local, nlocal, jlev
@@ -1110,7 +1132,10 @@ CONTAINS
     INTEGER :: wlt_type, j, k, j_df, imin, imin2, i_bnd
 
     !!-- Aux. vars for BL problem
-    REAL (pr), DIMENSION (nlocal) :: ppert,f_v,f_u,S_eng
+    REAL (pr), DIMENSION (nlocal) :: ppert,f_rho,f_v,f_u,S_eng
+
+    REAL(pr) :: tmp, den_tmp
+    REAL(pr), DIMENSION (nlocal) :: sos, Ma_loc
 
     !REAL (pr), DIMENSION (nwlt) :: eigen_p,eigen_u,eigen_v,eigen_T,eigen_rho
 
@@ -1120,6 +1145,17 @@ CONTAINS
        velshift(i) = nlocal*(n_mom(i)-1)
     END DO
     eshift    = nlocal*(n_eng-1)
+
+  IF(time_integration_method == TIME_INT_Crank_Nicholson) THEN
+    !speed of sound
+    sos(:) = calc_speed_of_sound( u(:,1:n_integrated), nlocal, ne_local )
+    Ma_loc = SQRT(SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den)**2)/sos(:)
+
+    f_rho(:) = inflow_aux(:,1)
+    f_u(:)   = inflow_aux(:,2)
+    f_v(:)   = inflow_aux(:,3)
+    S_eng(:) = inflow_aux(:,4)/inflow_aux(:,1)
+  END IF
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
@@ -1136,11 +1172,31 @@ CONTAINS
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                           rhs(denshift+i_bnd) = 0.0_pr                                  !Dirichlet conditions
-                           rhs(velshift(1)+i_bnd) = 0.0_pr                                  !Dirichlet conditions
-                           rhs(velshift(2)+i_bnd) = 0.0_pr                                  !Dirichlet conditions
-                           rhs(eshift+i_bnd) = 0.0_pr                                       !Dirichlet conditions
-                           IF (dim .EQ. 3) rhs(velshift(dim)+i_bnd) = 0.0_pr                !Dirichlet conditions
+                        IF(time_integration_method == TIME_INT_Crank_Nicholson) THEN
+                           tmp = 0.5_pr*(1.0_pr + tanh(200.0_pr*(Ma_loc(i_bnd) - 1.0_pr)))
+                           den_tmp = u(i_bnd,n_den)*(1.0_pr - tmp) + f_rho(i_bnd)*tmp
+
+                           ! assign conservative variables
+                           rhs(denshift+i_bnd)    = den_tmp 
+                           rhs(velshift(1)+i_bnd) = den_tmp * f_u(i_bnd)                          !Dirichlet conditions
+                           rhs(velshift(2)+i_bnd) = den_tmp * f_v(i_bnd)                          !Dirichlet conditions
+                           IF (dim .EQ. 3) THEN 
+                             rhs(velshift(3)+i_bnd) = 0.0_pr                                      !Dirichlet conditions
+                           END IF
+                           rhs(eshift+i_bnd) = (cv_in(Nspec) * F_compress * den_tmp * S_eng(i_bnd) &
+                                            + 0.5_pr*den_tmp*(f_u(i_bnd)**2 + f_v(i_bnd)**2))    !Dirichlet conditions
+                        END IF
+
+                        IF(time_integration_method == TIME_INT_RK) THEN
+                           ! assign conservative variables
+                           rhs(denshift+i_bnd)    = 0.0_pr 
+                           rhs(velshift(1)+i_bnd) = 0.0_pr                          !Dirichlet conditions
+                           rhs(velshift(2)+i_bnd) = 0.0_pr                          !Dirichlet conditions
+                           IF (dim .EQ. 3) THEN 
+                             rhs(velshift(3)+i_bnd) = 0.0_pr                                      !Dirichlet conditions
+                           END IF
+                           rhs(eshift+i_bnd) = 0.0_pr    !Dirichlet conditions
+                        END IF
                       END DO
                    END DO
                 END DO
@@ -1613,9 +1669,6 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     REAL (pr), DIMENSION(nwlt) :: sos, press,Uvel,f_u,f_v,f_T,f_P,f_rho!,fp_u,fp_T
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-    REAL (pr), DIMENSION (ng,ne) :: tmp_Drhs_diag
-    REAL (pr) :: tmp
-
 
     DO ie = 1, ne
        shift=(ie-1)*ng
@@ -1623,15 +1676,6 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     END DO
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
-
-    DO ie = 1, ne
-       shift=(ie-1)*ng
-       tmp_Drhs_diag(1:ng,ie) = user_Drhs_diag(shift+1:shift+ng)
-       tmp = MINVAL(ABS(tmp_Drhs_diag(:,ie)))
-       CALL parallel_global_sum(REALMINVAL=tmp)
-       IF(par_rank .EQ. 0) PRINT *, 'MIN of ABS(Drhs_diag) of ie = ', ie, tmp
-    END DO
-    IF(par_rank .EQ. 0) PRINT *, '**************************************'
 
 
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
@@ -1674,26 +1718,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        END IF
     END DO
 
-    DO ie = 1, ne
-       shift=(ie-1)*ng
-       tmp_Drhs_diag(1:ng,ie) = user_Drhs_diag(shift+1:shift+ng)
-       tmp = MINVAL(ABS(tmp_Drhs_diag(:,ie)))
-       CALL parallel_global_sum(REALMINVAL=tmp)
-       IF(par_rank .EQ. 0) PRINT *, 'MIN of ABS(Drhs_diag) of ie = ', ie, tmp
-    END DO
-    IF(par_rank .EQ. 0) PRINT *, '**************************************'
-
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
-
-    DO ie = 1, ne
-       shift=(ie-1)*ng
-       tmp_Drhs_diag(1:ng,ie) = user_Drhs_diag(shift+1:shift+ng)
-       tmp = MINVAL(ABS(tmp_Drhs_diag(:,ie)))
-       CALL parallel_global_sum(REALMINVAL=tmp)
-       IF(par_rank .EQ. 0) PRINT *, 'MIN of ABS(Drhs_diag) of ie = ', ie, tmp
-    END DO
-    IF(par_rank .EQ. 0) PRINT *, '**************************************'
     
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
