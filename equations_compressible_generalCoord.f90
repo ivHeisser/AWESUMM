@@ -3346,6 +3346,7 @@ CONTAINS
     END DO
     CALL parallel_vector_sum(INTEGER=nwlt_ndist(0:9), LENGTH=10)
     IF (par_rank .EQ. 0) THEN
+       WRITE(*, '(A)') 'proc distribution with nwlt lying in each 10% of nwlt/nwlt_mx'
        WRITE(*, '(10(6I))') nwlt_ndist(0:9)
        PRINT *, 'sum nwlt_ndist', SUM(nwlt_ndist(0:9))
     END IF

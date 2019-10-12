@@ -672,7 +672,7 @@ CONTAINS
              !! ******** YMAX Region: Free stream ******* !!
              !freund_damping_active(2,2,n_eng) = .TRUE.
              !freund_damping_active(2,2,n_den) = .TRUE.
-             freund_damping_active(2,2,n_mom(1:dim)) = .TRUE.
+             !freund_damping_active(2,2,n_mom(1:dim)) = .TRUE.
              freund_damping_active(2,2,n_eng) = .TRUE.
              !freund_damping_active(2,2,:) = .TRUE.
              
@@ -1524,8 +1524,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     sos(:) = SQRT(F_compress*gamma_inp*f_T(:))! Speed of sounds based on Blasius solution
 
     p(:) = (u_p(:,n_eng) &
-         + 0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2*u_p(:,n_den) &
-         - SUM(u_prev(:,n_mom(1):n_mom(dim))*u_p(:,n_mom(1):n_mom(dim)),DIM=2)/u_prev(:,n_den))*(gamma_inp - 1.0_pr)/F_compress
+         + 0.5_pr*SUM(u_prev(:,n_mom(1:dim))**2,DIM=2)/u_prev(:,n_den)**2*u_p(:,n_den) &
+         - SUM(u_prev(:,n_mom(1:dim))*u_p(:,n_mom(1:dim)),DIM=2)/u_prev(:,n_den))*(gamma_inp - 1.0_pr)/F_compress
 
     Uvel_prev(:) = u_prev(:,n_mom(1))/u_prev(:,n_den)
     DUvel(:)     = (u_p(:,n_mom(1)) - u_p(:,n_den)*Uvel_prev(:))/u_prev(:,n_den)
@@ -1581,6 +1581,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
 
+
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
       CALL hyperbolic(u_p,ng,user_Drhs)
@@ -1612,6 +1613,10 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     REAL (pr), DIMENSION(nwlt) :: sos, press,Uvel,f_u,f_v,f_T,f_P,f_rho!,fp_u,fp_T
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
+    REAL (pr), DIMENSION (ng,ne) :: tmp_Drhs_diag
+    REAL (pr) :: tmp
+
+
     DO ie = 1, ne
        shift=(ie-1)*ng
        u_prev(1:ng,ie) = u_prev_timestep(shift+1:shift+ng)
@@ -1619,11 +1624,20 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
 
+    DO ie = 1, ne
+       shift=(ie-1)*ng
+       tmp_Drhs_diag(1:ng,ie) = user_Drhs_diag(shift+1:shift+ng)
+       tmp = MINVAL(ABS(tmp_Drhs_diag(:,ie)))
+       CALL parallel_global_sum(REALMINVAL=tmp)
+       IF(par_rank .EQ. 0) PRINT *, 'MIN of ABS(Drhs_diag) of ie = ', ie, tmp
+    END DO
+    IF(par_rank .EQ. 0) PRINT *, '**************************************'
+
 
     CALL c_diff_diag(du_diag, d2u_diag, j_lev, ng, meth, meth, -11)
 
 
-    p_diag(:) = 0.5_pr*SUM(u_prev(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_prev(:,n_den)**2*(gamma_inp - 1.0_pr)/F_compress
+    p_diag(:) = 0.5_pr*SUM(u_prev(:,n_mom(1:dim))**2,DIM=2)/u_prev(:,n_den)**2*(gamma_inp - 1.0_pr)/F_compress
 
     
     f_rho(:) = inflow_aux(:,1)
@@ -1660,8 +1674,26 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        END IF
     END DO
 
+    DO ie = 1, ne
+       shift=(ie-1)*ng
+       tmp_Drhs_diag(1:ng,ie) = user_Drhs_diag(shift+1:shift+ng)
+       tmp = MINVAL(ABS(tmp_Drhs_diag(:,ie)))
+       CALL parallel_global_sum(REALMINVAL=tmp)
+       IF(par_rank .EQ. 0) PRINT *, 'MIN of ABS(Drhs_diag) of ie = ', ie, tmp
+    END DO
+    IF(par_rank .EQ. 0) PRINT *, '**************************************'
+
     IF ( use_freund_damping ) CALL freund_damping_drhs_diag( user_Drhs_diag, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs_diag( user_Drhs_diag, u_prev, j_lev ) 
+
+    DO ie = 1, ne
+       shift=(ie-1)*ng
+       tmp_Drhs_diag(1:ng,ie) = user_Drhs_diag(shift+1:shift+ng)
+       tmp = MINVAL(ABS(tmp_Drhs_diag(:,ie)))
+       CALL parallel_global_sum(REALMINVAL=tmp)
+       IF(par_rank .EQ. 0) PRINT *, 'MIN of ABS(Drhs_diag) of ie = ', ie, tmp
+    END DO
+    IF(par_rank .EQ. 0) PRINT *, '**************************************'
     
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
@@ -2264,14 +2296,14 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        freund_damping_target_varying(1:nwlt,1,1,n_den) = u(1:nwlt,n_den_avg)
        freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim)) = u(1:nwlt,n_mom_avg(1:dim))
        freund_damping_target_varying(1:nwlt,1,1,n_eng) = u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress + & 
-                                                         0.5_pr*SUM(u(1:nwlt,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den)
+                                                         0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den)
 
     ELSE !!! THEN Specify the energy term
        !CALL map_freund_inflow(freund_damping_target_varying(1:nwlt,1,1,n_den:n_mom(2)), nwlt, 3)
        freund_damping_target_varying(1:nwlt,1,1,n_den) = u(:,n_BL_den)
        freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) = u(:,n_BL_den)*u(:,n_BL_vel(1))
        freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) = u(:,n_BL_den)*u(:,n_BL_vel(2))
-       freund_damping_target_varying(1:nwlt,1,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+       freund_damping_target_varying(1:nwlt,1,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                        + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
        !freund_damping_target_varying(1:nwlt,1,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_BL_vel(1):n_BL_vel(dim))**2.0_pr, DIM=2)*u(1:nwlt,n_BL_den) &
        !                                                + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress
@@ -2286,10 +2318,10 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 !! ************ XMAX Region: Outflow stream ********* !!
        !outflow target fields: no density or momentum
        IF (outflow_pressure_mean) THEN
-           freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+           freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                            + u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
        ELSE
-           freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1):n_mom(dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+           freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
                                                            + u(1:nwlt,n_prs)/(gamma_inp - 1.0_pr)*F_compress !!+ u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
                                                           !+ 1.0_pr/(gamma_inp - 1.0_pr)*F_compress !!+ u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
        END IF
