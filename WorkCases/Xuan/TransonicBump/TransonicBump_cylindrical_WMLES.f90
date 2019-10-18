@@ -4552,12 +4552,13 @@ END SUBROUTINE user_initial_conditions
       IF (uni_base) CALL user_post_process__VT(1) !VT with uniform base field. Used for inviscid BC.
 
       !use uniform eps outside shock vinicity
+      !use eps_uni upstream of shock
       WHERE(x(:,1) < visc_zone(1,1))
          u(:,n_var_Epsilon) = eps_uni 
          eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
       END WHERE
 
-      !increase eps downstream of shock
+      !use 2*eps_uni downstream of shock
       distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*(x(:,1) - visc_zone(2,1) - 0.01_pr)/0.01_pr ) )
       WHERE(x(:,1) > visc_zone(2,1) )
          u(:,n_var_Epsilon) = eps_uni * (2.0_pr*distance(:) + (1.0_pr - distance(:))) 

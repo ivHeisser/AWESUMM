@@ -1027,7 +1027,9 @@ CONTAINS
        END IF
 
        IF (inviscidTop .OR. inviscidBtm) THEN
+#ifdef FULL_PRINT
           IF(par_rank .EQ. 0) WRITE(*,'(A)'), 'WARNING: inviscid boundary conditions in equations_compressible.f90 with case-dependent treatments'
+#endif
           DO j = 1, j_lev
              i_p_face(0) = 1
              DO i=1,dim
