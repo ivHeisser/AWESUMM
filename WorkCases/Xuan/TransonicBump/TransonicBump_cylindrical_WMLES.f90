@@ -3035,10 +3035,11 @@ END SUBROUTINE user_initial_conditions
 
           ! Output files with span-wise averaged wall data
           OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_wallPlaneSpanAvg.'//it_string//'.dat', STATUS = 'UNKNOWN')
-          WRITE(UNIT=431, FMT='(A)') '# X, density, pressure, temperature'
+          WRITE(UNIT=431, FMT='(A)') '# X, density, pressure, temperature, pressure_avg, Cf_avg'
           DO i = 1, nx_plane
-            WRITE(431, '(4(1x, es15.7))') x_phys_out(i,1,1), &
-                       SUM(result_tmp(i,:,n_den), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_prs), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_temp), DIM = 1)/ny_plane
+            WRITE(431, '(6(1x, es15.7))') x_phys_out(i,1,1), &
+                       SUM(result_tmp(i,:,n_den), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_prs), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_temp), DIM = 1)/ny_plane, &
+                       SUM(result_tmp(i,:,n_prs_avg), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_var_cf_avg), DIM = 1)/ny_plane
           END DO
           CLOSE(UNIT=431, STATUS= 'KEEP')
 
@@ -4188,10 +4189,10 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_pre_process() 
     CALL CPU_TIME(tmp1)
     IF( user_WMLES .AND. flag_local == 1 ) CALL wmles_comp_pre_process(user_mapping, user_set_ixyz_cls)
+#ifdef FULL_PRINT
     CALL CPU_TIME(tmp2)
     tmp2 = tmp2 - tmp1
     CALL parallel_global_sum( REALMAXVAL = tmp2)
-#ifdef FULL_PRINT
     IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for wmles_comp_pre_process at the longest proc:', tmp2
 #endif
 
@@ -4551,28 +4552,36 @@ END SUBROUTINE user_initial_conditions
       IF (user_IDDES) CALL user_post_process__VT(n_var_fd_tilde)             ! Cf: OPTIONAL
       IF (uni_base) CALL user_post_process__VT(1) !VT with uniform base field. Used for inviscid BC.
 
-      !use uniform eps outside shock vinicity
-      !use eps_uni upstream of shock
+      !use uniform eps outside vicinity of shock (in vicinity of shock, use eps_uni
+      !near the wall and eps_r_h*eps_uni in the inviscid zone, where eps_uni = 5.0e-02 or 2.5e-02)
+
+      !use (2*)eps_uni upstream of shock
       WHERE(x(:,1) < visc_zone(1,1))
          u(:,n_var_Epsilon) = eps_uni 
+        !u(:,n_var_Epsilon) = eps_uni*2.0_pr
          eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
       END WHERE
 
-      !use 2*eps_uni downstream of shock
+      !use 2*eps_uni or 4*eps_uni downstream of shock
       distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*(x(:,1) - visc_zone(2,1) - 0.01_pr)/0.01_pr ) )
       WHERE(x(:,1) > visc_zone(2,1) )
          u(:,n_var_Epsilon) = eps_uni * (2.0_pr*distance(:) + (1.0_pr - distance(:))) 
+         !u(:,n_var_Epsilon) = eps_uni * (4.0_pr*distance(:) + (1.0_pr - distance(:))) 
          eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
       END WHERE
 
-      !uniform absolute threshold for adaptation on physical coordinates (n_var_sclcoeff_Spatial(n_map(:),1) are .true.)
+      !uniform absolute threshold (eps_uni(*2.0_pr)) for adaptation on physical coordinates (n_var_sclcoeff_Spatial(n_map(:),1) are .true.)
       DO i=1,n_var_adapt_max
         IF(n_var_sclcoeff_Spatial(i,1)) THEN
           WHERE(x(:,1) < visc_zone(1,1))
             sclcoeff_in_SpatialSpace(:,i) = 1.0_pr
           END WHERE
+          !WHERE(x(:,1) .GE. visc_zone(1,1) .AND. x(:,1) .LE. visc_zone(2,1))
+          !  sclcoeff_in_SpatialSpace(:,i) = 2.0_pr
+          !END WHERE
           WHERE(x(:,1) > visc_zone(2,1) )
             sclcoeff_in_SpatialSpace(:,i) = 1.0_pr/(2.0_pr*distance(:) + (1.0_pr - distance(:)))
+           !sclcoeff_in_SpatialSpace(:,i) = 1.0_pr/(2.0_pr*distance(:) + 0.5_pr*(1.0_pr - distance(:)))
           END WHERE
         END IF
       END DO

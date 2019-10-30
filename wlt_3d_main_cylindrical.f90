@@ -1305,8 +1305,13 @@ PROGRAM wavelet_transform
     CALL aux_db_timer()
 #endif
      
+     CALL CPU_TIME( tmp1 )
      CALL user_pre_process(1)
+     CALL CPU_TIME( tmp2 )
+     tmp2 = tmp2 - tmp1
+     IF (par_rank.EQ.0) PRINT *, 'CPU time (user_pre_process) at #0 :', tmp2
 
+     CALL CPU_TIME( tmp1 )
      !
      ! Calculate hyperbolic module variables
      ! 
@@ -1320,6 +1325,9 @@ PROGRAM wavelet_transform
         c_sound = user_sound_speed(u(1:nwlt,1:n_var),n_var, nwlt)
         CALL hyper_pre_process(u,nwlt,n_var,c_sound)
      END IF
+     CALL CPU_TIME( tmp2 )
+     tmp2 = tmp2 - tmp1
+     IF (par_rank.EQ.0) PRINT *, 'CPU time (hyper_pre_process) at #0 :', tmp2
 
      !
      ! Calculate any SGS model forcing
