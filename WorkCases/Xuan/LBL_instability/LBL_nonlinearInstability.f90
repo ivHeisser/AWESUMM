@@ -121,14 +121,14 @@ MODULE user_case
   REAL (pr) :: eps_filt, su_bl_center = 0.0_pr, sigma_inp = 0.0_pr,su_bl_halfwidth
   REAL (pr), DIMENSION(:), ALLOCATABLE :: uwall
   !REAL (pr), DIMENSION(:,:), ALLOCATABLE :: BL_fields
+ !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+ !! inputs associated with the hypersonic BL !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
   INTEGER, ALLOCATABLE :: n_mom_init(:)
 
-  LOGICAL :: inflow_LODI, inflow_NS, inflow_BL, init_NS, init_BL
+  LOGICAL :: inflow_LODI, inflow_NS, inflow_BL, init_NS, init_BL, NeumannOut
 
- !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
- !! inputs associated with the hypersonic BL !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 CONTAINS
 
@@ -823,9 +823,8 @@ CONTAINS
              !freund_damping_active(1,2,:) = .FALSE.
              
              !! ******** YMAX Region: Free stream ******* !!
-             !freund_damping_active(2,2,n_eng) = .TRUE.
-             !freund_damping_active(2,2,n_den) = .TRUE.
-             !freund_damping_active(2,2,n_mom(1:dim)) = .TRUE.
+             freund_damping_active(2,2,n_den) = .TRUE.
+             freund_damping_active(2,2,n_mom(1:dim)) = .TRUE.
              freund_damping_active(2,2,n_eng) = .TRUE.
              !freund_damping_active(2,2,:) = .TRUE.
              
@@ -916,24 +915,24 @@ CONTAINS
     !DO i = 1,2
     !   velBshift(i) = nlocal*(n_BL_vel(i)-1)
     !END DO
-    
-  IF(time_integration_method == TIME_INT_RK) THEN
+
     DO ie = 1, ne_local
        shift=(ie-1)*nlocal
        u_integrated(1:nlocal,ie) = u(shift+1:shift+nlocal)
     END DO
 
-    IF(inflow_LODI) THEN
+    !IF (inflow_LODI) THEN
     !speed of sound
     sos(:) = calc_speed_of_sound( u_integrated, nlocal, ne_local )
     Ma_loc = SQRT(SUM(u_integrated(:,n_mom(1:dim))**2,DIM=2)/u_integrated(:,n_den)**2)/sos(:)
+    !END IF
+      
+    IF(time_integration_method == TIME_INT_RK) THEN
+      f_rho(:) = inflow_aux(:,1)
+      f_u(:)   = inflow_aux(:,2)!u(:,n_mom_avg(1))/u(:,n_den_avg)
+      f_v(:)   = inflow_aux(:,3)!u(:,n_mom_avg(2))/u(:,n_den_avg)
+      S_eng(:) = inflow_aux(:,4)/inflow_aux(:,1)!u(:,n_temp_avg)
     END IF
-
-    f_rho(:) = inflow_aux(:,1)
-    f_u(:)   = inflow_aux(:,2)!u(:,n_mom_avg(1))/u(:,n_den_avg)
-    f_v(:)   = inflow_aux(:,3)!u(:,n_mom_avg(2))/u(:,n_den_avg)
-    S_eng(:) = inflow_aux(:,4)/inflow_aux(:,1)!u(:,n_temp_avg)
-  END IF
     
 !!$    eigen_p = 0.0_pr
 !!$    eigen_u = 0.0_pr
@@ -958,8 +957,10 @@ CONTAINS
 
     !BC for both 2D and 3D cases
 
-    !!if Neuman BC are used, need to call 
-    !CALL c_diff_fast (u, du, d2u, jlev, nlocal, 0, 10, ne_local, 1, ne_local)
+    IF (NeumannOut) THEN
+    !if Neuman BC are used, need to call 
+    CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+    END IF
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
@@ -1117,6 +1118,31 @@ CONTAINS
     !IF ( do_Adp_Eps_Spatial_Evol ) &
     !CALL VT_algebraic_BC (Lu, u, du, nlocal, ne_local, jlev, meth)
 
+    !Supersonic outflow boundary conditions - using Neumann BC approximation
+    IF (NeumannOut) THEN
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(1) == 1 .AND. face(2) /= -1 ) THEN  ! outlet points excluding lower wall points 
+                  WHERE(Ma_loc(iloc(1:nloc)) .GE. 1.0_pr)
+                    Lu(shift+iloc(1:nloc)) = du(ie,iloc(1:nloc),1) ! du/d_xi = 0 for all unknowns
+                  END WHERE
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+    END IF
+
   END SUBROUTINE user_algebraic_BC
 
   SUBROUTINE user_algebraic_BC_diag (Lu_diag, nlocal, ne_local, jlev, meth)
@@ -1141,6 +1167,8 @@ CONTAINS
     !BC for both 2D and 3D cases
     INTEGER :: lowvar, highvar
 
+    REAL(pr), DIMENSION (nlocal) :: sos, Ma_loc
+
     !shift markers for BC implementation
     denshift  = nlocal*(n_den-1)
     DO i = 1,dim
@@ -1148,8 +1176,14 @@ CONTAINS
     END DO
     eshift    = nlocal*(n_eng-1)
 
+    !speed of sound
+    sos(:) = calc_speed_of_sound( u(:,1:n_integrated), nlocal, ne_local )
+    Ma_loc = SQRT(SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den)**2)/sos(:)
+
+    IF (NeumannOut) THEN
     !if Neuman BC are used, need to call 
-    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, 0, 0, 10)
+    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
+    END IF
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
@@ -1268,6 +1302,32 @@ CONTAINS
     !varibale thresholding for evolution eps
     !IF ( do_Adp_Eps_Spatial_Evol ) &
     !CALL VT_algebraic_BC_diag (Lu_diag, du_diag, nlocal, ne_local, jlev, meth) 
+
+    !Supersonic outflow boundary conditions - using Neumann BC approximation
+    IF (NeumannOut) THEN
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(1) == 1 .AND. face(2) /= -1 ) THEN  ! outlet points excluding lower wall points 
+                  WHERE(Ma_loc(iloc(1:nloc)) .GE. 1.0_pr)
+                    Lu_diag(shift+iloc(1:nloc)) = du_diag(iloc(1:nloc),1) ! du/d_xi = 0 for all unknowns
+                  END WHERE
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+    END IF
+ 
   END SUBROUTINE user_algebraic_BC_diag
 
   SUBROUTINE user_algebraic_BC_rhs (rhs, ne_local, nlocal, jlev)
@@ -1306,18 +1366,18 @@ CONTAINS
     END DO
     eshift    = nlocal*(n_eng-1)
 
-  IF(time_integration_method == TIME_INT_Crank_Nicholson) THEN
-    IF(inflow_LODI) THEN
+    !IF(inflow_LODI) THEN
     !speed of sound
     sos(:) = calc_speed_of_sound( u(:,1:n_integrated), nlocal, ne_local )
     Ma_loc = SQRT(SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den)**2)/sos(:)
-    END IF
+    !END IF
 
-    f_rho(:) = inflow_aux(:,1)
-    f_u(:)   = inflow_aux(:,2)
-    f_v(:)   = inflow_aux(:,3)
-    S_eng(:) = inflow_aux(:,4)/inflow_aux(:,1)
-  END IF
+    IF(time_integration_method == TIME_INT_Crank_Nicholson) THEN
+      f_rho(:) = inflow_aux(:,1)
+      f_u(:)   = inflow_aux(:,2)
+      f_v(:)   = inflow_aux(:,3)
+      S_eng(:) = inflow_aux(:,4)/inflow_aux(:,1)
+    END IF
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
@@ -1466,6 +1526,31 @@ CONTAINS
           END IF
        END DO
     END DO
+
+    !Supersonic outflow boundary conditions - using Neumann BC approximation
+    IF (NeumannOut) THEN
+    DO ie = 1, ne_local
+       shift = nlocal*(ie-1)
+       !--Go through all Boundary points that are specified
+       i_p_face(0) = 1
+       DO i=1,dim
+          i_p_face(i) = i_p_face(i-1)*3
+       END DO
+       DO face_type = 0, 3**dim - 1
+          face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+          IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+             CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
+             IF(nloc > 0 ) THEN 
+                IF( face(1) == 1 .AND. face(2) /= -1 ) THEN  ! outlet points excluding lower wall points 
+                  WHERE(Ma_loc(iloc(1:nloc)) .GE. 1.0_pr)
+                    rhs(shift+iloc(1:nloc)) = 0.0_pr ! du/d_xi = 0 for all unknowns 
+                  END WHERE
+                END IF
+             END IF
+          END IF
+       END DO
+    END DO
+    END IF
 
   END SUBROUTINE user_algebraic_BC_rhs
 
@@ -1658,11 +1743,11 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
       aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_avg(2))  ! Y mom fluctuation
       IF(dim .EQ. 3) &
       aux_var(:,4) = u_integrated_aux(:,n_mom(dim)) - u(:,n_mom_avg(3))  ! Z mom fluctuation
-    ELSE IF (inflow_NS) THEN
+    ELSE IF (init_NS) THEN
       aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_init(2))  ! Y mom fluctuation
       IF(dim .EQ. 3) &
       aux_var(:,4) = u_integrated_aux(:,n_mom(dim))                                   ! Z mom fluctuation
-    ELSE IF (inflow_BL) THEN
+    ELSE IF (init_BL) THEN
       aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_BL_den)*u(:,n_BL_vel(2))  ! Y mom fluctuation
       IF(dim .EQ. 3) &
       aux_var(:,4) = u_integrated_aux(:,n_mom(dim))                                   ! Z mom fluctuation
@@ -1680,7 +1765,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          IF( face(1) == -1 .AND. face(2) /= -1 ) THEN  !inflow except wall corner points
+         !IF( face(1) == -1 .AND. face(2) /= -1 ) THEN  !inflow except wall corner points
+          IF( face(1) == -1 ) THEN  !inflow 
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 user_rhs(shift+iloc(1:nloc)) = - gamm(1)*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2 &
@@ -1791,7 +1877,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          IF( face(1) == -1 .AND. face(2) /= -1 ) THEN  !inflow except wall corner points 
+         !IF( face(1) == -1 .AND. face(2) /= -1 ) THEN  !inflow except wall corner points 
+          IF( face(1) == -1 ) THEN  !inflow 
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 shift = ng*(n_den-1)
@@ -1891,7 +1978,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     DO face_type = 0, 3**dim - 1
        face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
        IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
-          IF( face(1) == -1 .AND. face(2) /= -1 ) THEN  !inflow except wall corner points 
+         !IF( face(1) == -1 .AND. face(2) /= -1 ) THEN  !inflow except wall corner points 
+          IF( face(1) == -1 ) THEN  !inflow 
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 shift = ng*(n_den-1)
@@ -2079,10 +2167,10 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
             DO ie = 1, n_var
               result_tmp(ii,jj,ie) = u(inwlt(1),ie)
             END DO
-            !!overwrite 1:n_integrated by mean variables
-            !result_tmp(ii,jj,1) = u(inwlt(1),n_den_avg)
-            !result_tmp(ii,jj,1+1:1+dim) = u(inwlt(1),n_mom_avg(1:dim))
-            !result_tmp(ii,jj,dim+2) = u(inwlt(1),n_eng_avg)
+            !overwrite 1:n_integrated by mean variables
+            result_tmp(ii,jj,1) = u(inwlt(1),n_den_avg)
+            result_tmp(ii,jj,1+1:1+dim) = u(inwlt(1),n_mom_avg(1:dim))
+            result_tmp(ii,jj,dim+2) = u(inwlt(1),n_eng_avg)
 
           END IF
           CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:dim), LENGTH=dim)
@@ -2223,6 +2311,9 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 
     init_BL = .FALSE.
     call input_logical ('init_BL',init_BL,'default', 'init_BL: T to use B.L. solutions for initial fields' )
+
+    NeumannOut = .FALSE.
+    call input_logical ('NeumannOut',NeumannOut,'default', 'NeumannOut: T to use Neumann BCs at outlet for all unknowns' )
 
     tvInflow = .FALSE.
     call input_logical ('tvInflow',tvInflow,'default', 'tvInflow: T to use time varying inflow profiles' )
@@ -2390,6 +2481,9 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 
     REAL (pr) :: dt_avg, relax_avg
 
+    REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2, tmp1_old, tmp2_old
+    REAL (pr) :: p_min, p_max, T_min, T_max
+
  
     IF (saveUtil) u(:,n_util) = 0.0_pr  ! dummy field 
     IF (imask_obstacle) u(:,nmsk) = penal
@@ -2431,6 +2525,70 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
       END IF !flag
 
     END IF !saveReyAvgInt
+
+      IF(flag == 1) THEN
+
+         p_min = MINVAL(u(:,n_prs)); tmp1_old = p_min
+         p_max = MAXVAL(u(:,n_prs)); tmp2_old = p_max
+         CALL parallel_global_sum( REALMINVAL = p_min )
+         CALL parallel_global_sum( REALMAXVAL = p_max )
+
+         IF (tmp1_old == p_min) THEN
+           i = MINLOC( u(:,n_prs), DIM=1)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'p min at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, T', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_temp)
+         END IF
+
+         IF (tmp2_old == p_max) THEN
+           i = MAXLOC( u(:,n_prs), DIM=1)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'p max at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, T', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_temp)
+         END IF
+
+         T_min = MINVAL(u(:,n_temp)); tmp1_old = T_min
+         T_max = MAXVAL(u(:,n_temp)); tmp2_old = T_max
+         CALL parallel_global_sum( REALMINVAL = T_min )
+         CALL parallel_global_sum( REALMAXVAL = T_max )
+
+         IF (tmp1_old == T_min) THEN
+           i = MINLOC( u(:,n_temp), DIM=1)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'T min at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, P', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_prs)
+         END IF
+
+         IF (tmp2_old == T_max) THEN
+           i = MAXLOC( u(:,n_temp), DIM=1)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'T max at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, P', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_prs)
+         END IF
+
+         tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
+         tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
+         CALL parallel_global_sum( REALMINVAL = tmp1 )
+         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+         IF (tmp1_old == tmp1) THEN
+           i = MINLOC( u(:,n_den), DIM=1)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'rho min at', u(i, n_map(1:dim)), ' w/ distw, mom, P, T', distw_t(i), u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
+         END IF
+
+         IF (tmp2_old == tmp2) THEN
+           i = MAXLOC( u(:,n_den), DIM=1)
+           WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+                'rho max at', u(i, n_map(1:dim)), ' w/ distw, mom, P, T', distw_t(i), u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
+         END IF
+
+
+         IF(par_rank == 0 ) THEN 
+             PRINT *, '*********************************************************'
+             PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
+             PRINT *, 'p   min       ', p_min,                      'p   max        ', p_max
+             PRINT *, 'T   min       ', T_min,                      'T   max        ', T_max
+             PRINT *,'**********************************************************'
+         END IF
+
+       END IF ! flag
 
     first_call = .FALSE.
         
@@ -2578,6 +2736,8 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     REAL (pr), DIMENSION (nwlt) :: eigen_p,eigen_u,eigen_v,eigen_T,eigen_rho
     REAL (pr), DIMENSION (nwlt) :: distance_t
 
+    REAL(pr), DIMENSION (nwlt) :: sos, Ma_loc, pres
+
     x_phys(:,:) = user_mapping(x,nwlt,t)
 
     CALL compressible_pre_process()
@@ -2685,14 +2845,14 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        inflow_aux(:,4) = u(:,n_prs_avg)
     END IF
 
-    ELSE IF (inflow_NS) THEN
+    ELSE IF (init_NS) THEN
 
        inflow_aux(:,1) = u(:,n_den_init)
        inflow_aux(:,2) = u(:,n_mom_init(1))/u(:,n_den_init)
        inflow_aux(:,3) = u(:,n_mom_init(2))/u(:,n_den_init)
        inflow_aux(:,4) =(u(:,n_eng_init) - 0.5_pr*SUM(u(:,n_mom_init(1:2))**2,dim=2)/u(:,n_den_init))/(cv_in(Nspec)/R_in(Nspec)*F_compress)
 
-    ELSE IF (inflow_BL) THEN
+    ELSE IF (init_BL) THEN
 
        inflow_aux(:,1) = u(:,n_BL_den)
        inflow_aux(:,2) = u(:,n_BL_vel(1))
@@ -2714,14 +2874,16 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     IF (use_mean_freund) THEN
        freund_damping_target_varying(1:nwlt,1,1,n_den) = u(1:nwlt,n_den_avg)
        freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim)) = u(1:nwlt,n_mom_avg(1:dim))
-       freund_damping_target_varying(1:nwlt,1,1,n_eng) = u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress + & 
-                                                         0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den)
-    ELSE IF (inflow_NS) THEN
+       freund_damping_target_varying(1:nwlt,1,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) & 
+                                                       + u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress 
+    ELSE IF (init_NS) THEN
        freund_damping_target_varying(1:nwlt,1,1,n_den) = u(:,n_den_init)
        freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) = u(:,n_mom_init(1))
        freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) = u(:,n_mom_init(2))
        freund_damping_target_varying(1:nwlt,1,1,n_eng) = u(:,n_eng_init)
-    ELSE IF (inflow_BL) THEN
+      !freund_damping_target_varying(1:nwlt,1,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+      !                                                + inflow_aux(:,4)/(gamma_inp - 1.0_pr)*F_compress 
+    ELSE IF (init_BL) THEN
        !CALL map_freund_inflow(freund_damping_target_varying(1:nwlt,1,1,n_den:n_mom(2)), nwlt, 3)
        freund_damping_target_varying(1:nwlt,1,1,n_den) = u(:,n_BL_den)
        freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) = u(:,n_BL_den)*u(:,n_BL_vel(1))
@@ -2740,16 +2902,33 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
        
 !! ************ XMAX Region: Outflow stream ********* !!
        !outflow target fields: no density or momentum
+
+       !speed of sound & local Ma
+       sos(:) = calc_speed_of_sound( u(:,1:n_integrated), nwlt, n_integrated )
+       Ma_loc = SQRT(SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den)**2)/sos(:)
+
        IF (outflow_pressure_mean) THEN
-           freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-                                                           + u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
-       ELSE IF (inflow_NS) THEN
-           freund_damping_target_varying(1:nwlt,2,1,n_eng) = u(1:nwlt,n_eng_init)
-       ELSE IF (inflow_BL) THEN
-           freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-                                                          !+ u(1:nwlt,n_prs)/(gamma_inp - 1.0_pr)*F_compress !!+ u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
-                                                           + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress !!+ u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
+          pres(:) = u(1:nwlt,n_prs_avg)
+         !freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+         !                                                + u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
+       ELSE IF (init_NS) THEN
+          pres(:) = inflow_aux(:,4)
+         !freund_damping_target_varying(1:nwlt,2,1,n_eng) = u(:,n_eng_init)
+         !freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) & 
+         !                                                + inflow_aux(:,4)/(gamma_inp - 1.0_pr)*F_compress 
+       ELSE IF (init_BL) THEN
+          pres(:) = 1.0_pr
+         !freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+         !                                               !+ u(1:nwlt,n_prs)/(gamma_inp - 1.0_pr)*F_compress !!+ u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
+         !                                                + 1.0_pr/(gamma_inp - 1.0_pr)*F_compress !!+ u(1:nwlt,n_prs_avg)/(gamma_inp - 1.0_pr)*F_compress
        END IF
+
+       WHERE(Ma_loc(1:nwlt) .GE. 1.0_pr)
+         freund_damping_target_varying(1:nwlt,2,1,n_eng) = u(1:nwlt,n_eng)
+       ELSE WHERE(Ma_loc(1:nwlt) .LT. 1.0_pr) ! Below the sonic line, i.e. in the subsonic region, back pressure is imposed
+         freund_damping_target_varying(1:nwlt,2,1,n_eng) = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) & 
+                                                         + pres(1:nwlt)/(gamma_inp - 1.0_pr)*F_compress 
+       END WHERE
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 

@@ -37,6 +37,9 @@ MODULE wmles_compressible_cyl
   INTEGER, ALLOCATABLE, DIMENSION(:)        , PRIVATE :: nn_bnd_new !nn_bnd_new(1:par_size) contains # wall points almost evenly distributed on each processor with (par_rank+1) from 1 to par_size
 
   INTEGER :: wmles_rhs_wall_type ! wall conditions for the convective terms and engery viscous disspation term applied in wmles_rhs, 0 -  no modification on rhs; 1 - no-penetration; 2 - no-slip
+  INTEGER :: n_var_mu_w
+
+  LOGICAL :: saveMuw
   
 
   PUBLIC :: &
@@ -106,6 +109,9 @@ CONTAINS
 
     saveCfyPlus = .FALSE.
     call input_logical ('saveCfyPlus',saveCfyPlus,'default','saveCfyPlus: if T adds and saves Cf and yPlus fields')
+
+    saveMuw = .FALSE.
+    call input_logical ('saveMuw',saveMuw,'default','saveMuw: if T adds and saves wall molecular viscosity fields')
   END SUBROUTINE wmles_read_input
 
   SUBROUTINE  wmles_compressible_setup_pde()
@@ -124,6 +130,8 @@ CONTAINS
                              exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF
     END IF
+
+    IF(saveMuw) CALL register_var( 'mu_w', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
   END SUBROUTINE  wmles_compressible_setup_pde
 
   ! get the indices alloted to sgs variables
@@ -141,6 +149,8 @@ CONTAINS
           n_var_yPlus_avg = get_index('Yplus_AVG')
        END IF
     END IF
+
+    If(saveMuw) n_var_mu_w = get_index('mu_w           ' )
 
   END SUBROUTINE wmles_compressible_finalize_setup_pde
 
@@ -509,8 +519,11 @@ CONTAINS
                         T_w(i_bnd)     = func_w(ii_bnd,3,par_rank+1)
                         mu_w(i_bnd)    = func_w(ii_bnd,4,par_rank+1)
                         rho_w(i_bnd)   = func_w(ii_bnd,5,par_rank+1)
+                        IF(saveCfyPlus) THEN
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(i_bnd,1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
                         u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
+                        END IF
+                        If(saveMuw) u(i_bnd,n_var_mu_w)  = mu_w(i_bnd)
 
                    END DO
                 END DO

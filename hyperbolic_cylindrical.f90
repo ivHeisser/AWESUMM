@@ -46,7 +46,7 @@ MODULE hyperbolic_solver_cyl
   LOGICAL, PRIVATE :: use_visc_zone
   PRIVATE :: set_visc_zone, set_visc_zone1, set_visc_zone_1D_phys
 
-  REAL (pr), PRIVATE :: visc_param
+  REAL (pr), PRIVATE :: visc_param, ducros_factor_timerest
   INTEGER, PRIVATE :: j_hyper1
   
 CONTAINS
@@ -127,6 +127,9 @@ CONTAINS
 
     visc_param = 1.0_pr
     call input_real ('visc_param',visc_param,'default',' visc_param: coefficient for computing the velocity divergence based viscosity')
+
+    ducros_factor_timerest = 1.0_pr
+    call input_real ('ducros_factor_timerest',ducros_factor_timerest,'default',' ducros_factor_timerest: restarting time for switching on Ducros factor for the entire domain.')
 
     ! Use of a viscous zone on the computational domain
     use_visc_zone = .FALSE.
@@ -738,11 +741,12 @@ CONTAINS
 
     REAL (pr), DIMENSION(nlocal) :: visc_loc 
     REAL (pr), DIMENSION(nlocal) :: divg, Wmod
-    REAL (pr), DIMENSION(nlocal) :: corrector, blender
+    REAL (pr), DIMENSION(nlocal) :: blender, corrector, corrector_tmp
     REAL (pr), DIMENSION(dim,nlocal,dim) :: dv_phys
     REAL (pr), DIMENSION(nlocal,n_var) :: visc_vec
 
     INTEGER :: j_hyper_loc
+    REAL (pr) :: tmp
 
     j_hyper_loc = J_hyper
     IF(PRESENT(j_hyper_inp)) j_hyper_loc = j_hyper_inp
@@ -796,13 +800,16 @@ CONTAINS
 
 
 
-       corrector(:) = divg(:)**2/MAX(1.0e-12_pr, divg(:)**2 + (visc_param*Wmod(:))**2)*(1.0_pr + SIGN(1.0_pr,divg(:)))*0.5_pr
+       corrector_tmp(:) = divg(:)**2/MAX(1.0e-12_pr, divg(:)**2 + (visc_param*Wmod(:))**2)*(1.0_pr + SIGN(1.0_pr,divg(:)))*0.5_pr
 
        IF(hypermodel .EQ. 5) THEN
          IF ( use_visc_zone ) THEN 
-           !Above visc_zone_phys(2,1) along the wall distance, use visc_loc0. Below that, use visc_loc1
+           !Above visc_zone_phys(2,2) along the wall distance, use unity as corrector. Below that, use corrector itself
             blender(:)   = set_visc_zone_1D_phys(nlocal, distw_t(:),    visc_zone_phys(1:2,2), buff_zone_phys(2))
-            corrector(:) = corrector(:)*blender(:) + (1.0_pr - blender(:))
+            corrector(:) = corrector_tmp(:)*blender(:) + (1.0_pr - blender(:))
+           !Graduately switch to Ducros corrector for the entire domain
+            tmp = EXP(-MAX(0.0_pr, t-ducros_factor_timerest)/0.1_pr)
+            corrector(:) = corrector(:)*tmp + corrector_tmp(:)*(1.0_pr-tmp)
          ELSE
             CALL error('WRONG setup: use_visc_zone = F, but it must be T when using set_diffusion_mix')
          END IF
