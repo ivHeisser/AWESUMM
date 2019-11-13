@@ -88,9 +88,10 @@ MODULE user_case
   REAL (pr), PRIVATE :: momScaleU=1.0_pr, momScaleV = 1.0_pr, momScaleW = 1.0_pr
   LOGICAL, PRIVATE :: adapt_mom_vary = .FALSE.
 
-  LOGICAL, PROTECTED :: mom_Avg_vary = 0, mom_flt_vary = 0
+  LOGICAL, PROTECTED :: mom_Avg_vary = 0, mom_flt_vary = 0, mom_init_vary = 0
   REAL (pr), PRIVATE :: mom_Avg_ScaleU = 1.0_pr, mom_Avg_ScaleV = 1.0_pr, mom_Avg_ScaleW = 1.0_pr
   REAL (pr), PRIVATE :: mom_flt_ScaleU = 1.0_pr, mom_flt_ScaleV = 1.0_pr, mom_flt_ScaleW = 1.0_pr
+  REAL (pr), PRIVATE :: mom_init_ScaleU = 1.0_pr, mom_init_ScaleV = 1.0_pr, mom_init_ScaleW = 1.0_pr
 
  !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
  !! inputs associated with the hypersonic BL !! %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -197,6 +198,33 @@ CONTAINS
     CALL compressible_finalize_setup_pde
     CALL compressible_finalize_setup_mean
 
+    n_util = get_index('Utility') 
+
+    IF (ALLOCATED(n_BL_vel)) DEALLOCATE(n_BL_vel)
+    ALLOCATE(n_BL_vel(2))
+
+    n_BL_den                   = get_index('Blasius_rho') 
+    n_BL_vel(1)                = get_index('Blasius_U') 
+    IF( dim .GE. 2 )n_BL_vel(2)= get_index('Blasius_V') 
+
+    n_den_init = get_index('Density_rho_init')
+    IF (ALLOCATED(n_mom_init)) DEALLOCATE(n_mom_init)
+    ALLOCATE( n_mom_init(dim) )
+    n_mom_init(1)                  = get_index('X_Momentum_init') 
+    IF( dim .GE. 2 )n_mom_init(2)  = get_index('Y_Momentum_init') 
+    IF( dim .GE. 3 )n_mom_init(3)  = get_index('Z_Momentum_init') 
+    n_eng_init = get_index('E_total_init')
+
+    IF (saveCf) THEN 
+       n_cf = get_index('Cf           ' )
+       n_yPlus = get_index('Yplus           ' )
+       IF ( saveReyAvgInt ) THEN
+          n_cf_avg = get_index('Cf_AVG')
+          n_yPlus_avg = get_index('Yplus_AVG')
+       END IF
+    END IF
+    
+
     IF (adaptmom .GT. 0 .AND. adapt_mom_vary) THEN
        IF (adaptmom .AND. dim >= 1) scaleCoeff(n_mom(1))    = momScaleU
        IF (adaptmom .AND. dim >= 2) scaleCoeff(n_mom(2))    = momScaleV
@@ -215,13 +243,17 @@ CONTAINS
        IF (dim .GT. 2) scaleCoeff(n_mom_flt(dim))    = mom_flt_ScaleW
     END IF
 
+    IF (inflow_NS .AND. mom_init_vary) THEN
+       scaleCoeff(n_mom_init(1))    = mom_init_ScaleU
+       IF (dim .GE. 2) scaleCoeff(n_mom_init(2))      = mom_init_ScaleV
+       IF (dim .GT. 2) scaleCoeff(n_mom_init(dim))    = mom_init_ScaleW
+    END IF
+
     n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
     IF(hypermodel .NE. 0 ) THEN
        n_var_mom_hyper(1:dim) = n_mom(1:dim)
        n_var_den_hyper = n_den
     END IF
-    
-    n_util = get_index('Utility') 
     
     IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
@@ -239,30 +271,6 @@ CONTAINS
     END IF
 
 
-      IF (ALLOCATED(n_BL_vel)) DEALLOCATE(n_BL_vel)
-      ALLOCATE(n_BL_vel(2))
-
-      n_BL_den                   = get_index('Blasius_rho') 
-      n_BL_vel(1)                = get_index('Blasius_U') 
-      IF( dim .GE. 2 )n_BL_vel(2)= get_index('Blasius_V') 
-
-      n_den_init = get_index('Density_rho_init')
-      IF (ALLOCATED(n_mom_init)) DEALLOCATE(n_mom_init)
-      ALLOCATE( n_mom_init(dim) )
-      n_mom_init(1)                  = get_index('X_Momentum_init') 
-      IF( dim .GE. 2 )n_mom_init(2)  = get_index('Y_Momentum_init') 
-      IF( dim .GE. 3 )n_mom_init(3)  = get_index('Z_Momentum_init') 
-      n_eng_init = get_index('E_total_init')
-
-      IF (saveCf) THEN 
-         n_cf = get_index('Cf           ' )
-         n_yPlus = get_index('Yplus           ' )
-         IF ( saveReyAvgInt ) THEN
-            n_cf_avg = get_index('Cf_AVG')
-            n_yPlus_avg = get_index('Yplus_AVG')
-         END IF
-      END IF
-    
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
        
@@ -2357,6 +2365,7 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
 
     call input_logical ('mom_Avg_vary',mom_AVG_vary,'stop',         ' mom_AVG_vary: if T uses different scale coefficients for Average momentum components')
     call input_logical ('mom_flt_vary',mom_flt_vary,'stop',         ' mom_flt_vary: if T uses different scale coefficients for Fluctuation momentum components')
+    call input_logical ('mom_init_vary',mom_init_vary,'stop',         ' mom_initvary: if T uses different scale coefficients for Initial momentum components')
     
     call input_real    ('mom_Avg_ScaleU',mom_Avg_ScaleU,'default',       ' U Momentum Average Scale') 
     call input_real    ('mom_Avg_ScaleV',mom_Avg_ScaleV,'default',       ' V Momentum Average Scale') 
@@ -2365,6 +2374,10 @@ FUNCTION user_mapping (xlocal, nlocal, t_local )
     call input_real    ('mom_flt_ScaleU',mom_flt_ScaleU,'default',       ' U Momentum Fluctuation Scale') 
     call input_real    ('mom_flt_ScaleV',mom_flt_ScaleV,'default',       ' V Momentum Fluctuation Scale') 
     call input_real    ('mom_flt_ScaleW',mom_flt_ScaleW,'default',       ' W Momentum Fluctuation Scale') 
+
+    call input_real    ('mom_init_ScaleU',mom_init_ScaleU,'default',       ' Initial U Momentum Scale') 
+    call input_real    ('mom_init_ScaleV',mom_init_ScaleV,'default',       ' Initial V Momentum Scale') 
+    call input_real    ('mom_init_ScaleW',mom_init_ScaleW,'default',       ' Initial W Momentum Scale') 
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
  
