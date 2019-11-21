@@ -455,7 +455,9 @@ CONTAINS
     INTEGER  :: meth, order
     INTEGER :: idim, wlt_fmly, trnsf_type, step, step2, step_j, step_jj
     INTEGER, DIMENSION(2*dim)::  ibch
-    INTEGER, DIMENSION(0:n_df_aux) :: nDD ,ii_l, ii_h, ZERO, ONE, nd_assym_local, nd_assym_bnd_local, nd2_assym_local, nd2_assym_bnd_local
+    INTEGER, DIMENSION(0:n_df_aux) :: nDD ,ii_l, ii_h, ZERO, ONE
+    INTEGER, DIMENSION(0:n_df_aux) :: nd_assym_local_l, nd_assym_bnd_local_l, nd2_assym_local_l, nd2_assym_bnd_local_l
+    INTEGER, DIMENSION(0:n_df_aux) :: nd_assym_local_h, nd_assym_bnd_local_h, nd2_assym_local_h, nd2_assym_bnd_local_h
     REAL (pr) :: dxyz(1:dim)
     INTEGER:: do_reset
     INTEGER, PARAMETER :: INI = 15
@@ -611,31 +613,38 @@ CONTAINS
                    ii_l = ii_h-2*nDD
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                    ii_h = (1-prd_DB(idim))*MIN(MAX(ii_h,ZERO),ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
-                   IF(assym_low_dir(idim) == 1) THEN
-                     nd_assym_local = nd_assym_aux_low
-                     nd_assym_bnd_local = nd_assym_bnd_aux_low
-                   ELSE IF (assym_low_dir(idim) == 0) THEN
-                     nd_assym_local = nd_assym_aux
-                     nd_assym_bnd_local = nd_assym_bnd_aux
+                   IF(assym_low_dir(idim*2-1) == 1) THEN
+                     nd_assym_local_l = nd_assym_aux_low
+                     nd_assym_bnd_local_l = nd_assym_bnd_aux_low
+                   ELSE IF (assym_low_dir(idim*2-1) == 0) THEN
+                     nd_assym_local_l = nd_assym_aux
+                     nd_assym_bnd_local_l = nd_assym_bnd_aux
+                   END IF
+                   IF(assym_low_dir(idim*2) == 1) THEN
+                     nd_assym_local_h = nd_assym_aux_low
+                     nd_assym_bnd_local_h = nd_assym_bnd_aux_low
+                   ELSE IF (assym_low_dir(idim*2) == 0) THEN
+                     nd_assym_local_h = nd_assym_aux
+                     nd_assym_bnd_local_h = nd_assym_bnd_aux
                    END IF
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
                       ii_l = ii_l+forward_bias_aux
                       ii_h = ii_h-backward_bias_aux
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h > 0)        ! the right boundary
                       !swapping the backward_bias_aux <-> forward_bias_aux 
-                      ii_l = MIN(MAX(ii_l,-ii_h-nd_assym_local,-ONE*i/step_jj),ii_h-ONE)           
+                      ii_l = MIN(MAX(ii_l,-ii_h-nd_assym_local_h,-ONE*i/step_jj),ii_h-ONE)           
 !OLD                      ii_l = ii_l+backward_bias_aux !swapping the rigth boundary only
 !OLD                      ii_h = ii_h-forward_bias_aux
 !!$                      ii_l = ii_l+forward_bias_aux !swapping the rigth boundary only
 !!$                      ii_h = ii_h-backward_bias_aux
                    ELSEWHERE (ii_l+ii_h < 0 .AND. ii_h == 0)                         ! right on the right boundary
-                      ii_l = MIN(MAX(ii_l,-nd_assym_bnd_local,-ONE*i/step_jj),ii_h-ONE)
+                      ii_l = MIN(MAX(ii_l,-nd_assym_bnd_local_h,-ONE*i/step_jj),ii_h-ONE)
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l < 0 )       !  the left boundary
-                      ii_h = MAX(MIN(ii_h,-ii_l+nd_assym_local,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
+                      ii_h = MAX(MIN(ii_h,-ii_l+nd_assym_local_l,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)
 !!$                      ii_l = ii_l+forward_bias_aux
 !!$                      ii_h = ii_h-backward_bias_aux
                    ELSEWHERE (ii_l+ii_h > 0 .AND. ii_l == 0 )                        ! right on the left boundary
-                      ii_h = MAX(MIN(ii_h,nd_assym_bnd_local,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
+                      ii_h = MAX(MIN(ii_h,nd_assym_bnd_local_l,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+ONE)    !comment if do not want reduce the order of derivative 
                    END WHERE
                    IF(ANY(ii_l >= ii_h)) THEN
                       PRINT *, 'ii_l >= ii_h'
@@ -685,25 +694,32 @@ CONTAINS
                    ii_h = ii_l+2*nDD
                    ii_h = MIN(ii_h, ONE*(nxyz_DB(idim)-i)/step_jj)
                    ii_l = ii_h-2*nDD
-                   IF(assym_low_dir(idim) == 1) THEN
-                     nd2_assym_local = nd2_assym_aux_low
-                     nd2_assym_bnd_local = nd2_assym_bnd_aux_low
-                   ELSE IF (assym_low_dir(idim) == 0) THEN
-                     nd2_assym_local = nd2_assym_aux
-                     nd2_assym_bnd_local = nd2_assym_bnd_aux
+                   IF(assym_low_dir(idim*2-1) == 1) THEN
+                     nd2_assym_local_l = nd2_assym_aux_low
+                     nd2_assym_bnd_local_l = nd2_assym_bnd_aux_low
+                   ELSE IF (assym_low_dir(idim*2-1) == 0) THEN
+                     nd2_assym_local_l = nd2_assym_aux
+                     nd2_assym_bnd_local_l = nd2_assym_bnd_aux
+                   END IF
+                   IF(assym_low_dir(idim*2) == 1) THEN
+                     nd2_assym_local_h = nd2_assym_aux_low
+                     nd2_assym_bnd_local_h = nd2_assym_bnd_aux_low
+                   ELSE IF (assym_low_dir(idim*2) == 0) THEN
+                     nd2_assym_local_h = nd2_assym_aux
+                     nd2_assym_bnd_local_h = nd2_assym_bnd_aux
                    END IF
                    WHERE( ii_l > -nDD ) ii_h = ii_h+ONE
                    WHERE( ii_h < nDD ) ii_l = ii_l-ONE
                    ii_l = (1-prd_DB(idim))*MAX(ii_l,-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                    ii_h = (1-prd_DB(idim))*MIN(ii_h,ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
                    WHERE(ii_l+ii_h<0) &
-                        ii_l = MIN(MAX(ii_l,-ii_h-nd2_assym_local),ii_h-2*ONE)
+                        ii_l = MIN(MAX(ii_l,-ii_h-nd2_assym_local_h),ii_h-2*ONE)
                    WHERE(ii_l+ii_h>0) &
-                        ii_h = MAX(MIN(ii_h,-ii_l+nd2_assym_local),ii_l+2*ONE)
+                        ii_h = MAX(MIN(ii_h,-ii_l+nd2_assym_local_l),ii_l+2*ONE)
                    WHERE(ii_l+ii_h < 0 .AND. ii_h == 0 ) &
-                        ii_l = MIN(MAX(ii_l,-nd2_assym_bnd_local,-ONE*i/step_jj),ii_h-2*ONE)
+                        ii_l = MIN(MAX(ii_l,-nd2_assym_bnd_local_h,-ONE*i/step_jj),ii_h-2*ONE)
                    WHERE(ii_l+ii_h > 0 .AND. ii_l == 0 ) &
-                        ii_h = MAX(MIN(ii_h,nd2_assym_bnd_local,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+2*ONE)
+                        ii_h = MAX(MIN(ii_h,nd2_assym_bnd_local_l,ONE*(nxyz_DB(idim)-i)/step_jj),ii_l+2*ONE)
 
                    ! special stencils for wall-adjacent points in the WMLES method, not using the surface points
                    ! 2nd order one-side stencil for the first point away from the surface

@@ -3926,6 +3926,10 @@ CONTAINS
          ' J_IC if the IC data does not have dimensions in it then mxyz(:)*2^(j_IC-1) is used')
 
   !Xuan: --------------------------------------------------------
+    assym_low_dir = 0
+    call input_integer_vector ('assym_low_dir',assym_low_dir,2*dim,'default', &
+         ' assym_low_dir: 0: use nd_assym_aux_low, 1: use nd_assym_aux (in db_tree.f90)')
+
     zones_mult = 1
     call input_integer ('zones_mult',zones_mult,'default', &
          ' zones_mult: num of multiple coordzones with extra zones being uniform grids inside of them')
@@ -3959,12 +3963,7 @@ CONTAINS
        END DO
     END DO
    
-
   IF(zones_mult .EQ. 1) THEN
-
-    assym_low_dir = 0
-    call input_integer_vector ('assym_low_dir',assym_low_dir,dim,'default', &
-         ' assym_low_dir: 0: use nd_assym_aux_low, 1: use nd_assym_aux (in db_tree.f90)')
 
     coordzone_inside = .FALSE.
     call input_logical ('coordzone_inside', coordzone_inside, 'default', &
@@ -4001,7 +4000,7 @@ CONTAINS
     xyzzone(2,:) = xyzzones_mult(2,:,1)
 
   END IF ! zones_mult
-  !Xuan: --------------------------------------------------------
+  !Xuan end --------------------------------------------------------
 
     j_lev_init=MAX(j_lev_init,j_zn-1,j_mn_init)
 

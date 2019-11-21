@@ -37,6 +37,9 @@ MODULE wmles_compressible
   INTEGER, ALLOCATABLE, DIMENSION(:)        , PRIVATE :: nn_bnd_new !nn_bnd_new(1:par_size) contains # wall points almost evenly distributed on each processor with (par_rank+1) from 1 to par_size
 
   INTEGER :: wmles_rhs_wall_type ! wall conditions for the convective terms and engery viscous disspation term applied in wmles_rhs, 0 -  no modification on rhs; 1 - no-penetration; 2 - no-slip
+  INTEGER :: n_var_mu_w, n_var_mu_w_avg
+
+  LOGICAL :: saveMuw
   
 
   PUBLIC :: &
@@ -106,6 +109,9 @@ CONTAINS
 
     saveCfyPlus = .FALSE.
     call input_logical ('saveCfyPlus',saveCfyPlus,'default','saveCfyPlus: if T adds and saves Cf and yPlus fields')
+
+    saveMuw = .FALSE.
+    call input_logical ('saveMuw',saveMuw,'default','saveMuw: if T adds and saves wall molecular viscosity fields')
   END SUBROUTINE wmles_read_input
 
   SUBROUTINE  wmles_compressible_setup_pde()
@@ -124,6 +130,14 @@ CONTAINS
                              exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF
     END IF
+
+    IF(saveMuw) THEN
+      CALL register_var( 'mu_w', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      IF (saveReyAvgInt) THEN 
+         CALL register_var( 'mu_w_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                      exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF
+    END IF
   END SUBROUTINE  wmles_compressible_setup_pde
 
   ! get the indices alloted to sgs variables
@@ -139,6 +153,13 @@ CONTAINS
        IF ( saveReyAvgInt ) THEN
           n_var_cf_avg = get_index('Cf_AVG')
           n_var_yPlus_avg = get_index('Yplus_AVG')
+       END IF
+    END IF
+
+    If(saveMuw) THEN 
+       n_var_mu_w = get_index('mu_w           ' )
+       IF ( saveReyAvgInt ) THEN
+          n_var_mu_w_avg = get_index('mu_w_AVG')
        END IF
     END IF
 
@@ -168,6 +189,7 @@ CONTAINS
         u(:,n_var_cf_avg) = u(:,n_var_cf)
         u(:,n_var_yPlus_avg) = u(:,n_var_yPlus)
         END IF
+        If(saveMuw) u(:,n_var_mu_w_avg) = u(:,n_var_mu_w)
 
       END IF
 
@@ -177,6 +199,8 @@ CONTAINS
       u(:,n_var_cf_avg) =    ( 1.0_pr - relax_avg ) * u(:,n_var_cf_avg)    + ( relax_avg ) * u(:,n_var_cf) 
       u(:,n_var_yPlus_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_yPlus_avg) + ( relax_avg ) * u(:,n_var_yPlus)
       END IF
+
+      If(saveMuw) u(:,n_var_mu_w_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_mu_w_avg) + ( relax_avg ) * u(:,n_var_mu_w)
       
       END IF !flag
 
@@ -395,7 +419,7 @@ CONTAINS
 
                         !EL point coordinates
                         coord_el(1:dim) = x_phys(i_bnd,1:dim) + el_hgt*normal_dir(1:dim)
-                        IF(SQRT(SUM((coord_el(1:dim)-func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1))**2)) .GT. 0.5*el_hgt) THEN
+                        IF(SQRT(SUM((coord_el(1:dim)-func_cls(ii_bnd,dim+2+1:dim+2+dim,par_rank+1))**2)) .GT. 0.8_pr*el_hgt) THEN
                           ixyz_1d       = indx_DB(j_df,wlt_type,face_type,j)%p(k)%ixyz !1D indices at j_lev
                           ixyz_w(1:dim) = INT(MOD(ixyz_1d-1,i_p(1:dim))/i_p(0:dim-1))  !3D indices at j_lev
                           ixyz_w(1:dim) = ixyz_w(1:dim)*2**(j_mx - j_lev)              !3D indices at j_mx
@@ -511,6 +535,7 @@ CONTAINS
                         rho_w(i_bnd)   = func_w(ii_bnd,5,par_rank+1)
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(i_bnd,1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
                         u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
+                        If(saveMuw) u(i_bnd,n_var_mu_w)  = mu_w(i_bnd)
 
                    END DO
                 END DO

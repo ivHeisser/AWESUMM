@@ -4073,6 +4073,7 @@ END SUBROUTINE user_initial_conditions
 
     !IF(par_rank .EQ. 0) PRINT *, 'R1, R2 ', R1, R2
 
+    IF( ALLOCATED(dist_pw_btm) )       DEALLOCATE( dist_pw_btm )
     ALLOCATE(dist_pw_btm(n_coords_btm))
 
     ! Nearest wall distance field

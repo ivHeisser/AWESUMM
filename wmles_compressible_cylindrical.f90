@@ -37,7 +37,7 @@ MODULE wmles_compressible_cyl
   INTEGER, ALLOCATABLE, DIMENSION(:)        , PRIVATE :: nn_bnd_new !nn_bnd_new(1:par_size) contains # wall points almost evenly distributed on each processor with (par_rank+1) from 1 to par_size
 
   INTEGER :: wmles_rhs_wall_type ! wall conditions for the convective terms and engery viscous disspation term applied in wmles_rhs, 0 -  no modification on rhs; 1 - no-penetration; 2 - no-slip
-  INTEGER :: n_var_mu_w
+  INTEGER :: n_var_mu_w, n_var_mu_w_avg
 
   LOGICAL :: saveMuw
   
@@ -131,7 +131,13 @@ CONTAINS
       END IF
     END IF
 
-    IF(saveMuw) CALL register_var( 'mu_w', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    IF(saveMuw) THEN
+      CALL register_var( 'mu_w', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      IF (saveReyAvgInt) THEN 
+         CALL register_var( 'mu_w_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                      exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF
+    END IF
   END SUBROUTINE  wmles_compressible_setup_pde
 
   ! get the indices alloted to sgs variables
@@ -150,7 +156,12 @@ CONTAINS
        END IF
     END IF
 
-    If(saveMuw) n_var_mu_w = get_index('mu_w           ' )
+    If(saveMuw) THEN 
+       n_var_mu_w = get_index('mu_w           ' )
+       IF ( saveReyAvgInt ) THEN
+          n_var_mu_w_avg = get_index('mu_w_AVG')
+       END IF
+    END IF
 
   END SUBROUTINE wmles_compressible_finalize_setup_pde
 
@@ -178,6 +189,8 @@ CONTAINS
         u(:,n_var_cf_avg) = u(:,n_var_cf)
         u(:,n_var_yPlus_avg) = u(:,n_var_yPlus)
         END IF
+        If(saveMuw) u(:,n_var_mu_w_avg) = u(:,n_var_mu_w)
+ 
 
       END IF
 
@@ -187,6 +200,8 @@ CONTAINS
       u(:,n_var_cf_avg) =    ( 1.0_pr - relax_avg ) * u(:,n_var_cf_avg)    + ( relax_avg ) * u(:,n_var_cf) 
       u(:,n_var_yPlus_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_yPlus_avg) + ( relax_avg ) * u(:,n_var_yPlus)
       END IF
+
+      If(saveMuw) u(:,n_var_mu_w_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_mu_w_avg) + ( relax_avg ) * u(:,n_var_mu_w)
       
       END IF !flag
 

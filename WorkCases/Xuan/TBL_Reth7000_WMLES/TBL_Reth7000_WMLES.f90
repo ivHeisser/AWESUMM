@@ -861,6 +861,10 @@ END SUBROUTINE user_initial_conditions
     !CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
     !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
 
+    IF(time_integration_method .NE. TIME_INT_RK) THEN
+      CALL error('The current implementation of algebraic_BC only works for TIME_INT_RK.')
+    END IF
+
     IF(sgsmodel > sgsmodel_max) THEN
       du(1,:,:) = gradV(dim+4,:,:)
     ELSE
@@ -2135,8 +2139,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim+1, nlocal, dim) :: du, d2u
     REAL (pr), DIMENSION (nlocal,dim) :: normal_vec
     REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux, dun
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy, dun_dummy
+    !REAL (pr), DIMENSION (dim, nlocal, dim) :: dux, dun
+    !REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy, dun_dummy
 
     INTEGER :: i, j
     INTEGER :: face_type
@@ -3401,6 +3405,7 @@ END SUBROUTINE user_initial_conditions
 
     !IF(par_rank .EQ. 0) PRINT *, 'R1, R2 ', R1, R2
 
+    IF( ALLOCATED(dist_pw_btm) )       DEALLOCATE( dist_pw_btm )
     ALLOCATE(dist_pw_btm(n_coords_btm))
 
     ! Nearest wall distance field
@@ -3857,7 +3862,7 @@ END SUBROUTINE user_initial_conditions
        filter_field_flag(2) = .TRUE.
     END IF
     IF ( (filter_field .OR. filter_box) .AND. ANY(filter_field_flag(1:2)) ) THEN
-       rho_m_before        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
+       rho_m_before        = SUM(u(:,n_den)*dA)
        IF(filter_type == 1 .OR. filter_type == 2) THEN
          u_aux(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
        ELSE IF(filter_type == 3 .OR. filter_type == 4) THEN
@@ -3926,7 +3931,7 @@ END SUBROUTINE user_initial_conditions
          END IF
        END IF
        ! maintain total mass
-       rho_m_after        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
+       rho_m_after        = SUM(u(:,n_den)*dA)
        CALL parallel_global_sum(REAL    = rho_m_before   )   
        CALL parallel_global_sum(REAL    = rho_m_after    )   
        IF( par_rank .EQ. 0 ) PRINT *, 'rho_m_before / rho_m_after', rho_m_before, rho_m_after
@@ -4442,8 +4447,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER, SAVE :: n_coords_btm = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy
+    !REAL (pr), DIMENSION (dim, nlocal, dim) :: dux
+    !REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy
 
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
