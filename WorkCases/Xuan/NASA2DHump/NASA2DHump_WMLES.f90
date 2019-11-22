@@ -120,7 +120,11 @@ MODULE user_case
 
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
-  LOGICAL :: filter_field
+
+  LOGICAL :: filter_field, filter_box
+  INTEGER :: filter_interval(2), filter_type
+  INTEGER :: filter_it = 0  ! for temporary filter - often used to smooth local instabilities
+  INTEGER :: filter_it_limit = 0  ! for temporary filter - often used to smooth local instabilities
 
   ! Smagorinsky model
   LOGICAL :: user_smagorinsky = .FALSE.                  ! Flag for activating a user_case defined smagorinsky model
@@ -301,10 +305,10 @@ CONTAINS
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
-       !n_var_hyper(n_den) = .TRUE.
+       n_var_hyper(n_den) = .TRUE.
        n_var_hyper(n_mom(1:dim)) = .TRUE.
        n_var_hyper(n_eng) = .TRUE.
-       IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
+       !IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
        !n_var_hyper = .TRUE.
 
 
@@ -2159,7 +2163,7 @@ END SUBROUTINE user_initial_conditions
 !--------------------------------------------------------------------------------------------------------------
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) THEN
-    IF (hypermodel .NE. 0) THEN
+    IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
     ! dual_diff_flag = T, return both comp and phys diffs.
     CALL compressible_gradConserv(u_integrated_aux, ng, ne, 0, .TRUE., .FALSE.) 
     ELSE
@@ -2214,7 +2218,7 @@ END SUBROUTINE user_initial_conditions
     IF( user_WMLES ) CALL wmles_comp_Drhs(user_Drhs, u_p, u_prev, meth )
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) THEN
-    IF (hypermodel .NE. 0) THEN
+    IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
     ! dual_diff_flag = T, return both comp and phys diffs.
     CALL compressible_gradConserv(u_p, ng, ne, 0, .TRUE., .FALSE.)
     ELSE
@@ -3034,6 +3038,19 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('use_os_ic',use_os_ic,'stop', 'use_os_ic: use Orr-Sommerfeld solution from file for initial condition') 
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
+
+    call input_integer ('filter_it_limit',filter_it_limit,'stop','  filter_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.')
+
+    filter_field = .FALSE.
+    call input_logical ('filter_field',filter_field,'default', 'filter_field: pre_process stabilization of field by applying lowpass filter once')
+    filter_box = .FALSE.
+    call input_logical ('filter_box',filter_box,'default', 'filter_box: pre_process stabilization inside of a box by applying lowpass filter once')
+    filter_interval = 10
+    IF(filter_field .OR. filter_box) THEN
+    call input_integer_vector ('filter_interval',filter_interval(1:2),2,'default','  filter_interval: number of iteration intervals to apply lowpass filter once for stablization. 1st index for the field filter and 2nd index for the box filter')
+    filter_type = 1
+    call input_integer ('filter_type',filter_type,'default','  filter_type: type of the filter for the box filter: 1 - top-hat on integrated vars, 2 - wavelet (j_lev-2) on integrated vars, 3 - top-hat on specified vars, 4 - wavelet (j_lev-2) on specified vars')
+    END IF
  
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
@@ -4054,7 +4071,7 @@ END SUBROUTINE user_initial_conditions
     IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
 
     IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) THEN
-    IF (hypermodel .NE. 0) THEN
+    IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
     ! dual_diff_flag = T, return both comp and phys diffs.
     CALL compressible_gradU_pre_process(nwlt, n_integrated, .TRUE., .FALSE.)
     ELSE
@@ -4166,6 +4183,110 @@ END SUBROUTINE user_initial_conditions
   SUBROUTINE  user_post_process
     USE variable_mapping
     IMPLICIT NONE
+    REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
+    REAL (pr), DIMENSION(nwlt) :: pres, temp
+    REAL (pr), DIMENSION(nwlt,dim) :: velo
+
+    REAL (pr)                  :: rho_m_before, rho_m_after 
+    !LOGICAL, SAVE :: filter_field_flag = .TRUE.
+    LOGICAL :: filter_field_flag(2) !1st index do filtering once at initialization stage, 2nd index do filtering at regular intervals
+    LOGICAL, SAVE :: first_call = .TRUE.
+    INTEGER :: i
+
+    pres(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated)
+    temp(:) = pres(:)/R_in(Nspec)/u(:,n_den)
+    DO i =1,dim
+      velo(:,i) = u(:,n_mom(i))/u(:,n_den)
+    END DO
+
+    filter_field_flag = .FALSE.
+    IF(first_call) THEN 
+       filter_field_flag(1:2) = .TRUE.
+    END IF
+    IF(it .NE. 0 .AND. MOD(it,filter_interval(1)) == 0 .AND. filter_interval(1) .GT. 0) THEN 
+       filter_field_flag(1) = .TRUE.
+    END IF
+    IF(it .NE. 0 .AND. MOD(it,filter_interval(2)) == 0 .AND. filter_interval(2) .GT. 0) THEN 
+       filter_field_flag(2) = .TRUE.
+    END IF
+    IF ( (filter_field .OR. filter_box) .AND. ANY(filter_field_flag(1:2)) ) THEN
+       rho_m_before        = SUM(u(:,n_den)*dA)
+       IF(filter_type == 1 .OR. filter_type == 2) THEN
+         u_aux(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
+       ELSE IF(filter_type == 3 .OR. filter_type == 4) THEN
+         u_aux(1:nwlt,1) = pres(1:nwlt)
+         u_aux(1:nwlt,2) = temp(1:nwlt)
+       END IF
+
+       IF(filter_field .AND. (filter_field_flag(1) .OR. filter_it .LT. filter_it_limit) ) THEN
+         IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
+         IF( filter_type == 1) THEN !filter conservative vars
+           CALL local_lowpass_filt( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+           u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_aux(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+         ELSE IF( filter_type == 2) THEN !filter conservative vars
+           CALL wlt_lowpass_filt(u_aux(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-2))
+           u(1:nwlt,1:n_integrated) = u_aux(1:nwlt,1:n_integrated)
+         ELSE IF( filter_type == 3) THEN !filter pressure and temperature
+           CALL local_lowpass_filt( u_aux(:,1:2), j_lev, nwlt, 2, 1, 2,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+           pres(:)    = 0.75_pr*pres(:)    + 0.25_pr*u_aux(:,1) ! To avoid zero coefficients
+           temp(:)    = 0.75_pr*temp(:)    + 0.25_pr*u_aux(:,2) ! To avoid zero coefficients 
+           u(:,n_den) = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         ELSE IF( filter_type == 4) THEN !filter pressure and temperature
+           CALL wlt_lowpass_filt(u_aux(:,1:2),2,MAX(1,j_lev-2))
+           pres(:)    = u_aux(:,1) 
+           temp(:)    = u_aux(:,2)  
+           u(:,n_den) = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         END IF
+       END IF
+       IF(filter_box .AND. (filter_field_flag(2) .OR. filter_it .LT. filter_it_limit) ) THEN
+         IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING BOX FOR STABILIZATION'
+         IF( filter_type == 1) THEN !filter conservative vars
+           CALL local_lowpass_filt_localbox( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt, 1)
+           u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_aux(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+         ELSE IF( filter_type == 2) THEN !filter conservative vars
+           CALL wlt_lowpass_filt_localbox(u_aux(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-2), 1)
+           u(1:nwlt,1:n_integrated) = u_aux(1:nwlt,1:n_integrated)
+         ELSE IF( filter_type == 3) THEN !filter pressure and temperature
+           CALL local_lowpass_filt_localbox( u_aux(:,1:2), j_lev, nwlt, 2, 1, 2,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt, 1, 2)
+           pres(:)    = 0.75_pr*pres(:)    + 0.25_pr*u_aux(:,1) ! To avoid zero coefficients
+           temp(:)    = 0.75_pr*temp(:)    + 0.25_pr*u_aux(:,2) ! To avoid zero coefficients 
+           u(:,n_den) = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         ELSE IF( filter_type == 4) THEN !filter pressure and temperature
+           CALL wlt_lowpass_filt_localbox(u_aux(:,1:2),2,MAX(1,j_lev-2), 1)
+           pres(:)    = u_aux(:,1) 
+           temp(:)    = u_aux(:,2)  
+           u(:,n_den) = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         END IF
+       END IF
+       ! maintain total mass
+       rho_m_after        = SUM(u(:,n_den)*dA)
+       CALL parallel_global_sum(REAL    = rho_m_before   )   
+       CALL parallel_global_sum(REAL    = rho_m_after    )   
+       IF( par_rank .EQ. 0 ) PRINT *, 'rho_m_before / rho_m_after', rho_m_before, rho_m_after
+       u(:,n_den) = u(:,n_den) * rho_m_before / rho_m_after
+
+       !filter_field_flag = .FALSE.
+    END IF !(filter_field .OR. filter_box) .AND. ANY(filter_field_flag(1:2))
 
     CALL compressible_post_process() 
     IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_post_process()
@@ -4179,7 +4300,9 @@ END SUBROUTINE user_initial_conditions
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
 
+    IF( (filter_field .OR. filter_box) .AND. ( filter_it .LT. filter_it_limit ) ) filter_it = filter_it + 1 
 
+    first_call = .FALSE.
   END SUBROUTINE user_post_process
 
   ! Spanwise averge over X-Y plane only, output spanmwise averged plane field
