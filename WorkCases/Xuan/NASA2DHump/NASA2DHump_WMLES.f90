@@ -158,6 +158,9 @@ MODULE user_case
   LOGICAL :: stats_post_process, write_2D_post_process, saveGradPrsRho
   INTEGER :: j_additional_planes_user
 
+  LOGICAL, PRIVATE :: frozen_zone_restart
+  REAL (pr), PRIVATE :: x_frozen_zone_restart, frozen_param
+
 CONTAINS
 
   SUBROUTINE iteration(x, y, aux, f, df)
@@ -687,6 +690,15 @@ CONTAINS
 
      END IF !init_user .AND. freund_inoutflow_type == 2
 
+     IF (frozen_zone_restart .AND. freund_inoutflow_type == 2) THEN
+        !Re-assign initial fields into some top region
+        u(:,n_den)    = set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param)*u(:,n_den) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param))*u(:,n_den_init)
+        DO i=1,dim
+        u(:,n_mom(i)) = set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param)*u(:,n_mom(i)) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param))*u(:,n_mom_init(i))
+        END DO
+        u(:,n_eng)    = set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param)*u(:,n_eng) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param))*u(:,n_eng_init)
+     END IF ! frozen_zone_restart
+
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
      IF (init_user) THEN
@@ -857,8 +869,8 @@ CONTAINS
     freund_damping_active(2,1,n_mom(1:dim)) = .FALSE.
     END IF
 
-    freund_damping_active(2,2,n_den) = .FALSE.
-    freund_damping_active(2,2,n_mom(1:dim)) = .FALSE.
+    !freund_damping_active(2,2,n_den) = .FALSE.
+    !freund_damping_active(2,2,n_mom(1:dim)) = .FALSE.
 
     ! URANS variables
     IF ( sgsmodel == compressible_SA ) THEN
@@ -888,7 +900,32 @@ CONTAINS
         PRINT *, '********************************************'
   END IF
 
-END SUBROUTINE user_initial_conditions
+  END SUBROUTINE user_initial_conditions
+
+  FUNCTION set_frozen_zone( nlocal, x_frozen_local, buffer_size_local )
+    USE util_vars
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), INTENT (IN) :: x_frozen_local, buffer_size_local
+    REAL (pr), DIMENSION(nlocal) :: set_frozen_zone, distance
+    INTEGER :: idim
+
+    !set_frozen_zone switches from one to zero along positive x dir at around x_frozen_local
+    !set_frozen_zone(1:nlocal) = 0.5_pr + 0.5_pr*TANH( frozen_param*( x_frozen_local-u(1:nlocal,n_map(1)) ) ) 
+
+    distance(:) =  ( x_frozen_local - u(:,n_map(2)) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_frozen_zone(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_frozen_zone(:) = 0.0_pr
+    ELSEWHERE
+      set_frozen_zone(:) = 1.0_pr
+    END WHERE
+
+     set_frozen_zone(:) = 1.0_pr - set_frozen_zone(:)
+
+  END FUNCTION set_frozen_zone
 
 
   !--********************************  
@@ -2444,6 +2481,15 @@ END SUBROUTINE user_initial_conditions
           END DO
        END DO
 
+       IF (frozen_zone_restart .AND. freund_inoutflow_type == 2) THEN
+          !Re-assign initial fields into some top region
+          u(:,n_den)    = set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param)*u(:,n_den) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param))*u(:,n_den_init)
+          DO i=1,dim
+          u(:,n_mom(i)) = set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param)*u(:,n_mom(i)) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param))*u(:,n_mom_init(i))
+          END DO
+          u(:,n_eng)    = set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param)*u(:,n_eng) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param))*u(:,n_eng_init)
+       END IF ! frozen_zone_restart
+
      END IF !inviscidTop
 
     ELSE 
@@ -3130,6 +3176,13 @@ END SUBROUTINE user_initial_conditions
 
     j_additional_planes_user = j_additional_planes
     call input_integer ('j_additional_planes_user',j_additional_planes_user,'default','j_additional_planes_user: level at which points on the planes are added in user_case')
+
+    frozen_zone_restart = .FALSE.
+    call input_logical ('frozen_zone_restart', frozen_zone_restart,'default',' frozen_zone_restart: restart frozen zone with blended instant fields and frozen fields at user defined transition location')
+    frozen_param  = 100.0_pr
+    call input_real ('frozen_param', frozen_param, 'default', 'frozen_param: define the parameter for function set_frozen_zone' )
+    x_frozen_zone_restart = 0.0_pr
+    call input_real ('x_frozen_zone_restart',x_frozen_zone_restart,'stop', ' x_frozen_zone_restart: transition location for restarting frozen zone' )
 
  
     IF (par_rank.EQ.0) THEN
@@ -4009,21 +4062,27 @@ END SUBROUTINE user_initial_conditions
        END IF
     END DO
 
-    !WARNING: inviscid_wall_zone is defined in user_read_input__VT
-    IF(ANY(inviscid_wall_zone .GT. 0)) THEN
-      DO idim = 1,dim
-        DO i = 1,2
-           IF (inviscid_zone_thickness(i,idim) .GT. 1.0e-10_pr .AND. inviscid_wall_zone(i,idim) .GT. 0) THEN
-             distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*((xyzlimits(i,idim) - x(:,idim)) - inviscid_zone_thickness(i,idim))/inviscid_zone_thickness(i,idim) ) )
-           END IF
-        END DO
-      END DO
+    !!$!WARNING: inviscid_wall_zone is defined in user_read_input__VT
+    !!$IF(ANY(inviscid_wall_zone .GT. 0)) THEN
+    !!$  DO idim = 1,dim
+    !!$    DO i = 1,2
+    !!$       IF (inviscid_zone_thickness(i,idim) .GT. 1.0e-10_pr .AND. inviscid_wall_zone(i,idim) .GT. 0) THEN
+    !!$         distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*((xyzlimits(i,idim) - x(:,idim)) - inviscid_zone_thickness(i,idim))/inviscid_zone_thickness(i,idim) ) )
+    !!$       END IF
+    !!$    END DO
+    !!$  END DO
+
+      !use freund zone_thickness to determine the inviscid region
+      IF (zone_thickness(2,2) .GT. 1.0e-10_pr) THEN
+        distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*((xyzlimits(2,2) - x(:,2)) - zone_thickness(2,2))/zone_thickness(2,2) ) )
+      END IF
+
       distance(:) = MAX(1.0e-03_pr, distance(:)) !clip lower limit
 
       !distance is the lower-bound value in the inviscid region and one in the viscous region
       mu_turb(:) = mu_turb(:)*distance(:)
       kk_turb(:) = kk_turb(:)*distance(:)
-    END IF ! inviscid_wall_zone
+    !!$END IF ! inviscid_wall_zone
 
   END SUBROUTINE  user_sgs_force
 
@@ -4174,8 +4233,13 @@ END SUBROUTINE user_initial_conditions
       END IF
 
       !top wall target fields
-      freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-                                                  + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
+      !freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+      !                                            + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
+
+       freund_damping_target_varying(1:nwlt,2,2,n_den) = u(:,n_den_init)
+       freund_damping_target_varying(1:nwlt,2,2,n_mom(1)) = u(:,n_mom_init(1))
+       freund_damping_target_varying(1:nwlt,2,2,n_mom(2)) = u(:,n_mom_init(2))
+       freund_damping_target_varying(1:nwlt,2,2,n_eng) = u(:,n_eng_init)
     END IF
 
   END SUBROUTINE user_pre_process
