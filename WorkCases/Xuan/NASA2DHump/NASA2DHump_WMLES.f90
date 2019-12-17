@@ -164,7 +164,7 @@ MODULE user_case
   LOGICAL, PRIVATE :: frozen_zone_restart
   REAL (pr), PRIVATE :: x_frozen_zone_restart, frozen_param
 
-  REAL (pr) :: enthalpy_inviscid
+  REAL (pr) :: enthalpy_inviscid, entropy_inviscid, coeff1, coeff2
 
 CONTAINS
 
@@ -191,7 +191,7 @@ CONTAINS
     floor = 1.0e-64_pr
     maxit = 1000
 
-    x=5.0_pr
+    x=1.0_pr
     DO i = 1, maxit
        IF (abs(df(x)) .LE. floor) THEN
          print *, 'df is too small in newton iteration. STOP!'
@@ -227,6 +227,22 @@ CONTAINS
     dfunc = x**3/(x**3+7.1_pr**3) + x*((3.0_pr*x**2*(x**3+7.1_pr**3)-x**3*3.0_pr*x**2)/(x**3+7.1_pr**3)**2)
 
   END FUNCTION dfunc
+
+  FUNCTION funcP(x)
+    IMPLICIT NONE
+    REAL (pr) :: x, funcP
+
+    funcP = x - coeff1*(enthalpy_inviscid*(x/entropy_inviscid)**(1.0_pr/gamm(1)) - coeff2*x)
+
+  END FUNCTION funcP
+
+  FUNCTION dfuncP(x)
+    IMPLICIT NONE
+    REAL (pr) :: x, dfuncP
+
+    dfuncP = 1.0_pr - coeff1*(enthalpy_inviscid*entropy_inviscid**(-1.0_pr/gamm(1))/gamm(1)*x**(1.0_pr-gamm(1)/gamm(1)) - coeff2)
+
+  END FUNCTION dfuncP
 
 
   SUBROUTINE  user_setup_pde ( VERB ) 
@@ -1036,8 +1052,9 @@ CONTAINS
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
-      !total enthalpy
+      !total enthalpy and entropy along the slip surface
       enthalpy_inviscid = 0.5_pr*bnd_profileU(n_profileUV,2)**2 + gamm(1)*bnd_profileT(n_profileUV,2)*R_in(Nspec)/(gamm(1)-1.0_pr)*F_compress
+      entropy_inviscid  = bnd_profileP(n_profileUV,2)**(1.0_pr-gamm(1))*(R_in(Nspec)*bnd_profileT(n_profileUV,2))**gamm(1)
       IF(STG_flag) THEN 
         IF(stg_ransmodel == compressible_SA) THEN 
           CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileuv, 'profiles_RANS_uv')
@@ -2329,6 +2346,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
     REAL (pr), DIMENSION (nlocal) :: temp, pres !, v_t
+    REAL (pr), DIMENSION (nlocal, 1:3) :: tmp_array
     REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
@@ -2365,11 +2383,14 @@ CONTAINS
     IF (adiabaticBtm .OR. inviscidTop) THEN
        temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
        pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
+       tmp_array(:,1) = temp(:)
+       tmp_array(:,2) = pres(:)
        !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
 
        !Calculate temperature/pressure gradient
-       CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
-       CALL c_diff_fast (pres(:), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+       !CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+       !CALL c_diff_fast (pres(:), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+       CALL c_diff_fast (tmp_array(:,1:2), du(1:2,:,:), d2u(1:2,:,:), j_lev, nlocal, meth, 10, 2, 1, 2)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
        !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
@@ -2466,23 +2487,24 @@ CONTAINS
                            !!Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
                            !temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
 
-                           !Use Dirichlet condition for temperature assuming steady temperature from initial condition
-                           temp(i_bnd) = (u(i_bnd,n_eng_init) - 0.5_pr*SUM(u(i_bnd,n_mom_init(1:dim))**2,DIM=1)/u(i_bnd,n_den_init))/cv_in(Nspec)/F_compress/u(i_bnd,n_den_init)
-
-                           !!Correct wall pressure algebraically by imposing dp/dn = rho * ut_mag**2 * kappa * gamm * Ma**2 while satisfying Bernoulli's equation 0.5*ut_mag**2 + gamm*P/rho/((gamm-1)*gamm*Ma**2) = Const.
+                           !!Correct wall pressure algebraically by imposing dp/dn = rho * ut_mag**2 * kappa * gamm * Ma**2 while satisfying constant total enthalpy 0.5*ut_mag**2 + gamm*P/rho/((gamm-1)*gamm*Ma**2) and entropy P/rho**gamm
                            !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
                            !tmp2 = interpolate_bnd_coords(imin, n_coords_top, curvature_top, u(i_bnd,n_map(1)))
-                           !pres(i_bnd) = ( pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) ) & 
-                           !                    / ( 1.0_pr - 2.0_pr*tmp2/F_compress*(enthalpy_inviscid/R_in(Nspec)/temp(i_bnd) - gamm(1)/(gamm(1)-1.0_pr)*F_compress)/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) )
+                           !!pres(i_bnd) = ( pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) ) & 
+                           !!                    / ( 1.0_pr - 2.0_pr*tmp2/F_compress*(enthalpy_inviscid/R_in(Nspec)/temp(i_bnd) - gamm(1)/(gamm(1)-1.0_pr)*F_compress)/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) )
+                           !coeff1 = 2.0_pr*tmp2/F_compress/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+                           !coeff2 = gamm(1)/(gamm(1)-1.0_pr)*F_compress
+                           !tmp1   =  pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+                           !CALL iteration(pres(i_bnd), tmp1, 1.0_pr, funcP, dfuncP) !solve for pres iteratively
 
                            !Use Dirichlet condition for pressure assuming steady temperature from initial condition
                            pres(i_bnd) = (u(i_bnd,n_eng_init) - 0.5_pr*SUM(u(i_bnd,n_mom_init(1:dim))**2,DIM=1)/u(i_bnd,n_den_init))/cv_in(Nspec)/F_compress*R_in(Nspec)
 
                            !Correct wall density 
-                           ulocal(i_bnd,n_den) = pres(i_bnd)/temp(i_bnd)/R_in(Nspec)
+                           ulocal(i_bnd,n_den) = (pres(i_bnd)/entropy_inviscid)**(1.0/gamm(1))
 
                            !Correct wall momentum 
-                           !Correct wall velocity algebraically by imposing no-penetration boundary condition while satisfying Bernoulli's equation
+                           !Correct wall velocity algebraically by imposing no-penetration boundary condition while satisfying constant total enthalpy
 
                            !!$ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
 
@@ -2492,14 +2514,14 @@ CONTAINS
                            !IF(dim .EQ. 3) v(i_bnd,dim) = ulocal(i_bnd,n_mom(dim))/ulocal(i_bnd,n_den)
                            !tmp1 = SQRT(SUM(v(i_bnd,1:dim)**2,DIM=1)) ! ut_mag in 3D
 
-                           tmp1 = SQRT(2.0_pr*(enthalpy_inviscid - gamm(1)*temp(i_bnd)*R_in(Nspec)/(gamm(1)-1.0_pr)*F_compress))
+                           tmp1 = SQRT(2.0_pr*(enthalpy_inviscid - gamm(1)*pres(i_bnd)/ulocal(i_bnd,n_den)/(gamm(1)-1.0_pr)*F_compress))
                            v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
                            v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
                            IF (dim .EQ. 3) v(i_bnd,dim) = 0.0_pr
                            ulocal(i_bnd,n_mom(1:dim)) = v(i_bnd,1:dim)*ulocal(i_bnd,n_den)
 
                            !Correct total energy algebraically
-                           ulocal(i_bnd,n_eng) = temp(i_bnd) * cv_in(Nspec) * F_compress * ulocal(i_bnd,n_den) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy
+                           ulocal(i_bnd,n_eng) = cv_in(Nspec) * F_compress * pres(i_bnd) / R_in(Nspec) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy
 
                       END DO
                    END DO
