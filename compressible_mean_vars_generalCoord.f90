@@ -56,6 +56,8 @@ MODULE compressible_mean_vars
 
   LOGICAL, PROTECTED :: restart_ReyFlt
 
+  PRIVATE :: setup_sclcoeff_Spatial
+
   PUBLIC :: &
     compressible_mean_read_input, &
     compressible_setup_mean, &
@@ -1002,10 +1004,10 @@ CONTAINS
     IF (adapteng_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_eng_flt_rms,0)    = engScale_flt_RANS
     IF (adapteng_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_eng_flt_rms,1)    = engScale_flt_LES
 
-    IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt(1):n_spc_flt(Nspecm),0) = specScale_flt_RANS
-    IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt(1):n_spc_flt(Nspecm),1) = specScale_flt_LES
-    IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt_rms(1):n_spc_flt_rms(Nspecm),0) = specScale_flt_RANS
-    IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt_rms(1):n_spc_flt_rms(Nspecm),1) = specScale_flt_LES
+    IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt(1:Nspecm),0) = specScale_flt_RANS
+    IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt(1:Nspecm),1) = specScale_flt_LES
+    IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt_rms(1:Nspecm),0) = specScale_flt_RANS
+    IF (adaptspc_flt_sclcoeff_Spatial .GT. 0 .AND. Nspec .GT. 1) sclcoeff_hybrid(n_spc_flt_rms(1:Nspecm),1) = specScale_flt_LES
 
     ! Pressure
     IF (adaptprs_flt_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_prs_flt,0)    = prsScale_flt_RANS

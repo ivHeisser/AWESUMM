@@ -95,6 +95,15 @@ MODULE equations_compressible
   LOGICAL, PRIVATE :: saveQCrit = .FALSE., saveDivU = .FALSE.
   LOGICAL, PRIVATE :: saveCartesian 
 
+  INTEGER, PRIVATE :: adaptmom_sclcoeff_Spatial = 0, adaptden_sclcoeff_Spatial = 0, adapteng_sclcoeff_Spatial = 0, adaptspc_sclcoeff_Spatial = 0, adaptprs_sclcoeff_Spatial = 0, adapttmp_sclcoeff_Spatial = 0
+
+  REAL (pr), PRIVATE :: denScale_invisc=1.0_pr, denScale_visc=1.0_pr, &
+                        momScale_invisc=1.0_pr, momScale_visc=1.0_pr, &
+                        engScale_invisc=1.0_pr, engScale_visc=1.0_pr, &
+                        spcScale_invisc=1.0_pr, spcScale_visc=1.0_pr, &
+                        prsScale_invisc=1.0_pr, prsScale_visc=1.0_pr, &
+                        tmpScale_invisc=1.0_pr, tmpScale_visc=1.0_pr
+
   LOGICAL, PROTECTED :: adaptvelonly = .FALSE., adaptspconly = .FALSE., adaptengonly = .FALSE.                   
   LOGICAL, PROTECTED :: savetmp = .FALSE.
   INTEGER, PROTECTED :: vel_vect_scale = 0        ! Scale for the velocity vector, defaults to the main scale selection
@@ -174,6 +183,8 @@ MODULE equations_compressible
     !fraction_avg1, &
     !fraction_avg2, &
     !fraction_avg3
+
+  PRIVATE :: setup_sclcoeff_Spatial
 
   PUBLIC ::  calc_nondim_sutherland_visc
 
@@ -308,6 +319,27 @@ CONTAINS
     call input_real    ('L_distw',L_distw,'default',         '   L_distw: length scale for wall distance function in CFL calculation, usually set to boundary layer thickness.')
     !=================================================================
 
+    call input_integer ('adaptden_sclcoeff_Spatial',adaptden_sclcoeff_Spatial,'default',         'adapt on density with sclcoeff_Spatial: 0 - off, 1 - on')
+    call input_integer ('adaptmom_sclcoeff_Spatial',adaptmom_sclcoeff_Spatial,'default',         'adapt on momentum with sclcoeff_Spatial: 0 - off, 1 - on')
+    call input_integer ('adapteng_sclcoeff_Spatial',adapteng_sclcoeff_Spatial,'default',         'adapt on energy with sclcoeff_Spatial: 0 - off, 1 - on')
+    call input_integer ('adaptspc_sclcoeff_Spatial',adaptspc_sclcoeff_Spatial,'default',         'adapt on species with sclcoeff_Spatial: 0 - off, 1 - on')
+    call input_integer ('adaptprs_sclcoeff_Spatial',adaptprs_sclcoeff_Spatial,'default',         'adapt on pressure with sclcoeff_Spatial: 0 - off, 1 - on')
+    call input_integer ('adapttmp_sclcoeff_Spatial',adapttmp_sclcoeff_Spatial,'default',         'adapt on temperature with sclcoeff_Spatial: 0 - off, 1 - on')
+
+    call input_real    ('denScale_invisc',denScale_invisc,'default',         '   denScale_invisc: scale/coefficient in the inviscid region for density')
+    call input_real    ('momScale_invisc',momScale_invisc,'default',         '   momScale_invisc: scale/coefficient in the inviscid region for momentum')
+    call input_real    ('engScale_invisc',engScale_invisc,'default',         '   engScale_invisc: scale/coefficient in the inviscid region for energy')
+    call input_real    ('spcScale_invisc',spcScale_invisc,'default',         '   spcScale_invisc: scale/coefficient in the inviscid region for species')
+    call input_real    ('prsScale_invisc',prsScale_invisc,'default',         '   prsScale_invisc: scale/coefficient in the inviscid region for pressure')
+    call input_real    ('tmpScale_invisc',tmpScale_invisc,'default',         '   tmpScale_invisc: scale/coefficient in the inviscid region for temperature')
+
+    call input_real    ('denScale_visc',denScale_visc,'default',         '   denScale_visc: scale/coefficient in the viscous region for density')
+    call input_real    ('momScale_visc',momScale_visc,'default',         '   momScale_visc: scale/coefficient in the viscous region for momentum')
+    call input_real    ('engScale_visc',engScale_visc,'default',         '   engScale_visc: scale/coefficient in the viscous region for energy')
+    call input_real    ('spcScale_visc',spcScale_visc,'default',         '   spcScale_visc: scale/coefficient in the viscous region for species')
+    call input_real    ('prsScale_visc',prsScale_visc,'default',         '   prsScale_visc: scale/coefficient in the viscous region for pressure')
+    call input_real    ('tmpScale_visc',tmpScale_visc,'default',         '   tmpScale_visc: scale/coefficient in the viscous region for temperature')
+
     IF(cylindrical_pde) THEN
     saveCartesian = .FALSE.
     call input_logical ('saveCartesian',saveCartesian,'stop',       'saveCartesian: if T adds and saves Cartesian coordinates and Momemtum')
@@ -371,7 +403,7 @@ CONTAINS
       INTEGER :: i, l   !4extra
       CHARACTER(LEN=8) :: specnum  !4extra
       CHARACTER (LEN=u_variable_name_len) :: specname 
-      LOGICAL :: tmp_adapt, tmp_save
+      LOGICAL :: tmp_adapt, tmp2_adapt, tmp_save
       
       IF (par_rank.EQ.0) THEN
         PRINT * ,''
@@ -384,59 +416,65 @@ CONTAINS
      
       ! Density
       !CALL register_var( 'Density_rho  ',  integrated=.TRUE.,  adapt=(/adaptden.GE.0,adaptden.GE.0/),   interpolate=(/.TRUE.,.TRUE./), &
+      tmp2_adapt= (adaptden_sclcoeff_Spatial .GT. 0) 
       CALL register_var( 'Density_rho  ',  integrated=.TRUE.,  adapt=(/adaptden.GT.0,adaptden.GT.0/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE., adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
 
       ! Velocity
       !tmp_adapt = (adaptmom .GE. 0) .AND. .NOT. adaptvelonly
       tmp_adapt = (adaptmom .GT. 0) .AND. .NOT. adaptvelonly
+      tmp2_adapt= (adaptmom_sclcoeff_Spatial .GT. 0) 
       CALL register_var( 'X_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE., adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
       IF(.NOT. cylindrical_pde) THEN
 
       IF( dim .GE. 2 ) CALL register_var( 'Y_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE., adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
       IF( dim .GE. 3 ) CALL register_var( 'Z_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE., adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
 
       ELSE !cylindrical_pde
 
       IF( dim .GE. 2 ) CALL register_var( 'R_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &  
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE., adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
       IF( dim .GE. 3 ) CALL register_var( 'T_Momentum  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE., adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
 
       END IF !cylindrical_pde
 
       ! Energy
       !tmp_adapt = (adapteng.GE. 0) .AND. .NOT. adaptengonly
       tmp_adapt = (adapteng.GT. 0) .AND. .NOT. adaptengonly
+      tmp2_adapt= (adapteng_sclcoeff_Spatial .GT. 0) 
       CALL register_var( 'E_Total  ',  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),    interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE., adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
 
       ! Species
       IF (Nspec>1) THEN
         tmp_adapt = (adaptspc.GE.0) .AND. .NOT. adaptspconly
+        tmp2_adapt= (adaptspc_sclcoeff_Spatial .GT. 0) 
         DO l=1,Nspecm      
             WRITE (specnum,'(I8)') l          
             WRITE (specname, u_variable_names_fmt) TRIM('Species_Scalar_'//ADJUSTL(TRIM(specnum)))//'  '
             CALL register_var( specname,  integrated=.TRUE.,  adapt=(/tmp_adapt,tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
-                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE., adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
         END DO
       END IF
 
 
       ! Pressure
+      tmp2_adapt= (adaptprs_sclcoeff_Spatial .GT. 0) 
       CALL register_var( 'Pressure  ', integrated=.FALSE.,  adapt=(/adaptprs.GT.0,adaptprs.GT.0/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE., adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
 
 
       ! Additional Variables
 
       ! Temperature
       IF (adapttmp .GT. 0 .OR. savetmp) THEN 
+        tmp2_adapt= (adapttmp_sclcoeff_Spatial .GT. 0) 
         CALL register_var( 'Temperature ',       integrated=.FALSE.,  adapt=(/adapttmp.GT.0,adapttmp.GT.0/),   interpolate=(/savetmp,savetmp/), &
-            exact=(/.FALSE.,.FALSE./),   saved=savetmp, req_restart=.FALSE. )
+            exact=(/.FALSE.,.FALSE./),   saved=savetmp, req_restart=.FALSE., adapt_sclcoeff_Spatial=(/tmp2_adapt,tmp2_adapt/) )
       END IF
 
       ! Velocity
@@ -703,6 +741,8 @@ CONTAINS
       n_map_cts(2)                  = get_index('ZCoord_Cts') 
     END IF
 
+    CALL setup_sclcoeff_Spatial()
+
       IF (par_rank.EQ.0) THEN
          PRINT *, '*******************Variable Names*******************'
          DO i = 1,n_var
@@ -713,6 +753,29 @@ CONTAINS
 
   END SUBROUTINE  compressible_finalize_setup_pde
 
+  SUBROUTINE setup_sclcoeff_Spatial()
+    USE variable_mapping
+    IMPLICIT NONE
+
+    IF ( ALLOCATED( sclcoeff_invisc ) ) DEALLOCATE( sclcoeff_invisc )
+    ALLOCATE(sclcoeff_invisc(1:n_var,0:1))
+    sclcoeff_invisc = 1.0_pr
+
+    IF (adaptden_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_den,         0)= denScale_invisc
+    IF (adaptmom_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_mom(1:dim),  0)= momScale_invisc
+    IF (adapteng_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_eng,         0)= engScale_invisc
+    IF (adaptspc_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_spc(1:Nspecm),0)= spcScale_invisc
+    IF (adaptprs_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_prs,         0)= prsScale_invisc
+    IF (adapttmp_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_temp,        0)= tmpScale_invisc
+
+    IF (adaptden_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_den,         1)= denScale_visc
+    IF (adaptmom_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_mom(1:dim),  1)= momScale_visc
+    IF (adapteng_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_eng,         1)= engScale_visc
+    IF (adaptspc_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_spc(1:Nspecm),1)= spcScale_visc
+    IF (adaptprs_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_prs,         1)= prsScale_visc
+    IF (adapttmp_sclcoeff_Spatial .GT. 0) sclcoeff_invisc(n_temp,        1)= tmpScale_visc
+
+  END SUBROUTINE setup_sclcoeff_Spatial
 
 
 !  SUBROUTINE dpdx (pderiv,nlocal,Yloc,meth,myjl,split)

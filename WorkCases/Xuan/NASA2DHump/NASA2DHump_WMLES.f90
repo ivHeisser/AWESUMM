@@ -150,6 +150,9 @@ MODULE user_case
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
   INTEGER, ALLOCATABLE :: n_mom_init(:)
 
+  INTEGER, PRIVATE :: n_distw                  ! location of nearest wall distance field in u array
+  LOGICAL, PRIVATE :: save_distw
+
   !INTEGER :: presBC
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: ixy_cls(:,:) ! x, y index (at level j_mx) of the points closest to the el points 
 
@@ -160,6 +163,8 @@ MODULE user_case
 
   LOGICAL, PRIVATE :: frozen_zone_restart
   REAL (pr), PRIVATE :: x_frozen_zone_restart, frozen_param
+
+  REAL (pr) :: enthalpy_inviscid
 
 CONTAINS
 
@@ -267,6 +272,10 @@ CONTAINS
         IF (sgsmodel == compressible_SA) CALL register_var( 'mutil_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
+    IF (save_distw) THEN
+       CALL register_var( 'Distw', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+    END IF
+
     !Use variable thresholding
     CALL setup_VT
 
@@ -298,6 +307,8 @@ CONTAINS
     IF( dim .GE. 3 )n_mom_init(3)  = get_index('Z_Momentum_init') 
     n_eng_init = get_index('E_total_init')
     n_var_MT_init = get_index('mutil_init' )
+
+    n_distw = get_index('Distw           ' )
     
     !n_jacaux = get_index('Jac_aux') 
     !n_djacaux = get_index('ddEta_Jac_aux') 
@@ -1025,6 +1036,8 @@ CONTAINS
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
       CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
+      !total enthalpy
+      enthalpy_inviscid = 0.5_pr*bnd_profileU(n_profileUV,2)**2 + gamm(1)*bnd_profileT(n_profileUV,2)*R_in(Nspec)/(gamm(1)-1.0_pr)*F_compress
       IF(STG_flag) THEN 
         IF(stg_ransmodel == compressible_SA) THEN 
           CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileuv, 'profiles_RANS_uv')
@@ -2315,7 +2328,7 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth, nlocal
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
-    REAL (pr), DIMENSION (nlocal) :: temp !, v_t, pres
+    REAL (pr), DIMENSION (nlocal) :: temp, pres !, v_t
     REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
@@ -2351,11 +2364,12 @@ CONTAINS
 
     IF (adiabaticBtm .OR. inviscidTop) THEN
        temp(1:nlocal) = (ulocal(1:nlocal,n_eng) - 0.5_pr*SUM(ulocal(1:nlocal,n_mom(1:dim))**2,DIM=2)/ulocal(1:nlocal,n_den))/cv_in(Nspec)/F_compress/ulocal(1:nlocal,n_den)
-       !pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
+       pres(1:nlocal) = ulocal(1:nlocal,n_den)*R_in(Nspec)*temp(1:nlocal)
        !CALL print_extrema(temp(1:nlocal), nlocal, 'temperature in user_algebraic_BC')
 
-       !Calculate temperature gradient
+       !Calculate temperature/pressure gradient
        CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+       CALL c_diff_fast (pres(:), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
 
        !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
@@ -2421,8 +2435,8 @@ CONTAINS
          header_flag_top = .FALSE.
        END IF
 
-       !Calculate density gradient
-       CALL c_diff_fast (ulocal(:,n_den), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+       !!Calculate density gradient
+       !CALL c_diff_fast (ulocal(:,n_den), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
 
        DO j = 1, j_lev
           i_p_face(0) = 1
@@ -2449,26 +2463,39 @@ CONTAINS
                            normal_dir(1) =   tang_dir(2)
                            normal_dir(2) = - tang_dir(1)
 
-                           !Correct wall velocity algebraically by imposing no-penetration boundary condition.
+                           !!Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
+                           !temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
 
-                           !ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
+                           !Use Dirichlet condition for temperature assuming steady temperature from initial condition
+                           temp(i_bnd) = (u(i_bnd,n_eng_init) - 0.5_pr*SUM(u(i_bnd,n_mom_init(1:dim))**2,DIM=1)/u(i_bnd,n_den_init))/cv_in(Nspec)/F_compress/u(i_bnd,n_den_init)
 
-                           tmp1 = (ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2))/ulocal(i_bnd,n_den) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
-                           v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
-                           v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
-                           IF(dim .EQ. 3) v(i_bnd,dim) = ulocal(i_bnd,n_mom(dim))/ulocal(i_bnd,n_den)
-                           tmp1 = SQRT(SUM(v(i_bnd,1:dim)**2,DIM=1)) ! ut_mag in 3D
+                           !!Correct wall pressure algebraically by imposing dp/dn = rho * ut_mag**2 * kappa * gamm * Ma**2 while satisfying Bernoulli's equation 0.5*ut_mag**2 + gamm*P/rho/((gamm-1)*gamm*Ma**2) = Const.
+                           !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
+                           !tmp2 = interpolate_bnd_coords(imin, n_coords_top, curvature_top, u(i_bnd,n_map(1)))
+                           !pres(i_bnd) = ( pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) ) & 
+                           !                    / ( 1.0_pr - 2.0_pr*tmp2/F_compress*(enthalpy_inviscid/R_in(Nspec)/temp(i_bnd) - gamm(1)/(gamm(1)-1.0_pr)*F_compress)/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) )
 
-                           !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
-                           temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+                           !Use Dirichlet condition for pressure assuming steady temperature from initial condition
+                           pres(i_bnd) = (u(i_bnd,n_eng_init) - 0.5_pr*SUM(u(i_bnd,n_mom_init(1:dim))**2,DIM=1)/u(i_bnd,n_den_init))/cv_in(Nspec)/F_compress*R_in(Nspec)
 
-                           !Correct wall density algebraically by imposing drho/dn = dp/dn / (R*T) = rho*ut_mag^2*kappa / (R*T)
-                           imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
-                           tmp2 = interpolate_bnd_coords(imin, n_coords_top, curvature_top, u(i_bnd,n_map(1)))
-                           ulocal(i_bnd,n_den) = ( ulocal(i_bnd,n_den) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) ) & 
-                                               / ( 1.0_pr - tmp1**2*tmp2/F_compress/R_in(Nspec)/temp(i_bnd)/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) )
+                           !Correct wall density 
+                           ulocal(i_bnd,n_den) = pres(i_bnd)/temp(i_bnd)/R_in(Nspec)
 
                            !Correct wall momentum 
+                           !Correct wall velocity algebraically by imposing no-penetration boundary condition while satisfying Bernoulli's equation
+
+                           !!$ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
+
+                           !tmp1 = (ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2))/ulocal(i_bnd,n_den) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
+                           !v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+                           !v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                           !IF(dim .EQ. 3) v(i_bnd,dim) = ulocal(i_bnd,n_mom(dim))/ulocal(i_bnd,n_den)
+                           !tmp1 = SQRT(SUM(v(i_bnd,1:dim)**2,DIM=1)) ! ut_mag in 3D
+
+                           tmp1 = SQRT(2.0_pr*(enthalpy_inviscid - gamm(1)*temp(i_bnd)*R_in(Nspec)/(gamm(1)-1.0_pr)*F_compress))
+                           v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+                           v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                           IF (dim .EQ. 3) v(i_bnd,dim) = 0.0_pr
                            ulocal(i_bnd,n_mom(1:dim)) = v(i_bnd,1:dim)*ulocal(i_bnd,n_den)
 
                            !Correct total energy algebraically
@@ -3161,6 +3188,9 @@ CONTAINS
 
     BL_regime = 0
     call input_integer ('BL_regime',BL_regime,'default','BL_regime: 0 - laminar, 1 - turbulent. Used for calculating adiabatic temperature')
+
+    save_distw = .FALSE.
+    call input_logical ('save_distw',save_distw,'default', 'save_distw: save nearest wall distance' )
 
     freund_inoutflow_type = 0
     call input_integer ('freund_inoutflow_type',freund_inoutflow_type,'default','freund_inoutflow_type: 0 - use x-dir invarious profiles, 1 - use runtime mean variables, 2 - use initial conditions (usually steady RANS sltns')
@@ -4006,6 +4036,11 @@ CONTAINS
     INTEGER, DIMENSION(nwlt) :: iloc
     REAL(pr),DIMENSION(nwlt) :: distance
 
+    REAL(pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
+
+    ! Calculate the surface normal    
+    x_phys(:,:) = user_mapping(x, nwlt, t )
+
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
 
     !--Go through all Boundary points that are specified
@@ -4041,8 +4076,6 @@ CONTAINS
     !   !write(*,'(A, (1x, es14.6) )', ADVANCE='YES',) 1.0_pr/SQRT( SUM(curvilinear_jacobian(idim,1:dim,i)**2, DIM=1 ) ), SQRT( SUM(curvilinear_coordgrad(1:dim,i,idim)**2, DIM=1 ) )
     !END IF
 
-    !mu_turb(:) = MIN(mu_in(Nspec)*50.0_pr, mu_turb(:))
-
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
@@ -4073,15 +4106,34 @@ CONTAINS
     !!$  END DO
 
       !use freund zone_thickness to determine the inviscid region
-      IF (zone_thickness(2,2) .GT. 1.0e-10_pr) THEN
-        distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*((xyzlimits(2,2) - x(:,2)) - zone_thickness(2,2))/zone_thickness(2,2) ) )
-      END IF
+      !IF (zone_thickness(2,2) .GT. 1.0e-10_pr) THEN
+      !  distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*((xyzlimits(2,2) - x(:,2)) - zone_thickness(2,2))/zone_thickness(2,2) ) )
+      !END IF
 
-      distance(:) = MAX(1.0e-03_pr, distance(:)) !clip lower limit
+      WHERE (x_phys(:,1) .LE. 0.6_pr .OR. x_phys(:,1) .GE. 1.5_pr) 
+         distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*(BL_thickness - distw_t(:))/BL_thickness ) )
+      ELSE WHERE
+         distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*(0.2_pr - distw_t(:))/0.2_pr ) )
+      END WHERE
 
       !distance is the lower-bound value in the inviscid region and one in the viscous region
+      distance(:) = MAX(1.0e-12_pr, distance(:)) !clip lower limit
+
       mu_turb(:) = mu_turb(:)*distance(:)
       kk_turb(:) = kk_turb(:)*distance(:)
+      !further clip mu_turb and kk_turb in the inviscid region by the molecular viscosity
+      WHERE (distance(:) .LE. 0.8_pr) 
+         mu_turb(:) = MIN(mu_in(Nspec), mu_turb(:))
+         kk_turb(:) = MIN(kk_in(Nspec), kk_turb(:))
+      END WHERE
+
+      !further clip mu_turb and kk_turb globally
+      mu_turb(:) = MIN(mu_in(Nspec)*50.0_pr, mu_turb(:))
+      kk_turb(:) = MIN(kk_in(Nspec)*50.0_pr, kk_turb(:))
+
+      !tmp1 = MAXVAL(mu_turb(:))
+      !CALL parallel_global_sum(REALMAXVAL=tmp1)
+      !IF(par_rank .EQ. 0) PRINT *, 'mu_turb max after modification ', tmp1
     !!$END IF ! inviscid_wall_zone
 
   END SUBROUTINE  user_sgs_force
@@ -4145,6 +4197,8 @@ CONTAINS
     IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
     ALLOCATE( distw_t(1:nwlt) )
     distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+
+    IF(save_distw) u(:,n_distw) = distw_t
  
     CALL get_local_h_phys (nwlt)
 
@@ -4257,6 +4311,12 @@ CONTAINS
     LOGICAL, SAVE :: first_call = .TRUE.
     INTEGER :: i
 
+    REAL(pr),DIMENSION(nwlt) :: distance
+    REAL(pr), DIMENSION(1:nwlt,1:dim)       :: x_phys 
+
+    ! Calculate the surface normal    
+    x_phys(:,:) = user_mapping(x, nwlt, t )
+
     pres(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated)
     temp(:) = pres(:)/R_in(Nspec)/u(:,n_den)
     DO i =1,dim
@@ -4360,6 +4420,39 @@ CONTAINS
       IF (user_DDES)  CALL user_post_process__VT(n_var_fd)             ! Cf: OPTIONAL
       IF (user_IDDES) CALL user_post_process__VT(n_var_fd_tilde)             ! Cf: OPTIONAL
       IF (uni_base) CALL user_post_process__VT(1) !VT with uniform base field. Used for inviscid BC.
+
+      !!$!use eps_uni downstream of the flat plate region
+      !!$WHERE(x_phys(:,1) .GE. -0.81_pr)
+      !!$   u(:,n_var_Epsilon) = eps_uni 
+      !!$   eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
+      !!$END WHERE
+
+      !!$!uniform absolute threshold for adaptation on physical coordinates (n_var_sclcoeff_Spatial(n_map(:),1) are .true.)
+      !!$DO i=1,n_var_adapt_max
+      !!$  IF(n_var_sclcoeff_Spatial(i,1)) THEN
+      !!$    WHERE(x_phys(:,1) .GE. -0.81_pr)
+      !!$      sclcoeff_in_SpatialSpace(:,i) = 1.0_pr
+      !!$    END WHERE
+      !!$  END IF
+      !!$END DO
+
+      !modify spatially variable eps and sclcoeff over the separated region
+
+      !distance is zero in the inviscid region and one in the viscous region
+      distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*(0.2_pr - distw_t(:))/0.2_pr ) )
+      WHERE (x_phys(:,1) .GE. 0.6_pr .AND. x_phys(:,1) .LE. 1.5_pr) 
+        u(:,n_var_Epsilon) = eps_uni
+        u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*(distance(:) * (1.0_pr - eps_r_h) + eps_r_h)
+      END WHERE
+      
+
+      DO i=1,n_var_adapt_max
+        IF(n_var_sclcoeff_Spatial(i,1)) THEN
+          WHERE (x_phys(:,1) .GE. 0.6_pr .AND. x_phys(:,1) .LE. 1.5_pr) 
+            sclcoeff_in_SpatialSpace(:,i) = sclcoeff_invisc(i,0) + distance(:)*(sclcoeff_invisc(i,1) - sclcoeff_invisc(i,0))
+          END WHERE
+        END IF
+      END DO
     END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 

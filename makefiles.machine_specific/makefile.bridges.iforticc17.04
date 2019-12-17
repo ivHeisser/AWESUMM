@@ -28,14 +28,14 @@ MPIFLAGS	=	-DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN	=	YES
-ZOLTANLIB		=	-L/home/xgewlt/wlt_xge/Zoltan_v3.83/BUILD_DIR/lib -lzoltan
-ZOLTANINC		=	-I/home/xgewlt/wlt_xge/Zoltan_v3.83/BUILD_DIR/include
+ZOLTANLIB		=	-L/home/xgewlt/wlt_xge/Zoltan/Zoltan_v3.83/BUILD_DIR/lib -lzoltan
+ZOLTANINC		=	-I/home/xgewlt/wlt_xge/Zoltan/Zoltan_v3.83/BUILD_DIR/include
 
 
 ############################
-FC	=	mpiifort #ifort #
+FC	=	mpifort #mpiifort #ifort #
 FC77	=	$(FC)
-CC      =	mpiicc #icc #
+CC      =	mpicc #mpiicc #icc #
 LINK    =	$(FC)
 # LINKLIB	=	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 LINKLIB	=	-lstdc++ -shared-intel # -limf -lm

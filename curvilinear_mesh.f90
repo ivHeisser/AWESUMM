@@ -42,6 +42,9 @@ MODULE curvilinear_mesh
   REAL (pr), PRIVATE :: coordScale_RANS=1.0_pr
   REAL (pr), PRIVATE :: coordScale_LES=1.0_pr
 
+  REAL (pr), PRIVATE :: coordScale_invisc=1.0_pr
+  REAL (pr), PRIVATE :: coordScale_visc=1.0_pr
+
 CONTAINS
  
   ! Read parameters from input files 
@@ -74,6 +77,9 @@ CONTAINS
     call input_integer ('adaptcoords_sclcoeff_Spatial',adaptcoords_sclcoeff_Spatial,'default',         'adapt on physical coords with sclcoeff_Spatial: 0 - off, 1 - on')
     call input_real    ('coordScale_RANS',coordScale_RANS,'default',         '   coordScale_RANS: scale/coefficient for physical coords')
     call input_real    ('coordScale_LES', coordScale_LES, 'default',         '   coordScale_LES: scale/coefficient for physical coords')
+
+    call input_real    ('coordScale_invisc',coordScale_invisc,'default',        '   coordScale_invisc: scale/coefficient for physical coords')
+    call input_real    ('coordScale_visc',  coordScale_visc,  'default',        '   coordScale_visc: scale/coefficient for physical coords')
 
   END SUBROUTINE curv_mesh_read_input 
 
@@ -148,8 +154,14 @@ CONTAINS
 
       !IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1):n_map(dim),0)    = coordScale_RANS
       !IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1):n_map(dim),1)    = coordScale_LES
-      IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1:dim),0)    = coordScale_RANS
-      IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1:dim),1)    = coordScale_LES
+
+      IF (adaptcoords_sclcoeff_Spatial .GT. 0) THEN
+         sclcoeff_hybrid(n_map(1:dim),0)    = coordScale_RANS
+         sclcoeff_hybrid(n_map(1:dim),1)    = coordScale_LES
+                                                                
+         sclcoeff_invisc(n_map(1:dim),0)    = coordScale_invisc
+         sclcoeff_invisc(n_map(1:dim),1)    = coordScale_visc
+      END IF
 
    END IF
 

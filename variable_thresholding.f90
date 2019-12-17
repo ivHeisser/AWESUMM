@@ -1272,12 +1272,13 @@ END IF  !IF (  (IC_restart  ....
               END IF
            END DO
          END DO
-         distance(:) = distance(:) * (1.0_pr - eps_r_h) + eps_r_h !rescaling clustering                 
-         u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*distance(:)
+
+         !distance is zero in the inviscid region and one in the viscous region
+         u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*(distance(:) * (1.0_pr - eps_r_h) + eps_r_h)
 
          DO i=1,n_var_adapt_max
            IF(n_var_sclcoeff_Spatial(i,1)) THEN
-             sclcoeff_in_SpatialSpace(:,i) = sclcoeff_in_SpatialSpace(:,i)/distance(:)
+             sclcoeff_in_SpatialSpace(:,i) = sclcoeff_invisc(i,0) + distance(:)*(sclcoeff_invisc(i,1) - sclcoeff_invisc(i,0))
            END IF
          END DO
        END IF ! inviscid_wall_zone
