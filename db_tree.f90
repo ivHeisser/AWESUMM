@@ -613,19 +613,25 @@ CONTAINS
                    ii_l = ii_h-2*nDD
                    ii_l = (1-prd_DB(idim))*MAX(MIN(ii_l,ZERO),-ONE*i/step_jj) + prd_DB(idim)*(-nDD)
                    ii_h = (1-prd_DB(idim))*MIN(MAX(ii_h,ZERO),ONE*(nxyz_DB(idim)-i)/step_jj) + prd_DB(idim)*(nDD)
-                   IF(assym_low_dir(idim*2-1) == 1) THEN
-                     nd_assym_local_l = nd_assym_aux_low
-                     nd_assym_bnd_local_l = nd_assym_bnd_aux_low
-                   ELSE IF (assym_low_dir(idim*2-1) == 0) THEN
+                   IF (assym_low_dir(idim*2-1) == 0) THEN
                      nd_assym_local_l = nd_assym_aux
                      nd_assym_bnd_local_l = nd_assym_bnd_aux
+                   ELSE IF(assym_low_dir(idim*2-1) == 1) THEN
+                     nd_assym_local_l = nd_assym_aux_low(:,1)
+                     nd_assym_bnd_local_l = nd_assym_bnd_aux_low(:,1)
+                   ELSE IF(assym_low_dir(idim*2-1) == 2) THEN
+                     nd_assym_local_l = nd_assym_aux_low(:,2)
+                     nd_assym_bnd_local_l = nd_assym_bnd_aux_low(:,2)
                    END IF
-                   IF(assym_low_dir(idim*2) == 1) THEN
-                     nd_assym_local_h = nd_assym_aux_low
-                     nd_assym_bnd_local_h = nd_assym_bnd_aux_low
-                   ELSE IF (assym_low_dir(idim*2) == 0) THEN
+                   IF (assym_low_dir(idim*2) == 0) THEN
                      nd_assym_local_h = nd_assym_aux
                      nd_assym_bnd_local_h = nd_assym_bnd_aux
+                   ELSE IF(assym_low_dir(idim*2) == 1) THEN
+                     nd_assym_local_h = nd_assym_aux_low(:,1)
+                     nd_assym_bnd_local_h = nd_assym_bnd_aux_low(:,1)
+                   ELSE IF(assym_low_dir(idim*2) == 2) THEN
+                     nd_assym_local_h = nd_assym_aux_low(:,2)
+                     nd_assym_bnd_local_h = nd_assym_bnd_aux_low(:,2)
                    END IF
                    WHERE ( ii_l+ii_h == 0)                                           ! the middle of the domain
                       ii_l = ii_l+forward_bias_aux
@@ -694,19 +700,25 @@ CONTAINS
                    ii_h = ii_l+2*nDD
                    ii_h = MIN(ii_h, ONE*(nxyz_DB(idim)-i)/step_jj)
                    ii_l = ii_h-2*nDD
-                   IF(assym_low_dir(idim*2-1) == 1) THEN
-                     nd2_assym_local_l = nd2_assym_aux_low
-                     nd2_assym_bnd_local_l = nd2_assym_bnd_aux_low
-                   ELSE IF (assym_low_dir(idim*2-1) == 0) THEN
+                   IF (assym_low_dir(idim*2-1) == 0) THEN
                      nd2_assym_local_l = nd2_assym_aux
                      nd2_assym_bnd_local_l = nd2_assym_bnd_aux
+                   ELSE IF(assym_low_dir(idim*2-1) == 1) THEN
+                     nd2_assym_local_l = nd2_assym_aux_low(:,1)
+                     nd2_assym_bnd_local_l = nd2_assym_bnd_aux_low(:,1)
+                   ELSE IF(assym_low_dir(idim*2-1) == 2) THEN
+                     nd2_assym_local_l = nd2_assym_aux_low(:,2)
+                     nd2_assym_bnd_local_l = nd2_assym_bnd_aux_low(:,2)
                    END IF
-                   IF(assym_low_dir(idim*2) == 1) THEN
-                     nd2_assym_local_h = nd2_assym_aux_low
-                     nd2_assym_bnd_local_h = nd2_assym_bnd_aux_low
-                   ELSE IF (assym_low_dir(idim*2) == 0) THEN
+                   IF (assym_low_dir(idim*2) == 0) THEN
                      nd2_assym_local_h = nd2_assym_aux
                      nd2_assym_bnd_local_h = nd2_assym_bnd_aux
+                   ELSE IF(assym_low_dir(idim*2) == 1) THEN
+                     nd2_assym_local_h = nd2_assym_aux_low(:,1)
+                     nd2_assym_bnd_local_h = nd2_assym_bnd_aux_low(:,1)
+                   ELSE IF(assym_low_dir(idim*2) == 2) THEN
+                     nd2_assym_local_h = nd2_assym_aux_low(:,2)
+                     nd2_assym_bnd_local_h = nd2_assym_bnd_aux_low(:,2)
                    END IF
                    WHERE( ii_l > -nDD ) ii_h = ii_h+ONE
                    WHERE( ii_h < nDD ) ii_l = ii_l-ONE

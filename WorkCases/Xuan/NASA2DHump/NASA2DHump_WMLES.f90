@@ -109,6 +109,7 @@ MODULE user_case
   !REAL (pr) :: Pin    = 1.0000000_pr
   !REAL (pr) :: Tin    = 1.0000000_pr !Pin/Rhoin/R_in(Nspec) 
   REAL (pr) :: Pout   !from read input != 0.994647_pr !0.99962/1.005 !data referred to NASA website
+  REAL (pr) :: P_inf, T_inf, U_inf, V_inf
 
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param_0, mesh_cluster_param_1, mesh_cluster_param_2, mesh_cluster_param_3
@@ -165,6 +166,8 @@ MODULE user_case
   REAL (pr), PRIVATE :: x_frozen_zone_restart, frozen_param
 
   REAL (pr) :: enthalpy_inviscid, entropy_inviscid, coeff1, coeff2
+
+  LOGICAL :: refineTopGrid
 
 CONTAINS
 
@@ -232,7 +235,8 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr) :: x, funcP
 
-    funcP = x - coeff1*(enthalpy_inviscid*(x/entropy_inviscid)**(1.0_pr/gamm(1)) - coeff2*x)
+   !funcP = x - coeff1*(enthalpy_inviscid*(x/entropy_inviscid)**(1.0_pr/gamm(1)) - coeff2*x)
+    funcP = x - coeff1*((x/entropy_inviscid)**(1.0_pr/gamm(1)))
 
   END FUNCTION funcP
 
@@ -240,7 +244,8 @@ CONTAINS
     IMPLICIT NONE
     REAL (pr) :: x, dfuncP
 
-    dfuncP = 1.0_pr - coeff1*(enthalpy_inviscid*entropy_inviscid**(-1.0_pr/gamm(1))/gamm(1)*x**(1.0_pr-gamm(1)/gamm(1)) - coeff2)
+    !dfuncP = 1.0_pr - coeff1*(enthalpy_inviscid*entropy_inviscid**(-1.0_pr/gamm(1))/gamm(1)*x**(1.0_pr-gamm(1)/gamm(1)) - coeff2)
+    dfuncP = 1.0_pr - coeff1*(entropy_inviscid**(-1.0_pr/gamm(1))/gamm(1)*x**(1.0_pr-gamm(1)/gamm(1)))
 
   END FUNCTION dfuncP
 
@@ -472,6 +477,11 @@ CONTAINS
 
     REAL (pr) :: btm_local, top_local
 
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: &
+        bnd_profileU, bnd_profileV, &
+        bnd_profileT, bnd_profileP, &
+        bnd_profileuv, bnd_profileNUTB, bnd_profileNUT, bnd_profileTKE
+    INTEGER, SAVE :: n_profileUV = 0
 
     REAL (pr) :: volume_total 
        volume_total = SUM(dA)
@@ -498,6 +508,17 @@ CONTAINS
     END DO
 
   IF (header_flag) THEN
+
+    IF(.NOT. NS) THEN
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileU, 'profiles_RANS_U')
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileV, 'profiles_RANS_V')
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileT, 'profiles_RANS_T')
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileP, 'profiles_RANS_P')
+      U_inf = bnd_profileU(n_profileUV,2)
+      V_inf = 0.0_pr
+      P_inf = bnd_profileP(n_profileUV,2)
+      T_inf = bnd_profileT(n_profileUV,2)
+    END IF
 
     ! Below is calculation of ixy_cls
     IF(user_WMLES .AND. .NOT. stats_post_process) THEN
@@ -655,7 +676,7 @@ CONTAINS
            OPEN(537, FILE='solutions_2d.dat', STATUS='OLD', FORM='UNFORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
            IF (io /= 0) THEN
               print *, 'io = ', io
-              CALL error( 'Error occurs when opening coords_2d.dat' ) 
+              CALL error( 'Error occurs when opening solutions_2d.dat' ) 
            END IF
            READ(537) nxyz0(1:2)
            print *, 'Reading 2D solutions ...'
@@ -800,6 +821,22 @@ CONTAINS
            END DO
         END DO
      END DO
+
+     IF(.NOT. NS) THEN
+       !WHERE(x_phys(:,2) .LE. 0.75_pr)
+       !  u(:,n_den)    = bnd_profileP(n_profileUV,2)/bnd_profileT(n_profileUV,2)/R_in(Nspec)
+       !  u(:,n_mom(1)) = bnd_profileU(n_profileUV,2)*u(:,n_den)
+       !  u(:,n_mom(2)) = 0.0_pr
+       !  u(:,n_eng)    = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + bnd_profileP(n_profileUV,2)*cv_in(Nspec)*F_compress/R_in(Nspec)
+       !END WHERE
+       DO i=1,nwlt
+         tmp1 = 0.5_pr*(1.0_pr + tanh(1.0_pr*(distance(i) - 0.75_pr)/0.05_pr))
+         u(i,n_den)    = tmp1*u(i,n_den)    + (1.0_pr-tmp1)*bnd_profileP(n_profileUV,2)/bnd_profileT(n_profileUV,2)/R_in(Nspec)
+         u(i,n_mom(1)) = tmp1*u(i,n_mom(1)) + (1.0_pr-tmp1)*bnd_profileU(n_profileUV,2)*u(i,n_den)
+         u(i,n_mom(2)) = tmp1*u(i,n_mom(2)) + (1.0_pr-tmp1)*0.0_pr
+         u(i,n_eng)    = tmp1*u(i,n_eng)    + (1.0_pr-tmp1)*(0.5_pr*SUM(u(i,n_mom(1:dim))**2,DIM=1)/u(i,n_den) + bnd_profileP(n_profileUV,2)*cv_in(Nspec)*F_compress/R_in(Nspec))
+       END DO
+     END IF
 
      IF (freund_inoutflow_type == 2) THEN 
        !Save initial fields, usually 2D RANS solutions.
@@ -1128,6 +1165,7 @@ CONTAINS
     vec_fluc = 0.0_pr
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
+    IF (NS) THEN
      IF(prd(1) .EQ. 0 .AND. hardInflow .AND. inviscidTop ) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
@@ -1153,24 +1191,26 @@ CONTAINS
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
-                           !pres_tmp = u(denshift+i_bnd)*bnd_profileT(n_profileUV,2)
-                           pres1 = u(denshift+i_bnd)*bnd_profileT(n_profileUV,2)
-                           !Correct pressure algebraically by imposing dp/dx=0 (outside the boundary layer). It assumes that diagonal term is correct and there is no coupling
-                           pres2 = p(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
-                           !interpolate btw near wall value pres1 with mean temp and away wall value pres2 with mean pres
-                           tmp = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(i_bnd) - BL_thickness)/BL_thickness))
-                           pres_tmp = pres1*(1.0_pr-tmp) + pres2*tmp 
+                           !!pres_tmp = u(denshift+i_bnd)*bnd_profileT(n_profileUV,2)
+                           !pres1 = u(denshift+i_bnd)*bnd_profileT(n_profileUV,2)
+                           !!Correct pressure algebraically by imposing dp/dx=0 (outside the boundary layer). It assumes that diagonal term is correct and there is no coupling
+                           !pres2 = p(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
+                           !!interpolate btw near wall value pres1 with mean temp and away wall value pres2 with mean pres
+                           !tmp = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(i_bnd) - BL_thickness)/BL_thickness))
+                           !pres_tmp = pres1*(1.0_pr-tmp) + pres2*tmp 
+                           !den_tmp  = pres_tmp / bnd_profileT(n_profileUV,2)
+                           pres_tmp = p(i_bnd) - du(1,i_bnd,1) / du_diag(i_bnd,1) 
                            den_tmp  = pres_tmp / bnd_profileT(n_profileUV,2)
 
                            Lu(denshift+i_bnd)    = u(denshift+i_bnd) - den_tmp
                            V1 = bnd_profileU(n_profileUV,2)
+                         IF (inviscidTop) THEN 
+                           V2 = 0.0_pr
+                         ELSE
                            V2 = bnd_profileV(n_profileUV,2)
+                         END IF
                            Lu(velshift(1)+i_bnd) = u(velshift(1)+i_bnd) - den_tmp * V1                                          !Dirichlet conditions
-                           IF (inviscidTop) THEN 
-                           Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - 0.0_pr                                                          !Dirichlet conditions
-                           ELSE
                            Lu(velshift(2)+i_bnd) = u(velshift(2)+i_bnd) - den_tmp * V2                                          !Dirichlet conditions
-                           END IF
                            IF (dim .EQ. 3) Lu(velshift(3)+i_bnd) = u(velshift(3)+i_bnd) - 0.0_pr                                          !Dirichlet conditions
                            Lu(eshift+i_bnd) = u(eshift+i_bnd) - (pres_tmp * cv_in(Nspec) * F_compress &
                                            + 0.5_pr*(V1**2+V2**2)*den_tmp) !Dirichlet conditions
@@ -1299,6 +1339,7 @@ CONTAINS
           END DO
        END DO
      END IF
+    END IF !NS
     ELSE 
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
@@ -1349,7 +1390,7 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. .NOT. user_WMLES ) THEN  ! lower wall
+                IF( face(2) == -1 .AND. .NOT. user_WMLES .AND. NS) THEN  ! lower wall
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
                       Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
@@ -1450,6 +1491,7 @@ CONTAINS
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
+    IF (NS) THEN
      IF(prd(1) .EQ. 0 .AND. hardInflow .AND. inviscidTop) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
@@ -1503,6 +1545,7 @@ CONTAINS
           END DO
        END DO
      END IF
+    END IF !NS
     ELSE 
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
@@ -1519,7 +1562,7 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. .NOT. user_WMLES ) THEN  ! lower wall
+                IF( face(2) == -1 .AND. .NOT. user_WMLES .AND. NS) THEN  ! lower wall
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
@@ -1614,6 +1657,7 @@ CONTAINS
 
     !'Hard' profiles at the inflow
     IF (dim .GE. 2) THEN
+    IF (NS) THEN
      IF(prd(1) .EQ. 0 .AND. hardInflow .AND. inviscidTop) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
@@ -1667,6 +1711,7 @@ CONTAINS
           END DO
        END DO
      END IF
+    END IF !NS
     ELSE 
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
@@ -1683,7 +1728,7 @@ CONTAINS
           IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
              CALL get_all_indices_by_face (face_type, jlev, nloc, iloc)
              IF(nloc > 0 ) THEN 
-                IF( face(2) == -1 .AND. .NOT. user_WMLES ) THEN  ! lower wall
+                IF( face(2) == -1 .AND. .NOT. user_WMLES .AND. NS) THEN  ! lower wall
                    IF(ie == n_mom(1)) THEN
                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
@@ -1963,7 +2008,7 @@ CONTAINS
                       btm_local = interpolate_bnd_coords(imin, n_coords_btm, bnd_coords_btm, user_mapping(i_internal, 1))
                       imin = MINLOC(ABS(user_mapping(i_internal,1) - bnd_coords_top(1:n_coords_top,1)), DIM =1 )
                       top_local = interpolate_bnd_coords(imin, n_coords_top, bnd_coords_top, user_mapping(i_internal, 1))
-                      IF (viscousTop) THEN
+                      IF (viscousTop .OR. refineTopGrid) THEN
                         user_mapping(i_internal, 2) = 0.5_pr + 0.5_pr*TANH( mesh_cluster_param_0 * ( (xlocal(i_internal,2) - R5 ) / (R6 - R5) - 0.5_pr  ) ) / ( TANH( mesh_cluster_param_0 * 0.5_pr ) + 1.0e-10_pr ) !clustering of type tanh in eta direction and normalizing into range from 0 and 1
                       ELSE
                         user_mapping(i_internal, 2) = 1.0_pr + TANH( mesh_cluster_param_0 * ( (xlocal(i_internal,2) - R5 ) / (R6 - R5) - 1.0_pr  ) ) / ( TANH( mesh_cluster_param_0  ) + 1.0e-10_pr ) !clustering of type tanh in eta direction and normalizing into range from 0 and 1
@@ -2086,6 +2131,7 @@ CONTAINS
 !--------------------------------------------------------------------------------------------------------------
 !--------------------------------------------------LODI NSCBC--------------------------------------------------
 !--------------------------------------------------------------------------------------------------------------
+  IF(NS) THEN
     !! Calculate mean u, v, pressure and temperature
     IF(.NOT. saveReyAvgInt) CALL error('The LODI NSCBC requires the time-averaged conserative variables')
 
@@ -2128,10 +2174,10 @@ CONTAINS
     aux_var(:,2) = press(:) - f_P(:) ! p fluctuation
     IF (freund_inoutflow_type == 2 .AND. LODI_mean_type ==1) THEN
     aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_init(2))  ! Y mom fluctuation
-    aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_init(3))  ! Z mom fluctuation
+    IF (dim .EQ. 3) aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_init(3))  ! Z mom fluctuation
     ELSE
     aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_avg(2))  ! Y mom fluctuation
-    aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_avg(3))  ! Z mom fluctuation
+    IF (dim .EQ. 3) aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_avg(3))  ! Z mom fluctuation
     END IF
 
     !tmp_field(:) = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(:) - BL_thickness)/BL_thickness))
@@ -2141,7 +2187,7 @@ CONTAINS
     !aux_var(:,4) = (1.0_pr - tmp_field(:))*(u_integrated_aux(:,n_mom(3)) - u(:,n_mom_avg(3))) + tmp_field(:)*u(:,n_mom_avg(3))  ! Z mom fluctuation
 
     !! Forward derivative
-    CALL c_diff_fast( aux_var(:,1:4), duF(1:4,1:ng,1:dim), d2u(1:4,1:ng,1:dim), j_lev, ng, 1, 10, 4, 1, 4) !! derivatives are low order downwind or forward-biased at the boundary
+    CALL c_diff_fast( aux_var(:,1:dim+1), duF(1:dim+1,1:ng,1:dim), d2u(1:dim+1,1:ng,1:dim), j_lev, ng, 1, 10, dim+1, 1, dim+1) !! derivatives are low order downwind or forward-biased at the boundary
 
     !! Get du'/dt
     IF (header_flag) THEN
@@ -2214,7 +2260,8 @@ CONTAINS
              IF(nloc > 0 ) THEN 
                 user_rhs(shift+iloc(1:nloc)) = - gamm(1)*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2 &
                                                * (duF(2,iloc(1:nloc),1)*F_compress - f_rho(iloc(1:nloc))*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
-                                               - duF(3,iloc(1:nloc),2) - duF(4,iloc(1:nloc),3)
+                                               - duF(3,iloc(1:nloc),2) 
+                IF(dim .EQ. 3) user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - duF(4,iloc(1:nloc),3)
                 IF(STG_flag .AND. dim .EQ. 3) THEN 
                   IF (stg_ransmodel == compressible_SA .OR. stg_ransmodel == compressible_KOMET) THEN
                   user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - f_rho(iloc(1:nloc))*( - gamm(1)/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
@@ -2225,6 +2272,7 @@ CONTAINS
           END IF
        END IF
     END DO
+  END IF !NS
 !--------------------------------------------------------------------------------------------------------------
 !--------------------------------------------------LODI NSCBC--------------------------------------------------
 !--------------------------------------------------------------------------------------------------------------
@@ -2346,10 +2394,11 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
     REAL (pr), DIMENSION (nlocal) :: temp, pres !, v_t
-    REAL (pr), DIMENSION (nlocal, 1:3) :: tmp_array
+    REAL (pr), DIMENSION (nlocal, 1:dim+3) :: tmp_array
     REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
-    REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
-    REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
+    REAL (pr), DIMENSION (nlocal,dim) :: dpres, convect_term
+    REAL (pr), DIMENSION (1:dim+3, nlocal, dim) :: du  
+    REAL (pr), DIMENSION (1:dim+3, nlocal, dim) :: d2u 
     REAL (pr), DIMENSION (nlocal,dim) :: normal_vec
     REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
     !REAL (pr), DIMENSION (dim, nlocal, dim) :: dux, dun
@@ -2392,6 +2441,8 @@ CONTAINS
        !CALL c_diff_fast (pres(:), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
        CALL c_diff_fast (tmp_array(:,1:2), du(1:2,:,:), d2u(1:2,:,:), j_lev, nlocal, meth, 10, 2, 1, 2)
        CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
+
+       dpres(:,1:dim) = du(2,:,1:dim)
 
        !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
        !CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
@@ -2451,84 +2502,102 @@ CONTAINS
      !correct the velocity components as no-penetration velocity
      IF(inviscidTop) THEN
 
-       IF (header_flag_top) THEN
-         CALL bnd_coords_input(R1, R2, n_coords_top, curvature_top, 'curvature_top')
-         header_flag_top = .FALSE.
-       END IF
+       !project velocity to wall tengential direction
+       CALL vel_teng_project(ulocal, nlocal, meth, 1)
 
-       !!Calculate density gradient
-       !CALL c_diff_fast (ulocal(:,n_den), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
-
-       DO j = 1, j_lev
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN                                 !top wall (slip BC) except the inflow points
-             IF( face(2) == 1 ) THEN                                 !top wall (slip BC) 
-                DO wlt_type = MIN(j-1,1),2**dim-1
-                   DO j_df = j, j_lev
-                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-
-                           normal_dir = 0.0_pr
-                           tang_dir = 0.0_pr
-                           !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_top(1:n_coords_top,1)), DIM = 1)
-                           !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
-                           !tang_dir(1) = - normal_dir(2)
-                           !tang_dir(2) = normal_dir(1)
-                           tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
-                           tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
-                           normal_dir(1) =   tang_dir(2)
-                           normal_dir(2) = - tang_dir(1)
-
-                           !!Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
-                           !temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
-
-                           !!Correct wall pressure algebraically by imposing dp/dn = rho * ut_mag**2 * kappa * gamm * Ma**2 while satisfying constant total enthalpy 0.5*ut_mag**2 + gamm*P/rho/((gamm-1)*gamm*Ma**2) and entropy P/rho**gamm
-                           !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
-                           !tmp2 = interpolate_bnd_coords(imin, n_coords_top, curvature_top, u(i_bnd,n_map(1)))
-                           !!pres(i_bnd) = ( pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) ) & 
-                           !!                    / ( 1.0_pr - 2.0_pr*tmp2/F_compress*(enthalpy_inviscid/R_in(Nspec)/temp(i_bnd) - gamm(1)/(gamm(1)-1.0_pr)*F_compress)/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) )
-                           !coeff1 = 2.0_pr*tmp2/F_compress/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
-                           !coeff2 = gamm(1)/(gamm(1)-1.0_pr)*F_compress
-                           !tmp1   =  pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
-                           !CALL iteration(pres(i_bnd), tmp1, 1.0_pr, funcP, dfuncP) !solve for pres iteratively
-
-                           !Use Dirichlet condition for pressure assuming steady temperature from initial condition
-                           pres(i_bnd) = (u(i_bnd,n_eng_init) - 0.5_pr*SUM(u(i_bnd,n_mom_init(1:dim))**2,DIM=1)/u(i_bnd,n_den_init))/cv_in(Nspec)/F_compress*R_in(Nspec)
-
-                           !Correct wall density 
-                           ulocal(i_bnd,n_den) = (pres(i_bnd)/entropy_inviscid)**(1.0/gamm(1))
-
-                           !Correct wall momentum 
-                           !Correct wall velocity algebraically by imposing no-penetration boundary condition while satisfying constant total enthalpy
-
-                           !!$ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
-
-                           !tmp1 = (ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2))/ulocal(i_bnd,n_den) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
-                           !v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
-                           !v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
-                           !IF(dim .EQ. 3) v(i_bnd,dim) = ulocal(i_bnd,n_mom(dim))/ulocal(i_bnd,n_den)
-                           !tmp1 = SQRT(SUM(v(i_bnd,1:dim)**2,DIM=1)) ! ut_mag in 3D
-
-                           tmp1 = SQRT(2.0_pr*(enthalpy_inviscid - gamm(1)*pres(i_bnd)/ulocal(i_bnd,n_den)/(gamm(1)-1.0_pr)*F_compress))
-                           v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
-                           v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
-                           IF (dim .EQ. 3) v(i_bnd,dim) = 0.0_pr
-                           ulocal(i_bnd,n_mom(1:dim)) = v(i_bnd,1:dim)*ulocal(i_bnd,n_den)
-
-                           !Correct total energy algebraically
-                           ulocal(i_bnd,n_eng) = cv_in(Nspec) * F_compress * pres(i_bnd) / R_in(Nspec) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy
-
-                      END DO
-                   END DO
-                END DO
-             END IF
-          END DO
+       DO i = 1,dim
+         v(:,i) = ulocal(:,n_mom(i))/ulocal(:,n_den)
+         tmp_array(:,i+2) = v(:,i)
        END DO
+
+       CALL c_diff_fast (tmp_array(:,2+1:2+dim), du(2+1:2+dim,:,:), d2u(2+1:2+dim,:,:), j_lev, nlocal, meth, 10, dim, 1, dim)
+
+       !convect_term = (u_j*d_j)u_i
+       DO i = 1,dim
+         convect_term(:,i) = SUM(v(:,1:dim)*du(2+i,:,1:dim),DIM=2)
+       END DO
+
+       !project pressure using dp/dn = rho * n_i * (u_j*d_j)u_i 
+       CALL pressure_project(ulocal, nlocal, meth, pres, dpres, convect_term, 1)
+
+       !IF (header_flag_top) THEN
+       !  CALL bnd_coords_input(R1, R2, n_coords_top, curvature_top, 'curvature_top')
+       !  header_flag_top = .FALSE.
+       !END IF
+
+       !!!Calculate density gradient
+       !!CALL c_diff_fast (ulocal(:,n_den), du(2,:,:), d2u(2,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+
+       !DO j = 1, j_lev
+       !   i_p_face(0) = 1
+       !   DO i=1,dim
+       !      i_p_face(i) = i_p_face(i-1)*3
+       !   END DO
+       !   DO face_type = 0, 3**dim - 1
+       !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       !      !IF( face(2) == 1 .AND. face(1) /= -1 ) THEN                                 !top wall (slip BC) except the inflow points
+       !      IF( face(2) == 1 ) THEN                                 !top wall (slip BC) 
+       !         DO wlt_type = MIN(j-1,1),2**dim-1
+       !            DO j_df = j, j_lev
+       !               DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+       !                  i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+       !                    normal_dir = 0.0_pr
+       !                    tang_dir = 0.0_pr
+       !                    !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_top(1:n_coords_top,1)), DIM = 1)
+       !                    !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_top, bnd_coords_top, 1)
+       !                    !tang_dir(1) = - normal_dir(2)
+       !                    !tang_dir(2) = normal_dir(1)
+       !                    tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+       !                    tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+       !                    normal_dir(1) =   tang_dir(2)
+       !                    normal_dir(2) = - tang_dir(1)
+
+       !                    !!Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
+       !                    !temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+
+       !                    !Correct wall pressure algebraically by imposing dp/dn = rho * ut_mag**2 * kappa * gamm * Ma**2 while satisfying constant total enthalpy 0.5*ut_mag**2 + gamm*P/rho/((gamm-1)*gamm*Ma**2) and entropy P/rho**gamm
+       !                    imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
+       !                    tmp2 = interpolate_bnd_coords(imin, n_coords_top, curvature_top, u(i_bnd,n_map(1)))
+       !                    !pres(i_bnd) = ( pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) ) & 
+       !                    !                    / ( 1.0_pr - 2.0_pr*tmp2/F_compress*(enthalpy_inviscid/R_in(Nspec)/temp(i_bnd) - gamm(1)/(gamm(1)-1.0_pr)*F_compress)/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) )
+       !                    coeff1 = 2.0_pr*tmp2/F_compress/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+       !                    coeff2 = gamm(1)/(gamm(1)-1.0_pr)*F_compress
+       !                    tmp1   =  pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+       !                    CALL iteration(pres(i_bnd), tmp1, 1.0_pr, funcP, dfuncP) !solve for pres iteratively
+
+       !                    !!Use Dirichlet condition for pressure assuming steady temperature from initial condition
+       !                    !pres(i_bnd) = (u(i_bnd,n_eng_init) - 0.5_pr*SUM(u(i_bnd,n_mom_init(1:dim))**2,DIM=1)/u(i_bnd,n_den_init))/cv_in(Nspec)/F_compress*R_in(Nspec)
+
+       !                    !Correct wall density 
+       !                    ulocal(i_bnd,n_den) = (pres(i_bnd)/entropy_inviscid)**(1.0/gamm(1))
+
+       !                    !Correct wall momentum 
+       !                    !Correct wall velocity algebraically by imposing no-penetration boundary condition while satisfying constant total enthalpy
+
+       !                    !!$ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
+
+       !                    !tmp1 = (ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2))/ulocal(i_bnd,n_den) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
+       !                    !v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+       !                    !v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+       !                    !IF(dim .EQ. 3) v(i_bnd,dim) = ulocal(i_bnd,n_mom(dim))/ulocal(i_bnd,n_den)
+       !                    !tmp1 = SQRT(SUM(v(i_bnd,1:dim)**2,DIM=1)) ! ut_mag in 3D
+
+       !                    tmp1 = SQRT(2.0_pr*(enthalpy_inviscid - gamm(1)*pres(i_bnd)/ulocal(i_bnd,n_den)/(gamm(1)-1.0_pr)*F_compress))
+       !                    v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+       !                    v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+       !                    IF (dim .EQ. 3) v(i_bnd,dim) = 0.0_pr
+       !                    ulocal(i_bnd,n_mom(1:dim)) = v(i_bnd,1:dim)*ulocal(i_bnd,n_den)
+
+       !                    !Correct total energy algebraically
+       !                    ulocal(i_bnd,n_eng) = cv_in(Nspec) * F_compress * pres(i_bnd) / R_in(Nspec) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy
+
+       !               END DO
+       !            END DO
+       !         END DO
+       !      END IF
+       !   END DO
+       !END DO
 
        IF (frozen_zone_restart .AND. freund_inoutflow_type == 2) THEN
           !Re-assign initial fields into some top region
@@ -2541,12 +2610,214 @@ CONTAINS
 
      END IF !inviscidTop
 
+     !correct the velocity components as no-penetration velocity at bottom wall
+     IF(.NOT. NS) THEN
+
+       !project velocity to wall tengential direction
+       CALL vel_teng_project(ulocal, nlocal, meth, -1)
+
+       !project pressure using dp/dn = rho * n_i * (u_j*d_j)u_i 
+       CALL pressure_project(ulocal, nlocal, meth, pres, dpres, convect_term, -1)
+
+       !DO j = 1, j_lev
+       !   i_p_face(0) = 1
+       !   DO i=1,dim
+       !      i_p_face(i) = i_p_face(i-1)*3
+       !   END DO
+       !   DO face_type = 0, 3**dim - 1
+       !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       !      IF( face(2) == -1 ) THEN                                 !bottom wall (slip BC) 
+       !         DO wlt_type = MIN(j-1,1),2**dim-1
+       !            DO j_df = j, j_lev
+       !               DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+       !                  i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+       !                    normal_dir = 0.0_pr
+       !                    tang_dir = 0.0_pr
+       !                    tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+       !                    tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+       !                    normal_dir(1) = - tang_dir(2)
+       !                    normal_dir(2) =   tang_dir(1)
+
+       !                    !!Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
+       !                    !temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+
+       !                    !Correct wall pressure algebraically by imposing dp/dn = 0
+       !                    pres(i_bnd) = pres(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
+
+       !                    !!Use Dirichlet condition for pressure assuming steady temperature from initial condition
+       !                    !pres(i_bnd) = (u(i_bnd,n_eng_init) - 0.5_pr*SUM(u(i_bnd,n_mom_init(1:dim))**2,DIM=1)/u(i_bnd,n_den_init))/cv_in(Nspec)/F_compress*R_in(Nspec)
+
+       !                    !Correct wall density 
+       !                    ulocal(i_bnd,n_den) = (pres(i_bnd)/entropy_inviscid)**(1.0/gamm(1))
+
+       !                    !Correct wall momentum 
+       !                    !Correct wall velocity algebraically by imposing no-penetration boundary condition while satisfying constant total enthalpy
+
+       !                    !!$ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
+
+       !                    !tmp1 = (ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2))/ulocal(i_bnd,n_den) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
+       !                    !v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+       !                    !v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+       !                    !IF(dim .EQ. 3) v(i_bnd,dim) = ulocal(i_bnd,n_mom(dim))/ulocal(i_bnd,n_den)
+       !                    !tmp1 = SQRT(SUM(v(i_bnd,1:dim)**2,DIM=1)) ! ut_mag in 3D
+
+       !                    tmp1 = SQRT(2.0_pr*(enthalpy_inviscid - gamm(1)*pres(i_bnd)/ulocal(i_bnd,n_den)/(gamm(1)-1.0_pr)*F_compress))
+       !                    v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+       !                    v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+       !                    IF (dim .EQ. 3) v(i_bnd,dim) = 0.0_pr
+       !                    ulocal(i_bnd,n_mom(1:dim)) = v(i_bnd,1:dim)*ulocal(i_bnd,n_den)
+
+       !                    !Correct total energy algebraically
+       !                    ulocal(i_bnd,n_eng) = cv_in(Nspec) * F_compress * pres(i_bnd) / R_in(Nspec) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy
+
+       !               END DO
+       !            END DO
+       !         END DO
+       !      END IF
+       !   END DO
+       !END DO
+
+     END IF ! .NOT. NS
+
     ELSE 
       CALL error('Dimension is invalid. It should be either 2D or 3D')
     END IF
 
     !no projection for compressible flow
   END SUBROUTINE user_project
+
+  SUBROUTINE vel_teng_project (ulocal, nlocal, meth, flag)
+    USE variable_mapping
+    IMPLICIT NONE
+
+    INTEGER, INTENT (IN) :: meth, nlocal, flag
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
+    REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
+
+    INTEGER :: i, j
+    INTEGER :: face_type 
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
+
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+
+    REAL (pr) :: floor, tmp1, tmp2
+        
+    floor = 1.0e-12_pr
+
+       DO j = 1, j_lev
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( face(2) == flag ) THEN                ! if flag = -1, then bottom wall; if flag = 1, then top wall
+                DO wlt_type = MIN(j-1,1),2**dim-1
+                   DO j_df = j, j_lev
+                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                           normal_dir = 0.0_pr
+                           tang_dir = 0.0_pr
+                           tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                           tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                           normal_dir(1) =  flag * tang_dir(2)
+                           normal_dir(2) = -flag * tang_dir(1)
+
+                           tmp1 = (ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2))/ulocal(i_bnd,n_den) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
+                           v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+                           v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                           IF(dim .EQ. 3) v(i_bnd,dim) = 0.0_pr !ulocal(i_bnd,n_mom(dim))/ulocal(i_bnd,n_den)
+                           ulocal(i_bnd,n_mom(1:dim)) = v(i_bnd,1:dim)*ulocal(i_bnd,n_den)
+
+                      END DO
+                   END DO
+                END DO
+             END IF
+          END DO
+       END DO
+  END SUBROUTINE vel_teng_project
+
+  SUBROUTINE pressure_project (ulocal, nlocal, meth, pres, dpres, convect_term, flag)
+    USE variable_mapping
+    IMPLICIT NONE
+
+    INTEGER, INTENT (IN) :: meth, nlocal, flag
+    REAL (pr), DIMENSION (nlocal), INTENT(INOUT) :: pres
+    REAL (pr), DIMENSION (nlocal, 1:dim), INTENT(IN) :: dpres, convect_term
+    REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
+    REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
+    REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
+
+    INTEGER :: i, j
+    INTEGER :: face_type 
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
+
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+
+    REAL (pr) :: floor, tmp1, tmp2
+        
+    floor = 1.0e-12_pr
+
+       CALL c_diff_diag ( du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
+
+       DO j = 1, j_lev
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( face(2) == flag ) THEN                ! if flag = -1, then bottom wall; if flag = 1, then top wall
+                DO wlt_type = MIN(j-1,1),2**dim-1
+                   DO j_df = j, j_lev
+                      DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                         i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                           normal_dir = 0.0_pr
+                           tang_dir = 0.0_pr
+                           tang_dir(1) = curvilinear_coordgrad(1,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dx/dxi
+                           tang_dir(2) = curvilinear_coordgrad(2,i_bnd,1)/sqrt(curvilinear_coordgrad(1,i_bnd,1)**2+curvilinear_coordgrad(2,i_bnd,1)**2) !normalized dy/dxi
+                           normal_dir(1) =  flag * tang_dir(2)
+                           normal_dir(2) = -flag * tang_dir(1)
+
+                           v(i_bnd,1:dim) = ulocal(i_bnd,n_mom(1:dim))/ulocal(i_bnd,n_den)
+
+                         IF(flag == -1) THEN
+                           !Correct wall pressure algebraically by imposing dp/dn = 0
+                           pres(i_bnd) = pres(i_bnd) - (normal_dir(1)*dpres(i_bnd,1) + normal_dir(2)*dpres(i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
+                         ELSE IF(flag == 1) THEN
+                           !Correct wall pressure algebraically by imposing dp/dn = rho * n_i * (u_j*d_j)u_i while satisfying constant entropy P/rho**gamm
+                           coeff1 = SUM(normal_dir(1:dim)*convect_term(i_bnd,1:dim),DIM=1)/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))/F_compress
+                           tmp1   =  pres(i_bnd) - (normal_dir(1)*dpres(i_bnd,1) + normal_dir(2)*dpres(i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+                           CALL iteration(pres(i_bnd), tmp1, 1.0_pr, funcP, dfuncP) !solve for pres iteratively
+                         END IF
+
+                           !Correct wall density 
+                           ulocal(i_bnd,n_den) = (pres(i_bnd)/entropy_inviscid)**(1.0/gamm(1))
+
+                           !Correct wall momentum 
+                           ulocal(i_bnd,n_mom(1:dim)) = v(i_bnd,1:dim)*ulocal(i_bnd,n_den)
+
+                           !Correct total energy algebraically
+                           ulocal(i_bnd,n_eng) = cv_in(Nspec) * F_compress * pres(i_bnd) / R_in(Nspec) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy
+
+                      END DO
+                   END DO
+                END DO
+             END IF
+          END DO
+       END DO
+  END SUBROUTINE pressure_project
 
   SUBROUTINE normal_field(nlocal, n_vec)
     IMPLICIT NONE
@@ -3236,6 +3507,8 @@ CONTAINS
     x_frozen_zone_restart = 0.0_pr
     call input_real ('x_frozen_zone_restart',x_frozen_zone_restart,'stop', ' x_frozen_zone_restart: transition location for restarting frozen zone' )
 
+    refineTopGrid = .FALSE.
+    call input_logical ('refineTopGrid',refineTopGrid,'default', 'refineTopGrid: T to apply mesh clustering refinement for the top wall. ' )
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -4060,10 +4333,12 @@ CONTAINS
 
     REAL(pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
 
+  IF( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN
+
     ! Calculate the surface normal    
     x_phys(:,:) = user_mapping(x, nwlt, t )
 
-    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
+    CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
 
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
@@ -4157,6 +4432,8 @@ CONTAINS
       !CALL parallel_global_sum(REALMAXVAL=tmp1)
       !IF(par_rank .EQ. 0) PRINT *, 'mu_turb max after modification ', tmp1
     !!$END IF ! inviscid_wall_zone
+
+  END IF !sgsmodel_compress .NE. sgsmodel_compress_none
 
   END SUBROUTINE  user_sgs_force
 
@@ -4287,12 +4564,21 @@ CONTAINS
 
         END IF !saveReyAvgInt
       ELSE IF (freund_inoutflow_type == 2) THEN 
+       IF(NS) THEN
         freund_damping_target_varying(1:nwlt,1,1,n_den)    = u(1:nwlt,n_den_init)    
         freund_damping_target_varying(1:nwlt,1,1,n_mom(:)) = u(1:nwlt,n_mom_init(:)) 
         freund_damping_target_varying(1:nwlt,1,1,n_eng)    = u(1:nwlt,n_eng_init)    
         IF ( sgsmodel == compressible_SA ) THEN
           freund_damping_target_varying(1:nwlt,1,1,n_var_MT) = u(1:nwlt, n_var_MT_init) !mutil_init
         END IF
+       ELSE !NS
+        freund_damping_target_varying(1:nwlt,1,1,n_den)    = P_inf/T_inf/R_in(Nspec) 
+        freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) = P_inf/T_inf/R_in(Nspec)*U_inf
+        freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) = 0.0_pr
+        IF (dim .EQ. 0) freund_damping_target_varying(1:nwlt,1,1,n_mom(dim)) = 0.0_pr
+        freund_damping_target_varying(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim)),DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
+                                                           + P_inf*cv_in(Nspec)*F_compress/R_in(Nspec)
+       END IF !NS
       END IF
 
       !outflow target fields
