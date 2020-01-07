@@ -162,7 +162,7 @@ MODULE user_case
   LOGICAL :: stats_post_process, write_2D_post_process, saveGradPrsRho
   INTEGER :: j_additional_planes_user
 
-  LOGICAL, PRIVATE :: frozen_zone_restart
+  LOGICAL, PRIVATE :: frozen_zone_restart, init_user_restart
   REAL (pr), PRIVATE :: x_frozen_zone_restart, frozen_param
 
   REAL (pr) :: enthalpy_inviscid, entropy_inviscid, coeff1, coeff2
@@ -441,7 +441,6 @@ CONTAINS
     REAL (pr), DIMENSION(2,1:dim) :: x_phys_limits
 
     REAL (pr), DIMENSION(nlocal) :: distance
-    REAL (pr), DIMENSION(nlocal) :: h_phys_max
     REAL (pr) :: delta_min
 
     REAL (pr) :: tmp1, tmp2 
@@ -449,8 +448,9 @@ CONTAINS
     INTEGER :: nwlt_total, nwlt_max
 
     !REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
-    REAL (pr), DIMENSION(nlocal) :: temp, local_sutherland, props
+    REAL (pr), DIMENSION(nlocal) :: temp, local_sutherland, props, pres
     REAL (pr), DIMENSION(nlocal) :: zone !Freund's zone support
+    REAL (pr) :: x_frozen_zone_vec(1:2)
 
     LOGICAL, SAVE :: init_flag = .TRUE.
     REAL (pr) :: floor
@@ -662,8 +662,6 @@ CONTAINS
   CALL get_local_h_phys (nlocal)
   CALL determine_deltamin(nlocal, delta_min)
 
-  !CALL determine_h_phys_max(nlocal, h_phys_max)
-
   IF (par_rank .EQ. 0) print *, 'delta_min = ', delta_min
 
   IF (IC_restart_mode > 0 ) THEN !in the case of restart
@@ -749,12 +747,29 @@ CONTAINS
 
      IF (frozen_zone_restart .AND. freund_inoutflow_type == 2) THEN
         !Re-assign initial fields into some top region
-        u(:,n_den)    = set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param)*u(:,n_den) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param))*u(:,n_den_init)
+        u(:,n_den)    = set_frozen_zone(nlocal, x_frozen_zone_restart, frozen_param)*u(:,n_den) + (1.0_pr-set_frozen_zone(nlocal, x_frozen_zone_restart, frozen_param))*u(:,n_den_init)
         DO i=1,dim
-        u(:,n_mom(i)) = set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param)*u(:,n_mom(i)) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param))*u(:,n_mom_init(i))
+        u(:,n_mom(i)) = set_frozen_zone(nlocal, x_frozen_zone_restart, frozen_param)*u(:,n_mom(i)) + (1.0_pr-set_frozen_zone(nlocal, x_frozen_zone_restart, frozen_param))*u(:,n_mom_init(i))
         END DO
-        u(:,n_eng)    = set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param)*u(:,n_eng) + (1.0_pr-set_frozen_zone(nwlt, x_frozen_zone_restart, frozen_param))*u(:,n_eng_init)
+        u(:,n_eng)    = set_frozen_zone(nlocal, x_frozen_zone_restart, frozen_param)*u(:,n_eng) + (1.0_pr-set_frozen_zone(nlocal, x_frozen_zone_restart, frozen_param))*u(:,n_eng_init)
      END IF ! frozen_zone_restart
+
+     IF (init_user_restart .AND. freund_inoutflow_type == 2) THEN
+        !use original pressure
+        pres(:)       = calc_pressure(u(:,1:n_integrated), nlocal, n_integrated ) 
+
+        !modified density and momentum
+        x_frozen_zone_vec(1) = -0.2_pr
+        x_frozen_zone_vec(2) =  0.2_pr
+        frozen_param = 0.02_pr
+        u(:,n_den)    = set_frozen_zone_1D_phys(nlocal, u(:,n_map(1)), x_frozen_zone_vec(1:2), frozen_param)*u(:,n_den_init) &
+                      + (1.0_pr-set_frozen_zone_1D_phys(nlocal, u(:,n_map(1)), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_den)
+        DO i=1,dim
+        u(:,n_mom(i)) = set_frozen_zone_1D_phys(nlocal, u(:,n_map(1)), x_frozen_zone_vec(1:2), frozen_param)*u(:,n_mom_init(i)) &
+                      + (1.0_pr-set_frozen_zone_1D_phys(nlocal, u(:,n_map(1)), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_mom(i))
+        END DO
+        u(:,n_eng)    = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + cv_in(Nspec) * F_compress * pres(:)/R_in(Nspec)
+     END IF ! init_user_restart
 
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
@@ -999,6 +1014,39 @@ CONTAINS
      set_frozen_zone(:) = 1.0_pr - set_frozen_zone(:)
 
   END FUNCTION set_frozen_zone
+
+  FUNCTION set_frozen_zone_1D_phys( nlocal, coords1D_local, x_local, buffer_size_local )
+    USE util_vars
+    USE curvilinear
+    USE curvilinear_mesh
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal), INTENT(IN) :: coords1D_local 
+    REAL (pr), INTENT (IN) :: x_local(1:2), buffer_size_local
+    REAL (pr), DIMENSION(nlocal) :: set_frozen_zone_1D_phys, distance
+    INTEGER :: idim
+
+    distance(:) =  ( x_local(1) - coords1D_local(:) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    ! Ramp up from 0 to 1 until x_local(1)
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_frozen_zone_1D_phys(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_frozen_zone_1D_phys(:) = 0.0_pr
+    ELSEWHERE
+      set_frozen_zone_1D_phys(:) = 1.0_pr
+    END WHERE
+
+    distance(:) =  ( coords1D_local(:) - x_local(2) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    ! Ramp down from 1 to 0 from x_local(2)
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_frozen_zone_1D_phys(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_frozen_zone_1D_phys(:) = 0.0_pr
+    END WHERE
+
+  END FUNCTION set_frozen_zone_1D_phys
 
 
   !--********************************  
@@ -3488,6 +3536,9 @@ CONTAINS
 
     presGradType = 1
     call input_integer ('presGradType',presGradType,'default', 'presGradType: 1 - based on curvature, 2 - based on vel. grad. . ' )
+
+    init_user_restart = .FALSE.
+    call input_logical ('init_user_restart',init_user_restart,'default', 'init_user_restart: T to restart user defined initial variables fields' )
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -4601,6 +4652,7 @@ CONTAINS
 
     REAL(pr),DIMENSION(nwlt) :: distance
     REAL(pr), DIMENSION(1:nwlt,1:dim)       :: x_phys 
+    REAL(pr) :: x_frozen_zone_vec(1:2)
 
     ! Calculate the surface normal    
     x_phys(:,:) = user_mapping(x, nwlt, t )
@@ -4724,23 +4776,48 @@ CONTAINS
       !!$  END IF
       !!$END DO
 
-      !modify spatially variable eps and sclcoeff over the separated region
+      !modify spatially variable eps and sclcoeff downstream the separated point
+      x_frozen_zone_vec(1) = 0.7_pr
+      x_frozen_zone_vec(2) = 1e02_pr
+      frozen_param         = 0.1_pr
 
+      !redefine viscous region downstream the separated point 
       !distance is zero in the inviscid region and one in the viscous region
       distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*(0.2_pr - distw_t(:))/0.2_pr ) )
-      WHERE (x_phys(:,1) .GE. 0.6_pr .AND. x_phys(:,1) .LE. 1.5_pr) 
+      WHERE (x_phys(:,1) .GE. (x_frozen_zone_vec(1) - frozen_param) ) 
         u(:,n_var_Epsilon) = eps_uni
         u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*(distance(:) * (1.0_pr - eps_r_h) + eps_r_h)
+        eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
       END WHERE
       
-
       DO i=1,n_var_adapt_max
         IF(n_var_sclcoeff_Spatial(i,1)) THEN
-          WHERE (x_phys(:,1) .GE. 0.6_pr .AND. x_phys(:,1) .LE. 1.5_pr) 
+          WHERE (x_phys(:,1) .GE. (x_frozen_zone_vec(1) - frozen_param) ) 
             sclcoeff_in_SpatialSpace(:,i) = sclcoeff_invisc(i,0) + distance(:)*(sclcoeff_invisc(i,1) - sclcoeff_invisc(i,0))
           END WHERE
         END IF
       END DO
+
+
+      !double eps in the viscous region downstream the separated point
+      distance(:) = set_frozen_zone_1D_phys(nwlt, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)
+      WHERE (distw_t(:) .LE. 0.2_pr)
+        u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*(1.0_pr-distance(:)) &
+                           + 2.0_pr*u(:,n_var_Epsilon)*distance(:)
+        eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
+      END WHERE
+
+      !if do spatially variable sclcoeff for a certain variable, cancel out the
+      !effect of the doubled eps by halving sclcoeff_in_SpatialSpace
+      DO i=1,n_var_adapt_max
+        IF(n_var_sclcoeff_Spatial(i,1)) THEN
+          WHERE (distw_t(:) .LE. 0.2_pr)
+            sclcoeff_in_SpatialSpace(:,i) = sclcoeff_in_SpatialSpace(:,i)*(1.0_pr-distance(:)) &
+                               + 0.5_pr*sclcoeff_in_SpatialSpace(:,i)*distance(:)
+          END WHERE
+        END IF
+      END DO
+
     END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
