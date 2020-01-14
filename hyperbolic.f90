@@ -412,6 +412,8 @@ CONTAINS
     !REAL (pr), DIMENSION (dim) :: hh
     REAL (pr), DIMENSION (nlocal*2,dim) :: phiTemp
     LOGICAL :: tmpl
+
+    REAL (pr), DIMENSION(nlocal,n_var) :: visc_vec
     ! Get coefficients for maxima locations
 
     !CALL get_all_local_h (h_arr)
@@ -438,14 +440,22 @@ CONTAINS
     IF(j_lev >= J_hyper) THEN
 
        uTemp = 0.0_pr
+
+       visc_vec = 0.0_pr
+       DO i=1,n_var
+          IF(n_var_hyper(i)) THEN
+             visc_vec(1:nlocal,i)=u(1:nlocal,i)
+          END IF
+       END DO
+
+       CALL c_wlt_trns_mask(visc_vec, visc_vec, n_var, n_var_hyper(:), n_var_hyper(:), .FALSE. ,&
+            .FALSE., nwlt, &
+            nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
        
        DO i=1,n_var
           IF(n_var_hyper(i)) THEN
-             visc(1:nlocal)=u(1:nlocal,i)
-             CALL c_wlt_trns (visc, 1, 1, 1, 1, 1)
-             
              ! Try volume filter
-             vMask_loc = ABS(visc)
+             vMask_loc = ABS(visc_vec(:,i))
              CALL hyper_filter(vMask_loc, j_lev, nlocal, 1)
              !uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
              uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i)/scaleCoeff(i))/((eps_high-eps_low)*scl_global(i)/scaleCoeff(i))) !cancel out scaleCoeff absorbed in scl_global

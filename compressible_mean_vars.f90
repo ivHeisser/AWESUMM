@@ -5,17 +5,17 @@ MODULE compressible_mean_vars
 
   INTEGER,              PROTECTED :: &
     n_den_avg   = 0, &       ! Density Reynolds Average
-    n_den_flt   = 0, &   ! Density Reynolds Fluctuation root mean square
+    n_den_flt   = 0, &       ! Density Reynolds Fluctuation
     n_den_flt_rms   = 0, &   ! Density Reynolds Fluctuation root mean square
     n_eng_avg   = 0, &       ! Energy Reynolds Average
-    n_eng_flt   = 0, &      ! Energy Reynolds Fluctuation root mean square
-    n_eng_flt_rms   = 0, &      ! Energy Reynolds Fluctuation root mean square
+    n_eng_flt   = 0, &       ! Energy Reynolds Fluctuation
+    n_eng_flt_rms   = 0, &   ! Energy Reynolds Fluctuation root mean square
     n_prs_avg   = 0, &       ! Pressure Reynolds Average
-    n_prs_flt   = 0, &   ! Pressure Reynolds Fluctuation root mean square
+    n_prs_flt   = 0, &       ! Pressure Reynolds Fluctuation
     n_prs_flt_rms   = 0, &   ! Pressure Reynolds Fluctuation root mean square
     n_temp_avg   = 0, &      ! Temperature Reynolds Average
-    n_temp_flt   = 0, &! Temperature Reynolds Fluctuation root mean square
-    n_temp_flt_rms   = 0  ! Temperature Reynolds Fluctuation root mean square
+    n_temp_flt   = 0, &      ! Temperature Reynolds Fluctuation
+    n_temp_flt_rms   = 0     ! Temperature Reynolds Fluctuation root mean square
   INTEGER, ALLOCATABLE, PROTECTED :: &
     n_mom_avg(:), &          ! Momentum vector Reynolds Average
     n_mom_flt(:), &          ! Momemtum vector Reynolds Fluctuation components
@@ -72,8 +72,8 @@ CONTAINS
     call input_logical ('saveReyAvgPrs',saveReyAvgPrs,'stop',         'saveReyAvgPrs: if T adds and saves Reynolds averaged pressure                  ')
     IF (savetmp) call input_logical ('saveReyAvgTmp',saveReyAvgTmp,'stop',         'saveReyAvgTmp: if T adds and saves Reynolds averaged temperature               ')
     call input_logical ('saveReyStrRsv',saveReyStrRsv,'stop',         'saveReyStrRsv: if T adds and saves resolved Reynolds stresses                  ')
-    call input_logical ('saveReyStrMdl',saveReyStrMdl,'stop',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses                   ')
-    call input_logical ('saveReyAvgRANS',saveReyAvgRANS,'stop',      'saveReyAvgRANS: if T adds and saves Reynolds averaged URANS variables           ')
+    call input_logical ('saveReyStrMdl',saveReyStrMdl,'default',         'saveReyStrMdl: if T adds and saves modeled Reynolds stresses                   ')
+    call input_logical ('saveReyAvgRANS',saveReyAvgRANS,'default',      'saveReyAvgRANS: if T adds and saves Reynolds averaged URANS variables           ')
 
     call input_real    ('avg_timestart',avg_timestart,'stop',       '   avg_timestart: starting time for Reynolds averaging') 
     call input_logical ('restart_ReyAvg',restart_ReyAvg,'stop',       '   restart_ReyAvg: restart Reynolds averaging') 

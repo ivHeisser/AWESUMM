@@ -144,6 +144,7 @@ MODULE user_case
   LOGICAL :: user_domain_size
   LOGICAL :: freestreamTop
   
+  INTEGER :: LODI_mean_type
   INTEGER :: freund_inoutflow_type
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
   INTEGER, ALLOCATABLE :: n_mom_init(:)
@@ -859,6 +860,10 @@ END SUBROUTINE user_initial_conditions
     !if Neuman BC are used, need to call 
     !CALL c_diff_fast (u, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
     !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+
+    IF(time_integration_method .NE. TIME_INT_RK) THEN
+      CALL error('The current implementation of algebraic_BC only works for TIME_INT_RK.')
+    END IF
 
     IF(sgsmodel > sgsmodel_max) THEN
       du(1,:,:) = gradV(dim+4,:,:)
@@ -1790,7 +1795,7 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
-    REAL (pr), DIMENSION (ng) :: sos,press,Uvel,f_u,f_T,f_P,fp_u !,fp_T,fp_P,fp_rho
+    REAL (pr), DIMENSION (ng) :: sos,press,Uvel,f_rho,f_u,f_T,f_P,fp_u !,fp_T,fp_P,fp_rho
     !REAL (pr), DIMENSION (ng) :: tmp_field
     REAL (pr), DIMENSION (ng,4) :: aux_var
     REAL (pr), DIMENSION (ng, 1:dim) :: aux_vec_fluc
@@ -1890,8 +1895,17 @@ END SUBROUTINE user_initial_conditions
 !--------------------------------------------------------------------------------------------------------------
     !! Calculate mean u, v, pressure and temperature
     IF(.NOT. saveReyAvgInt) CALL error('The LODI NSCBC requires the time-averaged conserative variables')
-    f_u(:) = u(:,n_mom_avg(1)) / u(:,n_den_avg)
 
+    IF (freund_inoutflow_type == 2 .AND. LODI_mean_type ==1) THEN
+       f_rho(:) = u(:,n_den_init)
+       f_u(:) = u(:,n_mom_init(1)) / u(:,n_den_init)
+       f_P(:) = (u(:,n_eng_init)-0.5_pr*SUM(u(:,n_mom_init(1:dim))**2,DIM=2)/u(:,n_den_init))/cv_in(Nspec)*R_in(Nspec)/F_compress
+       f_T(:) = f_P(:)/R_in(Nspec)/u(:,n_den_init)
+
+    ELSE ! freund_inoutflow_type
+
+       f_rho(:) = u(:,n_den_avg)
+       f_u(:) = u(:,n_mom_avg(1)) / u(:,n_den_avg)
     IF(n_prs_avg .EQ. 0 .AND. n_temp_avg .EQ. 0) THEN
        f_P(:) = (u(:,n_eng_avg) - 0.5_pr*SUM(u(:,n_mom_avg(1:dim))**2,DIM=2)/u(:,n_den_avg))/(cv_in(Nspec)/R_in(Nspec)*F_compress)
        f_T(:) = f_P(:) / u(:,n_den_avg)
@@ -1906,6 +1920,8 @@ END SUBROUTINE user_initial_conditions
        f_T(:) = u(:,n_temp_avg)
     END IF
 
+    END IF ! freund_inoutflow_type
+
     !! Calculate the speed of sounds
     sos(:) = SQRT(F_compress*gamm(1)*R_in(Nspec)*f_T(:))! Speed of sounds based on mean flow
     !! calculate the pressure 
@@ -1917,8 +1933,13 @@ END SUBROUTINE user_initial_conditions
 
     aux_var(:,1) = Uvel(:)  - f_u(:) ! u fluctuation
     aux_var(:,2) = press(:) - f_P(:) ! p fluctuation
+    IF (freund_inoutflow_type == 2 .AND. LODI_mean_type ==1) THEN
+    aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_init(2))  ! Y mom fluctuation
+    aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_init(3))  ! Z mom fluctuation
+    ELSE
     aux_var(:,3) = u_integrated_aux(:,n_mom(2)) - u(:,n_mom_avg(2))  ! Y mom fluctuation
     aux_var(:,4) = u_integrated_aux(:,n_mom(3)) - u(:,n_mom_avg(3))  ! Z mom fluctuation
+    END IF
 
     !tmp_field(:) = 0.5_pr*(1.0_pr + tanh(20.0_pr*(distw_t(:) - BL_thickness)/BL_thickness))
     !aux_var(:,1) = (1.0_pr - tmp_field(:))*(Uvel(:)  - f_u(:)) + tmp_field(:)*f_u(:) ! u fluctuation
@@ -1983,10 +2004,10 @@ END SUBROUTINE user_initial_conditions
              CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
              IF(nloc > 0 ) THEN 
                 user_rhs(shift+iloc(1:nloc)) = - gamm(1)*(f_u(iloc(1:nloc)) - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2 &
-                                               * (duF(2,iloc(1:nloc),1)*F_compress - u(iloc(1:nloc),n_den_avg)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
+                                               * (duF(2,iloc(1:nloc),1)*F_compress - f_rho(iloc(1:nloc))*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
                                                - duF(3,iloc(1:nloc),2) - duF(4,iloc(1:nloc),3)
                 IF(STG_flag .AND. dim .EQ. 3 .AND. stg_ransmodel == compressible_SA) THEN
-                  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - u(iloc(1:nloc),n_den_avg)*( - gamm(1)/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
+                  user_rhs(shift+iloc(1:nloc)) = user_rhs(shift+iloc(1:nloc)) - f_rho(iloc(1:nloc))*( - gamm(1)/sos(iloc(1:nloc))*fp_u(iloc(1:nloc))) 
                 END IF
 
             END IF
@@ -2118,8 +2139,8 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim+1, nlocal, dim) :: du, d2u
     REAL (pr), DIMENSION (nlocal,dim) :: normal_vec
     REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux, dun
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy, dun_dummy
+    !REAL (pr), DIMENSION (dim, nlocal, dim) :: dux, dun
+    !REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy, dun_dummy
 
     INTEGER :: i, j
     INTEGER :: face_type
@@ -2782,6 +2803,9 @@ END SUBROUTINE user_initial_conditions
     call input_real ('init_thickness',init_thickness,'default', 'init_thickness: init_thickness * zone_thickness is the inflow support thickness parameter of initial fields for spatially variable inflow Freund targets ' )
     END IF
 
+    LODI_mean_type = 0
+    call input_integer ('LODI_mean_type',LODI_mean_type,'default','LODI_mean_type: 0 - use u(avg), 1 - use u(init)')
+
     BL_thickness = 0.07_pr
     call input_real ('BL_thickness',BL_thickness,'default', 'BL_thickness: inlet boundary layer thickness for inflow boundary conditions ' )
 
@@ -3063,6 +3087,7 @@ END SUBROUTINE user_initial_conditions
        !CALL determine_deltamin(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
        !IF( par_rank == 0 ) PRINT *, 'delta_min = ', delta_min
 
+#ifdef FULL_PRINT
        Retau_min = 1.0e+012_pr
        Retau_max =-1.0e+012_pr       
        !--Go through all Boundary points that are specified
@@ -3104,6 +3129,7 @@ END SUBROUTINE user_initial_conditions
       IF(Retau_max_old == Retau_max) THEN
         WRITE(*, '(A, 1x, es15.7, 1x, A, 3(1x, es15.7))') '>>>>>>Retau_max', Retau_max, 'at', Retau_max_coord(1:dim)
       END IF
+#endif
 
        !Bulk averaged values
        rho_m        = SUM(u(:,n_den)*dA)
@@ -3379,6 +3405,7 @@ END SUBROUTINE user_initial_conditions
 
     !IF(par_rank .EQ. 0) PRINT *, 'R1, R2 ', R1, R2
 
+    IF( ALLOCATED(dist_pw_btm) )       DEALLOCATE( dist_pw_btm )
     ALLOCATE(dist_pw_btm(n_coords_btm))
 
     ! Nearest wall distance field
@@ -3835,7 +3862,7 @@ END SUBROUTINE user_initial_conditions
        filter_field_flag(2) = .TRUE.
     END IF
     IF ( (filter_field .OR. filter_box) .AND. ANY(filter_field_flag(1:2)) ) THEN
-       rho_m_before        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
+       rho_m_before        = SUM(u(:,n_den)*dA)
        IF(filter_type == 1 .OR. filter_type == 2) THEN
          u_aux(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
        ELSE IF(filter_type == 3 .OR. filter_type == 4) THEN
@@ -3904,7 +3931,7 @@ END SUBROUTINE user_initial_conditions
          END IF
        END IF
        ! maintain total mass
-       rho_m_after        = SUM(u(:,n_den)*dA*u(:,n_map(2)))
+       rho_m_after        = SUM(u(:,n_den)*dA)
        CALL parallel_global_sum(REAL    = rho_m_before   )   
        CALL parallel_global_sum(REAL    = rho_m_after    )   
        IF( par_rank .EQ. 0 ) PRINT *, 'rho_m_before / rho_m_after', rho_m_before, rho_m_after
@@ -4420,8 +4447,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER, SAVE :: n_coords_btm = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux
-    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy
+    !REAL (pr), DIMENSION (dim, nlocal, dim) :: dux
+    !REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy
 
     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords

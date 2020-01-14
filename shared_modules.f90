@@ -110,6 +110,8 @@ MODULE pde
                                                                        ! First index is associated with Varibles in u(,), and second index (0:1) stands for the flag for either initialization or main loop stage.
   REAL (pr), DIMENSION (:,:), ALLOCATABLE :: sclcoeff_hybrid           ! Scale coeffificents for hybrid turbulence modeling. 
                                                                        ! First index is associated with Varibles in u(,), and second index (0:1) stands for RANS or LES regimes.
+  REAL (pr), DIMENSION (:,:), ALLOCATABLE :: sclcoeff_invisc           ! Scale coeffificents for inviscid/viscous regions. 
+                                                                       ! First index is associated with Varibles in u(,), and second index (0:1) stands for invisc or visc regimes.
 
   LOGICAL :: cylindrical_pde !PDE in the cylindrical coordinate system
 

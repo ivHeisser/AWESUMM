@@ -1898,6 +1898,53 @@ CONTAINS
 
   END SUBROUTINE wlt_lowpass_filt
 
+  ! wavelet low-pass filter: all wavelet coefficients at levels j>j_lowpass are
+  ! set to zero
+  SUBROUTINE wlt_threshold_filt(u,scl_local,ie,eps_filt)
+    USE wlt_trns_vars      ! indx_DB
+    IMPLICIT NONE
+    INTEGER,    INTENT (IN) :: ie
+    REAL (pr), DIMENSION (1:nwlt,1:ie) , INTENT (INOUT) :: u
+    REAL (pr), DIMENSION (1:ie) , INTENT (IN) :: scl_local
+    REAL (pr), INTENT (IN) :: eps_filt
+    REAL (pr) :: temp
+    INTEGER :: j, j_df, wlt_type, face_type, k
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+
+    IF (verb_level.GT.0) THEN
+       PRINT *,'global_threshold_filt(), nwlt = ',  nwlt
+       PRINT *,'global_threshold_filt(), ie = ',  ie
+    END IF
+    !one = 1.0_pr
+    CALL c_wlt_trns (u, ie, 1, ie, HIGH_ORDER, WLT_TRNS_FWD)
+
+    !PRINT*, 'Local scales are: ' ,scl_local, 'EPS FILTER: ', eps_filt
+    i_p_face(0) = 1
+    DO j=1,dim
+       i_p_face(j) = i_p_face(j-1)*3
+    END DO
+
+    DO j = 1, j_lev
+       DO wlt_type = MIN(j-1,1),2**dim-1
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF(face(1) .NE. -1) THEN
+                DO j_df = j, j_lev
+                   DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                      u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i,1:ie) =MAXVAL(0.5_pr*(SIGN(1.0_pr,ABS(u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i,1:ie)) &
+                           - scl_local(1:ie)*eps_filt) + 1.0_pr))*u(indx_DB(j_df,wlt_type,face_type,j)%p(k)%i,1:ie)
+                   END DO
+                END DO
+             END IF
+          END DO
+       END DO
+    END DO
+
+    CALL c_wlt_trns (u,  ie, 1, ie, HIGH_ORDER, WLT_TRNS_INV)
+
+  END SUBROUTINE wlt_threshold_filt
+
 END MODULE wavelet_filters_mod
 
 

@@ -46,7 +46,7 @@ MODULE hyperbolic_solver_cyl
   LOGICAL, PRIVATE :: use_visc_zone
   PRIVATE :: set_visc_zone, set_visc_zone1, set_visc_zone_1D_phys
 
-  REAL (pr), PRIVATE :: visc_param
+  REAL (pr), PRIVATE :: visc_param, ducros_factor_timerest
   INTEGER, PRIVATE :: j_hyper1
   
 CONTAINS
@@ -128,6 +128,9 @@ CONTAINS
     visc_param = 1.0_pr
     call input_real ('visc_param',visc_param,'default',' visc_param: coefficient for computing the velocity divergence based viscosity')
 
+    ducros_factor_timerest = 1.0_pr
+    call input_real ('ducros_factor_timerest',ducros_factor_timerest,'default',' ducros_factor_timerest: restarting time for switching on Ducros factor for the entire domain.')
+
     ! Use of a viscous zone on the computational domain
     use_visc_zone = .FALSE.
     call input_logical ('use_visc_zone', use_visc_zone,'default',' use_visc_zone: define a computational coordinate zone over which the hyperbolic viscosity is applied')
@@ -195,6 +198,8 @@ CONTAINS
     CASE(3) ! mixing diffusion
        CALL set_diffusion_mix(u, n, neq, c)
     CASE(4) ! mixing diffusion
+       CALL set_diffusion_mix(u, n, neq, c)
+    CASE(5) ! mixing diffusion
        CALL set_diffusion_mix(u, n, neq, c)
     END SELECT
 
@@ -648,7 +653,7 @@ CONTAINS
     IF(j_lev >= j_hyper_loc) THEN
 
        uTemp = 0.0_pr
-       
+
        DO i=1,n_var
           IF(n_var_hyper(i)) THEN
              visc_loc(1:nlocal)=u(1:nlocal,i)
@@ -723,7 +728,7 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal, ieq), INTENT (IN) :: u_in
     REAL (pr), DIMENSION (nlocal), INTENT(IN) :: c
     INTEGER, INTENT(IN), OPTIONAL :: j_hyper_inp
-    INTEGER :: i
+    INTEGER :: i, j
     ! --------------- Viscosity Modifications ------------------------
     INTEGER :: adj_type 
     REAL (pr), DIMENSION (nlocal) :: uTemp, vMask_loc
@@ -735,10 +740,13 @@ CONTAINS
     LOGICAL :: tmpl
 
     REAL (pr), DIMENSION(nlocal) :: visc_loc 
-    REAL (pr), DIMENSION(nlocal) :: divg, Wmod, corrector
+    REAL (pr), DIMENSION(nlocal) :: divg, Wmod
+    REAL (pr), DIMENSION(nlocal) :: blender, corrector, corrector_tmp
     REAL (pr), DIMENSION(dim,nlocal,dim) :: dv_phys
+    REAL (pr), DIMENSION(nlocal,n_var) :: visc_vec
 
     INTEGER :: j_hyper_loc
+    REAL (pr) :: tmp
 
     j_hyper_loc = J_hyper
     IF(PRESENT(j_hyper_inp)) j_hyper_loc = j_hyper_inp
@@ -747,6 +755,7 @@ CONTAINS
     adj_type = 1
 
     visc_loc = 0.0_pr
+    visc_vec = 0.0_pr
 
     IF(j_lev >= j_hyper_loc) THEN
 
@@ -789,23 +798,66 @@ CONTAINS
        !END DO
        !CALL hyper_filter(vMask_loc, j_lev, nlocal, 1, j_hyper_loc)
 
+
+
+       corrector_tmp(:) = divg(:)**2/MAX(1.0e-12_pr, divg(:)**2 + (visc_param*Wmod(:))**2)*(1.0_pr + SIGN(1.0_pr,divg(:)))*0.5_pr
+
+       IF(hypermodel .EQ. 5) THEN
+         IF ( use_visc_zone ) THEN 
+           !Above visc_zone_phys(2,2) along the wall distance, use unity as corrector. Below that, use corrector itself
+            blender(:)   = set_visc_zone_1D_phys(nlocal, distw_t(:),    visc_zone_phys(1:2,2), buff_zone_phys(2))
+            corrector(:) = corrector_tmp(:)*blender(:) + (1.0_pr - blender(:))
+           !Graduately switch to Ducros corrector for the entire domain
+            tmp = EXP(-MAX(0.0_pr, t-ducros_factor_timerest)/0.1_pr)
+            corrector(:) = corrector(:)*tmp + corrector_tmp(:)*(1.0_pr-tmp)
+         ELSE
+            CALL error('WRONG setup: use_visc_zone = F, but it must be T when using set_diffusion_mix')
+         END IF
+       END IF
+
        uTemp = 0.0_pr
+
+       DO i=1,n_var
+          IF(n_var_hyper(i)) THEN
+             visc_vec(1:nlocal,i)=u(1:nlocal,i)
+          END IF
+       END DO
+
+       CALL c_wlt_trns_mask(visc_vec, visc_vec, n_var, n_var_hyper(:), n_var_hyper(:), .FALSE. ,&
+            .FALSE., nwlt, &
+            nwlt, j_lev, j_lev, HIGH_ORDER, WLT_TRNS_FWD, DO_UPDATE_DB_FROM_U, DO_NOT_UPDATE_U_FROM_DB)
        
        DO i=1,n_var
           IF(n_var_hyper(i)) THEN
-             visc_loc(1:nlocal)=u(1:nlocal,i)
-             CALL c_wlt_trns (visc_loc, 1, 1, 1, 1, 1)
-             
              ! Try volume filter
-             vMask_loc = ABS(visc_loc)
+             vMask_loc = ABS(visc_vec(:,i))
              CALL hyper_filter(vMask_loc, j_lev, nlocal, 1, j_hyper_loc)
              !uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i))/((eps_high-eps_low)*scl_global(i)))
              uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i)/scaleCoeff(i))/((eps_high-eps_low)*scl_global(i)/scaleCoeff(i))) !cancel out scaleCoeff absorbed in scl_global
           END IF
        END DO
+
+       !DO i=1,n_var
+       !   IF(n_var_hyper(i)) THEN
+       !      visc_loc(1:nlocal)=u(1:nlocal,i)
+       !      
+       !      ! NEW formulation based on the solution not the wavelet coeffs:
+
+       !      vMask_loc = visc_loc
+       !      CALL wlt_lowpass_filt(vMask_loc,1,j_mx-1)
+       !      visc_loc = visc_loc - vMask_loc
+       !      
+       !      vMask_loc = ABS(visc)
+       !      DO j=1,2
+       !         CALL local_lowpass_filt (vMask_loc(1:nlocal), j_lev, nlocal, 1, 1, 1, 1, 1, .FALSE. )
+       !      END DO
+       !      uTemp = MAX(uTemp,(vMask_loc-eps_low*scl_global(i)/scaleCoeff(i))/((eps_high-eps_low)*scl_global(i)/scaleCoeff(i))) !cancel out scaleCoeff absorbed in scl_global
+       !   END IF
+       !END DO
+
        vMask_loc = ABS(uTemp)
 
-       vMask_loc(:) = vMask_loc(:)*divg(:)**2/MAX(1.0e-12_pr, divg(:)**2 + Wmod(:)**2)*(1.0_pr + SIGN(1.0_pr,divg(:)))*0.5_pr
+       vMask_loc(:) = vMask_loc(:)*corrector(:)
        
        DO i=1,nlocal
           vMask_loc(i) = MIN(vMask_loc(i),2.0_pr)
@@ -891,13 +943,17 @@ CONTAINS
 
     IF(j_lev >= J_hyper) THEN
 
-       CALL set_diffusion0(u_in, nlocal, ieq, c, visc_loc0)           ! wavelet based diffusion
        IF(hypermodel .EQ. 3) THEN
+         CALL set_diffusion0(u_in, nlocal, ieq, c, visc_loc0)           ! wavelet based diffusion
          CALL set_diffusion0(u_in, nlocal, ieq, c, visc_loc1, j_hyper1) ! wavelet based diffusion
        ELSEIF(hypermodel .EQ. 4) THEN
+         CALL set_diffusion0(u_in, nlocal, ieq, c, visc_loc0)           ! wavelet based diffusion
          CALL set_diffusion1(u_in, nlocal, ieq, c, visc_loc1, j_hyper1) ! velocity divergence based diffusion
+       ELSEIF(hypermodel .EQ. 5) THEN
+         CALL set_diffusion1(u_in, nlocal, ieq, c, visc, j_hyper1) ! velocity divergence based diffusion
        END IF
        IF ( use_visc_zone ) THEN 
+        IF(hypermodel .EQ. 3 .OR. hypermodel .EQ. 4) THEN
          !Above lower bound of visc zone in dir=2, use visc_loc0. Below that, use visc_loc1
          !visc_loc0(:) = visc_loc0(:) * set_visc_zone(nlocal)
          !visc_loc1(:) = visc_loc1(:) * set_visc_zone1(nlocal)
@@ -908,9 +964,13 @@ CONTAINS
           visc_loc0(:) = visc_loc0(:) * (1.0_pr - set_visc_zone_1D_phys(nlocal, distw_t(:),    visc_zone_phys(1:2,2), buff_zone_phys(2)))
           visc_loc1(:) = visc_loc1(:) *           set_visc_zone_1D_phys(nlocal, distw_t(:),    visc_zone_phys(1:2,2), buff_zone_phys(2))
           visc(:) = visc_loc0(:) + visc_loc1(:)
+        ELSEIF(hypermodel .EQ. 5) THEN
+         !Ramp up and down between visc_zone_phys(1:2,1) along the streamwise direction
+          visc(:) = visc(:) * set_visc_zone_1D_phys(nlocal, u(:,n_map(1)), visc_zone_phys(1:2,1), buff_zone_phys(1))
+        END IF ! hypermodel
        ELSE
           CALL error('WRONG setup: use_visc_zone = F, but it must be T when using set_diffusion_mix')
-       END IF
+       END IF ! user_visc_zone
 
        ! Scale the viscosity function
        visc = visc_scale * visc

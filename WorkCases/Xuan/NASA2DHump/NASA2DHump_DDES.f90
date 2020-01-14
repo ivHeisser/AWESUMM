@@ -1554,7 +1554,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION (nlocal),     INTENT(INOUT) :: p
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
     REAL (pr), DIMENSION (nlocal) :: temp !, v_t, pres
-    !REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
+    REAL (pr), DIMENSION (nlocal,dim) :: v !velocity
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: du  
     REAL (pr), DIMENSION (1:3, nlocal, dim) :: d2u 
     REAL (pr), DIMENSION (nlocal,dim) :: normal_vec
@@ -1709,9 +1709,11 @@ END SUBROUTINE user_initial_conditions
 
                            !ulocal(i_bnd,n_mom(2)) = ulocal(i_bnd,n_mom(1))*tang_dir(2)/SIGN(MAX(floor,ABS(tang_dir(1))),tang_dir(1)) ! Dirichlet conditions
 
-                           tmp1 = ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
-                           ulocal(i_bnd,n_mom(1)) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
-                           ulocal(i_bnd,n_mom(2)) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                           tmp1 = (ulocal(i_bnd,n_mom(1))*tang_dir(1)+ulocal(i_bnd,n_mom(2))*tang_dir(2))/ulocal(i_bnd,n_den) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
+                           v(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
+                           v(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                           IF(dim .EQ. 3) v(i_bnd,dim) = ulocal(i_bnd,n_mom(dim))/ulocal(i_bnd,n_den)
+                           tmp1 = SQRT(SUM(v(i_bnd,1:dim)**2,DIM=1)) ! ut_mag in 3D
 
                            !imposing dv_t/dn=nx*dv_t/dx+ny*dv_t/dy=0 (tau_nt=0, shear stress in tangential direction t of the wall w/ normal direction n). 
                            !v_t(i_bnd) = v_t(i_bnd) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) !magnitude of the tangential velocity in x-y plane
@@ -1744,8 +1746,13 @@ END SUBROUTINE user_initial_conditions
                            !Correct wall density algebraically by imposing drho/dn = dp/dn / (R*T) = rho*ut_mag^2*kappa / (R*T)
                            imin = MINLOC(ABS(u(i_bnd,n_map(1)) - curvature_top(1:n_coords_top,1)), DIM = 1)
                            tmp2 = interpolate_bnd_coords(imin, n_coords_top, curvature_top, u(i_bnd,n_map(1)))
-                           ulocal(i_bnd,n_den) = ulocal(i_bnd,n_den) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2) - ulocal(i_bnd,n_den)*tmp1**2*tmp2/F_compress/R_in(Nspec)/temp(i_bnd)) &
-                                       /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
+                           !ulocal(i_bnd,n_den) = ulocal(i_bnd,n_den) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2) - ulocal(i_bnd,n_den)*tmp1**2*tmp2/F_compress/R_in(Nspec)/temp(i_bnd)) &
+                           !            /(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) 
+                           ulocal(i_bnd,n_den) = ( ulocal(i_bnd,n_den) - (normal_dir(1)*du(2,i_bnd,1) + normal_dir(2)*du(2,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) ) & 
+                                               / ( 1.0_pr - tmp1**2*tmp2/F_compress/R_in(Nspec)/temp(i_bnd)/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2)) )
+
+                           !Correct wall momentum 
+                           ulocal(i_bnd,n_mom(1:dim)) = v(i_bnd,1:dim)*ulocal(i_bnd,n_den)
 
                            !Correct total energy algebraically
                            ulocal(i_bnd,n_eng) = temp(i_bnd) * cv_in(Nspec) * F_compress * ulocal(i_bnd,n_den) + 0.5_pr*SUM(ulocal(i_bnd,n_mom(1:dim))**2,DIM=1)/ulocal(i_bnd,n_den) !Calculate total energy

@@ -123,7 +123,7 @@ CONTAINS
     dv_phys(1:dim,:,1:dim) = gradV(1:dim,:,1:dim) !gradV is evaluated in compressible_pre_process. Accordingly sgs_force who calls this subroutine calculating eddy visc should be called later than user_pre_process
     IF(cylindrical_pde) THEN 
       DO i = 1,dim
-      dv_phys(1,:,dim) = dv_phys(1,:,dim)/u(:,n_map(2))
+      dv_phys(i,:,dim) = dv_phys(i,:,dim)/u(:,n_map(2))
       END DO
       dv_phys(2,:,dim) = dv_phys(2,:,dim) - v(:,3)/u(:,n_map(2))
       dv_phys(3,:,dim) = dv_phys(3,:,dim) + v(:,2)/u(:,n_map(2))
@@ -245,7 +245,7 @@ CONTAINS
     dv_phys(1:dim+1,:,1:dim) = gradV(1:dim+1,:,1:dim) !gradV is evaluated in compressible_pre_process. Accordingly sgs_force who calls this subroutine calculating eddy visc should be called later than user_pre_process
     IF(cylindrical_pde) THEN 
       DO i = 1,dim+1
-      dv_phys(1,:,dim) = dv_phys(1,:,dim)/u(:,n_map(2))
+      dv_phys(i,:,dim) = dv_phys(i,:,dim)/u(:,n_map(2))
       END DO
       dv_phys(2,:,dim) = dv_phys(2,:,dim) - v(:,3)/u(:,n_map(2))
       dv_phys(3,:,dim) = dv_phys(3,:,dim) + v(:,2)/u(:,n_map(2))

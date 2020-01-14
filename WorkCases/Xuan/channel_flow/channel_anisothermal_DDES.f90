@@ -30,6 +30,7 @@ MODULE user_case
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
+  USE wavelet_filters_localbox
   USE elliptic_mod
   USE elliptic_vars
   USE wlt_trns_mod
@@ -614,7 +615,7 @@ CONTAINS
       ELSEIF ( sgsmodel == compressible_SA ) THEN
         u(:,n_var_MT) = mutil_init*(1.0_pr-EXP(-1.0_pr*distance(:)/delta_min))
         IF(par_rank.EQ.0) PRINT *,'mutil_init:', mutil_init
-     END IF
+      END IF
 
      ! Initialize Cf and Yplus fields
      IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN
@@ -675,7 +676,7 @@ CONTAINS
         END DO
      END DO
 
-  END IF
+  END IF !IC_restart_mode
 
   ! Initialize Freund zone
   IF ( use_freund_damping .OR. use_freund_convect ) CALL setup_freund()
@@ -969,9 +970,21 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_mapping
 
+  FUNCTION user_set_ixyz_cls(ixyz_w, flag)
+    USE wlt_vars!, ONLY: dim 
+    IMPLICIT NONE
+    INTEGER, INTENT (IN) :: flag
+    INTEGER  :: j_plane_loc, step
+    INTEGER, DIMENSION (dim), INTENT (IN) :: ixyz_w
+    INTEGER, DIMENSION (dim) :: user_set_ixyz_cls
+
+    user_set_ixyz_cls = ixyz_w
+
+  END FUNCTION user_set_ixyz_cls
 
 
   FUNCTION user_rhs (u_integrated,scalar)
+    USE shared_gradU
     IMPLICIT NONE
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_integrated !1D flat version of integrated variables without BC 
     REAL (pr), DIMENSION (ng), INTENT(IN) :: scalar
@@ -979,12 +992,17 @@ END SUBROUTINE user_initial_conditions
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
-    CALL compressible_rhs ( user_rhs, u_integrated, meth) 
+    CALL compressible_primitive(u_integrated, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive(u_integrated, meth)
 
+    CALL compressible_rhs ( user_rhs, u_integrated, meth) 
     !
     ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_rhs( user_rhs, u_integrated, meth )
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradConserv(u_integrated, ng, ne, 0, .TRUE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated, j_lev ) 
@@ -1000,17 +1018,23 @@ END SUBROUTINE user_initial_conditions
 
 
   FUNCTION user_Drhs (u_p, u_prev, meth)
+    USE shared_gradU
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
     REAL (pr), DIMENSION (ng*ne) :: user_Drhs
 
-    CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    CALL compressible_primitive_pert(u_p, u_prev, meth)
+    IF ( sgsmodel > sgsmodel_max) CALL URANS_compressible_primitive_pert(u_p, u_prev, meth)
 
+    CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
     !
     ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
     IF ( sgsmodel > sgsmodel_max ) CALL URANS_compressible_Drhs( user_Drhs, u_p, u_prev, meth )
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradConserv(u_p, ng, ne, 0, .TRUE., .FALSE.)
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -1037,7 +1061,6 @@ END SUBROUTINE user_initial_conditions
     END DO
 
     CALL compressible_Drhs_diag(user_Drhs_diag,u_prev,meth )
-
     !
     ! URANS models ( sgsmodel = 21 (KEPS), 22 (KOME), 23 (KOMET) ) 
     !
@@ -1577,7 +1600,7 @@ END SUBROUTINE user_initial_conditions
        mu_bulk  = mu_bulk/volume_total
 
  
-        !Temporal averaging
+       !Temporal averaging
        !wall
        Re_tau_hist(MOD(it,200)+1)     = Re_tau
        !bulk
@@ -1886,30 +1909,36 @@ END SUBROUTINE user_initial_conditions
 
   END FUNCTION user_sound_speed
 
-  SUBROUTINE  user_pre_process
+  SUBROUTINE  user_pre_process(flag)
     USE variable_mapping
+    USE shared_gradU
     IMPLICIT NONE
+    INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
     INTEGER (pr) :: i
 
     CALL compressible_pre_process() 
+    IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_pre_process()
+
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    CALL compressible_gradU_pre_process(nwlt, n_integrated, .TRUE., .FALSE.)
 
     !IF(sgsmodel > sgsmodel_max) u(:,n_var_K) = MAX(0.0_pr,u(:,n_var_K))
 
-    IF (sgsmodel == compressible_SA ) THEN
+    CALL nearest_wall_dist(nwlt, distance_t)
+    IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
+    ALLOCATE( distw_t(1:nwlt) )
+    distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
  
-      CALL nearest_wall_dist(nwlt, distance_t)
-      IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
-      ALLOCATE( distw_t(1:nwlt) )
-      distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+    CALL get_local_h_phys (nwlt)
 
-      CALL get_local_h_phys (nwlt)
-
-      IF (user_DDES) THEN
+    IF (sgsmodel == compressible_SA ) THEN
         CALL determine_h_phys_max(nwlt, h_phys_max)
         IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
         ALLOCATE( h_max(1:nwlt) )
         h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
+
+      IF (user_DDES) THEN
 
         CALL cal_fd(nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, u(:,n_var_fd), props)
         !DO i = 1, nwlt
@@ -1918,10 +1947,6 @@ END SUBROUTINE user_initial_conditions
         !CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys_max, props)
         CALL DDES_length_scale(nwlt, u(:,n_var_distw), distance_t, u(:,1:n_integrated),n_integrated, u(:,n_var_fd), h_phys, h_phys_max, props)
       ELSE IF (user_IDDES) THEN
-        CALL determine_h_phys_max(nwlt, h_phys_max)
-        IF( ALLOCATED(h_max) )       DEALLOCATE( h_max )
-        ALLOCATE( h_max(1:nwlt) )
-        h_max = h_phys_max !pass max(delta_x, delta_y, delta_z) distance to URANS module 
 
         CALL cal_fd_tilde_fe( nwlt, distance_t, u(:,n_var_MTB), u(:,1:n_integrated),n_integrated, h_phys_max, psi, u(:,n_var_fdt), u(:,n_var_fB), u(:,n_var_fd_tilde), u(:,n_var_fe) )
         !DO i = 1, nwlt
@@ -1943,11 +1968,13 @@ END SUBROUTINE user_initial_conditions
     IMPLICIT NONE
 
     CALL compressible_post_process() 
+    IF (sgsmodel > sgsmodel_max ) CALL URANS_compressible_post_process()
 
     !variable thresholding
     IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) THEN 
       IF (user_DDES)  CALL user_post_process__VT(n_var_fd)             ! Cf: OPTIONAL
       IF (user_IDDES) CALL user_post_process__VT(n_var_fd_tilde)             ! Cf: OPTIONAL
+      IF (uni_base) CALL user_post_process__VT(1) !VT with uniform base field. Used for inviscid BC.
     END IF
 
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 

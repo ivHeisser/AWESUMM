@@ -42,6 +42,9 @@ MODULE curvilinear_mesh
   REAL (pr), PRIVATE :: coordScale_RANS=1.0_pr
   REAL (pr), PRIVATE :: coordScale_LES=1.0_pr
 
+  REAL (pr), PRIVATE :: coordScale_invisc=1.0_pr
+  REAL (pr), PRIVATE :: coordScale_visc=1.0_pr
+
 CONTAINS
  
   ! Read parameters from input files 
@@ -74,6 +77,9 @@ CONTAINS
     call input_integer ('adaptcoords_sclcoeff_Spatial',adaptcoords_sclcoeff_Spatial,'default',         'adapt on physical coords with sclcoeff_Spatial: 0 - off, 1 - on')
     call input_real    ('coordScale_RANS',coordScale_RANS,'default',         '   coordScale_RANS: scale/coefficient for physical coords')
     call input_real    ('coordScale_LES', coordScale_LES, 'default',         '   coordScale_LES: scale/coefficient for physical coords')
+
+    call input_real    ('coordScale_invisc',coordScale_invisc,'default',        '   coordScale_invisc: scale/coefficient for physical coords')
+    call input_real    ('coordScale_visc',  coordScale_visc,  'default',        '   coordScale_visc: scale/coefficient for physical coords')
 
   END SUBROUTINE curv_mesh_read_input 
 
@@ -148,8 +154,14 @@ CONTAINS
 
       !IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1):n_map(dim),0)    = coordScale_RANS
       !IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1):n_map(dim),1)    = coordScale_LES
-      IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1:dim),0)    = coordScale_RANS
-      IF (adaptcoords_sclcoeff_Spatial .GT. 0) sclcoeff_hybrid(n_map(1:dim),1)    = coordScale_LES
+
+      IF (adaptcoords_sclcoeff_Spatial .GT. 0) THEN
+         sclcoeff_hybrid(n_map(1:dim),0)    = coordScale_RANS
+         sclcoeff_hybrid(n_map(1:dim),1)    = coordScale_LES
+                                                                
+         sclcoeff_invisc(n_map(1:dim),0)    = coordScale_invisc
+         sclcoeff_invisc(n_map(1:dim),1)    = coordScale_visc
+      END IF
 
    END IF
 
@@ -170,15 +182,25 @@ CONTAINS
    ! Set stencils asymmetry for stability on curvilinear meshes
    ! ERIC: this functionality should really be made into a central function of the trunk
    !IF ( ANY( transform_dir(:) .EQ. 1 ) .AND. curv_low_asymmetry ) THEN
-   IF ( ANY( transform_dir(:) .EQ. 1 ) .AND. ANY(assym_low_dir(:)==1) ) THEN
+   IF ( ANY( transform_dir(:) .EQ. 1 ) .AND. ANY(assym_low_dir(:).GE.1) ) THEN
+
+   !Given two options of low order extended assym and assym_bnd arraies
+   DO i=1,2
+
      !**************** Predefine maximum assymetry allowed
      !***********************************
      !CALL set_max_assymetry   ! from wlt_vars module
 
      nd_assym_high        = 0 !0 !2*n_diff+1 !MAX(0,n_diff)!0 !1 !  Nd_assym_high
-     nd_assym_bnd_high    = 2 !1 !2*n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 %
      nd2_assym_high       = 0 !0 !2*n_diff+2 !MAX(0,n_diff)   !1 !  Nd2_assym_high
-     nd2_assym_bnd_high   = 3 !2 !2*n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                %
+     IF(i==1) THEN
+     nd_assym_bnd_high    = 2 !1 !2*n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 
+     nd2_assym_bnd_high   = 3 !2 !2*n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                
+     ELSE IF(i==2) THEN
+     nd_assym_bnd_high    = 1 !2 !2*n_diff+1 !MAX(1,n_diff)!1 !1 ! Nd_assym_bnd_high                                 
+     nd2_assym_bnd_high   = 2 !3 !2*n_diff+2 !MAX(2,n_diff)   !1 ! Nd2_assym_bnd_high                                
+     END IF
+
      nd_assym_low         = 0 !2*n_diff +3 !0 !  Nd_assym_low
      nd_assym_bnd_low     = 1 !2*n_diff +3 !1 !  Nd_assym_bnd_low
      nd2_assym_low        = 0 !2*n_diff +3 !0 !  Nd2_assym_low
@@ -192,10 +214,12 @@ CONTAINS
 
      !Extended assym and assym_bnd arraies for the diff schemes of methods 0:6 rather than 0:5
      !Method 6 uses special stencils for wall-adjacent points in the WMLES method
-     nd_assym_aux_low = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_high/)
-     nd_assym_bnd_aux_low = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_high/)
-     nd2_assym_aux_low = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd2_assym_high/)
-     nd2_assym_bnd_aux_low = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_high/)
+     nd_assym_aux_low(:,i) = (/nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_low,nd_assym_high,nd_assym_high/)
+     nd_assym_bnd_aux_low(:,i) = (/nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_low,nd_assym_bnd_high,nd_assym_bnd_high/)
+     nd2_assym_aux_low(:,i) = (/nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd_assym_low,nd2_assym_high,nd2_assym_high/)
+     nd2_assym_bnd_aux_low(:,i) = (/nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_low,nd2_assym_bnd_high,nd2_assym_bnd_high/)
+
+   END DO
 
      DO i = 0, n_trnsf_type !0 - regular, 1 - inernal
        n_assym_prdct(:,i)     = 0 !  N_assym_prdct for regualr wavelet transform       %

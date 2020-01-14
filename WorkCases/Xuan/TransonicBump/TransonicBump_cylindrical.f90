@@ -2038,7 +2038,7 @@ END SUBROUTINE user_initial_conditions
 
     LOGICAL :: test_forcewrite
 
-    x_phys(:,:) = user_mapping(x, nlocal, t )
+    x_phys(:,:) = user_mapping(x, nwlt, t )
     x_phys(:,2) = x_phys(:,2) - r0
 
     IF( additional_lines_active ) THEN

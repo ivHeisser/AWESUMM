@@ -150,6 +150,7 @@ MODULE user_case
   INTEGER :: freund_inoutflow_type
   INTEGER :: n_den_init, n_eng_init, n_var_MT_init
   INTEGER, ALLOCATABLE :: n_mom_init(:)
+  INTEGER :: n_gradprs, n_gradden
 
   !INTEGER :: presBC
   INTEGER, DIMENSION(:,:), ALLOCATABLE :: ixy_cls(:,:) ! x, y index (at level j_mx) of the points closest to the el points 
@@ -164,7 +165,7 @@ MODULE user_case
   REAL (pr), SAVE, ALLOCATABLE, DIMENSION(:) :: pres_old
   INTEGER :: n_prs_init, n_temp_init
 
-  LOGICAL :: stats_post_process, write_2D_post_process
+  LOGICAL :: stats_post_process, write_2D_post_process, saveGradPrsRho
   INTEGER :: j_additional_planes_user
 
 CONTAINS
@@ -279,6 +280,11 @@ CONTAINS
         CALL register_var( 'Temperature_init',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
+    IF (saveGradPrsRho) THEN
+       CALL register_var( 'MagGradPrs',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+       CALL register_var( 'MagGradDen',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
+    END IF
+
     !Use variable thresholding
     CALL setup_VT
 
@@ -313,6 +319,9 @@ CONTAINS
 
     n_prs_init = get_index('Pressure_init')
     n_temp_init= get_index('Temperature_init')
+
+    n_gradprs = get_index('MagGradPrs') 
+    n_gradden = get_index('MagGradDen') 
     
     !n_jacaux = get_index('Jac_aux') 
     !n_djacaux = get_index('ddEta_Jac_aux') 
@@ -322,9 +331,10 @@ CONTAINS
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
        n_var_hyper(n_den) = .TRUE.
-       n_var_hyper(n_mom(1:dim)) = .TRUE.
-       n_var_hyper(n_eng) = .TRUE.
+       !n_var_hyper(n_mom(1:dim)) = .TRUE.
+       !n_var_hyper(n_eng) = .TRUE.
        IF ( n_prs .GT. 0) n_var_hyper(n_prs) = .TRUE.  ! Then the pressure is being tracked and saved
+       IF ( n_temp .GT. 0)n_var_hyper(n_temp)= .TRUE.  ! Then the pressure is being tracked and saved
        !IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
        !n_var_hyper = .TRUE.
 
@@ -980,6 +990,8 @@ CONTAINS
      ELSE IF ( user_WMLES .AND. saveCfyPlus) THEN
        u(:, n_var_cf) = 0.0_pr
        u(:, n_var_yPlus) = 0.0_pr
+     ELSE IF ( user_WMLES .AND. saveMuw) THEN
+       u(:, n_var_mu_w) = 0.0_pr
      END IF
 
      ! Initialize fd for DDES model
@@ -2708,6 +2720,12 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_out                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
 
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: plane_avg      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: plane_ins      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_plane      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    INTEGER :: ix
+    REAL (pr) :: u_tau, y_plus
+
     LOGICAL :: test_forcewrite
     LOGICAL, SAVE :: delete_forcewrite = .FALSE.
 
@@ -2946,7 +2964,9 @@ END SUBROUTINE user_initial_conditions
 
     IF( additional_planes_active ) THEN
 
-    IF( dim .EQ. 3 .AND. n_additional_planes .EQ. 2 .AND. .NOT. stats_post_process ) THEN
+    IF( dim .EQ. 3 ) THEN
+
+    IF(.NOT. stats_post_process .AND. n_additional_planes .EQ. 2 ) THEN
 
       !IF (t  >= twrite .OR. test_forcewrite ) THEN
       IF (test_forcewrite .OR. write_2D_post_process) THEN
@@ -3035,10 +3055,11 @@ END SUBROUTINE user_initial_conditions
 
           ! Output files with span-wise averaged wall data
           OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_wallPlaneSpanAvg.'//it_string//'.dat', STATUS = 'UNKNOWN')
-          WRITE(UNIT=431, FMT='(A)') '# X, density, pressure, temperature'
+          WRITE(UNIT=431, FMT='(A)') '# X, density, pressure, temperature, pressure_avg, Cf_avg'
           DO i = 1, nx_plane
-            WRITE(431, '(4(1x, es15.7))') x_phys_out(i,1,1), &
-                       SUM(result_tmp(i,:,n_den), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_prs), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_temp), DIM = 1)/ny_plane
+            WRITE(431, '(6(1x, es15.7))') x_phys_out(i,1,1), &
+                       SUM(result_tmp(i,:,n_den), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_prs), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_temp), DIM = 1)/ny_plane, &
+                       SUM(result_tmp(i,:,n_prs_avg), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_var_cf_avg), DIM = 1)/ny_plane
           END DO
           CLOSE(UNIT=431, STATUS= 'KEEP')
 
@@ -3047,6 +3068,173 @@ END SUBROUTINE user_initial_conditions
         IF(test_forcewrite) delete_forcewrite = .TRUE.
 
       END IF ! test_forcewrite
+
+    ELSE IF (stats_post_process) THEN ! stats_post_process
+
+      IF(ALLOCATED(plane_avg)) DEALLOCATE(plane_avg)
+      IF(ALLOCATED(plane_ins)) DEALLOCATE(plane_ins)
+      IF(ALLOCATED(x_phys_plane)) DEALLOCATE(x_phys_plane)
+      CALL spanwiseavg_additional_plane( plane_avg, plane_ins, u(:, 1:n_var), nwlt, n_var, x_phys_plane, nx_plane, ny_plane )
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+        WRITE(it_string,'(I4.4)') iwrite
+
+      IF (par_rank .EQ. 0) THEN
+
+        ! Output files in tecplot block format
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)', ADVANCE='NO') 'VARIABLES = "X" "Y"'
+        DO i=1,n_var-1
+          WRITE(UNIT=431, FMT='(3A)', ADVANCE='NO') ' "', TRIM(u_variable_names(i)), '"'
+        END DO
+        WRITE(UNIT=431, FMT='(3A)', ADVANCE='YES') ' "', TRIM(u_variable_names(n_var)), '"'
+        WRITE(UNIT=431, FMT='(A)') 'ZONE '
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='NO') 'I = ', nx_plane
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='YES') 'J = ', ny_plane
+        WRITE(UNIT=431, FMT='(A)') 'ZONETYPE = Ordered, DATAPACKING = BLOCK'
+        WRITE(UNIT=431, FMT=*) ((( x_phys_plane(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,2)
+        WRITE(UNIT=431, FMT=*) ((( plane_avg(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,n_var)
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeINS.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)', ADVANCE='NO') 'VARIABLES = "X" "Y"'
+        DO i=1,n_var-1
+          WRITE(UNIT=431, FMT='(3A)', ADVANCE='NO') ' "', TRIM(u_variable_names(i)), '"'
+        END DO
+        WRITE(UNIT=431, FMT='(3A)', ADVANCE='YES') ' "', TRIM(u_variable_names(n_var)), '"'
+        WRITE(UNIT=431, FMT='(A)') 'ZONE '
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='NO') 'I = ', nx_plane
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='YES') 'J = ', ny_plane
+        WRITE(UNIT=431, FMT='(A)') 'ZONETYPE = Ordered, DATAPACKING = BLOCK'
+        WRITE(UNIT=431, FMT=*) ((( x_phys_plane(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,2)
+        WRITE(UNIT=431, FMT=*) ((( plane_ins(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,n_var)
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = -0.25
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_Xm0p25.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-(-0.25)),DIM=1)
+        !u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.05) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        !plane_avg(ix,1,n_den_avg)*u_tau*0.05*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+         !y_plus = plane_avg(ix,1,n_den_avg)*u_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.1
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p1.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-(0.1)),DIM=1)
+        !u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.05) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        !plane_avg(ix,1,n_den_avg)*u_tau*0.05*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+         !y_plus = plane_avg(ix,1,n_den_avg)*u_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.4
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p4.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-(0.4)),DIM=1)
+        !u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.05) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        !plane_avg(ix,1,n_den_avg)*u_tau*0.05*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+         !y_plus = plane_avg(ix,1,n_den_avg)*u_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.688
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p688.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-(0.688)),DIM=1)
+        !u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.05) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        !plane_avg(ix,1,n_den_avg)*u_tau*0.05*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+         !y_plus = plane_avg(ix,1,n_den_avg)*u_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.938
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p938.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-(0.938)),DIM=1)
+        !u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.05) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        !plane_avg(ix,1,n_den_avg)*u_tau*0.05*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+         !y_plus = plane_avg(ix,1,n_den_avg)*u_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 1.125 
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X1p125.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-(1.125)),DIM=1)
+        !u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.05) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        !plane_avg(ix,1,n_den_avg)*u_tau*0.05*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        DO j = 1, ny_plane
+         !y_plus = plane_avg(ix,1,n_den_avg)*u_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+      END IF !par_rank .EQ. 0
+
+      END IF ! test_forcewrite
+
+    END IF !stats_post_process
 
     END IF !dim .EQ. 3 .AND. n_additional_planes .EQ. 2
 
@@ -3235,6 +3423,9 @@ END SUBROUTINE user_initial_conditions
     write_2D_post_process = .FALSE.
     call input_logical ('write_2D_post_process',write_2D_post_process,'default', 'write_2D_post_process: T to activate user_stats functionalities' )
 
+    saveGradPrsRho = .FALSE.
+    call input_logical ('saveGradPrsRho',saveGradPrsRho,'default', 'saveGradPrsRho: T to save gradient magnitude of pressure and density' )
+
     j_additional_planes_user = j_additional_planes
     call input_integer ('j_additional_planes_user',j_additional_planes_user,'default','j_additional_planes_user: level at which points on the planes are added in user_case')
 
@@ -3283,6 +3474,8 @@ END SUBROUTINE user_initial_conditions
 
     CALL wmles_read_input()
 
+    saveCfyPlus = .TRUE.
+
     IF (par_rank.EQ.0) THEN
             print *, 'f_comp',F_compress
             print *, 'cp',cp_in
@@ -3319,7 +3512,7 @@ END SUBROUTINE user_initial_conditions
     IF (dim .EQ. 3 .AND. additional_planes_active ) THEN
 
     IF(stats_post_process) THEN
-      n_additional_planes = 40 
+      n_additional_planes = 32
       IF(par_rank .EQ. 0) PRINT *, 'MIN/MAX xyzlimits DIM ', dim, xyzlimits(1,dim), xyzlimits(2,dim)
       dh_additional_planes = (xyzlimits(2,dim) - xyzlimits(1,dim))/n_additional_planes
       IF (ALLOCATED(xyz_planes)) DEALLOCATE(xyz_planes)
@@ -3466,6 +3659,11 @@ END SUBROUTINE user_initial_conditions
     IF (par_rank == 0) PRINT *, 'end of URANS_compressible_add'
     CALL aux_db_timer()
 #endif
+
+    IF(saveGradPrsRho) THEN
+      u(:,n_gradprs) = SQRT(SUM(grad_f_cylindrical(u(:,n_prs),nwlt,j_lev, meth)**2, DIM=2))
+      u(:,n_gradden) = SQRT(SUM(grad_f_cylindrical(u(:,n_den),nwlt,j_lev, meth)**2, DIM=2))
+    END IF
 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_additional_vars( t_local, flag )
     IF( user_WMLES) CALL wmles_compressible_additional_vars( t_local, flag)
@@ -3875,6 +4073,7 @@ END SUBROUTINE user_initial_conditions
 
     !IF(par_rank .EQ. 0) PRINT *, 'R1, R2 ', R1, R2
 
+    IF( ALLOCATED(dist_pw_btm) )       DEALLOCATE( dist_pw_btm )
     ALLOCATE(dist_pw_btm(n_coords_btm))
 
     ! Nearest wall distance field
@@ -4187,11 +4386,17 @@ END SUBROUTINE user_initial_conditions
 
     CALL compressible_pre_process() 
     CALL CPU_TIME(tmp1)
-    IF( user_WMLES .AND. flag_local == 1 ) CALL wmles_comp_pre_process(user_mapping, user_set_ixyz_cls)
+    IF( user_WMLES ) THEN
+      IF( flag_local == 1 ) THEN
+        CALL wmles_comp_pre_process(user_mapping, user_set_ixyz_cls)
+      ELSE IF( flag_local == 0 .AND. .NOT. stats_post_process) THEN
+        CALL wmles_comp_pre_process(user_mapping, user_set_ixyz_cls)
+      END IF
+    END IF
+#ifdef FULL_PRINT
     CALL CPU_TIME(tmp2)
     tmp2 = tmp2 - tmp1
     CALL parallel_global_sum( REALMAXVAL = tmp2)
-#ifdef FULL_PRINT
     IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for wmles_comp_pre_process at the longest proc:', tmp2
 #endif
 
@@ -4353,6 +4558,8 @@ END SUBROUTINE user_initial_conditions
     LOGICAL :: filter_field_flag(2) !1st index do filtering once at initialization stage, 2nd index do filtering at regular intervals
     LOGICAL, SAVE :: first_call = .TRUE.
     INTEGER :: i
+
+    REAL (pr), DIMENSION(nwlt) :: distance
 
     pres(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated)
     temp(:) = pres(:)/R_in(Nspec)/u(:,n_den)
@@ -4549,16 +4756,36 @@ END SUBROUTINE user_initial_conditions
       IF (user_IDDES) CALL user_post_process__VT(n_var_fd_tilde)             ! Cf: OPTIONAL
       IF (uni_base) CALL user_post_process__VT(1) !VT with uniform base field. Used for inviscid BC.
 
-      !use uniform eps outside shock vinicity
-      WHERE(x(:,1) < visc_zone(1,1) .OR. x(:,1) > visc_zone(2,1) )
+      !use uniform eps outside vicinity of shock (in vicinity of shock, use eps_uni
+      !near the wall and eps_r_h*eps_uni in the inviscid zone, where eps_uni = 5.0e-02 or 2.5e-02)
+
+      !use (2*)eps_uni upstream of shock
+      WHERE(x(:,1) < visc_zone(1,1))
          u(:,n_var_Epsilon) = eps_uni 
+        !u(:,n_var_Epsilon) = eps_uni*2.0_pr
          eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
       END WHERE
 
+      !use 2*eps_uni or 4*eps_uni downstream of shock
+      distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*(x(:,1) - visc_zone(2,1) - 0.01_pr)/0.01_pr ) )
+      WHERE(x(:,1) > visc_zone(2,1) )
+         u(:,n_var_Epsilon) = eps_uni * (2.0_pr*distance(:) + (1.0_pr - distance(:))) 
+         !u(:,n_var_Epsilon) = eps_uni * (4.0_pr*distance(:) + (1.0_pr - distance(:))) 
+         eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
+      END WHERE
+
+      !uniform absolute threshold (eps_uni(*2.0_pr)) for adaptation on physical coordinates (n_var_sclcoeff_Spatial(n_map(:),1) are .true.)
       DO i=1,n_var_adapt_max
         IF(n_var_sclcoeff_Spatial(i,1)) THEN
-          WHERE(x(:,1) < visc_zone(1,1) .OR. x(:,1) > visc_zone(2,1) )
+          WHERE(x(:,1) < visc_zone(1,1))
             sclcoeff_in_SpatialSpace(:,i) = 1.0_pr
+          END WHERE
+          !WHERE(x(:,1) .GE. visc_zone(1,1) .AND. x(:,1) .LE. visc_zone(2,1))
+          !  sclcoeff_in_SpatialSpace(:,i) = 2.0_pr
+          !END WHERE
+          WHERE(x(:,1) > visc_zone(2,1) )
+            sclcoeff_in_SpatialSpace(:,i) = 1.0_pr/(2.0_pr*distance(:) + (1.0_pr - distance(:)))
+           !sclcoeff_in_SpatialSpace(:,i) = 1.0_pr/(2.0_pr*distance(:) + 0.5_pr*(1.0_pr - distance(:)))
           END WHERE
         END IF
       END DO
@@ -4568,6 +4795,125 @@ END SUBROUTINE user_initial_conditions
 
     first_call = .FALSE.
   END SUBROUTINE user_post_process
+
+  ! Spanwise averge over X-Y plane only, output spanmwise averged plane field
+  SUBROUTINE spanwiseavg_additional_plane( result_out1, result_out2, integrand, nlocal, ne_local, x_phys_out, nx_plane, ny_plane ) 
+    USE parallel
+    USE curvilinear
+    IMPLICIT NONE
+    INTEGER,                               INTENT(IN)  :: nlocal, ne_local  ! Number of points and number of fields to integrate
+    REAL (pr), DIMENSION(nlocal,ne_local), INTENT(IN)  :: integrand         ! Field to be integrated
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:),INTENT(OUT) :: x_phys_out      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:),INTENT(OUT) :: result_out1      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:),INTENT(OUT) :: result_out2      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: result_tmp                  ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars 
+
+    INTEGER :: i_plane 
+    REAL (pr), DIMENSION(1:dim,1:nlocal,1:dim) :: du, du_dummy 
+    REAL (pr), DIMENSION(1:nlocal,1:dim)       :: x_phys 
+
+    INTEGER :: ie, i, j, idim, step, ixyz(1:dim), ixyz_plane(1:dim), ii, jj, nx_plane, ny_plane
+    INTEGER :: j_plane_loc, proc
+    INTEGER :: dir_1, dir_2 
+    INTEGER :: inwlt(1)
+
+    LOGICAL :: header_flag
+
+    ! Only valid in 3 dimensions
+    IF( dim .GE. 3 .AND. additional_planes_active ) THEN
+
+      header_flag = .TRUE.
+
+      ! Calculate the surface normal    
+      x_phys(:,:) = user_mapping(x, nwlt, t )
+
+      j_plane_loc = MIN(j_additional_planes,j_lev)
+      step = MAX(1,2**(j_lev-j_plane_loc))
+
+      DO i_plane = 1, n_additional_planes
+
+        IF (header_flag) THEN
+
+          IF (dir_planes(i_plane) .NE. dim) CALL error( 'streamwiseavg_additional_plane should ONLY be called when dir_planes = 3' )
+
+          ! Determine in-plane directions
+          idim = 1
+          dir_1 = 0
+          dir_2 = 0
+          DO WHILE ( idim .LE. dim .AND. dir_1 .EQ. 0 ) 
+            IF( idim .NE. dir_planes(i_plane) ) dir_1 = idim
+            idim = idim + 1
+          END DO
+          DO WHILE ( idim .LE. dim .AND. dir_2 .EQ. 0 )
+            IF( idim .NE. dir_planes(i_plane) ) dir_2 = idim
+          END DO
+
+          !PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
+
+          nx_plane = nxyz(dir_1)/step+1-prd(dir_1)
+          ny_plane = nxyz(dir_2)/step+1-prd(dir_2)
+          IF (ALLOCATED(x_phys_out)) DEALLOCATE(x_phys_out)
+          ALLOCATE(x_phys_out(nx_plane, ny_plane,2))
+          IF (ALLOCATED(result_out1)) DEALLOCATE(result_out1)
+          IF (ALLOCATED(result_out2)) DEALLOCATE(result_out2)
+          ALLOCATE(result_out1(nx_plane, ny_plane,ne_local), result_out2(nx_plane, ny_plane,ne_local))
+          result_out1 = 0.0_pr
+          result_out2= 0.0_pr
+
+          IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
+          ALLOCATE(result_tmp(nx_plane, ny_plane,ne_local))
+
+          header_flag = .FALSE.
+
+        END IF !header_flag
+
+        result_tmp = 0.0_pr
+        x_phys_out = 0.0_pr
+
+        !---------- go through all points on the plane for  j <= j_plane ------------------
+        DO idim = 1, dim
+          ixyz_plane(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):step,idim) - xyz_planes(idim,i_plane)), DIM = 1  ) - 1 )*step
+        END DO
+
+        !IF (par_rank .EQ. 0) PRINT *, 'number of grid points on the aditional plane #', i_plane, ' nx ', nx_plane, ' ny ', ny_plane
+
+        jj = 0
+        ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
+        DO j=0,nxyz(dir_2)-prd(dir_2),STEP
+          jj = jj + 1
+          ii = 0
+          DO i=0,nxyz(dir_1)-prd(dir_1),STEP
+            ii = ii + 1
+            ixyz(dir_1) = i
+            ixyz(dir_2) = j
+
+            CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+            IF (proc.EQ.par_rank) THEN
+              CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+              DO idim=1,2
+                x_phys_out(ii,jj,idim) = x_phys(inwlt(1),idim)
+              END DO
+              DO ie = 1, ne_local
+                result_tmp(ii,jj,ie) = integrand(inwlt(1),ie)
+              END DO
+
+            END IF
+            CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:ne_local), LENGTH=ne_local)
+            CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:2), LENGTH=2)
+          END DO
+        END DO
+
+        result_out1 = result_out1 + result_tmp
+
+      END DO !i_plane
+
+      result_out1 = result_out1/REAL(n_additional_planes, pr)
+      result_out2 = result_tmp
+
+    END IF ! additional_planes_active
+
+  END SUBROUTINE spanwiseavg_additional_plane
 
   ! Area integration (physical space) across an additional_plane
   SUBROUTINE integrate_additional_plane( result_out, integrand, i_plane,  nlocal, ne_local ) 
