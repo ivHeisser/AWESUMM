@@ -528,7 +528,7 @@ CONTAINS
                         ii_bnd = ii_bnd + 1                                                                                
 
                         p_w(i_bnd) = func_el(ii_bnd,dim+1,par_rank+1)
-                        tau_w_vec(i_bnd,1:dim) = func_w(ii_bnd,1,par_rank+1)*para_dir(i_bnd,1:dim) ! wall stress vector. Note that the sign of tau_w_local (func_w) is obtained by the derivative with respect to the wall distance coordinate, not the global y coordinate, and is always positive from wall_model_eq
+                        tau_w_vec(i_bnd,1:dim) = func_w(ii_bnd,1,par_rank+1)*para_dir(i_bnd,1:dim) ! wall stress vector. Note that the sign of tau_w_local (func_w) is obtained from wall_model_eq by the derivative with respect to the wall distance coordinate, not the global y coordinate, and is always positive for attached flow.
                         gradT_w(i_bnd) = func_w(ii_bnd,2,par_rank+1)
                         T_w(i_bnd)     = func_w(ii_bnd,3,par_rank+1)
                         mu_w(i_bnd)    = func_w(ii_bnd,4,par_rank+1)

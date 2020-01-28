@@ -5,12 +5,14 @@ MODULE synthetic_turb_generator
   USE precision
   USE equations_compressible
   USE URANS_compressible 
+  USE SGS_util
   USE field
   USE error_handling
 
   LOGICAL, PROTECTED :: STG_flag
-  REAL (pr), PRIVATE :: alpha_stg, beta_stg
-  INTEGER, PRIVATE :: n_modes
+  REAL (pr), PRIVATE :: alpha_stg, beta_stg, delta99
+  REAL (pr), PRIVATE :: U_ref
+  INTEGER, PROTECTED :: n_modes, stg_ransmodel
 
   PUBLIC :: STG_read_input, STG_aux_vec_fluc
 
@@ -30,24 +32,41 @@ CONTAINS
     call input_logical    ('STG_flag',STG_flag,'default',       '   STG_flag: T to turn on synthetic turbulence generator (STG)') 
 
     IF (STG_flag) THEN
+
     alpha_stg=0.025_pr
-    call input_real    ('alpha_stg',alpha_stg,'default',       '   alpha_stg: parameter for wave number geometric series in STG module') 
+    call input_real    ('alpha_stg',alpha_stg,'stop',       '   alpha_stg: parameter for wave number geometric series in STG module') 
     beta_stg=0.5_pr
-    call input_real    ('beta_stg',beta_stg,'default',       '   beta_stg: parameter for wave number geometric series in STG module') 
+    call input_real    ('beta_stg',beta_stg,'stop',       '   beta_stg: parameter for wave number geometric series in STG module') 
+    delta99=1.0_pr
+    call input_real    ('delta99',delta99,'stop',       '   delta99: BL thickness for the inflow profile in STG module') 
+
+    U_ref=1.0_pr
+    call input_real    ('U_ref',U_ref,'default',       '   U_ref: parameter for the reference velocity in STG module') 
 
     n_modes=401
-    call input_integer    ('n_modes',n_modes,'default',       '   n_modes: total number of Fourier modes in STG module') 
+    call input_integer    ('n_modes',n_modes,'stop',       '   n_modes: total number of Fourier modes in STG module') 
+
+    stg_ransmodel = compressible_SA
+    call input_integer    ('stg_ransmodel',stg_ransmodel,'default',       '   stg_ransmodel: RANS variable inflow profiles for STG module') 
+    !----------SANITY CHECK----------
+    IF (stg_ransmodel /= compressible_SA .AND. stg_ransmodel /= compressible_KOMET) THEN
+      CALL error('stg_ransmodel /= compressible_SA and compressible_KOMET! Currently the STG module has only implemented required RANS variable inflow profiles for the S-A model and the k-omega SST model')
     END IF
+
+    END IF !STG_flag
     
   END SUBROUTINE STG_read_input
 
-  SUBROUTINE STG_aux_vec_fluc(nlocal, aux_vec_fluc, jlev)
+  SUBROUTINE STG_aux_vec_fluc(nlocal, aux_vec_fluc, jlev, dt_flag)
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal, jlev
+    LOGICAL, INTENT(IN), OPTIONAL :: dt_flag
+    LOGICAL :: dt_flag_tmp
     REAL (pr), DIMENSION(nlocal,dim) :: aux_vec_fluc
     REAL (pr), DIMENSION(nlocal,dim) :: pos_vec 
     REAL (pr), DIMENSION(nlocal) :: l_e, l_eta, l_cut
     REAL (pr), DIMENSION(nlocal) :: f_eta, f_cut, eng_spectrum, amp_modes, amp_modes_sum, tmp_array
+    REAL (pr) :: pos_vec_dt
     REAL (pr) :: tmp, tmp1, tmp2, tmp3
 
     INTEGER :: ie, i, i_mod, shift
@@ -65,6 +84,9 @@ CONTAINS
     REAL (pr), ALLOCATABLE, DIMENSION(:), SAVE :: phi_scalar
 
     REAL (pr) :: floor
+
+    dt_flag_tmp = .FALSE.
+    IF(PRESENT(dt_flag)) dt_flag_tmp = dt_flag
 
     floor = 1.0e-12
 
@@ -144,7 +166,8 @@ CONTAINS
                  DO i=1,dim
                    pos_vec(iloc(1:nloc),i) = u(iloc(1:nloc),n_map(i))
                  END DO
-                 pos_vec(iloc(1:nloc),1) = ke_min/kn(i_mod)*(pos_vec(iloc(1:nloc),1) - 1.0_pr*t)
+                 pos_vec(iloc(1:nloc),1) = ke_min/kn(i_mod)*(pos_vec(iloc(1:nloc),1) - U_ref*t)
+                 IF(dt_flag_tmp) pos_vec_dt = ke_min/kn(i_mod)*(-U_ref)
                  f_eta(iloc(1:nloc)) = EXP(-(12.0_pr*kn(i_mod)*l_eta(iloc(1:nloc))/2.0_pr/pi)**2)
                  WHERE( 0.9*2.0_pr*pi/l_cut(iloc(1:nloc)) < kn(i_mod) )
                    f_cut(iloc(1:nloc)) = EXP(-(4.0_pr*(kn(i_mod) - 0.9*2.0_pr*pi/l_cut(iloc(1:nloc)))*l_cut(iloc(1:nloc))/2.0_pr/pi)**3)
@@ -161,8 +184,13 @@ CONTAINS
                    tmp_array(iloc(1:nloc)) = tmp_array(iloc(1:nloc)) + d_vector(i_mod,i)*pos_vec(iloc(1:nloc),i)
                  END DO
                  DO i=1,dim
+                   IF(.NOT.(dt_flag_tmp)) THEN
                    aux_vec_fluc(iloc(1:nloc),i) = aux_vec_fluc(iloc(1:nloc),i) + SQRT(amp_modes(iloc(1:nloc))) &
                                                   *(sigma_vector(i_mod,i)*COS(kn(i_mod)*tmp_array(iloc(1:nloc))+phi_scalar(i_mod)))
+                   ELSE
+                   aux_vec_fluc(iloc(1:nloc),i) = aux_vec_fluc(iloc(1:nloc),i) + SQRT(amp_modes(iloc(1:nloc))) &
+                                                  *(-sigma_vector(i_mod,i)*SIN(kn(i_mod)*tmp_array(iloc(1:nloc))+phi_scalar(i_mod))*kn(i_mod)*d_vector(i_mod,1)*pos_vec_dt)
+                   END IF
                  END DO
                  
                END IF
@@ -232,7 +260,7 @@ CONTAINS
     INTEGER :: wlt_type, j, k, j_df, imin, i_bnd
 
     LOGICAL, SAVE :: header_flag = .TRUE.
-    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_profileNUTB, bnd_profileuv
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_profileNUTB, bnd_profileuv, bnd_profileTKE
     INTEGER, SAVE :: n_profile = 0
     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
 
@@ -241,10 +269,13 @@ CONTAINS
     floor = 1.0e-12
 
     IF (header_flag) THEN
-      IF (sgsmodel == compressible_SA) THEN
+      IF (stg_ransmodel == compressible_SA) THEN
         CALL bnd_coords_input(R1, R2, n_profile, bnd_profileNUTB,'profiles_RANS_nu_t')
+        CALL bnd_coords_input(R1, R2, n_profile, bnd_profileuv,'profiles_RANS_uv')
+      ELSE IF (stg_ransmodel == compressible_KOMET) THEN
+        CALL bnd_coords_input(R1, R2, n_profile, bnd_profileNUTB,'profiles_RANS_nu_t')
+        CALL bnd_coords_input(R1, R2, n_profile, bnd_profileTKE,'profiles_RANS_tke')
       END IF
-      CALL bnd_coords_input(R1, R2, n_profile, bnd_profileuv,'profiles_RANS_uv')
       header_flag = .FALSE.
     END IF
     
@@ -258,7 +289,6 @@ CONTAINS
     turb_diss(:) = 0.0_pr
     l_e(:) = 0.0_pr
     l_eta(:) = 0.0_pr
-    IF (sgsmodel .EQ. compressible_SA) THEN
        DO j = 1, jlev
           i_p_face(0) = 1
           DO i=1,dim
@@ -272,15 +302,47 @@ CONTAINS
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                             IF(distw_t(i_bnd) .LE. R2) THEN
+                               IF (stg_ransmodel .EQ. compressible_SA) THEN
                                imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
                                tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, distw_t(i_bnd)) !nu_tb: eddy viscosity
                                tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, distw_t(i_bnd)) !u'v' = - nu_tb*dydU: turbulent shear stress
+                               ELSE IF (stg_ransmodel .EQ. compressible_KOMET) THEN
+                               imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
+                               tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, distw_t(i_bnd)) !nu_tb: eddy viscosity
+                               tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileTKE, distw_t(i_bnd)) !turbulent kinetic energy
+                               END IF
+                             ELSE
+                               IF (stg_ransmodel .EQ. compressible_SA) THEN
+                               tmp1 = bnd_profileNUTB(n_profile,2)
+                               tmp2 = bnd_profileuv(n_profile,2)
+                               ELSE IF (stg_ransmodel .EQ. compressible_KOMET) THEN
+                               tmp1 = bnd_profileNUTB(n_profile,2)
+                               tmp2 = bnd_profileTKE(n_profile,2)
+                               END IF
+                             END IF
+
+                             IF (stg_ransmodel .EQ. compressible_SA) THEN
                                !turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
                                !turb_diss(i_bnd) = tmp2**2/tmp1 ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
                                turb_k(i_bnd) = ABS(tmp2)/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
                                turb_diss(i_bnd) = tmp2**2/MAX(floor, tmp1) ! nu_tb*|S|**2 = (nu_tb*|S|)**2/nu_tb
+                             ELSE IF (stg_ransmodel .EQ. compressible_KOMET) THEN
+                               turb_k(i_bnd) = tmp2
+                               turb_diss(i_bnd) = 0.09*tmp2**2/MAX(floor, tmp1) ! 0.09*k**2/nu_t
+                             END IF
 
                                l_e(i_bnd) = MIN(2.0_pr*distw_t(i_bnd),3.0_pr*turb_k(i_bnd)**1.5_pr/(turb_diss(i_bnd)+floor))
+
+                             !modify l_e for the S-A model formulation
+                             IF (stg_ransmodel .EQ. compressible_SA) THEN
+                               IF (distw_t(i_bnd) .GE. 0.95_pr*delta99 .AND. distw_t(i_bnd) .LE. 1.05_pr*delta99) THEN
+                                 l_e(i_bnd) = MAX(l_e(i_bnd)*(1.05_pr*delta99-distw_t(i_bnd))/(1.05_pr*delta99-0.95_pr*delta99)+ 0.1_pr*delta99*(distw_t(i_bnd)-0.95_pr*delta99)/(1.05_pr*delta99-0.95_pr*delta99), 0.1_pr*delta99)
+                               ELSE IF (distw_t(i_bnd) .GE. 1.05_pr*delta99) THEN
+                                 l_e(i_bnd) = 0.1_pr*delta99
+                               END IF
+                             END IF
+
                                IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
                                   props(i_bnd) = props(i_bnd) * local_sutherland(i_bnd)
                                END IF
@@ -291,8 +353,8 @@ CONTAINS
                 END DO
              END IF
           END DO
-       END DO
-    END IF
+       END DO 
+    
 
 
   END SUBROUTINE length_rans
@@ -306,6 +368,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: l_cut
     REAL (pr), DIMENSION(1:nlocal,1:dim) :: h_phys
     REAL (pr), DIMENSION(dim,nlocal) :: h_arr
+    REAL (pr), DIMENSION(1:nlocal) :: h_max
 
     INTEGER:: i
 
@@ -320,6 +383,8 @@ CONTAINS
     ELSE 
       h_phys (:, 1:dim) = h_arr(1:dim, :) 
     END IF !transform_dir
+
+    h_max(:) = MAXVAL(h_phys(:,1:dim), DIM=2)
 
     DO i = 1,nlocal
       l_cut(i) = 2.0_pr * MIN( MAX(h_phys(i,2), h_phys(i,dim), 0.3_pr*h_max(i)) + 0.1*distw_t(i), h_max(i) )

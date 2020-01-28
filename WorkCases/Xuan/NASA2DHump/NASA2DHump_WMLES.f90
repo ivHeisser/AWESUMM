@@ -759,7 +759,7 @@ CONTAINS
         pres(:)       = calc_pressure(u(:,1:n_integrated), nlocal, n_integrated ) 
 
         !modified density and momentum
-        x_frozen_zone_vec(1) = -0.2_pr
+        x_frozen_zone_vec(1) = -0.1_pr
         x_frozen_zone_vec(2) =  0.2_pr
         frozen_param = 0.02_pr
         u(:,n_den)    = set_frozen_zone_1D_phys(nlocal, u(:,n_map(1)), x_frozen_zone_vec(1:2), frozen_param)*u(:,n_den_init) &
@@ -4783,7 +4783,7 @@ CONTAINS
 
       !redefine viscous region downstream the separated point 
       !distance is zero in the inviscid region and one in the viscous region
-      distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*(0.2_pr - distw_t(:))/0.2_pr ) )
+      distance(:) = 0.5_pr*( 1.0_pr + TANH( 200.0_pr*(0.3_pr - distw_t(:))/0.3_pr ) )
       WHERE (x_phys(:,1) .GE. (x_frozen_zone_vec(1) - frozen_param) ) 
         u(:,n_var_Epsilon) = eps_uni
         u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*(distance(:) * (1.0_pr - eps_r_h) + eps_r_h)
@@ -4801,7 +4801,7 @@ CONTAINS
 
       !double eps in the viscous region downstream the separated point
       distance(:) = set_frozen_zone_1D_phys(nwlt, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)
-      WHERE (distw_t(:) .LE. 0.2_pr)
+      WHERE (distw_t(:) .LE. 0.3_pr)
         u(:,n_var_Epsilon) = u(:,n_var_Epsilon)*(1.0_pr-distance(:)) &
                            + 2.0_pr*u(:,n_var_Epsilon)*distance(:)
         eps_in_SpatialSpace(:) = u(:,n_var_Epsilon)
@@ -4811,7 +4811,7 @@ CONTAINS
       !effect of the doubled eps by halving sclcoeff_in_SpatialSpace
       DO i=1,n_var_adapt_max
         IF(n_var_sclcoeff_Spatial(i,1)) THEN
-          WHERE (distw_t(:) .LE. 0.2_pr)
+          WHERE (distw_t(:) .LE. 0.3_pr)
             sclcoeff_in_SpatialSpace(:,i) = sclcoeff_in_SpatialSpace(:,i)*(1.0_pr-distance(:)) &
                                + 0.5_pr*sclcoeff_in_SpatialSpace(:,i)*distance(:)
           END WHERE
