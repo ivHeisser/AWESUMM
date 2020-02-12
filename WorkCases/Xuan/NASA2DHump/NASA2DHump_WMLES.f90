@@ -3372,7 +3372,7 @@ CONTAINS
 
     END IF !stats_post_process
 
-    END IF !dim .EQ. 3 .AND. n_additional_planes .EQ. 2
+    END IF !dim .EQ. 3
 
     END IF !additional_planes_active
 
@@ -4606,7 +4606,7 @@ CONTAINS
         freund_damping_target_varying(1:nwlt,1,1,n_den)    = P_inf/T_inf/R_in(Nspec) 
         freund_damping_target_varying(1:nwlt,1,1,n_mom(1)) = P_inf/T_inf/R_in(Nspec)*U_inf
         freund_damping_target_varying(1:nwlt,1,1,n_mom(2)) = 0.0_pr
-        IF (dim .EQ. 0) freund_damping_target_varying(1:nwlt,1,1,n_mom(dim)) = 0.0_pr
+        IF (dim .EQ. 3) freund_damping_target_varying(1:nwlt,1,1,n_mom(dim)) = 0.0_pr
         freund_damping_target_varying(1:nwlt,1,1,n_eng)    = 0.5_pr*SUM(freund_damping_target_varying(1:nwlt,1,1,n_mom(1:dim)),DIM=2)/freund_damping_target_varying(1:nwlt,1,1,n_den) &
                                                            + P_inf*cv_in(Nspec)*F_compress/R_in(Nspec)
        END IF !NS
@@ -4626,13 +4626,15 @@ CONTAINS
       END IF
 
       !top wall target fields
-      !freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-      !                                            + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
-
+      IF (freund_inoutflow_type == 2) THEN 
        freund_damping_target_varying(1:nwlt,2,2,n_den) = u(:,n_den_init)
        freund_damping_target_varying(1:nwlt,2,2,n_mom(1)) = u(:,n_mom_init(1))
        freund_damping_target_varying(1:nwlt,2,2,n_mom(2)) = u(:,n_mom_init(2))
        freund_damping_target_varying(1:nwlt,2,2,n_eng) = u(:,n_eng_init)
+      ELSE
+       freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+                                                   + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
+      END IF
     END IF
 
   END SUBROUTINE user_pre_process

@@ -128,7 +128,9 @@ MODULE user_case
   REAL (pr), DIMENSION(:), ALLOCATABLE :: user_mu_turb   ! Eddy viscosity
   REAL (pr) :: user_pr_turb, user_sc_turb, user_van_driest, user_cs
 
-  LOGICAL :: init_user, user_debug, stats_post_process
+  LOGICAL :: init_user, user_debug, stats_post_process, write_2D_post_process
+  INTEGER :: j_additional_planes_user
+
   !LOGICAL :: slipBC    
   LOGICAL :: adiabatic !adiabatic BC imposed in algebraic_BC
   LOGICAL :: viscousTop
@@ -742,8 +744,8 @@ CONTAINS
     freund_damping_active(2,1,n_mom(1:dim)) = .FALSE.
     END IF
 
-    freund_damping_active(2,2,n_den) = .FALSE.
-    freund_damping_active(2,2,n_mom(1:dim)) = .FALSE.
+    !freund_damping_active(2,2,n_den) = .FALSE.
+    !freund_damping_active(2,2,n_mom(1:dim)) = .FALSE.
 
     ! URANS variables
     IF ( sgsmodel == compressible_SA ) THEN
@@ -2335,6 +2337,8 @@ END SUBROUTINE user_initial_conditions
     
     INTEGER :: ie, i, j, jj, idim, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane, ii, k
     INTEGER :: j_line_loc, proc, inwlt(1)
+    INTEGER :: j_plane_loc, ixyz_plane(1:dim)
+    INTEGER :: dir_1, dir_2 
 
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: x_phys
 
@@ -2354,7 +2358,29 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), ALLOCATABLE, DIMENSION(:,:,:) :: x_phys_plane      ! First two indices represents non-adaptive index along X and Y direction, third index represents ID of vars
     INTEGER :: ix
     REAL (pr) :: u_tau, y_plus
+
     LOGICAL :: test_forcewrite
+    LOGICAL, SAVE :: delete_forcewrite = .FALSE.
+
+  IF( additional_lines_active .OR. additional_planes_active ) THEN
+    !
+    !check control file <run name>.forcewrite in working directory,
+    !
+    INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
+
+    CALL parallel_global_sum(LOGICALOR=test_forcewrite)
+
+    IF(delete_forcewrite) THEN 
+      IF(par_rank .EQ. 0) THEN
+        OPEN(UNIT=270, FILE = TRIM(file_gen)//'forcewrite', STATUS='old')
+        CLOSE(UNIT=270, STATUS='delete')
+      END IF
+      test_forcewrite = .FALSE. !all proc then know that forcewrite has been deleted
+      delete_forcewrite = .FALSE.
+    END IF
+
+    x_phys(:,:) = user_mapping(x, nwlt, t )
+  END IF
 
     IF( additional_lines_active ) THEN
 
@@ -2543,7 +2569,116 @@ END SUBROUTINE user_initial_conditions
 
     END IF !additional_lines_active
 
-    IF( dim .EQ. 3 .AND. additional_planes_active .AND. stats_post_process ) THEN
+    IF( additional_planes_active ) THEN
+
+    IF( dim .EQ. 3 ) THEN
+
+    IF(.NOT. stats_post_process .AND. n_additional_planes .EQ. 2 ) THEN
+
+      !IF (t  >= twrite .OR. test_forcewrite ) THEN
+      IF (test_forcewrite .OR. write_2D_post_process) THEN
+        WRITE(it_string,'(I4.4)') iwrite
+
+        j_plane_loc = MIN(j_additional_planes_user,j_lev)
+        step = MAX(1,2**(j_lev-j_plane_loc))
+
+        ! Determine in-plane directions
+        idim = 1
+        dir_1 = 0
+        dir_2 = 0
+        DO WHILE ( idim .LE. dim .AND. dir_1 .EQ. 0 ) 
+          IF( idim .NE. dir_planes(2) ) dir_1 = idim
+          idim = idim + 1
+        END DO
+        DO WHILE ( idim .LE. dim .AND. dir_2 .EQ. 0 )
+          IF( idim .NE. dir_planes(2) ) dir_2 = idim
+          idim = idim + 1
+        END DO
+
+        IF (par_rank .EQ. 0) WRITE(*,'(A, 2(1X, I4))'), 'PLANES integration test, after get directions to integrate:', dir_1, dir_2
+
+        nx_plane = nxyz(dir_1)/step+1-prd(dir_1)
+        ny_plane = nxyz(dir_2)/step+1-prd(dir_2)
+        IF (ALLOCATED(x_phys_out)) DEALLOCATE(x_phys_out)
+        ALLOCATE(x_phys_out(nx_plane, ny_plane,2))
+
+        IF (ALLOCATED(result_tmp)) DEALLOCATE(result_tmp)
+        ALLOCATE(result_tmp(nx_plane, ny_plane,n_var))
+
+        result_tmp = 0.0_pr
+        x_phys_out = 0.0_pr
+
+        !---------- go through all points on the plane for  j <= j_plane ------------------
+        DO idim = 1, dim
+          ixyz_plane(idim) = (MINLOC( ABS(xx(0:nxyz(idim)-prd(idim):(step/2),idim) - xyz_planes(idim,2)), DIM = 1  ) - 1 )*step/2
+        END DO
+
+        IF (par_rank .EQ. 0) WRITE(*, '(3(A, 1X, I4))'), 'number of grid points on the aditional plane #', 2, ' nx ', nx_plane, ' ny ', ny_plane
+        IF (par_rank .EQ. 0) WRITE(*, '(A, 1X, I4)'), 'ixyz_plane(dir_planes(2)) at j_lev', ixyz_plane(dir_planes(2))
+
+        jj = 0
+        ixyz(dir_planes(2)) = ixyz_plane(dir_planes(2))
+        DO j=0,nxyz(dir_2)-prd(dir_2),STEP
+          jj = jj + 1
+          ii = 0
+          DO i=0,nxyz(dir_1)-prd(dir_1),STEP
+            ii = ii + 1
+            ixyz(dir_1) = i
+            ixyz(dir_2) = j
+
+            CALL DB_get_proc_by_coordinates (ixyz, j_lev, proc)
+            IF (proc.EQ.par_rank) THEN
+              CALL get_indices_by_coordinate(1,ixyz(1:dim),j_lev,inwlt(1), 0)
+
+              x_phys_out(ii,jj,1) = x_phys(inwlt(1),dir_1)
+              x_phys_out(ii,jj,2) = x_phys(inwlt(1),dir_2)
+              DO ie = 1, n_var
+                result_tmp(ii,jj,ie) = u(inwlt(1),ie)
+              END DO
+
+            END IF
+            CALL parallel_vector_sum( REAL=result_tmp(ii,jj,1:n_var), LENGTH=n_var)
+            CALL parallel_vector_sum( REAL=x_phys_out(ii,jj,1:2), LENGTH=2)
+          END DO
+        END DO
+
+        IF (par_rank .EQ. 0) THEN
+
+          ! Output files in tecplot block format
+          OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_wallPlaneINS.'//it_string//'.dat', STATUS = 'UNKNOWN')
+          WRITE(UNIT=431, FMT='(A)') 'TITLE = " ZONE '//it_string//' " '
+          WRITE(UNIT=431, FMT='(A)', ADVANCE='NO') 'VARIABLES = "X" "Theta"'
+          DO i=1,n_var-1
+            WRITE(UNIT=431, FMT='(3A)', ADVANCE='NO') ' "', TRIM(u_variable_names(i)), '"'
+          END DO
+          WRITE(UNIT=431, FMT='(3A)', ADVANCE='YES') ' "', TRIM(u_variable_names(n_var)), '"'
+          WRITE(UNIT=431, FMT='(A)') 'ZONE '
+          WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='NO') 'I = ', nx_plane
+          WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='YES') 'J = ', ny_plane
+          WRITE(UNIT=431, FMT='(A)') 'ZONETYPE = Ordered, DATAPACKING = BLOCK'
+          WRITE(UNIT=431, FMT=*) ((( x_phys_out(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,2)
+          WRITE(UNIT=431, FMT=*) ((( result_tmp(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,n_var)
+          CLOSE(UNIT=431, STATUS= 'KEEP')
+
+          ! Output files with span-wise averaged wall data
+          OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_wallPlaneSpanAvg.'//it_string//'.dat', STATUS = 'UNKNOWN')
+          WRITE(UNIT=431, FMT='(A)') '# X, density, pressure, temperature, pressure_avg, Cf_avg'
+          DO i = 1, nx_plane
+            WRITE(431, '(6(1x, es15.7))') x_phys_out(i,1,1), &
+                       SUM(result_tmp(i,:,n_den), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_prs), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_temp), DIM = 1)/ny_plane, &
+                       SUM(result_tmp(i,:,n_prs_avg), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_var_cf_avg), DIM = 1)/ny_plane
+          END DO
+          CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        END IF !par_rank .EQ. 0
+
+        IF(test_forcewrite) delete_forcewrite = .TRUE.
+
+      END IF ! test_forcewrite
+
+    END IF !.NOT. stats_post_process
+
+    IF(stats_post_process) THEN
       IF(ALLOCATED(plane_avg)) DEALLOCATE(plane_avg)
       IF(ALLOCATED(plane_ins)) DEALLOCATE(plane_ins)
       IF(ALLOCATED(x_phys_plane)) DEALLOCATE(x_phys_plane)
@@ -2657,7 +2792,11 @@ END SUBROUTINE user_initial_conditions
 
       END IF ! t >= twrite
 
-    END IF ! dim .EQ. 3 .AND. additional_planes_active .AND. stats_post_process
+    END IF !stats_post_process
+
+    END IF !dim .EQ. 3
+
+    END IF !additional_planes_active
 
   END SUBROUTINE user_stats
 
@@ -2808,6 +2947,13 @@ END SUBROUTINE user_initial_conditions
 
     BL_thickness = 0.07_pr
     call input_real ('BL_thickness',BL_thickness,'default', 'BL_thickness: inlet boundary layer thickness for inflow boundary conditions ' )
+
+    write_2D_post_process = .FALSE.
+    call input_logical ('write_2D_post_process',write_2D_post_process,'default', 'write_2D_post_process: T to activate user_stats functionalities' )
+
+    j_additional_planes_user = j_additional_planes
+    call input_integer ('j_additional_planes_user',j_additional_planes_user,'default','j_additional_planes_user: level at which points on the planes are added in user_case')
+
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -3825,9 +3971,16 @@ END SUBROUTINE user_initial_conditions
                                                     + cv_in(Nspec) * F_compress * Pout / R_in(Nspec)
       END IF
 
-      !top wall target fields
-      freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
-                                                  + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
+      !!top wall target fields
+      IF (freund_inoutflow_type == 2) THEN 
+       freund_damping_target_varying(1:nwlt,2,2,n_den) = u(:,n_den_init)
+       freund_damping_target_varying(1:nwlt,2,2,n_mom(:)) = u(:,n_mom_init(:))
+       freund_damping_target_varying(1:nwlt,2,2,n_eng) = u(:,n_eng_init)
+      ELSE
+       freund_damping_target_varying(1:nwlt,2,2,n_eng)    = 0.5_pr*SUM(u(1:nwlt,n_mom(1:dim))**2.0_pr, DIM=2)/u(1:nwlt,n_den) &
+                                                   + cv_in(Nspec) * F_compress * 1.0_pr / R_in(Nspec)
+      END IF
+
     END IF
 
   END SUBROUTINE user_pre_process
