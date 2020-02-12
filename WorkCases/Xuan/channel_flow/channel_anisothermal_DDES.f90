@@ -100,9 +100,18 @@ MODULE user_case
   !REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
-  REAL (pr), DIMENSION(200) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
+  !REAL (pr), DIMENSION(200) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 200 steps
   REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, Re_bulk_target                                                !spatio-temporal averaged values
   LOGICAL :: target_Rt, target_Rb  !flags for two types of dynamic_grav, based on either target bulk or target wall Reynolds number. 
+
+  LOGICAL :: restart_avg !flag to restart averaging for the following quantities
+  REAL (pr) :: Re_taum_avg,     &
+               Re_bulk_avg,     &
+               grav_coeff_avg,  &
+               rho_w_avg(1:2),  &
+               Re_tau_avg(1:2), &
+               u_tau_avg(1:2),  &
+               T_tau_avg(1:2)    !temporal average quantities
 
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param 
@@ -130,6 +139,11 @@ MODULE user_case
 
   LOGICAL :: tvTBC !time varying inflow
   REAL(pr) :: tvTBC_ts !time varying inflow time scale
+
+  LOGICAL :: save_vel
+  INTEGER, ALLOCATABLE, PROTECTED :: &
+        n_vel_avg(:), &     ! Velocity
+        n_velstress_avg(:)          ! Reynolds stresses
 
 CONTAINS
 
@@ -213,6 +227,34 @@ CONTAINS
         CALL register_var( 'Utility',       integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),   exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE. )
     END IF
 
+    IF ( save_vel) THEN 
+        CALL register_var( 'X_VelocityAVG  ', integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        IF( dim .GE. 2 ) CALL register_var( 'Y_VelocityAVG  ', integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./),&
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+        IF( dim .GE. 3 ) CALL register_var( 'Z_VelocityAVG  ', integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+
+      CALL register_var( 'XX_velStress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      IF( dim .GE. 2 ) THEN
+        CALL register_var( 'XY_velStress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'YY_velStress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF
+      IF( dim .GE. 3 ) THEN
+        CALL register_var( 'XZ_velStress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'YZ_velStress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'ZZ_velStress_AVG  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF
+
+    END IF !save_vel
+
+
     !Use variable thresholding
     CALL setup_VT
 
@@ -233,6 +275,26 @@ CONTAINS
 
     nmsk = get_index('Mask') 
     n_util = get_index('Utility') 
+
+    IF (ALLOCATED(n_vel_avg)) DEALLOCATE(n_vel_avg)
+    ALLOCATE (n_vel_avg(dim))
+    n_vel_avg(1) = get_index('X_VelocityAVG') 
+    IF(dim.GE.2) n_vel_avg(2) = get_index('Y_VelocityAVG') 
+    IF(dim.GE.3) n_vel_avg(3) = get_index('Z_VelocityAVG') 
+
+    ! Velocity based Reynolds stresses 
+    IF (ALLOCATED(n_velstress_avg)) DEALLOCATE(n_velstress_avg)
+    ALLOCATE( n_velstress_avg(dim*(dim+1)/2) )
+    n_velstress_avg(1)      = get_index('XX_velStress_AVG') 
+    IF( dim .GE. 2 )THEN
+        n_velstress_avg(2)  = get_index('XY_velStress_AVG') 
+        n_velstress_avg(3)  = get_index('YY_velStress_AVG') 
+    END IF
+    IF( dim .GE. 3 )THEN
+        n_velstress_avg(4)  = get_index('XZ_velStress_AVG') 
+        n_velstress_avg(5)  = get_index('YZ_velStress_AVG') 
+        n_velstress_avg(6)  = get_index('ZZ_velStress_AVG') 
+    END IF
     
     IF(hypermodel .NE. 0) THEN
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
@@ -1140,9 +1202,6 @@ END SUBROUTINE user_initial_conditions
       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
       IF (t  >= twrite .OR. test_forcewrite ) THEN
-        !
-        ! save Time-Varying grav_coeff
-        !
         WRITE(it_string,'(I4.4)') iwrite
 
         IF (par_rank .EQ. 0) THEN
@@ -1201,9 +1260,6 @@ END SUBROUTINE user_initial_conditions
       INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
       IF (t  >= twrite .OR. test_forcewrite ) THEN
-        !
-        ! save Time-Varying grav_coeff
-        !
         WRITE(it_string,'(I4.4)') iwrite
 
         IF (par_rank .EQ. 0) THEN
@@ -1256,6 +1312,7 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
     REAL (pr) :: dh_additional_planes
+    INTEGER :: io
 
     CALL compressible_read_input()
     CALL compressible_mean_read_input()
@@ -1291,6 +1348,12 @@ END SUBROUTINE user_initial_conditions
     call input_logical ('target_Rt',target_Rt,'stop', 'target_Rt: T to adapt gravity coeff based on target wall Reynolds number') 
     call input_logical ('target_Rb',target_Rb,'stop', 'target_Rb: T to adapt gravity coeff based on target bulk Reynolds number') 
 
+    restart_avg = .FALSE.
+    call input_logical ('restart_avg',restart_avg,'default', 'restart_avg: flag to restart averaging for the case-related quantities') 
+
+    save_vel = .FALSE.
+    call input_logical ('save_vel',save_vel,'default', 'save_vel: flag to save time averaged velocity and velocity based Reynolds stress components') 
+
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
    
@@ -1321,6 +1384,58 @@ END SUBROUTINE user_initial_conditions
        PRINT *, 'Using Re=', Re     
     END IF
 
+    IF (.NOT. (restart_avg .OR. IC_restart_mode==0) .AND. dynamic_gravity) THEN
+      io = 0
+      grav_coeff = 0.0_pr
+      IF (par_rank.EQ.0) THEN
+         OPEN  (UNIT=430, FILE = 'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN', IOSTAT=io)
+         READ (430, *)  grav_coeff
+         CLOSE (430)
+      END IF
+
+      CALL parallel_global_sum(INTEGERMAXVAL=io)
+      IF (io /= 0) THEN
+        CALL error( 'Error occurs when opening grav_coeff.log' ) 
+      END IF
+      CALL parallel_global_sum(REAL=grav_coeff)
+    END IF
+
+    IF( .NOT. (restart_avg .OR. IC_restart_mode==0) ) THEN
+      io = 0
+      Re_taum_avg     = 0.0_pr
+      Re_bulk_avg     = 0.0_pr 
+      grav_coeff_avg  = 0.0_pr
+      rho_w_avg(1:2)  = 0.0_pr
+      Re_tau_avg(1:2) = 0.0_pr
+      u_tau_avg(1:2)  = 0.0_pr
+      T_tau_avg(1:2)  = 0.0_pr
+      IF (par_rank.EQ.0) THEN
+         OPEN  (UNIT=430, FILE = 'Avg_coeff.log', FORM='formatted', STATUS='UNKNOWN', IOSTAT=io)
+         READ (430, *)
+         READ(430,*) &
+                     Re_taum_avg,     &
+                     Re_bulk_avg,     &
+                     grav_coeff_avg,  &
+                     rho_w_avg(1:2),  &
+                     Re_tau_avg(1:2), &
+                     u_tau_avg(1:2),  &
+                     T_tau_avg(1:2)    
+         CLOSE (430)
+      END IF
+
+      CALL parallel_global_sum(INTEGERMAXVAL=io)
+      IF (io /= 0) THEN
+        CALL error( 'Error occurs when opening Avg_coeff.log' ) 
+      END IF
+      CALL parallel_global_sum(REAL=Re_taum_avg     )
+      CALL parallel_global_sum(REAL=Re_bulk_avg     )
+      CALL parallel_global_sum(REAL=grav_coeff_avg  )
+      CALL parallel_vector_sum(REAL=rho_w_avg(1:2) , LENGTH = 2)
+      CALL parallel_vector_sum(REAL=Re_tau_avg(1:2), LENGTH = 2)
+      CALL parallel_vector_sum(REAL=u_tau_avg(1:2) , LENGTH = 2)
+      CALL parallel_vector_sum(REAL=T_tau_avg(1:2) , LENGTH = 2)
+    END IF
+
     CALL set_F_compress( 1.0_pr/Ma**2 / gamm(1) )
     ! Set properties
     DO i = 1, Nspec
@@ -1330,12 +1445,9 @@ END SUBROUTINE user_initial_conditions
        CALL set_thermo_props( 1.0_pr/MW_in(i) * gamm(i)/(gamm(i)-1.0_pr), 1.0_pr/MW_in(i), i )  ! To consistantly initialize derived thermo properties 
     END DO
 
-    !ALIREZA: the body force is defined here
-    !gr_in(:) = 0.0_pr  !g's by species, then dimension
-    !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
-    grav_coeff_hist = grav_coeff
-    Re_bulk_hist = Re
-    Re_tau_hist = Re_tau_target 
+    !grav_coeff_hist = grav_coeff
+    !Re_bulk_hist = Re
+    !Re_tau_hist = Re_tau_target 
 
     ! Intermediate quantities for calculating diffusivity
     IF( ALLOCATED( YR ) ) DEALLOCATE( YR )
@@ -1448,6 +1560,8 @@ END SUBROUTINE user_initial_conditions
     LOGICAL :: dummy(1:n_var)
 
     LOGICAL :: test_forcewrite
+
+    REAL (pr) :: relax_avg, dt_avg
  
     IF (saveUtil) THEN
       CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
@@ -1598,19 +1712,9 @@ END SUBROUTINE user_initial_conditions
        rho_m    = rho_m/volume_total
        vel_bulk = vel_bulk/volume_total
        mu_bulk  = mu_bulk/volume_total
+       Re_bulk  = rho_m*vel_bulk/mu_bulk
 
  
-       !Temporal averaging
-       !wall
-       Re_tau_hist(MOD(it,200)+1)     = Re_tau
-       !bulk
-       Re_bulk                        = rho_m*vel_bulk/mu_bulk
-       Re_bulk_hist(MOD(it,200)+1)    = Re_bulk
-       !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
-       !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
-       !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
-       !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
-
        !
        !check control file <run name>.forcewrite in working directory,
        !
@@ -1621,8 +1725,10 @@ END SUBROUTINE user_initial_conditions
            ! save Time-Varying grav_coeff
            !
            IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
-              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
-              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
+              !OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
+              OPEN  (UNIT=430, FILE = 'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN')
+              WRITE (430, FMT='(E14.7)')  grav_coeff
+              WRITE (430, FMT='(A,I12)')   'This is the last grav_coeff at iwrite ',iwrite
               CLOSE (430)
            END IF
 
@@ -1646,16 +1752,109 @@ END SUBROUTINE user_initial_conditions
           !grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.06_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
           !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
 
-          grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
+          !grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
        END IF
 
        DO i = 1, Nspec
           IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
        END DO
-  
-       !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
-       !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
 
+
+       !Temporal averaging
+       !wall
+       !Re_tau_hist(MOD(it,200)+1)     = Re_tau
+       !bulk
+       !Re_bulk_hist(MOD(it,200)+1)    = Re_bulk
+
+       !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
+       !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
+       !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
+       !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
+
+       dt_avg = ABS( t_local - avg_timestart )
+       IF (exp_avg) THEN
+         relax_avg = dt / avg_timescale
+       ELSE
+         relax_avg = dt / (dt_avg + dt)
+       END IF
+
+       IF( (restart_avg .OR. IC_restart_mode==0) .AND. header_flag ) THEN
+         Re_taum_avg     = Re_tau
+         Re_bulk_avg     = Re_bulk
+         grav_coeff_avg  = grav_coeff
+         rho_w_avg(1:2)  = rho_wav(1:2)
+         Re_tau_avg(1:2) = Re_tau_wav(1:2)
+         u_tau_avg(1:2)  = u_tau(1:2)
+         T_tau_avg(1:2)  = T_tau(1:2)
+
+        IF ( save_vel) THEN 
+         DO i = 1,dim
+           u(:,n_vel_avg(i)) = u(:,n_mom(i))/u(:,n_den)
+         END DO
+
+         ! Velosity based Reynolds stresses
+           u(:,n_velstress_avg(1)) = u(:,n_mom(1))*u(:,n_mom(1))/u(:,n_den)**2 
+         IF( dim .GE. 2 ) THEN
+           u(:,n_velstress_avg(2)) = u(:,n_mom(1))*u(:,n_mom(2))/u(:,n_den)**2
+           u(:,n_velstress_avg(3)) = u(:,n_mom(2))*u(:,n_mom(2))/u(:,n_den)**2
+         END IF
+         IF( dim .GE. 3 ) THEN
+           u(:,n_velstress_avg(4)) = u(:,n_mom(1))*u(:,n_mom(3))/u(:,n_den)**2
+           u(:,n_velstress_avg(5)) = u(:,n_mom(2))*u(:,n_mom(3))/u(:,n_den)**2
+           u(:,n_velstress_avg(6)) = u(:,n_mom(3))*u(:,n_mom(3))/u(:,n_den)**2
+         END IF
+        END IF !save_vel
+
+         header_flag = .FALSE.
+       END IF
+
+       Re_taum_avg     = ( 1.0_pr - relax_avg ) * Re_taum_avg     + ( relax_avg ) * Re_tau
+       Re_bulk_avg     = ( 1.0_pr - relax_avg ) * Re_bulk_avg     + ( relax_avg ) * Re_bulk
+       grav_coeff_avg  = ( 1.0_pr - relax_avg ) * grav_coeff_avg  + ( relax_avg ) * grav_coeff
+       rho_w_avg(1:2)  = ( 1.0_pr - relax_avg ) * rho_w_avg(1:2)  + ( relax_avg ) * rho_wav(1:2)
+       Re_tau_avg(1:2) = ( 1.0_pr - relax_avg ) * Re_tau_avg(1:2) + ( relax_avg ) * Re_tau_wav(1:2)
+       u_tau_avg(1:2)  = ( 1.0_pr - relax_avg ) * u_tau_avg(1:2)  + ( relax_avg ) * u_tau(1:2)
+       T_tau_avg(1:2)  = ( 1.0_pr - relax_avg ) * T_tau_avg(1:2)  + ( relax_avg ) * T_tau(1:2)
+
+     IF ( save_vel) THEN 
+
+       ! Velocity AVG
+       DO i = 1,dim
+         u(:,n_vel_avg(i)) = ( 1.0_pr -  relax_avg ) * u(:,n_vel_avg(i)) + ( relax_avg ) * u(:,n_mom(i))/u(:,n_den)
+       END DO
+
+       ! Velosity based Reynolds stresses
+         u(:,n_velstress_avg(1)) =  ( 1.0_pr - relax_avg ) * u(:,n_velstress_avg(1)) + ( relax_avg ) * u(:,n_mom(1))*u(:,n_mom(1))/u(:,n_den)**2 
+       IF( dim .GE. 2 ) THEN
+         u(:,n_velstress_avg(2)) =  ( 1.0_pr - relax_avg ) * u(:,n_velstress_avg(2)) + ( relax_avg ) * u(:,n_mom(1))*u(:,n_mom(2))/u(:,n_den)**2 
+         u(:,n_velstress_avg(3)) =  ( 1.0_pr - relax_avg ) * u(:,n_velstress_avg(3)) + ( relax_avg ) * u(:,n_mom(2))*u(:,n_mom(2))/u(:,n_den)**2 
+       END IF
+       IF( dim .GE. 3 ) THEN
+         u(:,n_velstress_avg(4)) =  ( 1.0_pr - relax_avg ) * u(:,n_velstress_avg(4)) + ( relax_avg ) * u(:,n_mom(1))*u(:,n_mom(3))/u(:,n_den)**2 
+         u(:,n_velstress_avg(5)) =  ( 1.0_pr - relax_avg ) * u(:,n_velstress_avg(5)) + ( relax_avg ) * u(:,n_mom(2))*u(:,n_mom(3))/u(:,n_den)**2 
+         u(:,n_velstress_avg(6)) =  ( 1.0_pr - relax_avg ) * u(:,n_velstress_avg(6)) + ( relax_avg ) * u(:,n_mom(3))*u(:,n_mom(3))/u(:,n_den)**2 
+       END IF
+
+      END IF !save_vel
+
+       IF (t  >= twrite .OR. test_forcewrite ) THEN
+           IF (par_rank.EQ.0 ) THEN
+              OPEN  (UNIT=430, FILE = 'Avg_coeff.log', FORM='formatted', STATUS='UNKNOWN')
+              WRITE (430, FMT='(A,I12,A)')   'Time averaged coefficients at iwrite=',iwrite,' Re_taum, Re_bulk, grav_coeff, rho_w, Re_tau, u_tau, T_tau'
+              WRITE(430,'(11(E20.12))') &
+                                        Re_taum_avg,     &
+                                        Re_bulk_avg,     &
+                                        grav_coeff_avg,  &
+                                        rho_w_avg(1:2),  &
+                                        Re_tau_avg(1:2), &
+                                        u_tau_avg(1:2),  &
+                                        T_tau_avg(1:2)    
+              CLOSE (430)
+           END IF
+
+       END IF
+
+  
          tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
          tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
          CALL parallel_global_sum( REALMINVAL = tmp1 )
@@ -1674,17 +1873,19 @@ END SUBROUTINE user_initial_conditions
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
              PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
-             PRINT *, 'DEN WAV(1)    ', rho_wav(1),                 'DEN WAV(2)      ', rho_wav(2)
-             PRINT *, 'Ret WAV(1)    ', Re_tau_wav(1),              'Ret WAV (2)     ', Re_tau_wav(2) 
+             PRINT *, 'DEN WAV(1)    ',  rho_wav(1),                'DEN WAV(2)      ',  rho_wav(2)
+             PRINT *, 'Ret WAV(1)    ', Re_tau_wav(1),              'Ret WAV(2)      ', Re_tau_wav(2) 
              PRINT *, 'Ut  WAV(1)    ', u_tau(1),                   'Ut  WAV(2)      ', u_tau(2) 
              PRINT *, 'Tt  WAV(1)    ', T_tau(1),                   'Tt  WAV(2)      ', T_tau(2) 
              PRINT *, 'rho min       ', tmp1,                       'rho max         ', tmp2 
-             PRINT *, 'RHO_M         ', rho_m,                      'Bulk vel        ', vel_bulk
+             !PRINT *, 'RHO_M         ', rho_m,                      'Bulk vel        ', vel_bulk
              PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau          ', Re_tau
-             PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
-             IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
-               PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
-             ELSE IF (par_rank.EQ.0 .AND. .NOT.dynamic_gravity) THEN
+             PRINT *, 'Re_m (tmp avg)', Re_bulk_avg,                'Re_tau (tmp avg)', Re_taum_avg
+             !PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
+             IF (dynamic_gravity) THEN
+               PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', grav_coeff_avg 
+               !PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
+             ELSE IF (.NOT.dynamic_gravity) THEN
                PRINT '(A, E15.7)',           ' Grav_coeff    ', grav_coeff
              END IF
              PRINT *,'**********************************************************'

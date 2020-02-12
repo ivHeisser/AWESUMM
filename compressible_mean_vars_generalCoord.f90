@@ -52,7 +52,7 @@ MODULE compressible_mean_vars
 
   INTEGER, PROTECTED :: flt_scale_meth
 
-  LOGICAL, PROTECTED :: IC_prev_scales
+  LOGICAL, PROTECTED :: IC_prev_scales, IC_prev_scales_write
 
   LOGICAL, PROTECTED :: restart_ReyFlt
 
@@ -157,6 +157,9 @@ CONTAINS
 
     IC_prev_scales = .FALSE.
     call input_logical ('IC_prev_scales',IC_prev_scales,'default', 'IC_prev_scales: T to initialize global scales by reading scales input file at restart' )
+
+    IC_prev_scales_write = .TRUE.
+    call input_logical ('IC_prev_scales_write',IC_prev_scales_write,'default', 'IC_prev_scales_write: T to write global scales for initial global scales read at restart' )
  
 
     ! Sanity checks
@@ -968,7 +971,7 @@ CONTAINS
     !
     INQUIRE (FILE = TRIM(file_gen)//'forcewrite',  EXIST=test_forcewrite)
 
-    IF ((t  >= twrite .OR. test_forcewrite) .AND. IC_prev_scales ) THEN
+    IF ((t  >= twrite .OR. test_forcewrite) .AND. IC_prev_scales_write ) THEN
         !
         ! save Time-Varying grav_coeff
         !

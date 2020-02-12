@@ -30,6 +30,7 @@ MODULE user_case
   USE precision
   USE wlt_vars
   USE wavelet_filters_mod
+  USE wavelet_filters_localbox
   USE elliptic_mod
   USE elliptic_vars
   USE wlt_trns_mod
@@ -52,10 +53,12 @@ MODULE user_case
   USE sgs_compressible
   USE wmles_compressible
   USE freundBC 
+  USE synthetic_turb_generator
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
 #endif
   USE error_handling 
+  USE geometry_helper
 
 
   !
@@ -95,20 +98,24 @@ MODULE user_case
 
   LOGICAL :: use_OS_IC 
   LOGICAL :: use_smooth_noise_ic
-  REAL (pr) :: Tu
+  REAL (pr) :: Tu, amp_noise, loc_noise
 
   !REAL (pr) :: porosity
   REAL (pr) :: grav_coeff
   LOGICAL :: dynamic_gravity
-  REAL (pr), DIMENSION(200) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
-  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target                                                !spatio-temporal averaged values
+  !REAL (pr), DIMENSION(200) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
+  REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, vel_bulk_target                                                !spatio-temporal averaged values
+  REAL (pr) :: vel_bulk_adj
 
   !LOGICAL :: mesh_clustering
   REAL (pr) :: mesh_cluster_param 
 
   INTEGER :: hyper_it = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
   INTEGER :: hyper_it_limit = 0  ! for temporary hyperbolic solver application - often used to smooth local instabilities
-  LOGICAL :: filter_field
+  LOGICAL :: filter_field, filter_box
+  INTEGER :: filter_interval(2), filter_type
+  INTEGER :: filter_it = 0  ! for temporary filter - often used to smooth local instabilities
+  INTEGER :: filter_it_limit = 0  ! for temporary filter - often used to smooth local instabilities
 
   ! Smagorinsky model
   LOGICAL :: user_smagorinsky = .FALSE.                  ! Flag for activating a user_case defined smagorinsky model
@@ -123,8 +130,24 @@ MODULE user_case
   REAL (pr) :: a = kappa*b
 
   LOGICAL :: init_user, stats_grids_levels, user_debug, stats_post_process
+  LOGICAL, PRIVATE :: init_user_restart, init_user_resoutlet
+  INTEGER, PRIVATE :: init_user_restype
+  REAL (pr), PRIVATE :: frozen_param
+  REAL (pr), DIMENSION(:), ALLOCATABLE, PRIVATE :: x_frozen_zone_restart
+
+  LOGICAL :: hardInflow
 
   INTEGER :: iy_cls ! y index (at level j_mx) of the points closest to the el points 
+
+  LOGICAL :: restart_avg !flag to restart averaging for the following quantities
+  !temporal average quantities
+  REAL (pr) :: Re_taum_avg,     & ! Re_tau averaged over both walls and time
+               Bq_wav_avg,      & ! Bq (heat flux coeff) averaged over both walls and time
+               Re_bulk_avg,     & ! Re_bulk averaged over time
+               grav_coeff_avg,  & ! grav_coeff averaged over time
+               Re_tau_avg(1:2), & ! Re_tau averaged over each wall and time
+               u_tau_avg(1:2)     ! u_tau averaged over each wall and time
+
 
 CONTAINS
 
@@ -192,7 +215,7 @@ CONTAINS
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
-       PRINT * ,'CASE: channel_isothermal' 
+       PRINT * ,'CASE: channel_isothermal_WMLES' 
        PRINT *, '*****************************************************'
     END IF
 
@@ -233,10 +256,11 @@ CONTAINS
        IF(ALLOCATED(n_var_hyper)) DEALLOCATE(n_var_hyper)
        ALLOCATE(n_var_hyper(1:n_var))
        n_var_hyper = .FALSE.
-       !n_var_hyper(n_den) = .TRUE.
+       n_var_hyper(n_den) = .TRUE.
        n_var_hyper(n_mom(1:dim)) = .TRUE.
-       n_var_hyper(n_eng) = .TRUE.
-       IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
+       !n_var_hyper(n_eng) = .TRUE.
+       IF ( n_prs .GT. 0) n_var_hyper(n_prs) = .TRUE.  ! Then the pressure is being tracked and saved
+       !IF ( n_mvort .GT. 0) n_var_hyper(n_mvort) = .TRUE.  ! Then the magnitude of vorticity is being tracked and saved
        !n_var_hyper = .TRUE.
 
 
@@ -326,7 +350,7 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal,dim) :: u_min, u_max
 
     !REAL (pr), PARAMETER :: PI = 3.141592653589793_pr
-    REAL (pr), DIMENSION(nlocal) :: temp, local_sutherland
+    REAL (pr), DIMENSION(nlocal) :: temp, local_sutherland, pres
     REAL (pr), DIMENSION(nlocal) :: temp_avg, temp_flt, den_avg, den_flt
     REAL (pr), DIMENSION(nlocal,dim) :: vel_avg, vel_flt
 
@@ -336,12 +360,17 @@ CONTAINS
     INTEGER, SAVE :: nxyz_j_mx(1:2)
     INTEGER :: nxyz0(1:2), ixyz(dim), step, inwlt(1), n_int_soln
 
+    REAL (pr) :: x_frozen_zone_vec(1:2)
+    REAL (pr), DIMENSION (nlocal,ne_local):: u_aux
+    REAL (pr), DIMENSION(nwlt) :: pres_aux
+    REAL (pr), DIMENSION(nwlt,dim) :: velo
+
 #ifdef TREE_NODE_POINTER_STYLE_C
     INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
 #elif defined TREE_NODE_POINTER_STYLE_F
     TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
 #endif
-    REAL (pr) :: volume_total 
+    REAL (pr) :: volume_total, vel_bulk
 
        volume_total = SUM(dA)
        CALL parallel_global_sum(REAL    = volume_total               )   
@@ -364,11 +393,11 @@ CONTAINS
      !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
      !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
-     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
+     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, amp_noise, 233, DEFINE_Y = loc_noise )
+     CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, amp_noise, 3389, DEFINE_Y = -loc_noise )
      IF( dim .EQ. 3 ) THEN
-        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
-        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
+        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, amp_noise, 3987983, DEFINE_Y = loc_noise )
+        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, amp_noise, 9234, DEFINE_Y = -loc_noise )
      !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 423, DEFINE_Z = 1.0_pr )
      !  CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 100, 0.02_pr, 42673, DEFINE_Z = -1.0_pr )
      END IF
@@ -503,100 +532,161 @@ CONTAINS
      END IF ! init_flag
    END IF !init_user
 
-   CALL print_extrema(u(:,n_den), nlocal, ' rho ')
-   temp(:) = ( u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1:dim))*u(:,n_mom(1:dim)),DIM=2)/u(:,n_den)) /cv_in(Nspec) / F_compress / u(:,n_den) !mean temperature
+   IF (init_user_restart) THEN
+     CALL inflow_aux_fields(u_aux(:,:), x_phys(:,2), nlocal, ne_local, j_lev)
 
-         tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
-         tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
-         CALL parallel_global_sum( REALMINVAL = tmp1 )
-         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+     IF(init_user_restype == 1) THEN !modify conservative variables
 
-         IF (tmp1_old == tmp1) THEN
-           i = MINLOC( temp(:), DIM=1)
-           WRITE(*, '(1X, 1A, E12.4, 1A, 3(E12.4))'), 'temp min =', tmp1, ' at', u(i, n_map(1:dim))
-         END IF
+      x_frozen_zone_vec(1:2) = x_frozen_zone_restart(1:2)
+      u(:,n_den)    = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*u_aux(:,n_den) &
+                    + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_den)
+      DO i=1,dim
+      u(:,n_mom(i)) = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*u_aux(:,n_mom(i)) &
+                    + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_mom(i))
+      END DO
+      u(:,n_eng)    = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*u_aux(:,n_eng) &
+                    + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_eng)
 
-         IF (tmp2_old == tmp2) THEN
-           i = MAXLOC( temp(:), DIM=1)
-           WRITE(*, '(1X, 1A, E12.4, 1A, 3(E12.4))'), 'temp max =', tmp2, ' at', u(i, n_map(1:dim))
-         END IF
+     ELSE IF(init_user_restype == 2) THEN !modify density and pressure
 
-   u(:,n_eng)       = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * MAX(0.5_pr, temp(:))
+      DO i =1,dim
+        velo(:,i) = u(:,n_mom(i))/u(:,n_den)
+      END DO
+      pres(:)     = calc_pressure(u(1:nlocal, 1:ne_local), nlocal, ne_local)
+      pres_aux(:) = calc_pressure(u_aux(1:nlocal, 1:ne_local), nlocal, ne_local)
+
+      x_frozen_zone_vec(1:2) = x_frozen_zone_restart(1:2)
+      u(:,n_den)    = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*u_aux(:,n_den) &
+                    + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_den)
+      pres(:) = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*pres_aux(:) &
+              + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*pres(:)
+
+
+      !!Bulk Averaging
+      !vel_bulk     =  SUM(u(:,n_mom(1))*dA) !bulk momemtum i.e. bulk mass flux
+      !CALL parallel_global_sum(REAL    = vel_bulk                   )   
+      !vel_bulk = vel_bulk/volume_total
+
+     !u(:,n_mom(1)) = velo(:,1)*u(:,n_den)/vel_bulk ! keep bulk velocity
+      u(:,n_mom(1)) = velo(:,1)*u(:,n_den)/vel_bulk_adj ! adjust bulk velocity for targeting Re_tau
+      DO i=2,dim
+        u(:,n_mom(i)) = velo(:,i)*u(:,n_den)
+      END DO
+      u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+
+     END IF !init_user_restype
+
+     IF(init_user_resoutlet) THEN
+      x_frozen_zone_vec(1) = x_frozen_zone_restart(3)
+      x_frozen_zone_vec(2) = 5e+05_pr
+      frozen_param = 0.1_pr
+      u(:,n_den)    = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*u_aux(:,n_den) &
+                    + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_den)
+      DO i=1,dim
+      u(:,n_mom(i)) = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*u_aux(:,n_mom(i)) &
+                    + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_mom(i))
+      END DO
+      u(:,n_eng)    = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*u_aux(:,n_eng) &
+                    + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_eng)
+     END IF
+   END IF ! init_user_restart
+
+   !CALL print_extrema(u(:,n_den), nlocal, ' rho ')
+   !temp(:) = ( u(:,n_eng)-0.5_pr*SUM(u(:,n_mom(1:dim))*u(:,n_mom(1:dim)),DIM=2)/u(:,n_den)) /cv_in(Nspec) / F_compress / u(:,n_den) !mean temperature
+
+   !      tmp1 = MINVAL(temp(:)); tmp1_old = tmp1
+   !      tmp2 = MAXVAL(temp(:)); tmp2_old = tmp2
+   !      CALL parallel_global_sum( REALMINVAL = tmp1 )
+   !      CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+   !      IF (tmp1_old == tmp1) THEN
+   !        i = MINLOC( temp(:), DIM=1)
+   !        WRITE(*, '(1X, 1A, E12.4, 1A, 3(E12.4))'), 'temp min =', tmp1, ' at', u(i, n_map(1:dim))
+   !      END IF
+
+   !      IF (tmp2_old == tmp2) THEN
+   !        i = MAXLOC( temp(:), DIM=1)
+   !        WRITE(*, '(1X, 1A, E12.4, 1A, 3(E12.4))'), 'temp max =', tmp2, ' at', u(i, n_map(1:dim))
+   !      END IF
+
+   !u(:,n_eng)       = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * MAX(0.5_pr, temp(:))
 
   ELSE IF (IC_restart_mode .EQ. 0) THEN
 
-     IF (init_user) THEN
+   IF (init_user) THEN
 
-     IF (dim .EQ. 3) THEN
-       n_int_soln = n_integrated - 1
-     ELSE IF (dim .EQ. 2) THEN
-       n_int_soln = n_integrated
-     END IF
+!     IF (dim .EQ. 3) THEN
+!       n_int_soln = n_integrated - 1
+!     ELSE IF (dim .EQ. 2) THEN
+!       n_int_soln = n_integrated
+!     END IF
+!
+!     IF (init_flag) THEN
+!        nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
+!        ALLOCATE(xx_phys((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)),n_int_soln))
+!        xx_phys=0.0_pr
+!
+!        IF (par_rank .EQ. 0) THEN 
+!           OPEN(537, FILE='solutions_2d.dat', STATUS='OLD', FORM='UNFORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
+!           IF (io /= 0) THEN
+!              print *, 'io = ', io
+!              CALL error( 'Error occurs when opening coords_2d.dat' ) 
+!           END IF
+!           READ(537) nxyz0(1:2)
+!           print *, 'Reading 2D solutions ...'
+!           print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1-prd(1:2) at j_mx: ', nxyz_j_mx(1:2)+1-prd(1:2)
+!           IF (nxyz0(1)/=(nxyz_j_mx(1)+1-prd(1)) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1-prd(2))) &
+!                 CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
+!
+!           DO ie = 1,n_int_soln
+!             READ(537)((xx_phys(i+(nxyz_j_mx(1)+1-prd(1))*(j-1),ie),i=1,(nxyz_j_mx(1)+1-prd(1))),j=1,(nxyz_j_mx(2)+1-prd(2)))
+!           END DO
+!           CLOSE(537, STATUS='KEEP')
+!
+!        END IF
+!        DO ie = 1,n_int_soln
+!          CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2))),ie), LENGTH = (nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)) )
+!        END DO
+!        init_flag = .FALSE.
+!     END IF !init_flag
+!
+!     DO proc = par_rank, par_rank !0, par_size-1
+!        DO j = 1, j_mx
+!           DO face_type = 0, 3**dim - 1
+!              DO wlt_type = MIN(j-1,1),2**dim-1
+!                 CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+!                 IF(ii > 0) THEN
+!
+!                    DO WHILE (is_ok(c_pointer))
+!#ifdef TREE_NODE_POINTER_STYLE_C
+!                       CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+!                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+!                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+!                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
+!                       IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
+!                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+!                       CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+!                       c_pointer = c_pointer1
+!#elif defined TREE_NODE_POINTER_STYLE_F
+!                       i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+!                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+!                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
+!                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
+!                       IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
+!                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
+!                       CALL DB_get_next_type_level_node (c_pointer)
+!#endif
+!                    END DO
+!
+!                 END IF
+!              END DO
+!           END DO
+!        END DO
+!     END DO
 
-     IF (init_flag) THEN
-        nxyz_j_mx(1:2) = mxyz(1:2)*2**(j_mx-1)
-        ALLOCATE(xx_phys((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)),n_int_soln))
-        xx_phys=0.0_pr
+     CALL inflow_aux_fields(u(:,:), x_phys(:,2), nlocal, ne_local, j_lev)
 
-        IF (par_rank .EQ. 0) THEN 
-           OPEN(537, FILE='solutions_2d.dat', STATUS='OLD', FORM='UNFORMATTED', READONLY, POSITION='REWIND', IOSTAT=io)
-           IF (io /= 0) THEN
-              print *, 'io = ', io
-              CALL error( 'Error occurs when opening coords_2d.dat' ) 
-           END IF
-           READ(537) nxyz0(1:2)
-           print *, 'Reading 2D solutions ...'
-           print *, 'nxyz0(1:2): ', nxyz0(1:2), 'nxyz(1:2)+1-prd(1:2) at j_mx: ', nxyz_j_mx(1:2)+1-prd(1:2)
-           IF (nxyz0(1)/=(nxyz_j_mx(1)+1-prd(1)) .OR. nxyz0(2)/=(nxyz_j_mx(2)+1-prd(2))) &
-                 CALL error( 'Number of external grid points should be consistent with nxyz(j_mx).' )
-
-           DO ie = 1,n_int_soln
-             READ(537)((xx_phys(i+(nxyz_j_mx(1)+1-prd(1))*(j-1),ie),i=1,(nxyz_j_mx(1)+1-prd(1))),j=1,(nxyz_j_mx(2)+1-prd(2)))
-           END DO
-           CLOSE(537, STATUS='KEEP')
-
-        END IF
-        DO ie = 1,n_int_soln
-          CALL parallel_vector_sum( REAL = xx_phys(1:((nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2))),ie), LENGTH = (nxyz_j_mx(1)+1-prd(1))*(nxyz_j_mx(2)+1-prd(2)) )
-        END DO
-        init_flag = .FALSE.
-     END IF !init_flag
-
-     DO proc = par_rank, par_rank !0, par_size-1
-        DO j = 1, j_mx
-           DO face_type = 0, 3**dim - 1
-              DO wlt_type = MIN(j-1,1),2**dim-1
-                 CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
-                 IF(ii > 0) THEN
-
-                    DO WHILE (is_ok(c_pointer))
-#ifdef TREE_NODE_POINTER_STYLE_C
-                       CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
-                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
-                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
-                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
-                       IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
-                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
-                       CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
-                       c_pointer = c_pointer1
-#elif defined TREE_NODE_POINTER_STYLE_F
-                       i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
-                       CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
-                       u(i,n_den)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),1) !ixyz are in j_mx units!
-                       u(i,n_mom(1:2)) = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),2:3) 
-                       IF (dim .EQ. 3) u(i,n_mom(3))   = 0.0_pr 
-                       u(i,n_eng)      = xx_phys((ixyz(1)+1)+(nxyz_j_mx(1)+1-prd(1))*(ixyz(2)),4) 
-                       CALL DB_get_next_type_level_node (c_pointer)
-#endif
-                    END DO
-
-                 END IF
-              END DO
-           END DO
-        END DO
-     END DO
-
-     ELSE ! init_user
+   ELSE ! init_user
 
      ! Quiescent field
 
@@ -773,57 +863,66 @@ CONTAINS
         !******** Orr - Sommerfeld Solution *************
 
      END IF !use_os_ic
-
-     IF ( use_smooth_noise_ic ) THEN
-     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 23423, DEFINE_Z = 1.0_pr )
-     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
-     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
-     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
-     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 23423, DEFINE_Y = 0.20_pr ) ! - Xuan
-     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, 0.010_pr, 234463, DEFINE_Y = -0.20_pr ) !- Xuan
-     IF( dim .EQ. 2 ) THEN
-        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
-        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
-     END IF
-     IF( dim .EQ. 3 ) THEN
-        u_min(:,1:dim) = u(:,n_mom(1:dim))
-        u_max(:,1:dim) = u(:,n_mom(1:dim))
-        CALL add_smooth_noise( u_min(:,2), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr, MINMAX_Z = -1)
-        CALL add_smooth_noise( u_max(:,2), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr, MINMAX_Z =  1)
-        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 233, DEFINE_Y = 0.20_pr )
-        !This constructs u(:,n_mom(2)) satisfying the periodic BC in the z direction
-        u(:,n_mom(2)) = u(:,n_mom(2)) - ( u_min(:,2)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,2)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
-
-        CALL add_smooth_noise( u_min(:,3), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr, MINMAX_Z = -1)
-        CALL add_smooth_noise( u_max(:,3), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr, MINMAX_Z =  1)
-        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 3987983, DEFINE_Y = 0.20_pr )
-        !This constructs u(:,n_mom(3)) satisfying the periodic BC in the z direction
-        u(:,n_mom(3)) = u(:,n_mom(3)) - ( u_min(:,3)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,3)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
-
-
-        u_min(:,1:dim) = u(:,n_mom(1:dim))
-        u_max(:,1:dim) = u(:,n_mom(1:dim))
-        CALL add_smooth_noise( u_min(:,2), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr, MINMAX_Z = -1)
-        CALL add_smooth_noise( u_max(:,2), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr, MINMAX_Z =  1)
-        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, 0.010_pr, 3389, DEFINE_Y = -0.20_pr )
-        !This constructs u(:,n_mom(2)) satisfying the periodic BC in the z direction
-        u(:,n_mom(2)) = u(:,n_mom(2)) - ( u_min(:,2)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,2)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
-
-        CALL add_smooth_noise( u_min(:,3), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr, MINMAX_Z = -1)
-        CALL add_smooth_noise( u_max(:,3), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr, MINMAX_Z =  1)
-        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, 0.010_pr, 9234, DEFINE_Y = -0.20_pr )
-        !This constructs u(:,n_mom(3)) satisfying the periodic BC in the z direction
-        u(:,n_mom(3)) = u(:,n_mom(3)) - ( u_min(:,3)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,3)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
-     END IF
-     END IF
-
     
      !Set Energy for constant temperature
      u(:,n_eng)              = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + u(:,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
      !Set species
      IF (Nspec>1) u(:,n_spc(:)) = 0.0_pr
 
-     END IF ! init_user
+   END IF ! init_user
+
+     pres(:)    = calc_pressure(u(1:nlocal, 1:ne_local), nlocal, ne_local)
+     ! Add smooth noise to momentum
+     IF ( use_smooth_noise_ic ) THEN
+     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 23423, DEFINE_Z = 1.0_pr )
+     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 100, 0.02_pr, 234463, DEFINE_Z = -1.0_pr )
+     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 233, DEFINE_Z = 1.0_pr )
+     !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 100, 0.02_pr, 235173, DEFINE_Z = -1.0_pr )
+     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, amp_noise, 23423, DEFINE_Y = loc_noise ) ! - Xuan
+     !CALL add_smooth_noise( u(:,n_mom(1)), nlocal, 50, amp_noise, 234463, DEFINE_Y = -loc_noise ) !- Xuan
+     IF( dim .EQ. 2 ) THEN
+        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, amp_noise, 233, DEFINE_Y = loc_noise )
+        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, amp_noise, 3389, DEFINE_Y = -loc_noise )
+     END IF
+     IF( dim .EQ. 3 ) THEN
+        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, amp_noise, 233, DEFINE_Y = loc_noise )
+        CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, amp_noise, 3389, DEFINE_Y = -loc_noise )
+        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, amp_noise, 3987983, DEFINE_Y = loc_noise )
+        CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, amp_noise, 9234, DEFINE_Y = -loc_noise )
+
+        !u_min(:,1:dim) = u(:,n_mom(1:dim))
+        !u_max(:,1:dim) = u(:,n_mom(1:dim))
+        !CALL add_smooth_noise( u_min(:,2), nlocal, 50, amp_noise, 233, DEFINE_Y = loc_noise, MINMAX_Z = -1)
+        !CALL add_smooth_noise( u_max(:,2), nlocal, 50, amp_noise, 233, DEFINE_Y = loc_noise, MINMAX_Z =  1)
+        !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, amp_noise, 233, DEFINE_Y = loc_noise )
+        !!This constructs u(:,n_mom(2)) satisfying the periodic BC in the z direction
+        !u(:,n_mom(2)) = u(:,n_mom(2)) - ( u_min(:,2)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,2)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
+
+        !CALL add_smooth_noise( u_min(:,3), nlocal, 50, amp_noise, 3987983, DEFINE_Y = loc_noise, MINMAX_Z = -1)
+        !CALL add_smooth_noise( u_max(:,3), nlocal, 50, amp_noise, 3987983, DEFINE_Y = loc_noise, MINMAX_Z =  1)
+        !CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, amp_noise, 3987983, DEFINE_Y = loc_noise )
+        !!This constructs u(:,n_mom(3)) satisfying the periodic BC in the z direction
+        !u(:,n_mom(3)) = u(:,n_mom(3)) - ( u_min(:,3)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,3)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
+
+
+        !u_min(:,1:dim) = u(:,n_mom(1:dim))
+        !u_max(:,1:dim) = u(:,n_mom(1:dim))
+        !CALL add_smooth_noise( u_min(:,2), nlocal, 50, amp_noise, 3389, DEFINE_Y = -loc_noise, MINMAX_Z = -1)
+        !CALL add_smooth_noise( u_max(:,2), nlocal, 50, amp_noise, 3389, DEFINE_Y = -loc_noise, MINMAX_Z =  1)
+        !CALL add_smooth_noise( u(:,n_mom(2)), nlocal, 50, amp_noise, 3389, DEFINE_Y = -loc_noise )
+        !!This constructs u(:,n_mom(2)) satisfying the periodic BC in the z direction
+        !u(:,n_mom(2)) = u(:,n_mom(2)) - ( u_min(:,2)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,2)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
+
+        !CALL add_smooth_noise( u_min(:,3), nlocal, 50, amp_noise, 9234, DEFINE_Y = -loc_noise, MINMAX_Z = -1)
+        !CALL add_smooth_noise( u_max(:,3), nlocal, 50, amp_noise, 9234, DEFINE_Y = -loc_noise, MINMAX_Z =  1)
+        !CALL add_smooth_noise( u(:,n_mom(3)), nlocal, 50, amp_noise, 9234, DEFINE_Y = -loc_noise )
+        !!This constructs u(:,n_mom(3)) satisfying the periodic BC in the z direction
+        !u(:,n_mom(3)) = u(:,n_mom(3)) - ( u_min(:,3)*( 1.0_pr - (x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )  + u_max(:,3)*(x(:,3)-xyzlimits(1,3))/(xyzlimits(2,3)-xyzlimits(1,3)) )
+     END IF
+     END IF ! user_smooth_noise_ic
+
+     !Re-calculate total energy
+     u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2.0_pr, DIM=2)/u(:,n_den) + pres(:) * cv_in(Nspec) * F_compress / R_in(Nspec)
 
      idim = dim + 2
      DO i = 1, idim
@@ -842,6 +941,12 @@ CONTAINS
      IF ( user_WMLES .AND. saveCfyPlus) THEN
        u(:, n_var_cf) = 0.0_pr
        u(:, n_var_yPlus) = 0.0_pr
+     END IF
+     IF ( user_WMLES .AND. saveMuw) THEN
+       u(:, n_var_mu_w) = 0.0_pr
+     END IF
+     IF ( user_WMLES .AND. savedTw) THEN
+       u(:, n_var_dT_w) = 0.0_pr
      END IF
 
   END IF ! IC_restart_mode
@@ -866,11 +971,44 @@ CONTAINS
   IF (par_rank .EQ. 0) THEN
         PRINT *, '********************************************'
         PRINT *, '* j_lev = ',j_lev,        '  *' 
-        PRINT *, '* nwlt  = ', nwlt_total,  '  *' 
+        PRINT *, '* nwlt_g  = ', nwlt_total,  '  *' 
         PRINT *, '********************************************'
   END IF
 
 END SUBROUTINE user_initial_conditions
+
+  FUNCTION set_frozen_zone_1D_phys( nlocal, coords1D_local, x_local, buffer_size_local )
+    USE util_vars
+    USE curvilinear
+    USE curvilinear_mesh
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal), INTENT(IN) :: coords1D_local 
+    REAL (pr), INTENT (IN) :: x_local(1:2), buffer_size_local
+    REAL (pr), DIMENSION(nlocal) :: set_frozen_zone_1D_phys, distance
+    INTEGER :: idim
+
+    distance(:) =  ( x_local(1) - coords1D_local(:) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    ! Ramp up from 0 to 1 until x_local(1)
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_frozen_zone_1D_phys(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_frozen_zone_1D_phys(:) = 0.0_pr
+    ELSEWHERE
+      set_frozen_zone_1D_phys(:) = 1.0_pr
+    END WHERE
+
+    distance(:) =  ( coords1D_local(:) - x_local(2) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    ! Ramp down from 1 to 0 from x_local(2)
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_frozen_zone_1D_phys(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_frozen_zone_1D_phys(:) = 0.0_pr
+    END WHERE
+
+  END FUNCTION set_frozen_zone_1D_phys
 
 
   !--********************************  
@@ -886,15 +1024,14 @@ END SUBROUTINE user_initial_conditions
   ! xO
   ! y0
   !--******************************** 
-  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC (Lu, u_local, nlocal, ne_local, jlev, meth)
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u_local
 
-    INTEGER :: ie, i, ii, shift, denshift,eshift
-    INTEGER, DIMENSION (dim) :: velshift 
+    INTEGER :: ie, i, ii, shift, denshift
     INTEGER :: face_type, nloc
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
@@ -924,10 +1061,10 @@ END SUBROUTINE user_initial_conditions
              IF(nloc > 0 ) THEN 
                 IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                      Lu(shift+iloc(1:nloc)) = u_local(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       ! For multi species implementation, will need to average for cv
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                      Lu(shift+iloc(1:nloc)) = u_local(shift+iloc(1:nloc)) - u_local(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    END IF
                 END IF
              END IF
@@ -1117,6 +1254,8 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: i
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
 
+    REAL (pr), SAVE :: t_old = -1.0_pr
+
     u_integrated_aux = u_integrated
     IF(user_WMLES) THEN
       CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others
@@ -1124,94 +1263,29 @@ END SUBROUTINE user_initial_conditions
       CALL compressible_primitive(u_integrated_aux, meth) 
     END IF
 
-      IF (user_debug) THEN
-         tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
-         tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
-         CALL parallel_global_sum( REALMINVAL = tmp1 )
-         CALL parallel_global_sum( REALMAXVAL = tmp2 )
-
-         IF (tmp1_old == tmp1) THEN
-           i = MINLOC( Vprim(:,dim+1), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp min before wmles project BC', tmp1, ' at', u(i, n_map(1:dim))
-         END IF
-
-         IF (tmp2_old == tmp2) THEN
-           i = MAXLOC( Vprim(:,dim+1), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7))'), 'temp max before wmles project BC', tmp2, ' at', u(i, n_map(1:dim))
-         END IF
-      END IF
-
-    IF(user_WMLES) THEN
+    !!$IF(user_WMLES) THEN
+    ! Modify wall values based on wall modeled boundary conditions (only for the first stage of RK)
+    IF(user_WMLES .AND. t_old .NE. t) THEN
+      IF (par_rank == 0) PRINT *, 'CALL wmles_comp_pre_project_BC'
       CALL wmles_comp_pre_project_BC(u_integrated_aux, meth)
-
-         tmp1 = MINVAL(Vprim(:,dim+1)); tmp1_old = tmp1
-         tmp2 = MAXVAL(Vprim(:,dim+1)); tmp2_old = tmp2
-         CALL parallel_global_sum( REALMINVAL = tmp1 )
-         CALL parallel_global_sum( REALMAXVAL = tmp2 )
-
-         IF (tmp1_old == tmp1) THEN
-           i = MINLOC( Vprim(:,dim+1), DIM=1)
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp min ', tmp1, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp1
-         END IF                                                                                                                                                    
-                                                                                                                                                                   
-         IF (tmp2_old == tmp2) THEN                                                                                                                                
-           i = MAXLOC( Vprim(:,dim+1), DIM=1)                                                                                                                      
-           WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'temp max ', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, rho, prs', u_integrated_aux(i,n_mom(:)), u_integrated_aux(i,n_den), u_integrated_aux(i,n_den)*tmp2
-         END IF
-
-      IF (user_debug) THEN
-         tmp1 = SUM(u_integrated_aux(:,n_den))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of rho after wmles project BC', tmp1
-
-         tmp1 = SUM(u_integrated_aux(:,n_mom(1)))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of mom_1 after wmles project BC', tmp1
-
-         tmp1 = SUM(u_integrated_aux(:,n_eng))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of eng after wmles project BC', tmp1
-      END IF
 
       !Redo primitive variables and their gradients calculations because u_integrated_aux is modified in wmles_comp_pre_project_BC
       CALL compressible_primitive(u_integrated_aux, meth+5) !meth+5  = 6 uses special stencils for the wall adjacent points and regular high order stencils for the others
     END IF !user_WMLES
 
     CALL compressible_rhs ( user_rhs, u_integrated_aux, meth) 
-      IF (user_debug) THEN
-         tmp1 = SUM(user_rhs((n_den-1)*ng+1:(n_den-1)*ng+ng))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_rho after compressible rhs', tmp1
-
-         tmp1 = SUM(user_rhs((n_mom(1)-1)*ng+1:(n_mom(1)-1)*ng+ng))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_mom_1 after compressible rhs', tmp1
-
-         tmp1 = SUM(user_rhs((n_eng-1)*ng+1:(n_eng-1)*ng+ng))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_eng after compressible rhs', tmp1
-      END IF
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated_aux, meth) 
     IF( user_WMLES ) CALL wmles_comp_rhs(user_rhs, u_integrated_aux, meth)
 
-      IF (user_debug) THEN
-         tmp1 = SUM(user_rhs((n_den-1)*ng+1:(n_den-1)*ng+ng))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_rho after wmles rhs', tmp1
-
-         tmp1 = SUM(user_rhs((n_mom(1)-1)*ng+1:(n_mom(1)-1)*ng+ng))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_mom_1 after wmles rhs', tmp1
-
-         tmp1 = SUM(user_rhs((n_eng-1)*ng+1:(n_eng-1)*ng+ng))
-         CALL parallel_global_sum( REAL = tmp1)
-         IF(par_rank .EQ. 0) WRITE(*,'(A, es15.7)') 'Sum of user_rhs_eng after wmles rhs', tmp1
-
-         IF(par_rank .EQ. 0) PRINT *, '********************************'
-      END IF
-
-    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) THEN
+    IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
+    ! dual_diff_flag = T, return both comp and phys diffs.
+    CALL compressible_gradConserv(u_integrated_aux, ng, ne, 0, .TRUE., .FALSE.) 
+    ELSE
+    ! dual_diff_flag = F, return phys diffs only
     CALL compressible_gradConserv(u_integrated_aux, ng, ne, 0, .FALSE., .FALSE.)
+    END IF
+    END IF
 
     IF ( use_freund_damping ) CALL freund_damping_rhs( user_rhs, u_integrated_aux ) 
     IF ( use_freund_convect ) CALL freund_convect_rhs( user_rhs, u_integrated_aux, j_lev ) 
@@ -1221,6 +1295,8 @@ END SUBROUTINE user_initial_conditions
        CALL hyperbolic(u_integrated_aux,ng,user_rhs)
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
+
+    t_old = t
 
   END FUNCTION user_rhs
 
@@ -1239,8 +1315,15 @@ END SUBROUTINE user_initial_conditions
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
     IF( user_WMLES ) CALL wmles_comp_Drhs(user_Drhs, u_p, u_prev, meth )
 
-    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) THEN
+    IF (hypermodel .NE. 0) THEN
+    ! dual_diff_flag = T, return both comp and phys diffs.
+    CALL compressible_gradConserv(u_p, ng, ne, 0, .TRUE., .FALSE.)
+    ELSE
+    ! dual_diff_flag = F, return phys diffs only
     CALL compressible_gradConserv(u_p, ng, ne, 0, .FALSE., .FALSE.)
+    END IF
+    END IF
 
     IF ( use_freund_damping ) CALL freund_damping_drhs( user_Drhs, u_p, u_prev )  
     IF ( use_freund_convect ) CALL freund_convect_drhs( user_Drhs, u_p, u_prev, j_lev ) 
@@ -1284,6 +1367,7 @@ END SUBROUTINE user_initial_conditions
 
   SUBROUTINE user_project (u, p, nlocal, meth)
     USE variable_mapping
+    USE db_tree
     IMPLICIT NONE
 
     INTEGER, INTENT (IN) :: meth, nlocal
@@ -1294,6 +1378,29 @@ END SUBROUTINE user_initial_conditions
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim)   :: face
 
+    INTEGER :: ii, imin, imin2
+    INTEGER :: ixyz(dim), proc
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: &
+        bnd_profileU, bnd_profileRho, &
+        bnd_profileEng, &
+        bnd_profileuv, bnd_profileTKE
+    INTEGER, SAVE :: n_profileUV = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+
+    REAL (pr), DIMENSION(nlocal, 1:dim) :: aux_vec_fluc, vec_fluc
+    REAL (pr) :: R_normal, R_shear
+    REAL (pr), DIMENSION (nlocal,dim*(dim+1)/2) :: a_ij
+
+    REAL (pr), DIMENSION(nlocal) :: pres
+    REAL (pr) :: pres_tmp, temp_tmp, den_tmp, eng_tmp
+    REAL (pr) :: floor, V1, V2, V3
+
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#endif
+
     !REAL (pr), DIMENSION (nlocal) :: p_tmp
 
     REAL (pr) :: tmp1, tmp2, tmp1_old, tmp2_old
@@ -1302,63 +1409,146 @@ END SUBROUTINE user_initial_conditions
       CALL wmles_comp_pre_project_BC(u, meth, slip_wall=.TRUE.) 
     END IF
 
-    !p_tmp(:) = calc_pressure(u, nlocal, n_integrated)
+    IF (hardInflow .AND. header_flag) THEN
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileU, 'profiles_RANS_U')
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileRho, 'profiles_RANS_Rho')
+      CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileEng, 'profiles_RANS_Eng')
+      IF(STG_flag) THEN 
+        IF(stg_ransmodel == compressible_SA) THEN 
+          CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileuv, 'profiles_RANS_uv')
+        ELSE IF(stg_ransmodel == compressible_KOMET) THEN 
+          CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileuv, 'profiles_RANS_uv')
+          CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileTKE,'profiles_RANS_tke')
+        END IF
+      END IF
+      header_flag = .FALSE.
+    END IF
 
-    !tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
-    !tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
-    !CALL parallel_global_sum( REALMINVAL = tmp1 )
-    !CALL parallel_global_sum( REALMAXVAL = tmp2 )
+    IF(STG_flag) THEN
+      IF (dim .EQ. 3) THEN
+        CALL STG_aux_vec_fluc(nlocal, aux_vec_fluc, j_lev)
+      ELSE 
+        call error('synthetic turbulence generator (STG) only works for 3D cases')
+      END IF
+    END IF
 
-    !IF (tmp1_old == tmp1) THEN
-    !  i = MINLOC( u(:,n_den), DIM=1)
-    !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho min', tmp1, ' at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), p_tmp(i), p_tmp(i)/tmp1
-    !END IF
+    vec_fluc = 0.0_pr
+    !'Hard' profiles at the inflow
+    IF (dim .GE. 2) THEN
+    IF (NS) THEN
+     IF(hardInflow) THEN
 
-    !IF (tmp2_old == tmp2) THEN
-    !  i = MAXLOC( u(:,n_den), DIM=1)
-    !  WRITE(*, '(A, es15.7, A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho max', tmp2, ' at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), p_tmp(i), p_tmp(i)/tmp2
-    !END IF
+       pres(:) = calc_pressure(u(:,1:n_integrated), nlocal, n_integrated)
 
-    !IF(user_WMLES) THEN
+       !DO j = 1, j_lev
+       !   i_p_face(0) = 1
+       !   DO i=1,dim
+       !      i_p_face(i) = i_p_face(i-1)*3
+       !   END DO
+       !   DO face_type = 0, 3**dim - 1
+       !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       !      IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  !inflow except corner points
+       !         DO wlt_type = MIN(j-1,1),2**dim-1
+       !            DO j_df = j, j_lev
+       !               DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+       !                  i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+       DO proc = par_rank, par_rank !0, par_size-1
+          DO j = 1, j_mx
+             DO face_type = 0, 3**dim - 1
+                DO wlt_type = MIN(j-1,1),2**dim-1
+                   CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                   IF(ii > 0) THEN
 
-    !DO j = 1, j_lev
-    !   i_p_face(0) = 1
-    !   DO i=1,dim
-    !      i_p_face(i) = i_p_face(i-1)*3
-    !   END DO
-    !   DO face_type = 0, 3**dim - 1
-    !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-    !      IF( face(2) == -1 ) THEN                ! bottom wall
-    !         DO wlt_type = MIN(j-1,1),2**dim-1
-    !            DO j_df = j, j_lev
-    !               DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-    !                  i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                      DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                         CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i_bnd ) ! indx for inverse mapping
+                         CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                         IF(ixyz(1) == STG_indx .AND. ixyz(2) /= 0 .AND. ixyz(2) /= mxyz(2)*2**(j_mx-1)) THEN ! left boundary for periodicity in x
+                           ! mean profiles
+                           imin = MINLOC(ABS(u(i_bnd,n_map(2)) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
+                           V1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileU, u(i_bnd,n_map(2)))
+                           V2 = 0.0_pr
+                           V3 = 0.0_pr
+                           den_tmp = interpolate_bnd_coords(imin, n_profileUV, bnd_profileRho, u(i_bnd,n_map(2)))
+                           eng_tmp = interpolate_bnd_coords(imin, n_profileUV, bnd_profileEng, u(i_bnd,n_map(2)))
+                           pres_tmp = (eng_tmp - 0.5_pr*(den_tmp*(V1**2+V2**2+V3**2)))/cv_in(Nspec)*R_in(Nspec)/F_compress
+                           temp_tmp = pres_tmp / R_in(Nspec) / den_tmp
 
-    !                    !u(i_bnd,n_den) = 1.0_pr
-    !                    u(i_bnd,n_mom(1:dim)) = 0.0_pr
-    !                    u(i_bnd,n_eng) = 0.5_pr*SUM(u(i_bnd,n_mom(1:dim))**2.0_pr)/u(i_bnd,n_den) + u(i_bnd,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
+                           ! add vel perturbations
+                           IF(STG_flag .AND. dim .EQ. 3) THEN
 
-    !               END DO
-    !            END DO
-    !         END DO
-    !      ELSE IF( face(2) == 1 ) THEN                ! top wall
-    !         DO wlt_type = MIN(j-1,1),2**dim-1
-    !            DO j_df = j, j_lev
-    !               DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
-    !                  i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+                           IF(stg_ransmodel == compressible_SA) THEN
+                             imin = MINLOC(ABS(u(i_bnd,n_map(2)) - bnd_profileuv(1:n_profileUV,1)), DIM = 1)
+                             R_shear = interpolate_bnd_coords(imin, n_profileUV, bnd_profileuv, u(i_bnd,n_map(2))) !u'v' = - nu_tb*dydU: turbulent shear stress
+                             R_normal = 2.0_pr/3.0_pr*(-R_shear)/0.3_pr ! 2/3*TKE /approx 2/3*(nu_tb*|S|/0.3) = 2/3*(-u'v'/0.3)
+                           ELSE IF(stg_ransmodel == compressible_KOMET) THEN
+                             imin = MINLOC(ABS(u(i_bnd,n_map(2)) - bnd_profileuv(1:n_profileUV,1)), DIM = 1)
+                             R_shear = interpolate_bnd_coords(imin, n_profileUV, bnd_profileuv, u(i_bnd,n_map(2))) !u'v' = - nu_tb*dydU: turbulent shear stress
+                             R_normal= interpolate_bnd_coords(imin, n_profileUV, bnd_profileTKE,u(i_bnd,n_map(2))) !turbulent kinetic energy
+                             R_normal = 2.0_pr/3.0_pr*R_normal ! 2/3*TKE 
+                           END IF !stg_ransmodel
+                             a_ij(i_bnd,:) = 0.0_pr
+                             a_ij(i_bnd,1) = SQRT(R_normal)
+                             a_ij(i_bnd,4) = R_shear/a_ij(i_bnd,1)
+                             a_ij(i_bnd,2) = SQRT(MAX(0.0_pr, R_normal - a_ij(i_bnd,4)**2) )
+                             a_ij(i_bnd,3) = SQRT(R_normal - a_ij(i_bnd,5)**2 - a_ij(i_bnd,6)**2)
+                             vec_fluc(i_bnd,1) = a_ij(i_bnd,1) * aux_vec_fluc(i_bnd,1)
+                             vec_fluc(i_bnd,2) = a_ij(i_bnd,4) * aux_vec_fluc(i_bnd,1) + a_ij(i_bnd,2) * aux_vec_fluc(i_bnd,2)
+                             vec_fluc(i_bnd,3) = a_ij(i_bnd,5) * aux_vec_fluc(i_bnd,1) + a_ij(i_bnd,6) * aux_vec_fluc(i_bnd,2) + a_ij(i_bnd,3) * aux_vec_fluc(i_bnd,3)
+                             V1 = V1 + vec_fluc(i_bnd,1)
+                             V2 = V2 + vec_fluc(i_bnd,2)
+                             V3 = V3 + vec_fluc(i_bnd,3)
 
-    !                    !u(i_bnd,n_den) = 1.0_pr
-    !                    u(i_bnd,n_mom(1:dim)) = 0.0_pr
-    !                    u(i_bnd,n_eng) = 0.5_pr*SUM(u(i_bnd,n_mom(1:dim))**2.0_pr)/u(i_bnd,n_den) + u(i_bnd,n_den)*cv_in(Nspec) * F_compress * 1.0_pr 
+                             !recalculate temperature using strong Reynolds analogy
+                             tmp1 = -0.8_pr*(gamm(1)-1.0_pr)*Ma**2*vec_fluc(i_bnd,1)/V1*temp_tmp !T" = -b*(gamma-1)*M^2*((u_i)"/{u_i})*{T}
+                             temp_tmp = MAX(1.0e-03_pr,temp_tmp+tmp1) 
+                            !den_tmp  = pres_tmp / R_in(Nspec) / temp_tmp
+                             den_tmp  = pres(i_bnd) / R_in(Nspec) / temp_tmp
+                             
 
-    !               END DO
-    !            END DO
-    !         END DO
-    !      END IF
-    !   END DO
+                           END IF !STG_flag
+
+
+                           ! assign conservative variables
+                           u(i_bnd,n_den)    = den_tmp 
+                           u(i_bnd,n_mom(1)) = den_tmp * V1                          !Dirichlet conditions
+                           u(i_bnd,n_mom(2)) = den_tmp * V2                          !Dirichlet conditions
+                           IF(STG_flag) THEN 
+                             u(i_bnd,n_mom(dim)) = den_tmp * V3                      !Dirichlet conditions
+                           ELSE
+                             u(i_bnd,n_mom(dim)) = 0.0_pr                                      !Dirichlet conditions
+                           END IF 
+                          !u(i_bnd,n_eng) = (cv_in(Nspec) / R_in(Nspec) * F_compress * pres_tmp &
+                           u(i_bnd,n_eng) = (cv_in(Nspec) / R_in(Nspec) * F_compress * pres(i_bnd) &
+                                              + 0.5_pr*den_tmp*(V1**2 + V2**2 + V3**2))    !Dirichlet conditions
+                         END IF
+                         CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                         c_pointer = c_pointer1
+#endif
+                      END DO
+
+                   END IF
+                END DO
+             END DO
+          END DO
+       END DO
+       !               END DO
+       !            END DO
+       !         END DO
+       !      END IF
+       !   END DO
+       !END DO
+     END IF !hardInflow
+    END IF !NS
+    ELSE 
+      CALL error('Dimension is invalid. It should be either 2D or 3D')
+    END IF
+
+    !DO i=1,dim
+    !  IF(par_rank .EQ. 0) PRINT *, 'dim = ', i
+    !  CALL print_extrema(vec_fluc(:,i), nlocal, 'vec_fluc')
     !END DO
 
-    !END IF !user_WMLES
 
   END SUBROUTINE user_project
 
@@ -1646,7 +1836,7 @@ END SUBROUTINE user_initial_conditions
     CHARACTER(LEN=8):: numstrng, procnum
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: YR, gammR  ! temporary calculation quantities 
     REAL (pr) :: dh_additional_planes
-    INTEGER :: ny_j_mx
+    INTEGER :: ny_j_mx, io
     REAL (pr) :: frac, R1, R2
     REAL (pr), ALLOCATABLE, DIMENSION(:) :: xx_l, x_l
 
@@ -1655,6 +1845,7 @@ END SUBROUTINE user_initial_conditions
     CALL compressible_mean_read_input()
     CALL sgs_compress_read_input()
     CALL freund_read_input()  
+    CALL STG_read_input()
 
     call input_real ('Re',Re,'stop',' Re: Reynolds Number')
     call input_real ('Pra',Pra,'stop',' Pra: Prandtl Number')
@@ -1666,10 +1857,30 @@ END SUBROUTINE user_initial_conditions
     IF(use_os_ic) call input_real ('Tu', Tu, 'stop',' Tu: intensity coefficient to contral amplitudes of the Orr-Sommerfeld velocity fluctuations')
     use_smooth_noise_ic = .FALSE.
     call input_logical ('use_smooth_noise_ic',use_smooth_noise_ic,'default', 'use_smooth_noise_ic: use smooth Gaussian perturbations for initial condition') 
+    IF(use_smooth_noise_ic) THEN 
+      amp_noise = 0.050_pr
+      call input_real ('amp_noise', amp_noise, 'default',' amp_noise: amplitudes of the smooth noise fluctuations')
+      loc_noise = 0.80_pr
+      call input_real ('loc_noise', loc_noise, 'default',' loc_noise: seeding planes of the smooth noise fluctuations')
+    END IF
+
     use_spalding_ic = .FALSE.
     call input_logical ('use_spalding_ic',use_spalding_ic,'default', 'use_spalding_ic: use Spalding Law for the initial velocity profile') 
 
     call input_integer ('hyper_it_limit',hyper_it_limit,'stop','  hyper_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.  hyper_it_limit < 0 for all iterations')
+
+    call input_integer ('filter_it_limit',filter_it_limit,'stop','  filter_it_limit: number of iterations to apply the hyperbolic viscosity to smooth local instabilities.')
+
+    filter_field = .FALSE.
+    call input_logical ('filter_field',filter_field,'default', 'filter_field: pre_process stabilization of field by applying lowpass filter once')
+    filter_box = .FALSE.
+    call input_logical ('filter_box',filter_box,'default', 'filter_box: pre_process stabilization inside of a box by applying lowpass filter once')
+    filter_interval = 10
+    IF(filter_field .OR. filter_box) THEN
+    call input_integer_vector ('filter_interval',filter_interval(1:2),2,'default','  filter_interval: number of iteration intervals to apply lowpass filter once for stablization. 1st index for the field filter and 2nd index for the box filter')
+    filter_type = 1
+    call input_integer ('filter_type',filter_type,'default','  filter_type: type of the filter for the box filter: 1 - top-hat on integrated vars, 2 - wavelet (j_lev-2) on integrated vars, 3 - top-hat on specified vars, 4 - wavelet (j_lev-2) on specified vars')
+    END IF
  
     call input_real ('Lczn',Lczn,'stop', 'Lcoordzn: length of coord_zone on one side')
     call input_real ('tfacczn',tfacczn,'stop', 'tfacczn: factor multiply by time for coord_zone time=L/min(c)*tfac, set <0 for no czn modification')
@@ -1679,7 +1890,9 @@ END SUBROUTINE user_initial_conditions
 
     call input_real ('grav_coeff',grav_coeff,'stop', 'grav_coeff: coefficient for gravity forcing')
     call input_logical ('dynamic_gravity',dynamic_gravity,'stop', 'dynamic_gravity: use dynamic volume forcing to maintain some bulk flow quantity' )
-    call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
+    call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number Re_tau')
+    call input_real ('vel_bulk_target',vel_bulk_target,'stop',' vel_bulk_target: Target bulk velocity')
+    call input_real ('vel_bulk_adj', vel_bulk_adj, 'stop',' vel_bulk_adj: bulk veloicity adjusting coefficient')
 
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
@@ -1693,6 +1906,29 @@ END SUBROUTINE user_initial_conditions
     init_user = .FALSE.
     call input_logical ('init_user',init_user,'default', 'init_user: T to initialize user defined variables fields' )
 
+    init_user_restart = .FALSE.
+    call input_logical ('init_user_restart',init_user_restart,'default', 'init_user_restart: T to restart user defined initial variables fields' )
+
+    IF(init_user_restart) THEN
+      frozen_param  = 100.0_pr
+      call input_real ('frozen_param', frozen_param, 'default', 'frozen_param: define the parameter for function set_frozen_zone' )
+      IF ( ALLOCATED( x_frozen_zone_restart ) ) DEALLOCATE( x_frozen_zone_restart )
+      ALLOCATE(x_frozen_zone_restart(1:3))
+      x_frozen_zone_restart(1) = -5.0e+05_pr
+      x_frozen_zone_restart(2:3) =  5.0e+05_pr
+      call input_real_vector ('x_frozen_zone_restart',x_frozen_zone_restart(1:3),3,'default', ' x_frozen_zone_restart: transition locations for restarting frozen zone' )
+
+      init_user_restype = 0
+      call input_integer ('init_user_restype',init_user_restype,'default', 'init_user_restype: 0 - do nothing; 1 - modify conservative variables; 2 - modify density and pressure' )
+ 
+      init_user_resoutlet = .FALSE.
+      call input_logical ('init_user_resoutlet',init_user_resoutlet,'default', 'init_user_resoutlet: T to restart user defined initial variables fields over the outlet region' )
+    END IF
+
+
+    hardInflow = .FALSE.
+    call input_logical ('hardInflow',hardInflow,'default', 'hardInflow: T to initialize fields with STG fluctuations' )
+
     stats_grids_levels = .FALSE.
     call input_logical ('stats_grids_levels',stats_grids_levels,'default', 'stats_grids_levels: T to collect statistics of grid levels within different sampling cubes' )
 
@@ -1701,6 +1937,58 @@ END SUBROUTINE user_initial_conditions
 
     stats_post_process = .FALSE.
     call input_logical ('stats_post_process',stats_post_process,'default', 'stats_post_process: T to activate user_stats functionalities' )
+
+    restart_avg = .FALSE.
+    call input_logical ('restart_avg',restart_avg,'default', 'restart_avg: flag to restart averaging for the case-related quantities') 
+
+    IF (.NOT. (restart_avg .OR. IC_restart_mode==0) .AND. dynamic_gravity) THEN
+      io = 0
+      grav_coeff = 0.0_pr
+      IF (par_rank.EQ.0) THEN
+         OPEN  (UNIT=430, FILE = 'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN', IOSTAT=io)
+         READ (430, *)  grav_coeff
+         CLOSE (430)
+      END IF
+
+      CALL parallel_global_sum(INTEGERMAXVAL=io)
+      IF (io /= 0) THEN
+        CALL error( 'Error occurs when opening grav_coeff.log' ) 
+      END IF
+      CALL parallel_global_sum(REAL=grav_coeff)
+    END IF
+
+    IF( .NOT. (restart_avg .OR. IC_restart_mode==0) ) THEN
+      io = 0
+      Re_taum_avg     = 0.0_pr
+      Bq_wav_avg      = 0.0_pr
+      Re_bulk_avg     = 0.0_pr 
+      grav_coeff_avg  = 0.0_pr
+      Re_tau_avg(1:2) = 0.0_pr
+      u_tau_avg(1:2)  = 0.0_pr
+      IF (par_rank.EQ.0) THEN
+         OPEN  (UNIT=430, FILE = 'Avg_coeff.log', FORM='formatted', STATUS='UNKNOWN', IOSTAT=io)
+         READ (430, *)
+         READ(430,*) &
+                     Re_taum_avg,     &
+                     Bq_wav_avg,      &
+                     Re_bulk_avg,     &
+                     grav_coeff_avg,  &
+                     Re_tau_avg(1:2), &
+                     u_tau_avg(1:2)
+         CLOSE (430)
+      END IF
+
+      CALL parallel_global_sum(INTEGERMAXVAL=io)
+      IF (io /= 0) THEN
+        CALL error( 'Error occurs when opening Avg_coeff.log' ) 
+      END IF
+      CALL parallel_global_sum(REAL=Re_taum_avg     )
+      CALL parallel_global_sum(REAL=Bq_wav_avg     )
+      CALL parallel_global_sum(REAL=Re_bulk_avg     )
+      CALL parallel_global_sum(REAL=grav_coeff_avg  )
+      CALL parallel_vector_sum(REAL=Re_tau_avg(1:2), LENGTH = 2)
+      CALL parallel_vector_sum(REAL=u_tau_avg(1:2) , LENGTH = 2)
+    END IF
  
     IF (par_rank.EQ.0) THEN
        PRINT *, 'Using Re=', Re     
@@ -1715,12 +2003,9 @@ END SUBROUTINE user_initial_conditions
        CALL set_thermo_props( 1.0_pr/MW_in(i) * gamm(i)/(gamm(i)-1.0_pr), 1.0_pr/MW_in(i), i )  ! To consistantly initialize derived thermo properties 
     END DO
 
-    !ALIREZA: the body force is defined here
-    !gr_in(:) = 0.0_pr  !g's by species, then dimension
-    !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
-    grav_coeff_hist = grav_coeff
-    Re_bulk_hist = Re
-    Re_tau_hist = Re_tau_target 
+    !grav_coeff_hist = grav_coeff
+    !Re_bulk_hist = Re
+    !Re_tau_hist = Re_tau_target 
 
     ! Intermediate quantities for calculating diffusivity
     IF( ALLOCATED( YR ) ) DEALLOCATE( YR )
@@ -1742,6 +2027,9 @@ END SUBROUTINE user_initial_conditions
     DEALLOCATE( gammR )
 
     CALL wmles_read_input()
+    saveCfyPlus = .TRUE.
+    saveMuw     = .TRUE.
+    savedTw     = .TRUE.
 
     IF (par_rank.EQ.0) THEN
             print *, 'f_comp',F_compress
@@ -1761,12 +2049,12 @@ END SUBROUTINE user_initial_conditions
      !pi=4.0_pr*ATAN(1.0_pr) !already defined in share_consts
      Lxyz(1:dim)=xyzlimits(2,1:dim)-xyzlimits(1,1:dim)
 
-     xyzlimits(1,1) =-4.0_pr*pi !-2.0_pr*pi
-     xyzlimits(2,1) = 4.0_pr*pi ! 2.0_pr*pi
+     xyzlimits(1,1) =-2.0_pr*pi
+     xyzlimits(2,1) = 2.0_pr*pi
 
      IF (dim .EQ. 3) THEN
-        xyzlimits(1,dim) =-5.0_pr !-2.0_pr/3.0_pr*pi
-        xyzlimits(2,dim) = 5.0_pr !2.0_pr/3.0_pr*pi
+        xyzlimits(1,dim) =-2.0_pr/3.0_pr*pi
+        xyzlimits(2,dim) =2.0_pr/3.0_pr*pi
      END IF
 
     IF(user_WMLES) THEN
@@ -1822,6 +2110,9 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
+    !local filters inside a box
+    call filters_localbox_read_input()
+
   END SUBROUTINE user_read_input
 
   !
@@ -1855,6 +2146,9 @@ END SUBROUTINE user_initial_conditions
     REAL (pr) :: a_total, rho_m, volume_total, vel_bulk, rho_wav
     REAL (pr), DIMENSION(2) :: tau_wall
     INTEGER,   DIMENSION(2) :: pts_total
+    REAL (pr), DIMENSION(2) :: u_tau_wall, Re_tau_wav
+    REAL (pr), DIMENSION(2) :: Bq_wall !heat flux coefficient on each wall
+    REAL (pr) :: Bq_wav                !heat flex coefficient averaged over both walls
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
     INTEGER :: j_wall    !minimum j_level at the wall
@@ -1870,6 +2164,9 @@ END SUBROUTINE user_initial_conditions
     LOGICAL :: dummy(1:n_var)
 
     LOGICAL :: test_forcewrite
+
+    REAL (pr) :: relax_avg, dt_avg
+    INTEGER :: io
  
     IF (saveUtil) THEN
       CALL user_exact_soln ( s_ij(:,1), nwlt,  t_local, dummy) 
@@ -1913,6 +2210,8 @@ END SUBROUTINE user_initial_conditions
        !   local_sutherland(:) = calc_nondim_sutherland_visc( temp(:), nwlt, sutherland_const )
        !END IF
        tau_wall(:)     = 0.0_pr
+       u_tau_wall(:)   = 0.0_pr
+       Bq_wall(:)   = 0.0_pr
        a_total         = 0.0_pr
        pts_total(:)    = 0
           DO j = 1, j_wall
@@ -1931,10 +2230,13 @@ END SUBROUTINE user_initial_conditions
                             pts_total(1) = pts_total(1) + 1
                             a_total = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
                             IF (user_WMLES) THEN
-                               tau_wall(1)  = tau_wall(1) + u(i_bnd,n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf))
+                               tau_wall(1)  = tau_wall(1) + u(i_bnd,n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf))        !Re_tau
+                               u_tau_wall(1)=u_tau_wall(1)+ u(i_bnd,n_var_cf)*0.5_pr/(u(i_bnd,n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf)))*Re/u(i_bnd,n_var_mu_w) !u_tau
+                               Bq_wall(1)   = Bq_wall(1)  + ( -1.0_pr/Pra / (u(i_bnd,n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf))) * u(i_bnd, n_var_dT_w) )
                             ELSE
-                               rho_wav      = rho_wav + u(i_bnd,n_den) 
-                               tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,4)
+                               rho_wav      = rho_wav + u(i_bnd,n_den)    !rho_wall
+                               tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,4) !dy_U
+                               u_tau_wall(1)=u_tau_wall(1)+ sqrt(abs(S_ij(i_bnd,4))/Re/u(i_bnd,n_den)) !u_tau
                             END IF
 
                          END DO
@@ -1949,10 +2251,13 @@ END SUBROUTINE user_initial_conditions
                             pts_total(2) = pts_total(2) + 1
                             a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
                             IF (user_WMLES) THEN
-                               tau_wall(2)  = tau_wall(2) + u(i_bnd, n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf))
+                               tau_wall(2)  = tau_wall(2) + u(i_bnd, n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf))       !Re_tau
+                               u_tau_wall(2)=u_tau_wall(2)+ u(i_bnd,n_var_cf)*0.5_pr/(u(i_bnd,n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf)))*Re/u(i_bnd,n_var_mu_w) !u_tau
+                               Bq_wall(2)   = Bq_wall(2)  + ( -1.0_pr/Pra / (u(i_bnd,n_var_yPlus)*sign(1.0_pr, u(i_bnd,n_var_cf))) * u(i_bnd, n_var_dT_w) )
                             ELSE
-                               rho_wav      = rho_wav + u(i_bnd,n_den) 
-                               tau_wall(2)  = tau_wall(2) + S_ij(i_bnd,4)
+                               rho_wav      = rho_wav + u(i_bnd,n_den)    !rho_wall
+                               tau_wall(2)  = tau_wall(2) + S_ij(i_bnd,4) !dy_U
+                               u_tau_wall(2)=u_tau_wall(2)+ sqrt(abs(S_ij(i_bnd,4))/Re/u(i_bnd,n_den)) !u_tau
                             END IF
 
                          END DO
@@ -1975,8 +2280,10 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_global_sum(REAL    = rho_m                      )   
        CALL parallel_global_sum(REAL    = volume_total               )   
        CALL parallel_global_sum(REAL    = vel_bulk                   )   
-       CALL parallel_vector_sum(INTEGER = pts_total(1:2), LENGTH = 2 )  !equal sized area samples
-       CALL parallel_vector_sum(REAL    = tau_wall(1:2), LENGTH = 2  )
+       CALL parallel_vector_sum(INTEGER = pts_total(1:2),  LENGTH = 2)  !equal sized area samples
+       CALL parallel_vector_sum(REAL    = tau_wall(1:2),   LENGTH = 2)
+       CALL parallel_vector_sum(REAL    = u_tau_wall(1:2), LENGTH = 2)
+       CALL parallel_vector_sum(REAL    = Bq_wall(1:2),    LENGTH = 2)
        CALL parallel_global_sum(REAL    = a_total                    )    !area_check
        IF(.NOT. user_WMLES) &
        CALL parallel_global_sum(REAL    = rho_wav                    )   
@@ -1988,10 +2295,14 @@ END SUBROUTINE user_initial_conditions
 
        !Wall averaging
        tau_wall(1:2) = tau_wall(1:2)/REAL(pts_total(1:2),pr)
+       u_tau_wall(1:2) = u_tau_wall(1:2)/REAL(pts_total(1:2),pr)
+       Bq_wall(1:2)  = Bq_wall(1:2)/REAL(pts_total(1:2),pr)
      IF (user_WMLES) THEN
-       Re_tau        = (tau_wall(1)+tau_wall(2))/2.0_pr
+       Re_tau_wav(1:2) = tau_wall(1:2)
+       Re_tau          = (tau_wall(1)+tau_wall(2))/2.0_pr
+       Bq_wav          = (Bq_wall(1)+Bq_wall(2))/2.0_pr
      ELSE
-       rho_wav       = rho_wav/REAL( SUM(pts_total)  ,pr) 
+       rho_wav         = rho_wav/REAL( SUM(pts_total)  ,pr) 
        IF (tau_wall(1)-tau_wall(2) .GE. 0) THEN
          Re_tau        =   SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
        ELSE
@@ -2002,40 +2313,7 @@ END SUBROUTINE user_initial_conditions
        !Bulk Averaging
        rho_m    = rho_m/volume_total
        vel_bulk = vel_bulk/volume_total
-
- 
-        !Temporal averaging
-     !IF (user_WMLES) THEN
-       !wall
-       Re_tau_hist(MOD(it,200)+1)     = Re_tau
-     !END IF ! user_WMLES
-       !bulk
-       Re_bulk_hist(MOD(it,200)+1)    = vel_bulk*Re 
-       Re_bulk                        = vel_bulk*Re 
-       !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
-       !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
-       !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
-       !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
-       
-       !grav_coeff = grav_coeff + 0.01_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
-
-       IF ( dynamic_gravity ) THEN
-          !grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.03_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
-          grav_coeff = grav_coeff*(1.0_pr + (1.0 - vel_bulk)*0.06_pr)  !0.01 means it will take 100 steps to adjust F by % delta in target velocity
-          grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
-          !grav_coeff = grav_coeff + (1.0 - vel_bulk)*0.001_pr  !Xuan - allow negative grav_coeff to reduce vel_bulk. Ideally resulting in vel_bulk = 1.0
-          !grav_coeff = MIN(0.02_pr,MAX(grav_coeff,-0.02_pr)) !Xuan - limiting btw -.02 and .02
-          !grav_coeff = grav_coeff + (1.0 - vel_bulk)/dt  !Xuan - vel_bulk here is actually bulk mass flux, initial grav_coeff should be zero!
-
-          grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
-       END IF
-
-       DO i = 1, Nspec
-          IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
-       END DO
-  
-       !IF (GRAV) gr_in(1:Nspec) = -grav_coeff  !sign change for forcing in the positive x-direction
-       !IF (GRAV) gr_in(1+Nspec:Nspec*2) = 0.05_pr  !laterla forcing to re-energize the boundary layer
+       Re_bulk  = vel_bulk*Re 
 
        !
        !check control file <run name>.forcewrite in working directory,
@@ -2047,50 +2325,114 @@ END SUBROUTINE user_initial_conditions
            ! save Time-Varying grav_coeff
            !
            IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
-              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
-              WRITE (430, FMT='(A,I12,A,E14.7)')   'This is the last grav_coeff which was calculated at station number (iwrite)=',iwrite,'.  Grav_coeff=',grav_coeff
+              !OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN',POSITION="APPEND")
+              OPEN  (UNIT=430, FILE = 'grav_coeff.log', FORM='formatted', STATUS='UNKNOWN')
+              WRITE (430, FMT='(E14.7)')  grav_coeff
+              WRITE (430, FMT='(A,I12)')   'This is the last grav_coeff at iwrite ',iwrite
               CLOSE (430)
            END IF
 
        END IF
 
-       IF(.NOT. user_debug) THEN
-         tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
-         tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
-         CALL parallel_global_sum( REALMINVAL = tmp1 )
-         CALL parallel_global_sum( REALMAXVAL = tmp2 )
+       IF ( dynamic_gravity ) THEN
+        IF(user_WMLES) THEN
+         !grav_coeff = grav_coeff*(1.0_pr + (Re_tau_target - Re_tau)/Re_tau_target*0.06_pr)  
+          grav_coeff = grav_coeff*(1.0_pr + (vel_bulk_target - vel_bulk)/vel_bulk_target*0.06_pr)  
+        ELSE
+          grav_coeff = grav_coeff*(1.0_pr + (1.0_pr - vel_bulk)*0.06_pr)  
+        END IF
+          grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
 
-         IF (tmp1_old == tmp1) THEN
-           i = MINLOC( u(:,n_den), DIM=1)
-           WRITE(*, '(A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho min at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
-         END IF
-
-         IF (tmp2_old == tmp2) THEN
-           i = MAXLOC( u(:,n_den), DIM=1)
-           WRITE(*, '(A, 3(1x, es15.7), A, 5(1x, es15.7))'), 'rho max at', u(i, n_map(1:dim)), ' w/ mom, prs and temp', u(i,n_mom(:)), u(i,n_prs), u(i,n_temp)
-         END IF
+          !grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
        END IF
+
+       DO i = 1, Nspec
+          IF (GRAV) CALL set_body_force(-grav_coeff, i, 1 )  !sign change for forcing in the positive x-direction
+       END DO
+  
+ 
+       !Temporal averaging
+       !wall
+       !Re_tau_hist(MOD(it,200)+1)     = Re_tau
+       !bulk
+       !Re_bulk_hist(MOD(it,200)+1)    = vel_bulk*Re 
+
+       !grav_coeff_hist(MOD(it,20)+1) = !Re_tau_target**2.0_pr/Re**2.0_pr/rho_m/rho_wav !with target of Re_tau = 200
+       !grav_coeff_hist(MOD(it,20)+1) = !grav_coeff_hist(MOD(it,20)+1)*(5.0_pr*(Re_tau_target-Re_tau)/Re_tau_target + 1.2_pr) !adaptive forcing to hasten convergence
+       !IF(Re_bulk .GT. 2.0_pr*Re) grav_coeff_hist(MOD(it,20)+1) = grav_coeff/2.0_pr  !upper limiter to avoid high Re during transition
+       !grav_coeff = SUM(grav_coeff_hist)/20.0_pr
+       
+       !grav_coeff = grav_coeff + 0.01_pr*grav_coeff*(Re_tau_target-Re_tau)/Re_tau_target
+
+       dt_avg = ABS( t_local - avg_timestart )
+       IF (exp_avg) THEN
+         relax_avg = dt / avg_timescale
+       ELSE
+         relax_avg = dt / (dt_avg + dt)
+       END IF
+
+       IF( (restart_avg .OR. IC_restart_mode==0) .AND. header_flag ) THEN
+         Re_taum_avg     = Re_tau
+         Bq_wav_avg      = Bq_wav
+         Re_bulk_avg     = Re_bulk
+         grav_coeff_avg  = grav_coeff
+         Re_tau_avg(1:2) = Re_tau_wav(1:2)
+         u_tau_avg(1:2)  = u_tau_wall(1:2)
+
+         header_flag = .FALSE.
+       END IF
+
+       Re_taum_avg     = ( 1.0_pr - relax_avg ) * Re_taum_avg     + ( relax_avg ) * Re_tau
+       Bq_wav_avg     =  ( 1.0_pr - relax_avg ) * Bq_wav_avg      + ( relax_avg ) * Bq_wav
+       Re_bulk_avg     = ( 1.0_pr - relax_avg ) * Re_bulk_avg     + ( relax_avg ) * Re_bulk
+       grav_coeff_avg  = ( 1.0_pr - relax_avg ) * grav_coeff_avg  + ( relax_avg ) * grav_coeff
+       Re_tau_avg(1:2) = ( 1.0_pr - relax_avg ) * Re_tau_avg(1:2) + ( relax_avg ) * Re_tau_wav(1:2)
+       u_tau_avg(1:2)  = ( 1.0_pr - relax_avg ) * u_tau_avg(1:2)  + ( relax_avg ) * u_tau_wall(1:2)
+
+       IF (t  >= twrite .OR. test_forcewrite ) THEN
+           IF (par_rank.EQ.0 ) THEN
+              OPEN  (UNIT=430, FILE = 'Avg_coeff.log', FORM='formatted', STATUS='UNKNOWN')
+              WRITE (430, FMT='(A,I12,A)')   'Time averaged coefficients at iwrite=',iwrite,' Re_taum, Bq_wav, Re_bulk, grav_coeff, Re_tau, u_tau'
+              WRITE(430,'(11(E20.12))') &
+                                        Re_taum_avg,     &
+                                        Bq_wav_avg,      &
+                                        Re_bulk_avg,     &
+                                        grav_coeff_avg,  &
+                                        Re_tau_avg(1:2), &
+                                        u_tau_avg(1:2)
+              CLOSE (430)
+
+              OPEN  (UNIT=430, FILE = TRIM(res_path)//TRIM(file_gen)//'_Avg_coeff.log', FORM='formatted', STATUS='UNKNOWN', POSITION="APPEND")
+              WRITE (430, FMT='(A,I12,A)')   'Time averaged coefficients at iwrite=',iwrite,' Re_taum, Bq_wav, Re_bulk, grav_coeff, Re_tau, u_tau'
+              WRITE(430,'(11(E20.12))') &
+                                        Re_taum_avg,     &
+                                        Bq_wav_avg,      &
+                                        Re_bulk_avg,     &
+                                        grav_coeff_avg,  &
+                                        Re_tau_avg(1:2), &
+                                        u_tau_avg(1:2)
+              CLOSE (430)
+           END IF
+
+       END IF
+
 
          IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
-             !IF (user_WMLES) THEN
-               PRINT *, 'num pts(1)           ', pts_total(1),        '      num pts(1)          ', pts_total(2)
+               !PRINT *, 'num pts(1)           ', pts_total(1),        '      num pts(1)          ', pts_total(2)
                PRINT *, 'VOLUME        ', volume_total,               'WALL AREA       ', a_total
-             !ELSE IF (.NOT. user_WMLES) THEN
-             !  PRINT *, 'VOLUME        ', volume_total
-             !END IF
-             IF(.NOT. user_debug) &
-               PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
-             !IF (user_WMLES) THEN
-               PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
-               PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau        ', Re_tau
-             !ELSE IF (.NOT. user_WMLES) THEN
-             !  PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr,   'Re_m          ', Re_bulk
-             !END IF
-             PRINT *, 'RHO_M         ', rho_m,                      'Bulk vel      ', vel_bulk
-             IF (par_rank.EQ.0 .AND. dynamic_gravity) THEN
-               PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
-             ELSE IF (par_rank.EQ.0 .AND. .NOT.dynamic_gravity) THEN
+               PRINT *, 'Ret WAV(1)    ', Re_tau_wav(1),              'Ret WAV(2)      ', Re_tau_wav(2) 
+               PRINT *, 'Ut  WAV(1)    ', u_tau_wall(1),              'Ut  WAV(2)      ', u_tau_wall(2) 
+               PRINT *, 'RHO_M         ', rho_m,                      'Bulk vel        ', vel_bulk
+               PRINT *, 'Re_m          ', Re_bulk,                    'Re_tau          ', Re_tau
+               PRINT *, 'Re_m (tmp avg)', Re_bulk_avg,                'Re_tau (tmp avg)', Re_taum_avg
+               !PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/200.0_pr, 'Re_tau (tmp avg)', SUM(Re_tau_hist)/200.0_pr
+             IF (user_WMLES) &
+               PRINT *, 'Bq_wav        ', Bq_wav,                     'Bq_wav (tmp avg)', Bq_wav_avg
+             IF (dynamic_gravity) THEN
+               PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', grav_coeff_avg 
+               !PRINT '(A, E15.7, A, E15.7)', ' Grav_coeff    ', grav_coeff, '          Grav_coeff (tmp avg)', SUM(grav_coeff_hist)/200.0_pr
+             ELSE IF (.NOT.dynamic_gravity) THEN
                PRINT '(A, E15.7)',           ' Grav_coeff    ', grav_coeff
              END IF
              PRINT *,'**********************************************************'
@@ -2111,9 +2453,8 @@ END SUBROUTINE user_initial_conditions
              !WRITE(431,'(4(E20.12))') t, Re_bulk, Re_tau, vel_bulk 
          END IF
     END IF
-       Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
-       !IF (user_WMLES) Re_tau     = SUM(Re_tau_hist    )/200.0_pr
-       Re_tau     = SUM(Re_tau_hist    )/200.0_pr
+       !Re_bulk    = SUM(Re_bulk_hist   )/200.0_pr
+       !Re_tau     = SUM(Re_tau_hist    )/200.0_pr
 
     END IF ! flag .EQ. 1
 
@@ -2162,6 +2503,33 @@ END SUBROUTINE user_initial_conditions
 
 
   END SUBROUTINE user_additional_vars
+
+  SUBROUTINE nearest_wall_dist(nlocal, distance)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: nlocal
+    INTEGER :: idim
+
+    REAL (pr), DIMENSION(nlocal,1:dim) :: x_phys 
+    REAL (pr), DIMENSION(2,dim)       :: x_phys_limits
+    REAL (pr), DIMENSION(nlocal)      :: distance
+
+    x_phys = user_mapping(x, nlocal, t )
+    DO idim = 1,dim
+       x_phys_limits(1,idim) = MINVAL( x_phys(:,idim) )
+       x_phys_limits(2,idim) = MAXVAL( x_phys(:,idim) )
+       CALL parallel_global_sum( REALMINVAL=x_phys_limits(1,idim) )
+       CALL parallel_global_sum( REALMAXVAL=x_phys_limits(2,idim) )
+       !IF ( par_rank .EQ. 0 )  PRINT *, idim,'X_phys min = ', x_phys_limits(1,idim), 'max = ',x_phys_limits(2,idim)
+    END DO
+
+    ! Nearest wall distance field
+
+    IF(DIM .GE. 2) THEN
+      distance(:) = MIN ( ABS(x_phys(:,2) - x_phys_limits(1,2)), ABS(x_phys(:,2) - x_phys_limits(2,2)) ) ! Xuan - only works for channel flow geometry!
+    ELSE
+      CALL error( 'Wall distance is only applicable to DIM = 2 or 3.' )
+    END IF
+  END SUBROUTINE nearest_wall_dist
 
   !
   ! calculate any additional scalar variables
@@ -2223,7 +2591,6 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nwlt,dim) :: cfl
     REAL (pr), DIMENSION(nwlt,dim) :: v 
     REAL (pr)                  :: min_h
-    REAL (pr) :: min_w, max_w, tmp1, tmp2
     REAL (pr) :: inv_vortex_timescale, cfl_vortex
 
     use_default = .FALSE.
@@ -2233,31 +2600,6 @@ END SUBROUTINE user_initial_conditions
       cfl_out = MAX( cfl_out, freund_cal_cfl() )
     END IF 
 
-
-    IF(dim .EQ. 3) THEN
-       min_w = MINVAL(ulocal(:,n_mom(3))/ulocal(:,n_den)); tmp1 = min_w
-       max_w = MAXVAL(ulocal(:,n_mom(3))/ulocal(:,n_den)); tmp2 = max_w
-       CALL parallel_global_sum(REALMINVAL=min_w)
-       CALL parallel_global_sum(REALMAXVAL=max_w)
-
-       IF (tmp1 == min_w) THEN
-         i = MINLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
-         WRITE(*, '(A, 3(1x, es15.7))'), 'min_w at', u(i, n_map(1:dim))
-       END IF
-
-       IF (tmp2 == max_w) THEN
-         i = MAXLOC( ulocal(:,n_mom(3))/ulocal(:,n_den), DIM=1)
-         WRITE(*, '(A, 3(1x, es15.7))'), 'max_w at', u(i, n_map(1:dim))
-       END IF
-    END IF
-
-    IF (par_rank.EQ.0) THEN
-       PRINT *, '**********************************************************'
-       !PRINT *, 'BL pts = ', 1.0_pr/((Re)**0.5_pr*min_h)
-       IF(dim .EQ.3)PRINT *, 'min/max w = ',min_w, max_w
-       PRINT *, '**********************************************************'
-       
-    END IF
   END SUBROUTINE user_cal_cfl
 
   SUBROUTINE user_init_sgs_model( )
@@ -2270,7 +2612,60 @@ END SUBROUTINE user_initial_conditions
     INTEGER, INTENT (IN) :: nlocal
     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT (INOUT) :: u_loc
 
-    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
+    REAL (pr) :: tmp1, mu_t_max
+
+    INTEGER :: i, idim, face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+
+  IF( sgsmodel_compress .NE. sgsmodel_compress_none ) THEN 
+
+    CALL sgs_compress_force( u_loc(1:nwlt,1:n_integrated),nlocal)
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN     ! bottom wall 
+               mu_turb(iloc(1:nloc)) = 0.0_pr !mu_turb is forced to zero on the wall
+             ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 )  THEN ! top wall 
+               mu_turb(iloc(1:nloc)) = 0.0_pr !mu_turb is forced to zero on the wall
+             END IF
+          END IF
+       END IF
+    END DO
+
+    !--Go through all Boundary points that are specified
+    i_p_face(0) = 1
+    DO i=1,dim
+       i_p_face(i) = i_p_face(i-1)*3
+    END DO
+    DO face_type = 0, 3**dim - 1
+       face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+          CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+          IF(nloc > 0 ) THEN 
+             IF( face(2) == -1 .AND. wmles_surfaces(1,2) == 1 ) THEN     ! bottom wall 
+               kk_turb(iloc(1:nloc)) = 0.0_pr !kk_turb is forced to zero on the wall
+             ELSE IF( face(2) == 1 .AND. wmles_surfaces(2,2) == 1 )  THEN ! top wall 
+               kk_turb(iloc(1:nloc)) = 0.0_pr !kk_turb is forced to zero on the wall
+             END IF
+          END IF
+       END IF
+    END DO
+
+    !further clip mu_turb and kk_turb globally
+    mu_turb(:) = MIN(mu_in(Nspec)*50.0_pr, mu_turb(:))
+    kk_turb(:) = MIN(kk_in(Nspec)*50.0_pr, kk_turb(:))
+
+  END IF !sgsmodel_compress .NE. sgsmodel_compress_none
 
   END SUBROUTINE  user_sgs_force
 
@@ -2289,37 +2684,277 @@ END SUBROUTINE user_initial_conditions
     USE variable_mapping
     IMPLICIT NONE
     INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
-    REAL (pr), DIMENSION(nwlt) :: props, psi
+    REAL (pr), DIMENSION(nwlt) :: distance_t, props, psi
     REAL (pr) :: tmp1, tmp2
 
     INTEGER, PARAMETER :: meth = HIGH_ORDER
     INTEGER :: flag_local
+
 
     flag_local = 0
     IF (PRESENT(flag)) flag_local = flag
 
     CALL compressible_pre_process() 
     CALL CPU_TIME(tmp1)
-    IF( user_WMLES .AND. flag_local == 1 ) CALL wmles_comp_pre_process(user_mapping, user_set_ixyz_cls)
+    IF( user_WMLES ) THEN
+      IF( flag_local == 1 ) THEN
+        CALL wmles_comp_pre_process(user_mapping, user_set_ixyz_cls)
+      ELSE IF( flag_local == 0 .AND. .NOT. stats_post_process .AND. IC_restart_mode > 0) THEN
+        CALL wmles_comp_pre_process(user_mapping, user_set_ixyz_cls)
+      END IF
+    END IF
     CALL CPU_TIME(tmp2)
     tmp2 = tmp2 - tmp1
     CALL parallel_global_sum( REALMAXVAL = tmp2)
     IF (par_rank .eq. 0) WRITE(*,'(A, es15.7)'), 'CPU time for wmles_comp_pre_process at the longest proc:', tmp2
 
-    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) &
+    IF (use_freund_convect .OR. (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0) ) ) THEN
+    IF (hypermodel .NE. 0) THEN
+    ! dual_diff_flag = T, return both comp and phys diffs.
+    CALL compressible_gradU_pre_process(nwlt, n_integrated, .TRUE., .FALSE.)
+    ELSE
+    ! dual_diff_flag = F, return phys diffs only.
     CALL compressible_gradU_pre_process(nwlt, n_integrated, .FALSE., .FALSE.)
+    END IF
+    END IF
+
+    CALL nearest_wall_dist(nwlt, distance_t)
+    IF( ALLOCATED(distw_t) )       DEALLOCATE( distw_t )
+    ALLOCATE( distw_t(1:nwlt) )
+    distw_t = MAX(distance_t, 1.0e-12) !pass true wall distance to URANS module 
+
 
   END SUBROUTINE user_pre_process
 
   SUBROUTINE  user_post_process
     USE variable_mapping
     IMPLICIT NONE
+    REAL (pr), DIMENSION(nwlt, n_integrated) :: u_aux
+    REAL (pr), DIMENSION(nwlt) :: pres, temp
+    REAL (pr), DIMENSION(nwlt,dim) :: velo
+
+    REAL (pr)                  :: rho_m_before, rho_m_after 
+    !LOGICAL, SAVE :: filter_field_flag = .TRUE.
+    LOGICAL :: filter_field_flag(2) !1st index do filtering once at initialization stage, 2nd index do filtering at regular intervals
+    LOGICAL, SAVE :: first_call = .TRUE.
+    INTEGER :: i
+
+    REAL (pr) :: min_w, max_w, tmp1, tmp2
+    REAL (pr) :: tmp1_old, tmp2_old, tmp_xphys
+    REAL (pr) :: p_min, p_max, T_min, T_max
+
+    LOGICAL, SAVE :: tmpl = .TRUE.
+
+
+    pres(:) = calc_pressure(u(:,1:n_integrated), nwlt, n_integrated)
+    temp(:) = pres(:)/R_in(Nspec)/u(:,n_den)
+    DO i =1,dim
+      velo(:,i) = u(:,n_mom(i))/u(:,n_den)
+    END DO
+
+    filter_field_flag = .FALSE.
+    IF(first_call) THEN 
+       filter_field_flag(1:2) = .TRUE.
+    END IF
+    IF(it .NE. 0 .AND. MOD(it,filter_interval(1)) == 0 .AND. filter_interval(1) .GT. 0) THEN 
+       filter_field_flag(1) = .TRUE.
+    END IF
+    IF(it .NE. 0 .AND. MOD(it,filter_interval(2)) == 0 .AND. filter_interval(2) .GT. 0) THEN 
+       filter_field_flag(2) = .TRUE.
+    END IF
+    IF ( (filter_field .OR. filter_box) .AND. ANY(filter_field_flag(1:2)) ) THEN
+       rho_m_before        = SUM(u(:,n_den)*dA)
+       IF(filter_type == 1 .OR. filter_type == 2) THEN
+         u_aux(1:nwlt,1:n_integrated) = u(1:nwlt,1:n_integrated)
+       ELSE IF(filter_type == 3 .OR. filter_type == 4) THEN
+         u_aux(1:nwlt,1:dim) = velo(1:nwlt,1:dim)
+         u_aux(1:nwlt,dim+1) = temp(1:nwlt)
+       END IF
+
+       IF(filter_field .AND. (filter_field_flag(1) .OR. filter_it .LT. filter_it_limit) ) THEN
+         IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING FIELD FOR STABILIZATION'
+         IF( filter_type == 1) THEN !filter conservative vars
+           CALL local_lowpass_filt( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+           u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_aux(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+         ELSE IF( filter_type == 2) THEN !filter conservative vars
+           CALL wlt_lowpass_filt(u_aux(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-2))
+           u(1:nwlt,1:n_integrated) = u_aux(1:nwlt,1:n_integrated)
+         ELSE IF( filter_type == 3) THEN !filter pressure and temperature
+           CALL local_lowpass_filt( u_aux(:,1:dim+1), j_lev, nwlt, dim+1, 1, dim+1,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt)
+           velo(:,1:dim) = 0.75_pr*velo(:,1:dim) + 0.25_pr*u_aux(:,1:dim) ! To avoid zero coefficients
+           temp(:)       = 0.75_pr*temp(:)       + 0.25_pr*u_aux(:,dim+1) ! To avoid zero coefficients 
+           u(:,n_den)    = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         ELSE IF( filter_type == 4) THEN !filter pressure and temperature
+           CALL wlt_lowpass_filt(u_aux(:,1:dim+1),dim+1,MAX(1,j_lev-2))
+           velo(:,1:dim) = u_aux(:,1:dim) 
+           temp(:)       = u_aux(:,dim+1)  
+           u(:,n_den)    = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         END IF
+       END IF
+       IF(filter_box .AND. (filter_field_flag(2) .OR. filter_it .LT. filter_it_limit) ) THEN
+         IF( par_rank .EQ. 0 ) PRINT *, 'FILTERING BOX FOR STABILIZATION'
+         IF( filter_type == 1) THEN !filter conservative vars
+           CALL local_lowpass_filt_localbox( u_aux(:,1:n_integrated), j_lev, nwlt, n_integrated, 1, n_integrated,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt, 1)
+           u(1:nwlt,1:n_integrated) = 0.75_pr*u(1:nwlt,1:n_integrated) + 0.25_pr*u_aux(1:nwlt,1:n_integrated) ! To avoid zero coefficients
+         ELSE IF( filter_type == 2) THEN !filter conservative vars
+           CALL wlt_lowpass_filt_localbox(u_aux(1:nwlt,1:n_integrated),n_integrated,MAX(1,j_lev-2), 1)
+           u(1:nwlt,1:n_integrated) = u_aux(1:nwlt,1:n_integrated)
+         ELSE IF( filter_type == 3) THEN !filter pressure and temperature
+           CALL local_lowpass_filt_localbox( u_aux(:,1:dim+1), j_lev, nwlt, dim+1, 1, dim+1,&
+                 lowpassfilt_support, lowpass_filt_type, tensorial_filt, 1, 2)
+           velo(:,1:dim) = 0.75_pr*velo(:,1:dim) + 0.25_pr*u_aux(:,1:dim) ! To avoid zero coefficients
+           temp(:)       = 0.75_pr*temp(:)       + 0.25_pr*u_aux(:,dim+1) ! To avoid zero coefficients 
+           u(:,n_den)    = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         ELSE IF( filter_type == 4) THEN !filter pressure and temperature
+           CALL wlt_lowpass_filt_localbox(u_aux(:,1:dim+1),dim+1,MAX(1,j_lev-2), 1)
+           velo(:,1:dim) = u_aux(:,1:dim) 
+           temp(:)       = u_aux(:,dim+1)  
+           u(:,n_den)    = pres(:)/R_in(Nspec)/temp(:)
+           DO i=1,dim
+             u(:,n_mom(i)) = u(:,n_den)*velo(:,i)
+           END DO
+           u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+         END IF
+       END IF
+       ! maintain total mass
+       rho_m_after        = SUM(u(:,n_den)*dA)
+       CALL parallel_global_sum(REAL    = rho_m_before   )   
+       CALL parallel_global_sum(REAL    = rho_m_after    )   
+       IF( par_rank .EQ. 0 ) PRINT *, 'rho_m_before / rho_m_after', rho_m_before, rho_m_after
+       u(:,n_den) = u(:,n_den) * rho_m_before / rho_m_after
+
+       !filter_field_flag = .FALSE.
+    END IF !(filter_field .OR. filter_box) .AND. ANY(filter_field_flag(1:2))
 
     CALL compressible_post_process() 
 
+
+
+  IF(.NOT. first_call) THEN 
+  !IF(user_debug .AND. it > 1) THEN 
+    tmp_xphys = 0.0_pr
+
+    IF(dim .EQ. 3) THEN
+       min_w = MINVAL(u(:,n_mom(3))/u(:,n_den)); tmp1 = min_w
+       max_w = MAXVAL(u(:,n_mom(3))/u(:,n_den)); tmp2 = max_w
+       CALL parallel_global_sum(REALMINVAL=min_w)
+       CALL parallel_global_sum(REALMAXVAL=max_w)
+
+       IF (tmp1 == min_w) THEN
+         i = MINLOC( u(:,n_mom(3))/u(:,n_den), DIM=1)
+         WRITE(*, '(A, 3(1x, es15.7))'), 'min_w at', u(i, n_map(1:dim))
+       END IF
+
+       IF (tmp2 == max_w) THEN
+         i = MAXLOC( u(:,n_mom(3))/u(:,n_den), DIM=1)
+         WRITE(*, '(A, 3(1x, es15.7))'), 'max_w at', u(i, n_map(1:dim))
+       END IF
+    END IF
+
+    p_min = MINVAL(u(:,n_prs)); tmp1_old = p_min
+    p_max = MAXVAL(u(:,n_prs)); tmp2_old = p_max
+    CALL parallel_global_sum( REALMINVAL = p_min )
+    CALL parallel_global_sum( REALMAXVAL = p_max )
+
+    IF (tmp1_old == p_min) THEN
+      i = MINLOC( u(:,n_prs), DIM=1)
+      WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+           'p min at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, T and mut', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_temp), u(i,n_var_mu_t)
+      tmp_xphys = u(i,n_map(1))
+    END IF
+
+    IF (tmp2_old == p_max) THEN
+      i = MAXLOC( u(:,n_prs), DIM=1)
+      WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+           'p max at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, T and mut', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_temp), u(i,n_var_mu_t)
+    END IF
+
+    T_min = MINVAL(u(:,n_temp)); tmp1_old = T_min
+    T_max = MAXVAL(u(:,n_temp)); tmp2_old = T_max
+    CALL parallel_global_sum( REALMINVAL = T_min )
+    CALL parallel_global_sum( REALMAXVAL = T_max )
+
+    IF (tmp1_old == T_min) THEN
+      i = MINLOC( u(:,n_temp), DIM=1)
+      WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+           'T min at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, P and mut', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_prs), u(i,n_var_mu_t)
+    END IF
+
+    IF (tmp2_old == T_max) THEN
+      i = MAXLOC( u(:,n_temp), DIM=1)
+      WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+           'T max at', u(i, n_map(1:dim)), ' w/ distw, mom, rho, P and mut', distw_t(i), u(i,n_mom(:)), u(i,n_den), u(i,n_prs), u(i,n_var_mu_t)
+    END IF
+
+    tmp1 = MINVAL(u(:,n_den)); tmp1_old = tmp1
+    tmp2 = MAXVAL(u(:,n_den)); tmp2_old = tmp2
+    CALL parallel_global_sum( REALMINVAL = tmp1 )
+    CALL parallel_global_sum( REALMAXVAL = tmp2 )
+
+    IF (tmp1_old == tmp1) THEN
+      i = MINLOC( u(:,n_den), DIM=1)
+      WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+           'rho min at', u(i, n_map(1:dim)), ' w/ distw, mom, P, T and mut', distw_t(i), u(i,n_mom(:)), u(i,n_prs), u(i,n_temp), u(i,n_var_mu_t)
+    END IF
+
+    IF (tmp2_old == tmp2) THEN
+      i = MAXLOC( u(:,n_den), DIM=1)
+      WRITE(*, '(A, '//CHAR(ICHAR('0')+dim)//'(1x, es12.4), A, 7(1x, es12.4))'), &
+           'rho max at', u(i, n_map(1:dim)), ' w/ distw, mom, P, T and mut', distw_t(i), u(i,n_mom(:)), u(i,n_prs), u(i,n_temp), u(i,n_var_mu_t)
+    END IF
+
+    IF(par_rank == 0) THEN 
+        PRINT *, '*********************************************************'
+        PRINT *, 'rho min       ', tmp1,                       'rho max        ', tmp2 
+        PRINT *, 'p   min       ', p_min,                      'p   max        ', p_max
+        PRINT *, 'T   min       ', T_min,                      'T   max        ', T_max
+        PRINT *,'**********************************************************'
+        IF(dim .EQ.3)PRINT *, 'min/max w = ',min_w, max_w
+        PRINT *,'**********************************************************'
+    END IF
+
+    IF (hypermodel .NE. 0) THEN
+ 
+      IF(p_min .LE. 0.1_pr .AND. tmpl) THEN
+        hyper_it = 0
+        hyper_it_limit = 10
+
+        CALL parallel_global_sum (REAL = tmp_xphys)
+        visc_zone_phys(1,1) = tmp_xphys - 0.05_pr
+        visc_zone_phys(2,1) = tmp_xphys + 0.05_pr
+        IF(par_rank .EQ. 0) PRINT *, 'Hyperbolic Module activated.'
+      END IF
+
+      IF(hyper_it .LT. hyper_it_limit) THEN 
+        tmpl = .FALSE.
+      ELSE
+        tmpl = .TRUE.
+      END IF
+   
+    END IF !hypermodel
+
+  END IF !first_call
+
     IF(hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit ) ) hyper_it = hyper_it + 1 
 
+    IF( (filter_field .OR. filter_box) .AND. ( filter_it .LT. filter_it_limit ) ) filter_it = filter_it + 1 
 
+    first_call = .FALSE.
   END SUBROUTINE user_post_process
 
 
@@ -2656,6 +3291,61 @@ END SUBROUTINE user_initial_conditions
     END IF 
 
   END SUBROUTINE integrate_additional_line
+
+  SUBROUTINE inflow_aux_fields(u_aux, distance, nlocal, ne_local, jlev)
+    IMPLICIT NONE
+    REAL (pr), DIMENSION(nlocal, ne_local) :: u_aux
+    REAL (pr), DIMENSION(nlocal), INTENT(IN) :: distance
+    INTEGER, INTENT(IN) :: nlocal, ne_local, jlev
+
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_profileU, bnd_profileRho, bnd_profileEng
+    INTEGER, SAVE :: n_profileUV = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    LOGICAL, SAVE :: header_flag = .TRUE.
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER              :: j_df, wlt_type, j, k, imin, i_field, i
+    REAL(pr) :: V1, V2, NUT, tmp1, tmp2, props_loc
+
+      IF (header_flag) THEN
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileU, 'profiles_RANS_U')
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileRho, 'profiles_RANS_Rho')
+        CALL bnd_coords_input(R1, R2, n_profileUV, bnd_profileEng, 'profiles_RANS_Eng')
+        header_flag = .FALSE.
+      END IF
+
+      u_aux = 0.0_pr
+      ! Velocity profiles consistent with the inflow BC. 
+      IF (dim .GE. 2) THEN
+        DO j = 1, jlev
+           DO face_type = 0, 3**dim - 1
+              DO wlt_type = MIN(j-1,1),2**dim-1
+                 DO j_df = j, jlev
+                    DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                       i_field = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                           imin = MINLOC(ABS(distance(i_field) - bnd_profileU(1:n_profileUV,1)), DIM = 1)
+                           V1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileU,   distance(i_field))
+                           tmp1 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileRho, distance(i_field))
+                           tmp2 = interpolate_bnd_coords(imin, n_profileUV, bnd_profileEng, distance(i_field))
+
+                           u_aux(i_field,n_den) = tmp1
+                           u_aux(i_field,n_mom(1)) = V1
+                           u_aux(i_field,n_mom(2)) = 0.0_pr
+                           u_aux(i_field,n_mom(dim)) = 0.0_pr
+                           u_aux(i_field,n_eng)    = tmp2
+                       
+                    END DO
+                 END DO
+              END DO
+           END DO
+        END DO
+      ELSE 
+        CALL error('Dimension is invalid. It should be either 2D or 3D')
+      END IF
+  END SUBROUTINE inflow_aux_fields
 
 END MODULE user_case
 

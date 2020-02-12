@@ -925,7 +925,8 @@ CONTAINS
      ELSE IF ( user_WMLES .AND. saveCfyPlus) THEN
        u(:, n_var_cf) = 0.0_pr
        u(:, n_var_yPlus) = 0.0_pr
-     ELSE IF ( user_WMLES .AND. saveMuw) THEN
+     END IF
+     IF ( user_WMLES .AND. saveMuw) THEN
        u(:, n_var_mu_w) = 0.0_pr
      END IF
 
@@ -4484,7 +4485,7 @@ CONTAINS
     IMPLICIT NONE
     INTEGER , INTENT(IN), OPTIONAL :: flag ! 0- called during adaption to IC, 1 called during main integration loop
     REAL (pr), DIMENSION(nwlt) :: h_phys_max, distance_t, props, psi
-    REAL (pr), DIMENSION(1:nwlt,1:dim)       :: h_phys
+    !REAL (pr), DIMENSION(1:nwlt,1:dim)       :: h_phys
     INTEGER :: i
     REAL (pr) :: tmp1, tmp2
 

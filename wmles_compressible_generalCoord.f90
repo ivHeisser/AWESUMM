@@ -38,8 +38,9 @@ MODULE wmles_compressible
 
   INTEGER :: wmles_rhs_wall_type ! wall conditions for the convective terms and engery viscous disspation term applied in wmles_rhs, 0 -  no modification on rhs; 1 - no-penetration; 2 - no-slip
   INTEGER :: n_var_mu_w, n_var_mu_w_avg
+  INTEGER :: n_var_dT_w, n_var_dT_w_avg
 
-  LOGICAL :: saveMuw
+  LOGICAL :: saveMuw, savedTw
   
 
   PUBLIC :: &
@@ -111,7 +112,10 @@ CONTAINS
     call input_logical ('saveCfyPlus',saveCfyPlus,'default','saveCfyPlus: if T adds and saves Cf and yPlus fields')
 
     saveMuw = .FALSE.
-    call input_logical ('saveMuw',saveMuw,'default','saveMuw: if T adds and saves wall molecular viscosity fields')
+    call input_logical ('saveMuw',saveMuw,'default','saveMuw: if T adds and saves wall molecular viscosity field')
+
+    savedTw = .FALSE.
+    call input_logical ('savedTw',savedTw,'default','savedTw: if T adds and saves wall temperature gradient')
   END SUBROUTINE wmles_read_input
 
   SUBROUTINE  wmles_compressible_setup_pde()
@@ -138,6 +142,14 @@ CONTAINS
                       exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF
     END IF
+
+    IF(savedTw) THEN
+      CALL register_var( 'dT_w', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      IF (saveReyAvgInt) THEN 
+         CALL register_var( 'dT_w_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                      exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF
+    END IF
   END SUBROUTINE  wmles_compressible_setup_pde
 
   ! get the indices alloted to sgs variables
@@ -160,6 +172,13 @@ CONTAINS
        n_var_mu_w = get_index('mu_w           ' )
        IF ( saveReyAvgInt ) THEN
           n_var_mu_w_avg = get_index('mu_w_AVG')
+       END IF
+    END IF
+
+    If(savedTw) THEN 
+       n_var_dT_w = get_index('dT_w           ' )
+       IF ( saveReyAvgInt ) THEN
+          n_var_dT_w_avg = get_index('dT_w_AVG')
        END IF
     END IF
 
@@ -190,6 +209,7 @@ CONTAINS
         u(:,n_var_yPlus_avg) = u(:,n_var_yPlus)
         END IF
         If(saveMuw) u(:,n_var_mu_w_avg) = u(:,n_var_mu_w)
+        If(savedTw) u(:,n_var_dT_w_avg) = u(:,n_var_dT_w)
 
       END IF
 
@@ -201,6 +221,7 @@ CONTAINS
       END IF
 
       If(saveMuw) u(:,n_var_mu_w_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_mu_w_avg) + ( relax_avg ) * u(:,n_var_mu_w)
+      If(savedTw) u(:,n_var_dT_w_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_dT_w_avg) + ( relax_avg ) * u(:,n_var_dT_w)
       
       END IF !flag
 
@@ -251,21 +272,21 @@ CONTAINS
     ALLOCATE(tau_w_vec(1:nwlt,1:dim))
     tau_w_vec=0.0_pr
 
-    !x_phys = mapping_function( x, nwlt, t )
-    x_phys(:,1:dim) = u(:,n_map(1:dim))
-    IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
-       DO idim = 1, dim
-         IF (prd(idim) == 1) THEN
-            IF (transform_dir(idim) == 0) THEN
-              x_phys(:,idim) = x(:,idim)
-            ELSE IF (transform_dir(idim) == 1) THEN
-              IF ( ANY(u(:,Jij_map(idim,idim)) .NE. 0.0_pr)) THEN ! H-type grids with periodic boundary conditions, thus u(:,n_map(:)) are not physical coords
-                x_phys = mapping_function( x, nwlt, t )
-              END IF
-            END IF
-         END IF
-       END DO
-    END IF
+    x_phys = mapping_function( x, nwlt, t )
+    !x_phys(:,1:dim) = u(:,n_map(1:dim))
+    !IF ( ANY( transform_dir(1:dim)*prd(1:dim) .EQ. 1 ) ) THEN
+    !   DO idim = 1, dim
+    !     IF (prd(idim) == 1) THEN
+    !        IF (transform_dir(idim) == 0) THEN
+    !          x_phys(:,idim) = x(:,idim)
+    !        ELSE IF (transform_dir(idim) == 1) THEN
+    !          IF ( ANY(u(:,Jij_map(idim,idim)) .NE. 0.0_pr)) THEN ! H-type grids with periodic boundary conditions, thus u(:,n_map(:)) are not physical coords
+    !            x_phys = mapping_function( x, nwlt, t )
+    !          END IF
+    !        END IF
+    !     END IF
+    !   END DO
+    !END IF
 
     !DO idim = 1,dim
     !   tmp1 = MINVAL(x_phys(:,idim))
@@ -533,9 +554,12 @@ CONTAINS
                         T_w(i_bnd)     = func_w(ii_bnd,3,par_rank+1)
                         mu_w(i_bnd)    = func_w(ii_bnd,4,par_rank+1)
                         rho_w(i_bnd)   = func_w(ii_bnd,5,par_rank+1)
+                        IF(saveCfyPlus) THEN
                         u(i_bnd,n_var_cf)    = 2.0_pr*SUM(tau_w_vec(i_bnd,1:dim)*tang_dir(i_bnd,1:dim)) ! local Cf projected on the stream-wise direction, a negative value means the flow is separated
                         u(i_bnd,n_var_yPlus) = SQRT(ABS(u(i_bnd,n_var_cf)*0.5_pr)*rho_w(i_bnd))*l_Re_tau/mu_w(i_bnd)/mu_in(Nspec) ! local Re_tau
+                        END IF
                         If(saveMuw) u(i_bnd,n_var_mu_w)  = mu_w(i_bnd)
+                        If(savedTw) u(i_bnd,n_var_dT_w)  = gradT_w(i_bnd)
 
                    END DO
                 END DO
@@ -991,12 +1015,14 @@ CONTAINS
                         Vprim(i_bnd,dim+Nspec+1) = (1.0_pr - dt/t_scale)*Vprim(i_bnd,dim+Nspec+1) + dt/t_scale*p_w(i_bnd) !pressure
                       END IF !t_scale_flag
 
-                      ! Modify wall velocity as no-penetration condition
+                      ! Modify wall velocity as no-penetration condition (active during user_project)
                       IF (slip_wall) THEN
                         !below is true because normal_dir(3) = 0
                         tmp1 = Vprim(i_bnd,1)*tang_dir(1)+Vprim(i_bnd,2)*tang_dir(2) !ut_mag = u_vec*t_vec, magnitude of the tangential velocity
                         Vprim(i_bnd,1) = tmp1*tang_dir(1) ! ut_mag*t1 Dirichlet conditions
                         Vprim(i_bnd,2) = tmp1*tang_dir(2) ! ut_mag*t2 Dirichlet conditions
+                        !limit temperature
+                        Vprim(i_bnd,dim+1) = MAX(Vprim(i_bnd,dim+1), 0.1_pr)
                       END IF !slip_wall
 
                         u_integrated(i_bnd,n_den) = Vprim(i_bnd,dim+Nspec+1)/R_in(Nspec)/Vprim(i_bnd,dim+1)

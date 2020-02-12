@@ -229,8 +229,12 @@ CONTAINS
                          wf_loc(ii)   = wf(kk)
                       END DO
                       DO ii = mn_var, mx_var
+                        IF(SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) < 1.0e-12_pr) THEN
+                         fuh(i,ii) = u_local(i,ii)
+                        ELSE
                          fuh(i,ii) = SUM( u_loc(1:i_p(dim),ii) * wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) ) / &
                               SUM( wf_loc(1:i_p(dim)), DIM = 1, MASK = mask_loc(1:i_p(dim)) )
+                        END IF
                       END DO
 
                       ELSE !check
@@ -255,6 +259,13 @@ CONTAINS
 !!$               i, umm
 !!$       END IF
 !!$    END DO
+
+!!$    umm(1) = SUM(fuh(:,1))
+!!$    CALL parallel_global_sum (REAL=umm(1))
+!!$    IF (par_rank.EQ.0) THEN
+!!$       WRITE(*,'( "     sum fuh(:,",i2,") ", 2(G20.12,1X) )') &
+!!$            1, umm(1)
+!!$    END IF
 
     u_local(:,mn_var:mx_var) = fuh(:,mn_var:mx_var)
 

@@ -45,6 +45,8 @@ MODULE curvilinear_mesh
   REAL (pr), PRIVATE :: coordScale_invisc=1.0_pr
   REAL (pr), PRIVATE :: coordScale_visc=1.0_pr
 
+  LOGICAL, PRIVATE :: record_Jij_map
+
 CONTAINS
  
   ! Read parameters from input files 
@@ -81,6 +83,10 @@ CONTAINS
     call input_real    ('coordScale_invisc',coordScale_invisc,'default',        '   coordScale_invisc: scale/coefficient for physical coords')
     call input_real    ('coordScale_visc',  coordScale_visc,  'default',        '   coordScale_visc: scale/coefficient for physical coords')
 
+    record_Jij_map = .TRUE. 
+    call input_logical ('record_Jij_map ',record_Jij_map ,'default', &
+         '  record_Jij_map: T to record Jij_map')
+
   END SUBROUTINE curv_mesh_read_input 
 
 
@@ -115,6 +121,8 @@ CONTAINS
      
     END IF
 
+    IF( record_Jij_map ) THEN
+
     IF (  ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
           DO i = 1, dim
@@ -128,6 +136,8 @@ CONTAINS
           END DO
        END DO
     END IF
+
+    END IF !record_Jij_map
 
   END SUBROUTINE curv_mesh_setup 
 
@@ -165,6 +175,7 @@ CONTAINS
 
    END IF
 
+   IF (record_Jij_map) THEN 
     IF (ALLOCATED(Jij_map)) DEALLOCATE(Jij_map); ALLOCATE(Jij_map(dim,dim))
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
@@ -178,6 +189,7 @@ CONTAINS
           END DO
        END DO
     END IF
+   END IF !record_Jij_map
 
    ! Set stencils asymmetry for stability on curvilinear meshes
    ! ERIC: this functionality should really be made into a central function of the trunk
@@ -537,6 +549,8 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
        END FUNCTION mapping_function
     END INTERFACE
 
+    IF(record_Jij_map) THEN
+
     unperiodize = x_phys_periodized
 
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
@@ -548,6 +562,8 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
           END IF
        END DO
     END IF
+
+    END IF !record_Jij_map
 
   END FUNCTION unperiodize
 
@@ -594,6 +610,8 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
     REAL (pr), DIMENSION(1:dim,1:dim,1:nwlt), INTENT(IN)       :: Jij 
     INTEGER :: i, j
 
+    IF(record_Jij_map) THEN
+
     IF ( ANY( transform_dir(1:dim) .EQ. 1 ) .AND. ANY( prd(1:dim) .EQ. 1 ) ) THEN
        DO j = 1, dim
           DO i = 1, dim
@@ -601,6 +619,8 @@ FUNCTION  unperiodize( x_phys_periodized, x_comp, nlocal )
           END DO
        END DO
     END IF
+
+    END IF !record_Jij_map
 
   END SUBROUTINE record_Jij_mapping
 
