@@ -2425,8 +2425,8 @@ CONTAINS
        R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
     END DO
 
-    calc_temperature(:) = MAX(1.0e-12_pr, ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-        /( ulocal(:,n_den) * ( cp_field - R_field) ) / F_compress )
+    calc_temperature(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
+        /( ulocal(:,n_den) * ( cp_field - R_field) ) / F_compress
 
   END FUNCTION calc_temperature
 
@@ -2455,8 +2455,8 @@ CONTAINS
        R_field(:) = R_field(:) + ulocal(:,n_spc(l))/ulocal(:,n_den)*R_in(l) !R
     END DO
 
-    calc_pressure(:) = MAX(1.0e-12_pr, ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
-        /(cp_field(:)/R_field(:)-1.0_pr) / F_compress ) !pressure
+    calc_pressure(:) = ( ulocal(:,n_eng)-0.5_pr*SUM(ulocal(:,n_mom(1):n_mom(dim))*ulocal(:,n_mom(1):n_mom(dim)),DIM=2)/ulocal(:,n_den)) &! Internal Energy
+        /(cp_field(:)/R_field(:)-1.0_pr) / F_compress !pressure
 
   END FUNCTION calc_pressure
 
@@ -2469,7 +2469,7 @@ CONTAINS
     REAL (pr), INTENT (IN)                        :: s_const
     REAL (pr), DIMENSION(nlocal) :: calc_nondim_sutherland_visc
 
-    calc_nondim_sutherland_visc(:) = (1.0_pr+s_const)/(temperature +s_const)*(temperature)**(1.5_pr)
+    calc_nondim_sutherland_visc(:) = (1.0_pr+s_const)/(temperature +s_const)*(MAX(1.0e-12_pr, temperature))**(1.5_pr)
 
   END FUNCTION calc_nondim_sutherland_visc
 

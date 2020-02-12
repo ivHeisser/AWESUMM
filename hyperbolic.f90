@@ -40,8 +40,10 @@ MODULE hyperbolic_solver
 
   ! ERIC: visc zone is just a local hack, do not merge
   REAL (pr), DIMENSION(:,:), ALLOCATABLE, PRIVATE :: visc_zone 
-  LOGICAL, PRIVATE :: use_visc_zone
-  PRIVATE :: set_visc_zone
+  REAL (pr), DIMENSION(:,:), ALLOCATABLE, PUBLIC :: visc_zone_phys
+  REAL (pr), DIMENSION(:), ALLOCATABLE, PRIVATE :: buff_zone_phys
+  LOGICAL, PRIVATE :: use_visc_zone, use_visc_zone_phys
+  PRIVATE :: set_visc_zone, set_visc_zone_1D_phys
   
 CONTAINS
   
@@ -122,6 +124,10 @@ CONTAINS
     ! Use of a viscous zone on the computational domain
     use_visc_zone = .FALSE.
     call input_logical ('use_visc_zone', use_visc_zone,'default',' use_visc_zone: define a computational coordinate zone over which the hyperbolic viscosity is applied')
+
+    use_visc_zone_phys = .FALSE.
+    call input_logical ('use_visc_zone_phys', use_visc_zone_phys,'default',' use_visc_zone_phys: define a physical coordinate zone over which the hyperbolic viscosity is applied')
+
     IF ( use_visc_zone ) THEN
       IF ( ALLOCATED( visc_zone ) ) DEALLOCATE( visc_zone )
       ALLOCATE(visc_zone(1:2,1:dim))
@@ -130,6 +136,24 @@ CONTAINS
 
       call input_real_vector ('max_visc_zone', visc_zone(2,1:dim),dim,'stop',&
          ' max_visc_zone: Specifies the maximum values of the viscous zone, over which to apply hyperbolic viscosity') 
+    END IF
+ 
+    IF ( use_visc_zone_phys ) THEN
+      IF ( ALLOCATED( visc_zone_phys ) ) DEALLOCATE( visc_zone_phys )
+      ALLOCATE(visc_zone_phys(1:2,1:dim))
+      visc_zone_phys(1,1:dim) = -5e+05_pr
+      visc_zone_phys(2,1:dim) =  5e+05_pr
+      call input_real_vector ('min_visc_zone_phys', visc_zone_phys(1,1:dim),dim,'default',&
+         ' min_visc_zone_phys: Specifies the minimum values of the viscous zone in physical domain, over which to apply hyperbolic viscosity') 
+
+      call input_real_vector ('max_visc_zone_phys', visc_zone_phys(2,1:dim),dim,'default',&
+         ' max_visc_zone_phys: Specifies the maximum values of the viscous zone in physical domain, over which to apply hyperbolic viscosity') 
+
+      IF ( ALLOCATED( buff_zone_phys ) ) DEALLOCATE( buff_zone_phys )
+      ALLOCATE(buff_zone_phys(1:dim))
+      buff_zone_phys(1:dim) = 0.0_pr
+      call input_real_vector ('buff_zone_phys', buff_zone_phys(1:dim),dim,'default',&
+         ' buff_zone_phys: Specifies the buffer zone size of the viscous zone in physical domain, over which to apply hyperbolic viscosity') 
     END IF
 
   END SUBROUTINE hyper_read_input
@@ -499,6 +523,13 @@ CONTAINS
        END IF
        
        visc = visc*2.0_pr**MAX(0,j_lev-J_hyper) !increase viscosity to accomodate coarseing of effective resolution
+
+       IF ( use_visc_zone_phys ) THEN
+         !Ramp up and down between visc_zone_phys(1:2,idim) along the idim direction
+         DO i = 1,dim
+          visc(:) = visc(:) * set_visc_zone_1D_phys(nlocal, u(:,n_map(i)), visc_zone_phys(1:2,i), buff_zone_phys(i))
+         END DO
+       END IF
        
        ! Scale the viscosity function
        visc = visc_scale * visc
@@ -549,6 +580,40 @@ CONTAINS
 
   END SUBROUTINE set_diffusion
 
+  !set a visc zone for one direction in the physical domain 
+  FUNCTION set_visc_zone_1D_phys( nlocal, coords1D_local, x_local, buffer_size_local )
+    USE util_vars
+    USE curvilinear
+    USE curvilinear_mesh
+    IMPLICIT NONE
+    INTEGER , INTENT (IN) :: nlocal
+    REAL (pr), DIMENSION(nlocal), INTENT(IN) :: coords1D_local 
+    REAL (pr), INTENT (IN) :: x_local(1:2), buffer_size_local
+    REAL (pr), DIMENSION(nlocal) :: set_visc_zone_1D_phys, distance
+    INTEGER :: idim
+
+    distance(:) =  ( x_local(1) - coords1D_local(:) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    ! Ramp up from 0 to 1 until x_local(1)
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_visc_zone_1D_phys(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_visc_zone_1D_phys(:) = 0.0_pr
+    ELSEWHERE
+      set_visc_zone_1D_phys(:) = 1.0_pr
+    END WHERE
+
+    distance(:) =  ( coords1D_local(:) - x_local(2) ) / buffer_size_local   ! distance from the boundary edge, normalized and unsigned
+
+    ! Ramp down from 1 to 0 from x_local(2)
+    WHERE( distance(:) .GE. 0.0_pr .AND. distance(:) .LE. 1.0_pr )
+      set_visc_zone_1D_phys(:) = distance(:) * distance(:) * ( 2.0_pr * distance(:) - 3.0_pr ) + 1.0_pr 
+    ELSEWHERE ( distance(:) .GT. 1.0_pr )
+      set_visc_zone_1D_phys(:) = 0.0_pr
+    END WHERE
+
+  END FUNCTION set_visc_zone_1D_phys
+
   ! Create a visc zone by defining a bounding box.  There is no hyperbolic
   ! viscosity outside of the box
   FUNCTION set_visc_zone( nlocal )
@@ -558,13 +623,22 @@ CONTAINS
     REAL (pr), DIMENSION(nlocal) :: set_visc_zone
     INTEGER :: idim
 
-    DO idim = 1,dim 
-      WHERE( x(:,idim) .GT. visc_zone(2,idim) .OR. x(:,idim) .LT. visc_zone(1,idim) )  ! The boundary regions
-        set_visc_zone = 0.0_pr 
-      ELSEWHERE
-        set_visc_zone = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds 
-      END WHERE
-    END DO
+    !Xuan - This is a bug because set_visc_zone can be reassigned from 0 to 1 when idim switches to another dimension
+    !!$DO idim = 1,dim 
+    !!$  WHERE( x(:,idim) .GT. visc_zone(2,idim) .OR. x(:,idim) .LT. visc_zone(1,idim) )  ! The boundary regions
+    !!$    set_visc_zone = 0.0_pr 
+    !!$  ELSEWHERE
+    !!$    set_visc_zone = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds 
+    !!$  END WHERE
+    !!$END DO
+
+    WHERE( (x(:,1) .LE. visc_zone(2,1) .AND. x(:,1) .GE. visc_zone(1,1)) .AND. &
+           (x(:,2) .LE. visc_zone(2,2) .AND. x(:,2) .GE. visc_zone(1,2)) .AND. &
+           (x(:,3) .LE. visc_zone(2,3) .AND. x(:,3) .GE. visc_zone(1,3)) &  )  ! The boundary regions
+      set_visc_zone = 1.0_pr  ! Apply hyperbolic viscosity only within the bounds 
+    ELSEWHERE
+      set_visc_zone = 0.0_pr  
+    END WHERE
 
   END FUNCTION set_visc_zone
 

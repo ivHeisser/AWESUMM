@@ -1,4 +1,21 @@
 !Reference: Shur et al. Flow Turbulence Combust (2014) 93:63–92
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+#if ((TREE_VERSION == 0) || (TREE_VERSION == 1))
+#define TREE_NODE_POINTER_STYLE_C
+#elif ((TREE_VERSION == 2) || (TREE_VERSION == 3))
+#define TREE_NODE_POINTER_STYLE_F
+#else
+#error Please define correct TREE_VERSION
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
 
 MODULE synthetic_turb_generator
 
@@ -13,6 +30,8 @@ MODULE synthetic_turb_generator
   REAL (pr), PRIVATE :: alpha_stg, beta_stg, delta99
   REAL (pr), PRIVATE :: U_ref
   INTEGER, PROTECTED :: n_modes, stg_ransmodel
+  INTEGER, PRIVATE   :: BL_type ! 0: boundary layer; 1: channel
+  INTEGER, PROTECTED   :: STG_indx! x index at j_mx for the STG plane
 
   PUBLIC :: STG_read_input, STG_aux_vec_fluc
 
@@ -53,11 +72,20 @@ CONTAINS
       CALL error('stg_ransmodel /= compressible_SA and compressible_KOMET! Currently the STG module has only implemented required RANS variable inflow profiles for the S-A model and the k-omega SST model')
     END IF
 
+    BL_type = 0
+    call input_integer    ('BL_type',BL_type,'default',       '   BL_type: 0: boundary layer; 1: channel') 
+
+    IF(BL_type == 1) THEN 
+     STG_indx = 0
+     call input_integer    ('STG_indx',STG_indx,'default',       '   STG_indx: x index at j_mx for the STG plane') 
+    END IF
+
     END IF !STG_flag
     
   END SUBROUTINE STG_read_input
 
   SUBROUTINE STG_aux_vec_fluc(nlocal, aux_vec_fluc, jlev, dt_flag)
+    USE db_tree
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: nlocal, jlev
     LOGICAL, INTENT(IN), OPTIONAL :: dt_flag
@@ -83,6 +111,14 @@ CONTAINS
     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: d_vector, sigma_vector
     REAL (pr), ALLOCATABLE, DIMENSION(:), SAVE :: phi_scalar
 
+    INTEGER :: j, idim, ii, k, proc
+    INTEGER :: wlt_type, ixyz(dim)
+#ifdef TREE_NODE_POINTER_STYLE_C
+    INTEGER(pointer_pr) :: c_pointer, c_pointer1      ! pointer to node of tree structure (integer in C/C++)
+#elif defined TREE_NODE_POINTER_STYLE_F
+    TYPE(node), POINTER :: c_pointer, c_pointer1      ! (Fortran's native pointer)
+#endif
+
     REAL (pr) :: floor
 
     dt_flag_tmp = .FALSE.
@@ -98,6 +134,8 @@ CONTAINS
     !CALL print_extrema(l_eta(1:nlocal),nlocal, 'l_eta ')
 
     IF (header_flag) THEN
+
+    IF(BL_type == 0) THEN
 
       !--Go through all Boundary points that are specified
       i_p_face(0) = 1
@@ -118,6 +156,48 @@ CONTAINS
             END IF
          END IF
       END DO
+
+    ELSE IF(BL_type == 1) THEN
+
+      DO proc = par_rank, par_rank !0, par_size-1
+         DO j = 1, j_mx
+            DO face_type = 0, 3**dim - 1
+               DO wlt_type = MIN(j-1,1),2**dim-1
+                  CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                  IF(ii > 0) THEN
+
+                     DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                        CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                        IF(ixyz(1) == STG_indx .AND. ixyz(2) /= 0 .AND. ixyz(2) /= mxyz(2)*2**(j_mx-1)) THEN ! left boundary for periodicity in x
+                          tmp = 2.0_pr*pi/l_e(i)
+                          IF (ke_min .GT. tmp) ke_min = tmp
+                          tmp = 2.0_pr*pi/l_cut(i)
+                          IF (kcut_max .LT. tmp) kcut_max = tmp
+                        END IF
+                        CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                        c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                        i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                        CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                        IF(ixyz(1) == STG_indx .AND. ixyz(2) /= 0 .AND. ixyz(2) /= mxyz(2)*2**(j_mx-1)) THEN ! left boundary for periodicity in x
+                          tmp = 2.0_pr*pi/l_e(i)
+                          IF (ke_min .GT. tmp) ke_min = tmp
+                          tmp = 2.0_pr*pi/l_cut(i)
+                          IF (kcut_max .LT. tmp) kcut_max = tmp
+                        END IF
+                        CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                     END DO
+
+                  END IF
+               END DO
+            END DO
+         END DO
+      END DO
+
+    END IF !BL_type
 
       CALL parallel_global_sum (REALMINVAL=ke_min)
       IF (par_rank .EQ. 0) PRINT *, 'ke_min', ke_min 
@@ -150,7 +230,11 @@ CONTAINS
 
     amp_modes_sum = 0.0_pr
     aux_vec_fluc = 0.0_pr
-    DO i_mod = 1,n_modes
+
+  DO i_mod = 1,n_modes
+
+  IF(BL_type == 0) THEN
+
       !--Go through all Boundary points that are specified
       i_p_face(0) = 1
       DO i=1,dim
@@ -197,11 +281,107 @@ CONTAINS
             END IF
          END IF
       END DO !face_type
-    END DO !n_modes
+
+  ELSE IF(BL_type == 1) THEN
+
+    DO proc = par_rank, par_rank !0, par_size-1
+       DO j = 1, j_mx
+          DO face_type = 0, 3**dim - 1
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                IF(ii > 0) THEN
+
+                   DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                      IF(ixyz(1) == STG_indx .AND. ixyz(2) /= 0 .AND. ixyz(2) /= mxyz(2)*2**(j_mx-1)) THEN ! left boundary for periodicity in x
+                        DO idim=1,dim
+                          pos_vec(i,idim) = u(i,n_map(idim))
+                        END DO
+                        pos_vec(i,1) = ke_min/kn(i_mod)*(pos_vec(i,1) - U_ref*t)
+                        IF(dt_flag_tmp) pos_vec_dt = ke_min/kn(i_mod)*(-U_ref)
+                        f_eta(i) = EXP(-(12.0_pr*kn(i_mod)*l_eta(i)/2.0_pr/pi)**2)
+                        IF( 0.9*2.0_pr*pi/l_cut(i) < kn(i_mod) ) THEN
+                          f_cut(i) = EXP(-(4.0_pr*(kn(i_mod) - 0.9*2.0_pr*pi/l_cut(i))*l_cut(i)/2.0_pr/pi)**3)
+                        ELSE
+                          f_cut(i) = 1.0_pr
+                        END IF
+                        eng_spectrum(i) = (kn(i_mod)*l_e(i)/2.0_pr/pi)**4 &
+                                                     /(1.0_pr+2.4_pr*(kn(i_mod)*l_e(i)/2.0_pr/pi)**2)**(17.0_pr/6.0_pr)*f_eta(i)*f_cut(i)
+                        amp_modes(i) = eng_spectrum(i)*kn(i_mod)*alpha_stg
+                        amp_modes_sum(i) = amp_modes_sum(i) + amp_modes(i)
+
+                        tmp_array = 0.0_pr
+                        DO idim=1,dim
+                          tmp_array(i) = tmp_array(i) + d_vector(i_mod,idim)*pos_vec(i,idim)
+                        END DO
+                        DO idim=1,dim
+                          IF(.NOT.(dt_flag_tmp)) THEN
+                          aux_vec_fluc(i,idim) = aux_vec_fluc(i,idim) + SQRT(amp_modes(i)) &
+                                                         *(sigma_vector(i_mod,idim)*COS(kn(i_mod)*tmp_array(i)+phi_scalar(i_mod)))
+                          ELSE
+                          aux_vec_fluc(i,idim) = aux_vec_fluc(i,idim) + SQRT(amp_modes(i)) &
+                                                         *(-sigma_vector(i_mod,idim)*SIN(kn(i_mod)*tmp_array(i)+phi_scalar(i_mod))*kn(i_mod)*d_vector(i_mod,1)*pos_vec_dt)
+                          END IF
+                        END DO
+                      END IF
+                      CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                      IF(ixyz(1) == STG_indx .AND. ixyz(2) /= 0 .AND. ixyz(2) /= mxyz(2)*2**(j_mx-1)) THEN ! left boundary for periodicity in x
+                        DO idim=1,dim
+                          pos_vec(i,idim) = u(i,n_map(idim))
+                        END DO
+                        pos_vec(i,1) = ke_min/kn(i_mod)*(pos_vec(i,1) - U_ref*t)
+                        IF(dt_flag_tmp) pos_vec_dt = ke_min/kn(i_mod)*(-U_ref)
+                        f_eta(i) = EXP(-(12.0_pr*kn(i_mod)*l_eta(i)/2.0_pr/pi)**2)
+                        IF( 0.9*2.0_pr*pi/l_cut(i) < kn(i_mod) ) THEN
+                          f_cut(i) = EXP(-(4.0_pr*(kn(i_mod) - 0.9*2.0_pr*pi/l_cut(i))*l_cut(i)/2.0_pr/pi)**3)
+                        ELSE
+                          f_cut(i) = 1.0_pr
+                        END IF
+                        eng_spectrum(i) = (kn(i_mod)*l_e(i)/2.0_pr/pi)**4 &
+                                                     /(1.0_pr+2.4_pr*(kn(i_mod)*l_e(i)/2.0_pr/pi)**2)**(17.0_pr/6.0_pr)*f_eta(i)*f_cut(i)
+                        amp_modes(i) = eng_spectrum(i)*kn(i_mod)*alpha_stg
+                        amp_modes_sum(i) = amp_modes_sum(i) + amp_modes(i)
+
+                        tmp_array = 0.0_pr
+                        DO idim=1,dim
+                          tmp_array(i) = tmp_array(i) + d_vector(i_mod,idim)*pos_vec(i,idim)
+                        END DO
+                        DO idim=1,dim
+                          IF(.NOT.(dt_flag_tmp)) THEN
+                          aux_vec_fluc(i,idim) = aux_vec_fluc(i,idim) + SQRT(amp_modes(i)) &
+                                                         *(sigma_vector(i_mod,idim)*COS(kn(i_mod)*tmp_array(i)+phi_scalar(i_mod)))
+                          ELSE
+                          aux_vec_fluc(i,idim) = aux_vec_fluc(i,idim) + SQRT(amp_modes(i)) &
+                                                         *(-sigma_vector(i_mod,idim)*SIN(kn(i_mod)*tmp_array(i)+phi_scalar(i_mod))*kn(i_mod)*d_vector(i_mod,1)*pos_vec_dt)
+                          END IF
+                        END DO
+                      END IF
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+  END IF !BL_type
+
+  END DO !n_modes
 
     tmp1 = 0.0_pr
     tmp2 = 0.0_pr
     tmp3 = 0.0_pr
+
+  IF(BL_type == 0) THEN
+
     !--Go through all Boundary points that are specified
     i_p_face(0) = 1
     DO i=1,dim
@@ -226,6 +406,46 @@ CONTAINS
           END IF
        END IF
     END DO
+
+  ELSE IF(BL_type == 1) THEN
+
+    DO proc = par_rank, par_rank !0, par_size-1
+       DO j = 1, j_mx
+          DO face_type = 0, 3**dim - 1
+             DO wlt_type = MIN(j-1,1),2**dim-1
+                CALL DB_get_initial_type_level_node(proc,wlt_type,j,face_type,ii,c_pointer,list_sig)
+                IF(ii > 0) THEN
+
+                   DO WHILE (is_ok(c_pointer))
+#ifdef TREE_NODE_POINTER_STYLE_C
+                      CALL DB_get_ifunction_by_pointer( c_pointer, nvarI_nwlt, nvarI_nwlt, i ) ! indx for inverse mapping
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                      IF(ixyz(1) == STG_indx .AND. ixyz(2) /= 0 .AND. ixyz(2) /= mxyz(2)*2**(j_mx-1)) THEN ! left boundary for periodicity in x
+                        DO idim=1,dim
+                          aux_vec_fluc(i,idim) = 2.0_pr*SQRT(1.5_pr)/SQRT(amp_modes_sum(i)+floor)*aux_vec_fluc(i,idim)
+                        END DO
+                      END IF
+                      CALL DB_get_next_type_level_node(proc,wlt_type,j,face_type,c_pointer,c_pointer1,list_sig)
+                      c_pointer = c_pointer1
+#elif defined TREE_NODE_POINTER_STYLE_F
+                      i = c_pointer%ival( nvarI_nwlt ) ! indx for inverse mapping
+                      CALL DB_get_coordinates_by_pointer ( c_pointer, ixyz )
+                      IF(ixyz(1) == STG_indx .AND. ixyz(2) /= 0 .AND. ixyz(2) /= mxyz(2)*2**(j_mx-1)) THEN ! left boundary for periodicity in x
+                        DO idim=1,dim
+                          aux_vec_fluc(i,idim) = 2.0_pr*SQRT(1.5_pr)/SQRT(amp_modes_sum(i)+floor)*aux_vec_fluc(i,idim)
+                        END DO
+                      END IF
+                      CALL DB_get_next_type_level_node (c_pointer)
+#endif
+                   END DO
+
+                END IF
+             END DO
+          END DO
+       END DO
+    END DO
+
+  END IF !BL_type
 
     !CALL parallel_global_sum( REAL = tmp1 )
     !IF(par_rank .EQ. 0) PRINT *, 'aux_vec_fluc inlet sum: ', tmp1
@@ -289,19 +509,25 @@ CONTAINS
     turb_diss(:) = 0.0_pr
     l_e(:) = 0.0_pr
     l_eta(:) = 0.0_pr
+       !DO j = 1, jlev
+       !   i_p_face(0) = 1
+       !   DO i=1,dim
+       !      i_p_face(i) = i_p_face(i-1)*3
+       !   END DO
+       !   DO face_type = 0, 3**dim - 1
+       !      face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+       !      IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  !inflow except corner points
+       !         DO wlt_type = MIN(j-1,1),2**dim-1
+       !            DO j_df = j, jlev
+       !               DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
        DO j = 1, jlev
-          i_p_face(0) = 1
-          DO i=1,dim
-             i_p_face(i) = i_p_face(i-1)*3
-          END DO
-          DO face_type = 0, 3**dim - 1
-             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
-             IF( face(1) == -1 .AND. ABS(face(2)) /= 1 ) THEN  !inflow except corner points
-                DO wlt_type = MIN(j-1,1),2**dim-1
+          DO wlt_type = MIN(j-1,1),2**dim-1
+                DO face_type = 0, 3**dim - 1
                    DO j_df = j, jlev
                       DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
 
+                           IF(BL_type == 0) THEN
                              IF(distw_t(i_bnd) .LE. R2) THEN
                                IF (stg_ransmodel .EQ. compressible_SA) THEN
                                imin = MINLOC(ABS(distw_t(i_bnd) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
@@ -321,6 +547,17 @@ CONTAINS
                                tmp2 = bnd_profileTKE(n_profile,2)
                                END IF
                              END IF
+                           ELSE IF(BL_type == 1) THEN
+                               IF (stg_ransmodel .EQ. compressible_SA) THEN
+                               imin = MINLOC(ABS(u(i_bnd,n_map(2)) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
+                               tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, u(i_bnd,n_map(2))) !nu_tb: eddy viscosity
+                               tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileuv, u(i_bnd,n_map(2))) !u'v' = - nu_tb*dydU: turbulent shear stress
+                               ELSE IF (stg_ransmodel .EQ. compressible_KOMET) THEN
+                               imin = MINLOC(ABS(u(i_bnd,n_map(2)) - bnd_profileNUTB(1:n_profile,1)), DIM = 1)
+                               tmp1 = interpolate_bnd_coords(imin, n_profile, bnd_profileNUTB, u(i_bnd,n_map(2))) !nu_tb: eddy viscosity
+                               tmp2 = interpolate_bnd_coords(imin, n_profile, bnd_profileTKE, u(i_bnd,n_map(2))) !turbulent kinetic energy
+                               END IF
+                           END IF !BL_type
 
                              IF (stg_ransmodel .EQ. compressible_SA) THEN
                                !turb_k(i_bnd) = -tmp2/0.3_pr !-u'v'/0.3 = nu_tb*|S|/0.3 = nu_tb*dydU/0.3
@@ -334,6 +571,7 @@ CONTAINS
 
                                l_e(i_bnd) = MIN(2.0_pr*distw_t(i_bnd),3.0_pr*turb_k(i_bnd)**1.5_pr/(turb_diss(i_bnd)+floor))
 
+                           IF(BL_type == 0) THEN
                              !modify l_e for the S-A model formulation
                              IF (stg_ransmodel .EQ. compressible_SA) THEN
                                IF (distw_t(i_bnd) .GE. 0.95_pr*delta99 .AND. distw_t(i_bnd) .LE. 1.05_pr*delta99) THEN
@@ -342,6 +580,7 @@ CONTAINS
                                  l_e(i_bnd) = 0.1_pr*delta99
                                END IF
                              END IF
+                           END IF
 
                                IF ( viscmodel .EQ. viscmodel_sutherland ) THEN
                                   props(i_bnd) = props(i_bnd) * local_sutherland(i_bnd)
@@ -351,9 +590,14 @@ CONTAINS
                       END DO
                    END DO
                 END DO
-             END IF
           END DO
-       END DO 
+       END DO
+       !               END DO
+       !            END DO
+       !         END DO
+       !      END IF
+       !   END DO
+       !END DO 
     
 
 
@@ -482,3 +726,15 @@ CONTAINS
   END SUBROUTINE random_mode_scalar
 
 END MODULE synthetic_turb_generator
+
+!-------------------------------------------------------!
+! define whether to use C or Fortran style node pointer !
+#ifdef TREE_NODE_POINTER_STYLE_C
+#undef TREE_NODE_POINTER_STYLE_C
+#endif
+#ifdef TREE_NODE_POINTER_STYLE_F
+#undef TREE_NODE_POINTER_STYLE_F
+#endif
+! define whether to use C or Fortran style node pointer !
+!-------------------------------------------------------!
+

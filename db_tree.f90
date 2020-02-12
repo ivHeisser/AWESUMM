@@ -776,7 +776,7 @@ CONTAINS
 
        IF(par_rank .EQ. 0) THEN
        idim = 2
-       DO j = 1,j_mx
+       DO j = 2,j_mx
          step_j = 2**(j_mx-j)
          WRITE(*,'(A, 9(I8))') 'wall normal stencils near walls', j, 0*step_j, 1*step_j, 2*step_j, 3*step_j, &
          lh_diff(n_df_aux,1,low_limit,j,0*step_j,idim), &
