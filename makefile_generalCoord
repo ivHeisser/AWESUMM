@@ -396,6 +396,7 @@ clean:
 	(cd post_process && gmake clean); \
 	(cd TestCases && gmake clean); \
 	(cd Documentation/ && make clean); \
+	(cd RANS_ODE/ && make -f makefile clean); \
 	(find .   \(  -name '*.o' \)  -exec rm -f  {} \; ) ;
 
 distclean:
