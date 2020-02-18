@@ -1345,8 +1345,10 @@ END SUBROUTINE user_initial_conditions
     call input_real ('Re_tau_target',Re_tau_target,'stop',' Re_tau_target: Target Wall Reynolds Number')
     call input_real ('Re_bulk_target',Re_bulk_target,'stop',' Re_bulk_target: Target Bulk Reynolds Number')
 
-    call input_logical ('target_Rt',target_Rt,'stop', 'target_Rt: T to adapt gravity coeff based on target wall Reynolds number') 
-    call input_logical ('target_Rb',target_Rb,'stop', 'target_Rb: T to adapt gravity coeff based on target bulk Reynolds number') 
+    target_Rt = .TRUE.
+    call input_logical ('target_Rt',target_Rt,'default', 'target_Rt: T to adapt gravity coeff based on target wall Reynolds number') 
+    target_Rb = .FALSE.
+    call input_logical ('target_Rb',target_Rb,'default', 'target_Rb: T to adapt gravity coeff based on target bulk Reynolds number') 
 
     restart_avg = .FALSE.
     call input_logical ('restart_avg',restart_avg,'default', 'restart_avg: flag to restart averaging for the case-related quantities') 

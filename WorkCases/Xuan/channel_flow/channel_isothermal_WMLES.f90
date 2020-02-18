@@ -105,6 +105,7 @@ MODULE user_case
   LOGICAL :: dynamic_gravity
   !REAL (pr), DIMENSION(200) :: Re_tau_hist, Re_bulk_hist, grav_coeff_hist    !vectors with spatially averaged values for the previous 1000 steps
   REAL (pr) :: Re_tau, Re_bulk, Re_tau_target, vel_bulk_target                                                !spatio-temporal averaged values
+  LOGICAL :: target_Rt, target_Rb  !flags for two types of dynamic_grav, based on either target bulk or target wall Reynolds number. 
   REAL (pr) :: vel_bulk_adj
 
   !LOGICAL :: mesh_clustering
@@ -547,7 +548,7 @@ CONTAINS
       u(:,n_eng)    = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*u_aux(:,n_eng) &
                     + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_eng)
 
-     ELSE IF(init_user_restype == 2) THEN !modify density and pressure
+     ELSE IF(init_user_restype == 2) THEN !modify density and pressure and maintain velocity
 
       DO i =1,dim
         velo(:,i) = u(:,n_mom(i))/u(:,n_den)
@@ -571,6 +572,28 @@ CONTAINS
       u(:,n_mom(1)) = velo(:,1)*u(:,n_den)/vel_bulk_adj ! adjust bulk velocity for targeting Re_tau
       DO i=2,dim
         u(:,n_mom(i)) = velo(:,i)*u(:,n_den)
+      END DO
+      u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
+
+     ELSE IF(init_user_restype == 3) THEN !modify density and pressure and maintain velocity fluctuation
+
+      !velo. fluct. approximation
+      DO i =1,dim
+        velo(:,i) = (u(:,n_mom_flt(i)) - u(:,n_den_flt)*u(:,n_mom_avg(i))/u(:,n_den_avg))/u(:,n_den_avg)
+      END DO
+      pres(:)     = calc_pressure(u(1:nlocal, 1:ne_local), nlocal, ne_local)
+      pres_aux(:) = calc_pressure(u_aux(1:nlocal, 1:ne_local), nlocal, ne_local)
+
+      x_frozen_zone_vec(1:2) = x_frozen_zone_restart(1:2)
+      u(:,n_den)    = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*u_aux(:,n_den) &
+                    + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_den)
+      pres(:) = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*pres_aux(:) &
+              + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*pres(:)
+
+
+      DO i=1,dim
+        u(:,n_mom(i)) = set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param)*( u_aux(:,n_mom(i))/u_aux(:,n_den) + velo(:,i) )*u_aux(:,n_den) &
+                      + (1.0_pr-set_frozen_zone_1D_phys(nlocal, x_phys(:,1), x_frozen_zone_vec(1:2), frozen_param))*u(:,n_mom(i))
       END DO
       u(:,n_eng) = 0.5_pr*SUM(u(:,n_mom(1:dim))**2,DIM=2)/u(:,n_den) + pres(:)*cv_in(Nspec)*F_compress/R_in(Nspec)
 
@@ -1894,6 +1917,11 @@ END SUBROUTINE user_initial_conditions
     call input_real ('vel_bulk_target',vel_bulk_target,'stop',' vel_bulk_target: Target bulk velocity')
     call input_real ('vel_bulk_adj', vel_bulk_adj, 'stop',' vel_bulk_adj: bulk veloicity adjusting coefficient')
 
+    target_Rt = .TRUE.
+    call input_logical ('target_Rt',target_Rt,'default', 'target_Rt: T to adapt gravity coeff based on target wall Reynolds number') 
+    target_Rb = .FALSE.
+    call input_logical ('target_Rb',target_Rb,'default', 'target_Rb: T to adapt gravity coeff based on target bulk Reynolds number') 
+
     !4extra - these 8 input definitions - MUST ALSO ADD TO .inp 
     call input_logical ('saveUtil',saveUtil,'stop', 'saveUtil: saveUtil: save utility variable') 
    
@@ -2185,7 +2213,7 @@ END SUBROUTINE user_initial_conditions
     CALL cpu_time(tmp1)
     IF (par_rank.EQ.0) PRINT *,'>>>>>>> CPU time = ', tmp1
 
-    j_wall = j_mn !j_lev !
+    j_wall = j_mn+1 !j_lev !
     !IF( dim .EQ. 3) THEN
     !  IF(additional_planes_active) j_wall = j_additional_planes
     !ELSEIF( dim .EQ. 2) THEN
@@ -2336,12 +2364,15 @@ END SUBROUTINE user_initial_conditions
 
        IF ( dynamic_gravity ) THEN
         IF(user_WMLES) THEN
-         !grav_coeff = grav_coeff*(1.0_pr + (Re_tau_target - Re_tau)/Re_tau_target*0.06_pr)  
+          IF(target_Rt) THEN
+          grav_coeff = grav_coeff*(1.0_pr + (Re_tau_target - Re_tau)/Re_tau_target*0.06_pr)  
+          ELSE IF(target_Rb) THEN
           grav_coeff = grav_coeff*(1.0_pr + (vel_bulk_target - vel_bulk)/vel_bulk_target*0.06_pr)  
+          END IF
         ELSE
           grav_coeff = grav_coeff*(1.0_pr + (1.0_pr - vel_bulk)*0.06_pr)  
         END IF
-          grav_coeff = MIN(0.02_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
+          grav_coeff = MIN(0.01_pr,MAX(grav_coeff,0.0_pr)) !limiting in case timescale of grav_coeff is too much faster than vel_bulk
 
           !grav_coeff_hist(MOD(it,200)+1) = grav_coeff 
        END IF
