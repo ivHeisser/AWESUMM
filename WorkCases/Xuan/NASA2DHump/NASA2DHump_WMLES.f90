@@ -3357,11 +3357,12 @@ CONTAINS
 
           ! Output files with span-wise averaged wall data
           OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_wallPlaneSpanAvg.'//it_string//'.dat', STATUS = 'UNKNOWN')
-          WRITE(UNIT=431, FMT='(A)') '# X, density, pressure, temperature, pressure_avg, Cf_avg'
+          WRITE(UNIT=431, FMT='(A)') '# X, density, pressure, temperature, pressure_avg, Cf_avg, pressure_flt'
           DO i = 1, nx_plane
             WRITE(431, '(6(1x, es15.7))') x_phys_out(i,1,1), &
                        SUM(result_tmp(i,:,n_den), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_prs), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_temp), DIM = 1)/ny_plane, &
-                       SUM(result_tmp(i,:,n_prs_avg), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_var_cf_avg), DIM = 1)/ny_plane
+                       SUM(result_tmp(i,:,n_prs_avg), DIM = 1)/ny_plane, SUM(result_tmp(i,:,n_var_cf_avg), DIM = 1)/ny_plane, &
+                       SUM(result_tmp(i,:,n_prs_flt_rms), DIM = 1)/ny_plane
           END DO
           CLOSE(UNIT=431, STATUS= 'KEEP')
 
@@ -3370,6 +3371,233 @@ CONTAINS
         IF(test_forcewrite) delete_forcewrite = .TRUE.
 
       END IF ! test_forcewrite
+
+    END IF !stats_post_process
+
+    IF(stats_post_process) THEN
+      IF(ALLOCATED(plane_avg)) DEALLOCATE(plane_avg)
+      IF(ALLOCATED(plane_ins)) DEALLOCATE(plane_ins)
+      IF(ALLOCATED(x_phys_plane)) DEALLOCATE(x_phys_plane)
+      CALL spanwiseavg_additional_plane( plane_avg, plane_ins, u(:, 1:n_var), nwlt, n_var, x_phys_plane, nx_plane, ny_plane )
+
+      IF (t  >= twrite .OR. test_forcewrite ) THEN
+        WRITE(it_string,'(I4.4)') iwrite
+
+      IF (par_rank .EQ. 0) THEN
+
+        ! Output files in tecplot block format
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)', ADVANCE='NO') 'VARIABLES = "X" "Y"'
+        DO i=1,n_var-1
+          WRITE(UNIT=431, FMT='(3A)', ADVANCE='NO') ' "', TRIM(u_variable_names(i)), '"'
+        END DO
+        WRITE(UNIT=431, FMT='(3A)', ADVANCE='YES') ' "', TRIM(u_variable_names(n_var)), '"'
+        WRITE(UNIT=431, FMT='(A)') 'ZONE '
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='NO') 'I = ', nx_plane
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='YES') 'J = ', ny_plane
+        WRITE(UNIT=431, FMT='(A)') 'ZONETYPE = Ordered, DATAPACKING = BLOCK'
+        WRITE(UNIT=431, FMT=*) ((( x_phys_plane(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,2)
+        WRITE(UNIT=431, FMT=*) ((( plane_avg(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,n_var)
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeINS.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)', ADVANCE='NO') 'VARIABLES = "X" "Y"'
+        DO i=1,n_var-1
+          WRITE(UNIT=431, FMT='(3A)', ADVANCE='NO') ' "', TRIM(u_variable_names(i)), '"'
+        END DO
+        WRITE(UNIT=431, FMT='(3A)', ADVANCE='YES') ' "', TRIM(u_variable_names(n_var)), '"'
+        WRITE(UNIT=431, FMT='(A)') 'ZONE '
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='NO') 'I = ', nx_plane
+        WRITE(UNIT=431, FMT='(1X, A, I8)', ADVANCE='YES') 'J = ', ny_plane
+        WRITE(UNIT=431, FMT='(A)') 'ZONETYPE = Ordered, DATAPACKING = BLOCK'
+        WRITE(UNIT=431, FMT=*) ((( x_phys_plane(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,2)
+        WRITE(UNIT=431, FMT=*) ((( plane_ins(i,j,k), i=1,nx_plane), j=1,ny_plane), k=1,n_var)
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at y = 0.0
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_Y0p0.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X, pressure_avg, Cf_avg, pressure_flt'
+        DO i = 1, nx_plane
+          WRITE(UNIT=431, FMT='(1X, 5(E20.10))') (x_phys_plane(i, 1, k), k=1,2), plane_avg(i, 1, n_prs_avg), plane_avg(i, 1, n_var_cf_avg), plane_avg(i, 1, n_prs_flt_rms)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = -0.50
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_Xm0p50.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U V u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-(-0.50)),DIM=1)
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 10(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1:2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = -0.81
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_Xm0p81.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U V u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-(-0.81)),DIM=1)
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 10(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1:2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.65
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p65.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U V u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.65),DIM=1)
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 10(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1:2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.80
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p80.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U V u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.80),DIM=1)
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 10(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1:2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 0.90
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X0p90.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U V u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-0.90),DIM=1)
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 10(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1:2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 1.00
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X1p00.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U V u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-1.00),DIM=1)
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 10(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1:2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 1.10
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X1p10.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U V u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-1.10),DIM=1)
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 10(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1:2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 1.20
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X1p20.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U V u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-1.20),DIM=1)
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 10(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1:2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        ! Profile at x = 1.30
+        OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_X1p30.'//it_string//'.dat', STATUS = 'UNKNOWN')
+        WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U V u^2 uv v^2 w^2 rho'
+        ix = MINLOC(ABS(x_phys_plane(:,1,1)-1.30),DIM=1)
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
+        WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
+        plane_avg(ix,1,n_var_yPlus_avg)
+        DO j = 1, ny_plane
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
+          WRITE(UNIT=431, FMT='(1X, 10(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1:2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(3))/plane_avg(ix, j, n_den_avg), &
+                                              plane_avg(ix, j, n_stress_avg(6))/plane_avg(ix, j, n_den_avg), plane_avg(ix, j, n_den_avg)
+        END DO
+        CLOSE(UNIT=431, STATUS= 'KEEP')
+
+        !! Output binary files for 2D span-wise averaged results and then may be used for a 2D run as the IC and calculation of Re_theta, etc.
+        !OPEN(536, FILE='xy_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+        !OPEN(537, FILE='solutions_2d.dat', STATUS='UNKNOWN', FORM='UNFORMATTED')
+
+        !WRITE(536) nx_plane, ny_plane
+        !WRITE(537) nx_plane, ny_plane
+
+        !DO idim = 1,2
+        !  WRITE(536)((x_phys_plane(i,j,idim),i=1,nx_plane),j=1,ny_plane)
+        !END DO
+        !WRITE(537)((plane_avg(i,j,n_den_avg),i=1,nx_plane),j=1,ny_plane)
+        !DO idim = 1,2
+        !  WRITE(537)((plane_avg(i,j,n_mom_avg(idim)),i=1,nx_plane),j=1,ny_plane)
+        !END DO
+        !WRITE(537)((plane_avg(i,j,n_eng_avg),i=1,nx_plane),j=1,ny_plane)
+        !WRITE(537)((plane_avg(i,j,n_var_MT_avg),i=1,nx_plane),j=1,ny_plane)
+
+        !CLOSE(536, STATUS='KEEP')
+        !CLOSE(537, STATUS='KEEP')
+
+      END IF ! par_rank .EQ. 0
+
+      END IF ! t >= twrite
 
     END IF !stats_post_process
 

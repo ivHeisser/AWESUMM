@@ -1597,6 +1597,11 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(1:nwlt,1:dim) :: stress
     REAL (pr), DIMENSION(1:dim) :: force 
     
+    REAL (pr), DIMENSION(dim, nwlt, dim) :: du, d2u
+    REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2) :: S0_ij, stress_mdl
+    REAL (pr), DIMENSION(nwlt) :: Smod
+    REAL (pr), ALLOCATABLE, DIMENSION(:) :: stress_mdl_spanavg
+
     INTEGER :: i,idim, j, i_plane, step, ixyz(1:dim), ixyz_line(1:dim), i_line, nx_plane, ny_plane, ii, jj, ie
     INTEGER :: j_line_loc, proc, inwlt(1)
 
@@ -1731,18 +1736,40 @@ END SUBROUTINE user_initial_conditions
     END IF !stats_grids_levels
 
     IF( dim .EQ. 3 .AND. additional_planes_active .AND. stats_post_process ) THEN
+
+       DO i = 1, dim
+          v(:,i) = u(:,n_mom(i)) / u(:,n_den)       ! u_i
+       END DO
+       ! velocity gradient
+       CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, 1, 10, dim, 1, dim )  
+       CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S_ij, Smod, .FALSE.)
+
+       S0_ij = S_ij
+       Smod = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+       DO idim = 1, dim
+          S0_ij(:,idim) = S0_ij(:,idim) - Smod 
+       END DO
+
+       ! Reynolds stresses (rho*tau_ij)
+       DO idim = 1, dim*(dim+1)/2
+          stress_mdl(:,idim) = 2.0_pr*u(:,n_var_mu_t)*S0_ij(:,idim)
+       END DO
  
       IF (par_rank .EQ. 0) PRINT *, 'n_additional_planes: ', n_additional_planes
       step = MAX(1,2**(j_lev-MIN(j_additional_planes,j_lev)))
       ny_plane = nxyz(2)/step+1-prd(2)
-      ALLOCATE(profiles(ny_plane,n_var),profs_spanavg(ny_plane,n_var))
+      ALLOCATE(profs_spanavg(ny_plane,n_var),stress_mdl_spanavg(ny_plane))
 
       profs_spanavg = 0.0_pr
+      stress_mdl_spanavg = 0.0_pr
       DO i_plane = 1, n_additional_planes
          CALL streamwiseavg_additional_plane( profiles, u(:,1:n_var), i_plane,  nwlt, n_var ) 
          profs_spanavg = profs_spanavg + profiles
+         CALL streamwiseavg_additional_plane( profiles, stress_mdl(:,4), i_plane,  nwlt, 1 ) 
+         stress_mdl_spanavg = stress_mdl_spanavg + profiles(:,1)
       END DO
       profs_spanavg(:,:) = profs_spanavg(:,:)/n_additional_planes
+      stress_mdl_spanavg(:) = stress_mdl_spanavg(:)/n_additional_planes
 
       !
       !check control file <run name>.forcewrite in working directory,
@@ -1757,15 +1784,19 @@ END SUBROUTINE user_initial_conditions
 
         IF (par_rank .EQ. 0) THEN
           OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_profiles.'//it_string//'.stat', STATUS = 'UNKNOWN', form="FORMATTED")
-          DO i = 1,n_var-1
+         !DO i = 1,n_var-1
+          DO i = 1,n_var
              WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='NO') u_variable_names(i) 
           END DO
-          WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='YES') u_variable_names(n_var)
+         !WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='YES') u_variable_names(n_var)
+          WRITE( UNIT=431, FMT=u_variable_names_fmt, ADVANCE='YES') 'XY_Stress_MDL'
           DO i = 1,ny_plane
-            DO j = 1,n_var-1
+           !DO j = 1,n_var-1
+            DO j = 1,n_var
                WRITE( UNIT=431, ADVANCE='NO', FMT='(2X, E20.12)') profs_spanavg(i,j) 
             END DO
-            WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') profs_spanavg(i,n_var)
+           !WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') profs_spanavg(i,n_var)
+            WRITE( UNIT=431, ADVANCE='YES', FMT='(2X, E20.12)') stress_mdl_spanavg(i)
           END DO
           CLOSE(UNIT=431, STATUS= 'KEEP')
         END IF

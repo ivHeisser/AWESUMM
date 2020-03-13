@@ -2730,11 +2730,14 @@ END SUBROUTINE user_initial_conditions
         OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_Xm1p67.'//it_string//'.dat', STATUS = 'UNKNOWN')
         WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ rho'
         ix = MINLOC(ABS(x_phys_plane(:,1,1)-(-1.67)),DIM=1)
-        u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        !u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
         WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
-        plane_avg(ix,1,n_den_avg)*u_tau*0.062*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        plane_avg(ix,1,n_var_yPlus_avg)
+        !plane_avg(ix,1,n_den_avg)*u_tau*0.062*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
         DO j = 1, ny_plane
-          y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+         !y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
           WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau, &
                                               plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
                                               plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
@@ -2751,11 +2754,14 @@ END SUBROUTINE user_initial_conditions
         OPEN(UNIT=431, FORM='formatted', FILE = TRIM(res_path)//TRIM(file_gen)//'_planeAVG_Xm0p81.'//it_string//'.dat', STATUS = 'UNKNOWN')
         WRITE(UNIT=431, FMT='(A)') '# X Y Y_+ U_+ u^2_+ uv_+ v^2_+ w^2_+ rho'
         ix = MINLOC(ABS(x_phys_plane(:,1,1)-(-0.81)),DIM=1)
-        u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        !u_tau = sqrt(plane_avg(ix,1,n_var_cf_avg)*0.5_pr/plane_avg(ix,1,n_den_avg))
+        u_tau = plane_avg(ix,1,n_var_cf_avg)*0.5_pr*l_Re_tau/plane_avg(ix,1,n_var_yPlus_avg)*Re/plane_avg(ix,1,n_var_mu_w_avg)
         WRITE(UNIT=431, FMT='(A, 3(E20.10))') '# C_f, u_tau and Re_tau(delta99=0.1) ', plane_avg(ix,1,n_var_cf_avg), u_tau, &
-        plane_avg(ix,1,n_den_avg)*u_tau*0.062*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+        plane_avg(ix,1,n_var_yPlus_avg)
+        !plane_avg(ix,1,n_den_avg)*u_tau*0.062*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
         DO j = 1, ny_plane
-          y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+         !y_plus = plane_avg(ix,1,n_den_avg)*u_tau*x_phys_plane(ix,j,2)*Re / ((1.0_pr + sutherland_const)/(plane_avg(ix,1,n_temp_avg) + sutherland_const)*plane_avg(ix,1,n_temp_avg)**1.5_pr)
+          y_plus = plane_avg(ix,1,n_var_yPlus_avg)/l_Re_tau*(x_phys_plane(ix,j,2)-x_phys_plane(ix,1,2))
           WRITE(UNIT=431, FMT='(1X, 9(E20.10))') (x_phys_plane(ix, j, k), k=1,2), y_plus, plane_avg(ix, j, n_mom_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau, &
                                               plane_avg(ix, j, n_stress_avg(1))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
                                               plane_avg(ix, j, n_stress_avg(2))/plane_avg(ix, j, n_den_avg)/u_tau**2, &
