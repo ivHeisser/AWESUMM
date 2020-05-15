@@ -86,11 +86,6 @@ MODULE db_tree
 !!$  LOGICAL :: first_call_of_sig_adapt ! true for the first significant_DB call from adapt_grid
   LOGICAL :: first_call_of_DBIB = .TRUE.
 
-#ifdef timer_aux_db
-  REAL(pr) :: timer_aux_DB(10)
-  INTEGER, PUBLIC :: count_aux_DB(10)
-#endif
-
 
   !===================================================================!
   !               PUBLIC FUNCTIONS AND SUBROUTINES                    !  
@@ -121,9 +116,6 @@ MODULE db_tree
        wlt_diff_DB,            &
        wlt_trns_DB,            &
        wlt_trns_aux_DB,        &
-#ifdef timer_aux_db
-       aux_db_timer,           &
-#endif
        write_DB,               &
        zone_wlt_DB,            &
        is_ok,                  & ! tests if node pointer is valid
@@ -3515,19 +3507,6 @@ CONTAINS
     INTEGER  :: wlt_type, face_type, proc, proc_l_, proc_h_
     INTEGER :: idim, step_lev, step, step2
     INTEGER, DIMENSION(2*dim)::  ibch
-
-#ifdef timer_aux_db
-    REAL(pr) :: tmp1, tmp2
-    LOGICAL, SAVE :: first_call = .TRUE.
-
-    IF (first_call) THEN
-      first_call = .FALSE.
-      timer_aux_DB(1) = 0.0_pr
-      count_aux_DB(1) = 0
-    END IF
-
-    CALL CPU_TIME( tmp1)
-#endif
     
     ! this is to be moved outside ------
     i_p_face(0) = 1
@@ -3791,12 +3770,6 @@ CONTAINS
     END IF
     !IF (list.EQ.list_gho.AND.id.EQ.1) STOP
 
-#ifdef timer_aux_db
-    CALL CPU_TIME( tmp2 )
-    timer_aux_DB(1) = timer_aux_DB(1) + (tmp2 - tmp1)
-    count_aux_DB(1) = count_aux_DB(1) + 1
-#endif
-
   END SUBROUTINE wlt_trns_aux_DB
 
 
@@ -3867,14 +3840,6 @@ CONTAINS
     DECLARE_NODE_POINTER :: c_pointer, c_pointer1
 
     INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: meth_vect
-#ifdef timer_aux_db
-    LOGICAL, SAVE :: first_call = .TRUE.
-
-    IF (first_call) THEN
-      first_call = .FALSE.
-      count_aux_DB(6) = 0
-    END IF
-#endif
 
 #ifdef MULTIPROC
     ! The nodes have been already added in init_DB or in adapt_grid
@@ -3926,10 +3891,6 @@ CONTAINS
 !!$    CALL count_DB( MAXLIST=list_gho, FILE=6, VERB=.TRUE.)
     
     CALL clean_DB(list_gho,.TRUE.,.FALSE.)
-    
-#ifdef timer_aux_db
-    count_aux_DB(6) = count_aux_DB(6) + 1
-#endif
   END SUBROUTINE wlt_diff_DB
 
 
@@ -3952,19 +3913,6 @@ CONTAINS
     INTEGER, DIMENSION(:), INTENT(IN), OPTIONAL :: meth_vect
     INTEGER :: meth_lim
     INTEGER, ALLOCATABLE, DIMENSION(:) :: meth_temp
-
-#ifdef timer_aux_db
-    REAL(pr) :: tmp1, tmp2
-    LOGICAL, SAVE :: first_call = .TRUE.
-
-    IF (first_call) THEN
-      first_call = .FALSE.
-      timer_aux_DB(2) = 0.0_pr
-      count_aux_DB(2) = 0
-    END IF
-
-    CALL CPU_TIME( tmp1)
-#endif
 !!$    PRINT *,'before du: ', jj, MINVAL(ABS(du)), MAXVAL(ABS(du))
     IF(ALLOCATED(c_diff)) DEALLOCATE(c_diff)
     IF(ALLOCATED(meth_temp)) DEALLOCATE(meth_temp)
@@ -4039,12 +3987,6 @@ CONTAINS
           END DO
        END DO
     END DO
-
-#ifdef timer_aux_db
-    CALL CPU_TIME( tmp2 )
-    timer_aux_DB(2) = timer_aux_DB(2) + (tmp2 - tmp1)
-    count_aux_DB(2) = count_aux_DB(2) + 1
-#endif
   END SUBROUTINE wlt_diff_aux_DB
 
   SUBROUTINE diff_diag_aux_DB ( du, nlocal, j_in, meth, meth1, order)
@@ -4061,18 +4003,6 @@ CONTAINS
     INTEGER :: idim, step, step_lev, ixyz(dim), ipm, ii, iloc
     INTEGER, PARAMETER :: first_order = 1
 
-#ifdef timer_aux_db
-    REAL(pr) :: tmp1, tmp2
-    LOGICAL, SAVE :: first_call = .TRUE.
-
-    IF (first_call) THEN
-      first_call = .FALSE.
-      timer_aux_DB(3) = 0.0_pr
-      count_aux_DB(3) = 0
-    END IF
-
-    CALL CPU_TIME( tmp1)
-#endif
 
 !!$    PRINT *, 'in =',du,'wgh_df_DB=',wgh_df_DB
     
@@ -4158,41 +4088,8 @@ CONTAINS
 
 !!$    PRINT *,'out=',du
 
-#ifdef timer_aux_db
-    CALL CPU_TIME( tmp2 )
-    timer_aux_DB(3) = timer_aux_DB(3) + (tmp2 - tmp1)
-    count_aux_DB(3) = count_aux_DB(3) + 1
-#endif
   END SUBROUTINE diff_diag_aux_DB
 
-#ifdef timer_aux_db
-  SUBROUTINE aux_db_timer()
-    USE parallel
-    IMPLICIT NONE
-    REAL(pr) :: tmp0
-    REAL(pr), SAVE :: tmp0_old
-    IF (par_rank .EQ. 0) THEN
-       PRINT *, '******************************'
-       PRINT *, 'CPU time wlt_trns_aux_DB', timer_aux_DB(1)
-       PRINT *, 'CPU time wlt_diff_aux_DB', timer_aux_DB(2)
-       !PRINT *, 'CPU time diff_diag_aux_DB', timer_aux_DB(3)
-       PRINT *, 'CPU time request_known_list', timer_aux_DB(4)
-       !PRINT *, 'Count wlt_trns_aux_DB', count_aux_DB(1)
-       !PRINT *, 'Count wlt_diff_aux_DB', count_aux_DB(2)
-       !PRINT *, 'Count diff_diag_aux_DB', count_aux_DB(3)
-       !PRINT *, 'Count request_known_list', count_aux_DB(4)
-       PRINT *, 'Count c_diff_fast', count_aux_DB(5)
-       PRINT *, 'Count wlt_diff_DB', count_aux_DB(6)
-       PRINT *, '******************************'
-    END IF
-    timer_aux_DB = 0.0_pr
-    count_aux_DB = 0
-
-    CALL CPU_TIME(tmp0) 
-    IF (par_rank.EQ.0) PRINT *, 'CPU time between aux_db_timer at #0 :', tmp0 - tmp0_old
-    tmp0_old = tmp0
-  END SUBROUTINE
-#endif
 
   PURE FUNCTION ixyz2j_DB (ixyz, Jmx) RESULT(j)
     USE precision
@@ -4803,19 +4700,6 @@ CONTAINS
          tpbr(0:par_size-1), startnum, id, anvar
     REAL(pr), POINTER :: valuebuffer_to_recv_ptr(:)
     
-#ifdef timer_aux_db
-    REAL(pr) :: tmp1, tmp2
-    LOGICAL, SAVE :: first_call = .TRUE.
-
-    IF (first_call) THEN
-      first_call = .FALSE.
-      timer_aux_DB(4) = 0.0_pr
-      count_aux_DB(4) = 0
-    END IF
-
-    CALL CPU_TIME( tmp1)
-#endif
-    
     ! numbers of nodes to request from other processors have been set in
     ! make_lists_for_communications as procbuffer_to_send/recv(lev,proc)
     ! and 1D index of that nodes have been stored in nodebuffer_to_send/recv(:)
@@ -4874,12 +4758,6 @@ CONTAINS
        END IF
     END DO
     !WRITE (*, '("request_known_list at #",I3,":",I8)') par_rank, num
-
-#ifdef timer_aux_db
-    CALL CPU_TIME( tmp2 )
-    timer_aux_DB(4) = timer_aux_DB(4) + (tmp2 - tmp1)
-    count_aux_DB(4) = count_aux_DB(4) + 1
-#endif
   END SUBROUTINE request_known_list
 #endif
 

@@ -61,10 +61,6 @@ PROGRAM wavelet_transform
   USE curvilinear_mesh 
   USE distance 
   USE nonlinear
-
-#ifdef timer_aux_db
-  USE db_tree !TEST ONLY
-#endif
   !USE db_tree !TEST ONLY
   !the following directive is necessary on unpatched absoft compiler so it will release memory.
   ! See also call release_cache() at end of main loop
@@ -1192,11 +1188,6 @@ PROGRAM wavelet_transform
            WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
         END IF
      END IF
-
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'from set_weight to before sgsmodel setup'
-    CALL aux_db_timer()
-#endif
      !
      ! Calculate any SGS model forcing
      ! 
@@ -1271,11 +1262,6 @@ PROGRAM wavelet_transform
         END IF
         penal = user_chi(nwlt,t+dt)
      END IF
-
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'from sgsmodel setup to before user_pre_pro'
-    CALL aux_db_timer()
-#endif
      
      CALL user_pre_process(1)
 
@@ -1303,11 +1289,6 @@ PROGRAM wavelet_transform
         IF( dt < dt_original) dt_changed = .TRUE.
      END IF
      CALL timer_stop(8)
-
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'from user_pre_pro to before time advancement'
-    CALL aux_db_timer()
-#endif
 
      !
      !  time advancement 
@@ -1388,11 +1369,6 @@ PROGRAM wavelet_transform
 !!$     END IF
 !!$     CALL timer_stop(8)
      
-
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'from time adv to before user_add'
-    CALL aux_db_timer()
-#endif
      
      !
      !============ Additional variables to base grid adaptation put here, e.g. u(1:nwlt,ie+1)
@@ -1442,11 +1418,6 @@ PROGRAM wavelet_transform
         END IF
      END IF
      CALL user_stats(u ,j_mn, 1)
-
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'from user_add to before c_wlt_trns_mask'
-    CALL aux_db_timer()
-#endif
 
      !************ Forward Wavelet Transform ****************
      ! fwd wlt transform is done on adapted, interpolated and saved variables (if we are saving this time step)
@@ -1609,17 +1580,8 @@ PROGRAM wavelet_transform
         curvilinear_jacobian = form_curvilinear_jacobian( x, nwlt, t, .TRUE., user_mapping )
      END IF 
 
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'end of form_curvilinear_jacobian'
-    CALL aux_db_timer()
-#endif
-
      !--Update weights for area/volume associated with each wlt collocation point
      CALL set_weights()
-#ifdef timer_aux_db
-    IF (par_rank == 0) PRINT *, 'end of set_weights'
-    CALL aux_db_timer()
-#endif
 
      IF (imask_obstacle) THEN  
         !--Set up distance function

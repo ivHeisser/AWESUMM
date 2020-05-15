@@ -50,7 +50,7 @@ MODULE user_case
   USE equations_comp_cyl
   USE freundBC 
   USE URANS_compressible_cyl
-  USE URANS_compressible_SA_cyl
+  USE URANS_compressible_SA_cyl
   USE VT                      ! Spatial Adaptive Epsilon
 #if ((TREE_VERSION == 2) || (TREE_VERSION == 3))
   USE tree_database_f      ! use Fortran database instead of C/C++ tree
@@ -1682,7 +1682,7 @@ END SUBROUTINE user_initial_conditions
 
     END IF
 
-    IF (IC_restart_mode > 0 ) THEN !in the case of restart
+    IF (IC_restart_mode > 0 ) THEN !in the case of restart
        IF ( sgsmodel > sgsmodel_max .AND. saveCfyPlus) THEN 
           CALL u_tau_y_plus_sfield(nwlt, u(:, n_var_cf), u(:, n_var_yPlus)) 
        END IF

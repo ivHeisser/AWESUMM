@@ -426,15 +426,6 @@ CONTAINS
     LOGICAL, INTENT (IN), OPTIONAL :: DUAL_DIFF                ! In the case where curvilinear mapping is specified, both curvilienar (du, d2u) and rectilinear dericatives (du_, d2u_) are returned
     REAL (pr), DIMENSION (ie, 1:nlocal,dim), INTENT (INOUT), OPTIONAL :: du_,d2u_
 
-#ifdef timer_aux_db
-    LOGICAL, SAVE :: first_call = .TRUE.
-
-    IF (first_call) THEN
-      first_call = .FALSE.
-      count_aux_DB(5) = 0
-    END IF
-#endif
-
     IF( ANY(transform_dir(1:dim) .EQ. 1) .AND. (MOD(id,10) .NE. 0)) THEN
        !OLEG:  WARNING perhaps we have to put biasing to avoid ODD-EVEN decoupling
        CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, 10, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT, DUAL_DIFF, du_, d2u_)
@@ -452,10 +443,6 @@ CONTAINS
    ELSE
       CALL c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT, DUAL_DIFF, du_, d2u_)
    END IF
-
-#ifdef timer_aux_db
-    count_aux_DB(5) = count_aux_DB(5) + 1
-#endif
   END SUBROUTINE c_diff_fast
 
   SUBROUTINE c_diff_fast_curv(u, du, d2u, j_in, nlocal, meth, id, ie, mn_var, mx_var, FORCE_RECTILINEAR, METH_VECT, DUAL_DIFF, du_, d2u_)
@@ -1858,14 +1845,6 @@ CONTAINS
     !CALL count_DB (MAXLIST=list_gho, FILE=6); PAUSE
     
     !CALL count_DB_InternalBoundary( OUTPUT=.TRUE., FILE=666, VERB=.TRUE. )
-
-#ifdef timer_db_funcs
-    CALL DB_funcs_timer()
-#endif
-
-#ifdef timer_aux_db
-    CALL aux_db_timer()
-#endif
 
     CALL CPU_TIME(tmp0) 
     IF (par_rank.EQ.0) PRINT *, 'CPU time per iteration at #0 :', tmp0 - tmp0_old
