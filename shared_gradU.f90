@@ -84,45 +84,6 @@ CONTAINS
      END IF
     END IF
 
-    ! tmp = SUM(du(:,1:nlocal,:))
-    ! CALL parallel_global_sum(tmp)
-    ! IF(par_rank .EQ. 0) PRINT *, 'sum of gradUF_p from c_diff_fast_vector', tmp
-    ! tmp = SUM(du(:,nlocal+1:nlocal*2,:))
-    ! CALL parallel_global_sum(tmp)
-    ! IF(par_rank .EQ. 0) PRINT *, 'sum of gradUB_p from c_diff_fast_vector', tmp
-
-    ! tmp = SUM(du_c(:,1:nlocal,:))
-    ! CALL parallel_global_sum(tmp)
-    ! IF(par_rank .EQ. 0) PRINT *, 'sum of gradUF_c from c_diff_fast_vector', tmp
-    ! tmp = SUM(du_c(:,nlocal+1:nlocal*2,:))
-    ! CALL parallel_global_sum(tmp)
-    ! IF(par_rank .EQ. 0) PRINT *, 'sum of gradUB_c from c_diff_fast_vector', tmp
-
-    !!   IF(ALLOCATED(gradUF_p)) DEALLOCATE(gradUF_p)
-    !!   ALLOCATE(gradUF_p(ne,nlocal,dim))
-    !!   IF(ALLOCATED(gradUB_p)) DEALLOCATE(gradUB_p)
-    !!   ALLOCATE(gradUB_p(ne,nlocal,dim))
-
-    !   CALL c_diff_fast(u_v(1:nlocal,:), du(:,1:nlocal,:), d2u(:,1:nlocal,:), j_lev, nlocal, meth_v(1), 10, ne, 1, ne)
-    !   tmp = SUM(du(:,1:nlocal,:))
-    !   CALL parallel_global_sum(tmp)
-    !   IF(par_rank .EQ. 0) PRINT *, 'sum of gradUF_p from c_diff_fast', tmp
-    !!   gradUF_p(:,1:nlocal,:) = du(:,1:nlocal,:)
-    !   CALL c_diff_fast(u_v(1:nlocal,:), du(:,1:nlocal,:), d2u(:,1:nlocal,:), j_lev, nlocal, meth_v(2), 10, ne, 1, ne)
-    !   tmp = SUM(du(:,1:nlocal,:))
-    !   CALL parallel_global_sum(tmp)
-    !   IF(par_rank .EQ. 0) PRINT *, 'sum of gradUB_p from c_diff_fast', tmp
-    !!   gradUB_p(:,1:nlocal,:) = du(:,1:nlocal,:)
-
-    !   CALL c_diff_fast(u_v(1:nlocal,:), du(:,1:nlocal,:), d2u(:,1:nlocal,:), j_lev, nlocal, meth_v(1), 10, ne, 1, ne, FORCE_RECTILINEAR=.TRUE. )
-    !   tmp = SUM(du(:,1:nlocal,:))
-    !   CALL parallel_global_sum(tmp)
-    !   IF(par_rank .EQ. 0) PRINT *, 'sum of gradUF_c from c_diff_fast', tmp
-    !   CALL c_diff_fast(u_v(1:nlocal,:), du(:,1:nlocal,:), d2u(:,1:nlocal,:), j_lev, nlocal, meth_v(2), 10, ne, 1, ne, FORCE_RECTILINEAR=.TRUE. )
-    !   tmp = SUM(du(:,1:nlocal,:))
-    !   CALL parallel_global_sum(tmp)
-    !   IF(par_rank .EQ. 0) PRINT *, 'sum of gradUB_c from c_diff_fast', tmp
-
   END SUBROUTINE compressible_gradConserv 
 
 END MODULE shared_gradU
