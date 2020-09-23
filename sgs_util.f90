@@ -3,7 +3,6 @@ MODULE SGS_util
   IMPLICIT NONE
 
   INTEGER, PUBLIC :: n_var_MT    = 0              ! location of mu_til in u array
-  INTEGER, PUBLIC :: n_var_MTB   = 0               ! location of mu_t (turb. eddy viscosity) in u array
 
   INTEGER, PUBLIC :: n_var_SGS  = 0      ! number of addittional equations solved for SGS model
   INTEGER, PUBLIC :: n_var_K    = 0      ! location of Ksgs  in u array
@@ -19,23 +18,16 @@ MODULE SGS_util
 
   !========================  Model specific parameters ===================================
   !OLEG: ???? ask Xuan if we need them as global variables or can have public in SA model
-  ! Spalart-Allmaras based DDES model
-  LOGICAL, PUBLIC :: user_DDES
-  !INTEGER :: n_var_rd_tmp
-  INTEGER, PUBLIC :: n_var_fd    = 0
-
-  INTEGER, PUBLIC :: n_var_distw = 0                 ! location of nearest wall distance field in u array
+  !Xuan: Variabes indices included here should be here because they are acutally used for both KOME and SA as well as the user case files
+  !The others have been moved to SA model and made public
   INTEGER, PUBLIC :: n_var_cf    = 0                 ! location of Cf field in u array (acutally surface field - only non-zero at walls)
   INTEGER, PUBLIC :: n_var_yPlus = 0                 ! location of y_plus field in u array (acutally surface field - only non-zero at walls)
+  INTEGER, PUBLIC :: n_var_cf_avg, n_var_yPlus_avg 
 
   LOGICAL, PUBLIC :: saveCfyPlus   ! Save Cf and yPlus fields
 
-  ! Spalart-Allmaras based IDDES model
-  LOGICAL, PUBLIC :: user_IDDES
-  INTEGER, PUBLIC :: n_var_fdt   = 0
-  INTEGER, PUBLIC :: n_var_fB    = 0
-  INTEGER, PUBLIC :: n_var_fe    = 0
-  INTEGER, PUBLIC :: n_var_fd_tilde = 0
+  INTEGER, PUBLIC :: n_var_MTB   = 0               ! location of mu_t (turb. eddy viscosity) in u array
+  INTEGER, PUBLIC :: n_var_MTB_avg = 0             
 
   !=======================================================================================
 
@@ -146,7 +138,5 @@ CONTAINS
     nlocal_last = nlocal
 
   END SUBROUTINE sgs_delta_setup
-
-
 
 END MODULE SGS_util
