@@ -150,7 +150,7 @@ CONTAINS
           END IF
 
           IF (verb_level.GT.0.AND.par_rank.EQ.0) &
-               WRITE (6,'("Time iteration ", i3,1x,"dt = ",es8.2, " L2 error = ",es8.2)') k, dt, err
+               WRITE (6,'("Time iteration ", i3,1x,"dt = ",es9.2, " L2 error = ",es9.2)') k, dt, err
           k = k+1
        END DO
        IF (imask_obstacle) THEN
