@@ -1,0 +1,58 @@
+######################################################################################
+#
+### LINUX intel compilers
+#
+######################################################################################
+
+# Lapack library
+LIB_LAPACK =
+
+# set flag to YES if we support the netcdf library on this machine(LEAVE NO SPACES)
+SUPPORT_HDF=NO
+HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
+HDFINC    = /usr/local/hdf.4.1r5-linux/include
+
+# CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
+SUPPORT_CGNS=NO
+CGNSLIBDIR = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/cgnslib_2.4/LINUX/
+CGNSINC    = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/cgnslib_2.4/
+
+# MPI library
+MPIINC  =	-I/share/apps/gpu/pgi/v17.10/linux86-64/2017/mpi/openmpi-2.1.2/include 
+MPILIB  =	-L/share/apps/gpu/pgi/v17.10/linux86-64/2017/mpi/openmpi-2.1.2/lib -lmpi -lmpi_cxx
+MPIFLAGS=	-DMULTIPROC
+
+# Zoltan library for domain partitioning
+SUPPORT_ZOLTAN=YES
+ZOLTANLIB= -L/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/celsius/lib/ -lzoltan
+ZOLTANINC= -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/celsius/include/
+
+
+
+############################
+BINDIR	=	#/opt/intel/opt/intel/compilers_and_libraries_2018.3.222/linux/mpi/intel64/bin/
+LIBDIR	=	#/opt/intel/opt/intel/compilers_and_libraries_2018.3.222/linux/mpi/intel64/lib/
+
+FC	=	$(BINDIR)mpiifort
+FC77    =       $(BINDIR)mpiifort
+CC	=	$(BINDIR)mpiicc
+LINK	=	/share/apps/gpu/pgi/v17.10/linux86-64/2017/mpi/openmpi-2.1.2/bin/mpif90 #$(FC)
+LINKLIB = -lstdc++
+#LINKLIB =	/usr/lib/x86_64-linux-gnu/libstdc++.so.6  #-L /usr/lib/x86_64-linux-gnu  #-L/opt/pgi/linux86-64/17.4/lib -lC -lstd
+
+
+FFLAGS   =      -O3 -tp=haswell -Mpreprocess -DPTR_INTEGER8 #-w95  -extend_source  -cm -tpp7 -xW -Vaxlib -cpp -check noarg_temp_created #-CB 
+F77FLAGS =	-O3 -tp=haswell -Mpreprocess #-w95 -w90  -cm -tpp7 -xW -cpp -check noarg_temp_created
+CCFLAG   =	-O3 -tp=haswell -Mpreprocess -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE #-DEBUG_SAFE
+
+
+# compiler flag to force real size  8 bytes (required for F77 fft files)
+RSIZE8 =  -r8 
+
+
+
+# temporary compiler files that need to be cleaned
+CLEANFLS =  *.o *.mod *.il  fft/*.o fft/*.mod fft/*.il
+
+#tar flags
+FTAR =  cvzf

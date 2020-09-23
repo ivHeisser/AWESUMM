@@ -1,7 +1,7 @@
 #SIMPI_INCDIR = -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/partitioning/Zoltan_v3.5/BUILD_DIR/../siMPI/pyMPI/siMPI
 #SIMPI_LIBS = -L/home/giuliano/wlt_git/WorkCases/Giuliano/libs/partitioning/Zoltan_v3.5/BUILD_DIR/siMPI/pyMPI/siMPI -lsimpi
 
-ZOLTAN_INCLUDES = -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/include -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/include $(SIMPI_INCDIR)
+ZOLTAN_INCLUDES = -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/include -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/include $(SIMPI_INCDIR)
 
 #@BUILD_FORTRAN90DRIVER_TRUE@ZFORLIBS = 
 @USE_FORTRAN_TRUE@ZFLIBS = @FLIBS@
@@ -10,9 +10,9 @@ ZOLTAN_INCLUDES = -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/in
 #@BUILD_FORTRAN90DRIVER_FALSE@ZFORLIBS = $(ZFLIBS)
 ZFORLIBS = $(ZFLIBS)
 
-ZOLTAN_LIBS =  -L/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/lib -lzoltan  -lm $(ZFORLIBS) $(SIMPI_LIBS) 
+ZOLTAN_LIBS =  -L/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/lib -lzoltan  -lm $(ZFORLIBS) $(SIMPI_LIBS) 
 
-ZOLTAN_LIBRARY_INCLUDES = -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/include -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/include -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/all -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/coloring -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/ha -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/hier -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/hsfc -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/lb -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/oct -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/order -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/par -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/params -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/tpls -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/ccolamd -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/phg -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/rcb -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/reftree -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/timer -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/Utilities/Communication -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/Utilities/Timer -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/Utilities/DDirectory -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/Utilities/Memory -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/Utilities/shared -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/zz -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/graph -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi/include/matrix $(SIMPI_INCDIR)
+ZOLTAN_LIBRARY_INCLUDES = -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/include -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/include -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/all -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/coloring -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/ha -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/hier -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/hsfc -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/lb -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/oct -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/order -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/par -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/params -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/tpls -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/ccolamd -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/phg -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/rcb -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/reftree -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/timer -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/Utilities/Communication -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/Utilities/Timer -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/Utilities/DDirectory -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/Utilities/Memory -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/Utilities/shared -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/zz -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/graph -I/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi/include/matrix $(SIMPI_INCDIR)
 
 ZOLTAN_DEPS = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/partitioning/Zoltan_v3.5/BUILD_DIR/src/libzoltan.a
 
@@ -57,14 +57,14 @@ ZOLTAN_EXTRA_LIBS =  -lm
 ZOLTAN_DEFS = -DHAVE_CONFIG_H
 
 # Fortran compilation flags
-@BUILD_FORTRAN90DRIVER_TRUE@ZOLTAN_FCFLAGS = 
+@BUILD_FORTRAN90DRIVER_TRUE@ZOLTAN_FCFLAGS = -O3 -tp=haswell
 @USE_FORTRAN_TRUE@ZOLTAN_FFLAGS = @FFLAGS@
  
 # C compilation flags
-ZOLTAN_CFLAGS = -g -O2
+ZOLTAN_CFLAGS = -O3 -tp=haswell
 
 # C++ compilation flags
-ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -g -O2
+ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -O3 -tp=haswell
 
 # linker flags
 ZOLTAN_LDFLAGS = 

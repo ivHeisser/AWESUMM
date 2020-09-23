@@ -1,13 +1,13 @@
 ZOLTAN_AR = ar
 ZOLTAN_ALTERNATE_AR = 
-ZOLTAN_CC = /opt/intel/2016.3.210/compilers_and_libraries/linux/mpi/intel64/bin/mpicc
-ZOLTAN_CFLAGS = -g -O2
+ZOLTAN_CC = /share/apps/gpu/pgi/v17.10/linux86-64/2017/mpi/openmpi-2.1.2/bin/mpicc
+ZOLTAN_CFLAGS = -O3 -tp=haswell
 ZOLTAN_CPPFLAGS = -DAUTOTOOLS_BUILD  
-ZOLTAN_CXX = /opt/intel/2016.3.210/compilers_and_libraries/linux/mpi/intel64/bin/mpicxx
-ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -g -O2
+ZOLTAN_CXX = /share/apps/gpu/pgi/v17.10/linux86-64/2017/mpi/openmpi-2.1.2/bin/mpicxx
+ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -O3 -tp=haswell
 ZOLTAN_DEFS = -DHAVE_CONFIG_H
-ZOLTAN_FC = 
-ZOLTAN_FCFLAGS = 
+ZOLTAN_FC = mpif90
+ZOLTAN_FCFLAGS = -O3 -tp=haswell
 ZOLTAN_LDFLAGS = 
 ZOLTAN_RANLIB = ranlib
-ZOLTAN_prefix = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi
+ZOLTAN_prefix = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/comet-pgi

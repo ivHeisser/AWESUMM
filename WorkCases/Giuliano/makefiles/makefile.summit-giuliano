@@ -50,9 +50,12 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized
-  FFLAGS   =  -O2 -fpp -DPTR_INTEGER8  -warn usage # -heap-arrays
-  F77FLAGS =	-O2 -fpp  -warn usage # -heap-arrays
-  CCFLAG   =	-O2 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+  FFLAGS   =  -O1  -ipo -xCORE-AVX2 -fpp -DPTR_INTEGER8  -warn usage # -heap-arrays
+  F77FLAGS =	-O1  -ipo -xCORE-AVX2 -fpp  -warn usage # -heap-arrays
+  CCFLAG   =	-O1  -ipo -xCORE-AVX2 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+#  FFLAGS   =  -O3  -ipo -xSSE4.2 -fpp -DPTR_INTEGER8  -warn usage # -heap-arrays
+#  F77FLAGS =	-O3  -ipo -xSSE4.2 -fpp  -warn usage # -heap-arrays
+#  CCFLAG   =	-O3  -ipo -xSSE4.2 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)

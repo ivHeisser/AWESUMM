@@ -44,7 +44,7 @@ LIBCGNS = LINUX/libcgns.a
 # CLIBS  - any additional libraries needed to link a CGNS application
 #------------------------------------------------------------------------
 
-CC     = mpicc
+CC     = cc
 CFLAGS = -O2 
 COOUT  = -o $(SPACE)
 CEOUT  = -o $(SPACE)
@@ -68,8 +68,8 @@ CLIBS  =
 # the CGNS library. This is typically set by the configure script.
 #------------------------------------------------------------------------
 
-F2CFLAGS = -DLOWERCASE
-CFGFLAGS =  
+F2CFLAGS = -DLOWERCASE_
+CFGFLAGS = 
 
 #------------------------------------------------------------------------
 # strip command for executables - set to true if not used
@@ -109,8 +109,8 @@ MKDIR  = mkdir
 INSTALL      = /usr/bin/install -c
 INSTALL_PROG = ${INSTALL}
 INSTALL_DATA = ${INSTALL} -m 644
-LIBDIR       = /home/gide7432/lib
-INCLUDEDIR   = /home/gide7432/include
+LIBDIR       = /usr/local/lib
+INCLUDEDIR   = /usr/local/include
 
 #------------------------------------------------------------------------
 # These are not used to build the CGNS library.
@@ -119,7 +119,7 @@ INCLUDEDIR   = /home/gide7432/include
 # FLIBS lists any additional libraries needed to link a CGNS application
 #------------------------------------------------------------------------
 
-F77    = mpif90
+F77    = f77
 FFLAGS =  
 FEOUT  = -o $(SPACE)
 FLIBS  = 

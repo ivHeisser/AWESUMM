@@ -1,0 +1,13 @@
+ZOLTAN_AR = ar
+ZOLTAN_ALTERNATE_AR = 
+ZOLTAN_CC = /cineca/prod/opt/compilers/intel/pe-xe-2017/binary/bin/icc
+ZOLTAN_CFLAGS = -g -O2
+ZOLTAN_CPPFLAGS = -DAUTOTOOLS_BUILD   -I/cineca/prod/opt/compilers/intel/pe-xe-2017/binary/impi/2017.3.196/include64/
+ZOLTAN_CXX = /cineca/prod/opt/compilers/intel/pe-xe-2017/binary/bin/icpc
+ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -g -O2
+ZOLTAN_DEFS = -DHAVE_CONFIG_H
+ZOLTAN_FC = ifort
+ZOLTAN_FCFLAGS = 
+ZOLTAN_LDFLAGS =  -L/cineca/prod/opt/compilers/intel/pe-xe-2017/binary/impi/2017.3.196/lib64/
+ZOLTAN_RANLIB = ranlib
+ZOLTAN_prefix = /marconi/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/marconi
