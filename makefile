@@ -10,8 +10,7 @@
 # Example call:
 #   gmake DB=db_wrk CASE=TestCases/EllipticTest1/case_elliptic_poisson wlt_3d
 #   gmake DB=db_lines CASE=WorkCases/NASA/dns_module wlt_3d
-#   gmake DB=db_trqee CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array MP=yes wlt_3d
-
+#   gmake DB=db_tree CASE=TestCases/SmallVortexArrayTest1/case_small_vortex_array MP=yes wlt_3d
 
 # With Debuging turned on:
 #   gmake DB=db_lines CASE=case_isoturb_Lagrangian_Mdl.DeltaMij DEBUG=YES wlt_3d
@@ -258,10 +257,12 @@ OBJ     =  ${SHARED_OBJ} \
 		$(DOMAIN_DECOMPOSITION) parallel.o error_handling.o variable_mapping.o additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) $(CC_ZOLTAN) \
 		wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o curvilinear_mesh.o distance.o \
+		geometry_helper.o \
 		freundBC.o equations_compressible.o equations_compressible_utils.o \
+		compressible_mean_vars.o \
 		sgs_util.o sgs_incompressible.o \
 		sgs_compressible_keqn.o sgs_compressible_SM.o sgs_compressible_AMD.o sgs_compressible.o \
-		URANS_compressible_KOME.o URANS_compressible_SA.o URANS_compressible.o \
+		URANS_compressible_KOME.o URANS_compressible_SA.o URANS_compressible.o synthetic_turb_generator.o\
 		hyperbolic.o elliptic_solve_3d.o wlt_FWH.o \
 		lagrangian.o nonlinear_solver.o\
 		$(DATA_STRUCT_SPECIFIC_VT) \

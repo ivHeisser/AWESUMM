@@ -370,9 +370,9 @@ CONTAINS
     REAL (pr), DIMENSION (nwlt*n_integrated), INTENT(INOUT) :: keqn_rhs
     INTEGER, INTENT(IN) :: meth 
 
-    REAL (pr), DIMENSION (nwlt,dim+4)         ::  v          !velocity + Temperature + Pressure
-    REAL (pr), DIMENSION (dim+4,nwlt,dim)       :: du, d2u
-    REAL (pr), DIMENSION (1:nwlt,1:6)         :: tau_ij, s_ij, s_ij_traceless, tau_over_rho
+    REAL (pr), DIMENSION (nwlt,dim+4)         ::  v          !velocity + Temperature + Pressure + k + rho*k
+    REAL (pr), DIMENSION (dim+4,nwlt,dim)     :: du, d2u
+    REAL (pr), DIMENSION (1:nwlt,1:6)         :: tau_ij, S_ij, S_ij_traceless, tau_over_rho
     REAL (pr), DIMENSION (1:nwlt,1:dim)       :: div_tau
     REAL (pr), DIMENSION (1:nwlt,dim)         :: u_tau, q_k, f_correlation
     REAL (pr), DIMENSION (1:nwlt)             :: diss_sol, diss_dilat, sgs_production, p_dilatation
@@ -385,7 +385,7 @@ CONTAINS
 
     INTEGER :: i, j, l, jshift, shift
 
-   !Solanoidal dissipation
+    !Solenoidal dissipation
     diss_sol = C_diss_sol * MAX(0.0_pr,u_int(:,n_var_k))**1.5_pr / SQRT(u_int(:,n_den))
     IF(deltaMij) diss_sol = diss_sol/delta(:)
 
@@ -411,20 +411,20 @@ CONTAINS
        R_field(:) = R_field(:) + u_int(:,n_spc(l))/u_int(:,n_den)*R_in(l) !R
     END DO
     v(:,2+dim) = (u_int(:,n_eng)-0.5_pr*SUM(u_int(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_int(:,n_den))/(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
-    v(:,1+dim) = v(:,2+dim)/( R_field(:)*u_int(:,n_den) ) !Temperature
-    v(:,3+dim) = MAX(0.0_pr,u_int(:,n_var_k))/u_int(:,n_den)    !ksgs
-    v(:,4+dim) = MAX(0.0_pr,u_int(:,n_var_k))                   ! rhp * ksgs, isotropic part of tau needed for momentum
+    v(:,1+dim) = v(:,2+dim)/( R_field(:)*u_int(:,n_den) )       ! Temperature
+    v(:,3+dim) = MAX(0.0_pr,u_int(:,n_var_k))/u_int(:,n_den)    ! ksgs
+    v(:,4+dim) = MAX(0.0_pr,u_int(:,n_var_k))                   ! rho * ksgs, isotropic part of tau needed for momentum
 
     CALL c_diff_fast(v(:,1:dim+4), du(1:dim+4,:,:), d2u(1:dim+4,:,:), j_lev, nwlt, meth, 10, dim+4, 1, dim+4)
 
 
     !Calculate S_ij and S_ij-traceless from the velocity derivatives
     !******************************
-    CALL calcStrainRateTensors( du(1:dim, :, 1:dim), nwlt, s_ij, TRACELESS = S_ij_traceless )
+    CALL calcStrainRateTensors( du(1:dim, :, 1:dim), nwlt, S_ij, TRACELESS = S_ij_traceless )
 
     ! deltaMij already accounted for in nu_t()
     DO i = 1,6
-       tau_ij(:,i) = -2.0_pr*mu_turb(:)*s_ij_traceless(:,i)
+       tau_ij(:,i) = -2.0_pr*mu_turb(:)*S_ij_traceless(:,i)
     END DO
     DO i = 1,3 !Isotropic part
        tau_ij(:,i) = tau_ij(:,i) + 2.0_pr/3.0_pr*MAX(0.0_pr,u_int(:,n_var_k))
@@ -446,7 +446,7 @@ CONTAINS
 
     DO j = 1,dim
        IF(q_coeff_type .EQ. 1) q_k(:,j) = -1.0_pr/Pra_t(:) * mu_turb(:) * du(dim+1,:,j)
-       IF(q_coeff_type .EQ. 2) q_k(:,j) = -Pra_t(:) * mu_turb * du(dim+1,:,j)
+       IF(q_coeff_type .EQ. 2) q_k(:,j) = -Pra_t(:) * mu_turb * du(dim+1,:,j)      ! inv_Pra_t
        IF(q_coeff_type .EQ. 3) q_k(:,j) = -Pra_t(:)* u_int(:,n_den) * SQRT(MAX(0.0_pr,u_int(:,n_var_k))/u_int(:,n_den) ) * du(dim+1,:,j)
        !IF(q_coeff_type .EQ. 3) q_k(:,j) = -Pra_t(:) * du(dim+1,:,j) !ERIC: reconcile q_coeff_type == 3 
 
@@ -461,9 +461,14 @@ CONTAINS
        END DO
     END IF 
 
+    !CALL print_extrema( f_correlation(:,1), nwlt, 'LDKM RHS: f_correlation(:,1)')
+    !CALL print_extrema( f_correlation(:,2), nwlt, 'LDKM RHS: f_correlation(:,2)')
+    !CALL print_extrema( f_correlation(:,3), nwlt, 'LDKM RHS: f_correlation(:,3)')
+    CALL print_extrema( C_f(:), nwlt, 'LDKM RHS: C_f(:)')
 
-   !SGS_production
+    !SGS_production
     sgs_production(:) = calc_sgs_production(tau_ij,S_ij, nwlt)
+    CALL print_extrema( sgs_production(:), nwlt, 'LDKM RHS: sgs_production(:)')
 
     !PRESSURE DILATATION
     IF( C_pi_type .EQ. coeff_off ) THEN 
@@ -479,7 +484,7 @@ CONTAINS
        jshift = (j - 1)*2  ! Only 2 fields: E_resolved and Ksgs
 
        !ENERGY
-       !F(:,jshift+1) =  F(:,jshift+1) + (cp_field + R_field)*q_k(:,j) 
+       !F(:,jshift+1) =  F(:,jshift+1) + (R_field - cp_field)*q_k(:,j) 
        F(:,jshift+1) =  F(:,jshift+1) + R_field*q_k(:,j)  ! From subtraction of dk/dt to get resolved energy field, Cp*q already accounted for by eddy viscosity 
        F(:,jshift+1) =  F(:,jshift+1) + u_tau(:,j)
 
@@ -521,12 +526,11 @@ CONTAINS
        keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) - dF(jshift+2,:,j)
     END DO
 
-    !ADDITIONAL TERMS
+    ! ADDITIONAL TERMS
     ! ENERGY
     shift=(n_eng-1)*nwlt
     keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) + diss_sol
     keqn_rhs(shift+1:shift+nwlt) = keqn_rhs(shift+1:shift+nwlt) - SGS_production - p_dilatation
-
 
     ! KSGS 
     shift=(n_var_k-1)*nwlt
@@ -535,10 +539,10 @@ CONTAINS
 
     CALL print_extrema( keqn_rhs(shift+1:shift+nwlt), nwlt, 'RHS: k eqn' )
 
-    CALL print_extrema( diss_sol, nwlt, 'RHS: diss_sol')
-    CALL print_extrema( diss_dilat, nwlt, 'RHS: diss_dilat')
+    CALL print_extrema( diss_sol      , nwlt, 'RHS: diss_sol')
+    CALL print_extrema( diss_dilat    , nwlt, 'RHS: diss_dilat')
     CALL print_extrema( sgs_production, nwlt, 'RHS: sgs_production')
-    CALL print_extrema( p_dilatation, nwlt, 'RHS: p_dilatation')
+    CALL print_extrema( p_dilatation  , nwlt, 'RHS: p_dilatation')
 
 
   END SUBROUTINE keqn_compress_rhs
@@ -652,8 +656,8 @@ CONTAINS
     INTEGER, PARAMETER :: meth = HIGH_ORDER
 
     REAL (pr), DIMENSION (1:nwlt)             :: R_field, cp_field, ksts 
-    REAL (pr), DIMENSION (nwlt,dim+3)         :: v          !velocity + Temperature + Pressure
-    REAL (pr), DIMENSION (1:nwlt,1:6)         :: s_ij, s_ij_traceless
+    REAL (pr), DIMENSION (nwlt,dim+3)         :: v          !velocity + Temperature + Pressure + ksgs
+    REAL (pr), DIMENSION (1:nwlt,1:6)         :: S_ij, S_ij_traceless
     REAL (pr), DIMENSION (dim+3,nwlt,dim)     :: du, d2u
 
     REAL (pr), DIMENSION (1:nwlt,1:2)         :: tmp_array
@@ -686,7 +690,7 @@ CONTAINS
 
     CALL c_diff_fast(v(:,1:dim+3), du(1:dim+3,:,:), d2u(1:dim+3,:,:), j_lev, nwlt, meth, 10, dim+3, 1, dim+3)
 
-    CALL calcStrainRateTensors( du(1:dim, :, 1:dim), nwlt, s_ij, TRACELESS = S_ij_traceless )
+    CALL calcStrainRateTensors( du(1:dim, :, 1:dim), nwlt, S_ij, TRACELESS = S_ij_traceless )
 
 
     !-----------------------------------Calculate tau_ij (modeled)--------------------------------------------------- 
@@ -704,8 +708,8 @@ CONTAINS
       !-------------------------------------- Calculate Lij and Sij and Ksts-------------------------------------------------
 
       ! Lij and Mij
-      !CALL calc_keqn_momentum_closure( Leonard_stress, Modeled_tensor, ksts, s_ij_traceless, u_int ) 
-      CALL calc_keqn_momentum_closure_OPT( Leonard_stress, Modeled_tensor, ksts, s_ij_traceless, u_int ) 
+      !CALL calc_keqn_momentum_closure( Leonard_stress, Modeled_tensor, ksts, S_ij_traceless, u_int ) 
+      CALL calc_keqn_momentum_closure_OPT( Leonard_stress, Modeled_tensor, ksts, S_ij_traceless, u_int ) 
 
 
       tmp_array(:,1) = symm_tensor_contract3D( Leonard_stress, Modeled_tensor, nwlt )  ! Lij * Mij
@@ -739,7 +743,7 @@ CONTAINS
     CALL print_extrema( delta, nwlt, 'LDKM: delta') 
     mu_t_out = Cs * u_int(:,n_den) * SQRT( MAX(0.0_pr,u_int(:,n_var_k)) / u_int(:,n_den) ) 
     IF (deltaMij) mu_t_out = mu_t_out * delta
-    CALL print_extrema( mu_t_out, nwlt, 'LDKM: mu_t_out') 
+    !CALL print_extrema( mu_t_out, nwlt, 'LDKM: mu_t_out') 
 
     IF(Pra_t_type .EQ. coeff_off) THEN
        Pra_t(:) = 0.0_pr
@@ -802,6 +806,7 @@ CONTAINS
     IF(q_coeff_type .EQ.2) kk_t_out = Cs*Pra_t * kk_t_out
     IF(q_coeff_type .EQ.3) kk_t_out = Pra_t * kk_t_out
     IF (deltaMij) kk_t_out = kk_t_out * delta
+    CALL print_extrema( kk_t_out, nwlt, 'LDKM: kk_t_out') 
     
 
 
@@ -844,19 +849,19 @@ CONTAINS
        END IF
     END IF
 
-    ! Solonoidal and Dilatational dissipation
+    ! Solenoidal and Dilatational dissipation
     IF (C_diss_sol_type .EQ. coeff_Ger_clip .OR. C_diss_sol_type .EQ. coeff_Ger_dyn &
         .OR. C_diss_sol_type .EQ. coeff_Bar_clip .OR. C_diss_sol_type .EQ. coeff_Bar_dyn &
         .OR. C_diss_dilat_type .EQ. coeff_Ger_clip .OR. C_diss_dilat_type .EQ. coeff_Ger_dyn &
         .OR. C_diss_dilat_type .EQ. coeff_Bar_clip .OR. C_diss_dilat_type .EQ. coeff_Bar_dyn ) THEN
 
-      ! Leonard/Modeled(:,1) -> solonoidal dissipation coefficient
+      ! Leonard/Modeled(:,1) -> solenoidal dissipation coefficient
       ! Leonard/Modeled(:,2) -> dilatational dissipation coefficient
       ! ERIC: check the velocity gradient
       CALL calc_keqn_dissipation_closure( Leonard_vect(:,1), Modeled_vect(:,1), Leonard_vect(:,2), Modeled_vect(:,2), u_int, ksts, du(1:dim,:,1:dim), S_ij_traceless ) 
     END IF
 
-    ! Solonoidal coefficient
+    ! Solenoidal coefficient
     IF( C_diss_sol_type .EQ. coeff_off ) THEN
        C_diss_sol = 0.0_pr
     ELSE IF (C_diss_sol_type .EQ. coeff_const ) THEN
@@ -940,12 +945,12 @@ CONTAINS
        C_pi = C_pi_in
     END IF
 
-    CALL print_extrema( Cs, nwlt, 'LDKM Cs: ')
-    CALL print_extrema( Pra_t, nwlt, 'LDKM Pra_t: ')
-    CALL print_extrema( C_f, nwlt, 'LDKM: c_f (should probably be positive for stability)')
-    CALL print_extrema( C_diss_sol, nwlt, 'LDKM: c_diss_sol (should probably be positive for realizability)')
-    CALL print_extrema( C_diss_dilat, nwlt, 'LDKM: c_diss_sol (should probably be positive for realizability)')
-    CALL print_extrema( C_pi, nwlt, 'LDKM: c_pi')
+    CALL print_extrema( Cs          , nwlt, 'LDKM: Cs')
+    CALL print_extrema( Pra_t       , nwlt, 'LDKM: Pra_t')
+    CALL print_extrema( C_f         , nwlt, 'LDKM: C_f (should probably be positive for stability)')
+    CALL print_extrema( C_diss_sol  , nwlt, 'LDKM: C_diss_sol (should probably be positive for realizability)')
+    CALL print_extrema( C_diss_dilat, nwlt, 'LDKM: C_diss_dilat (should probably be positive for realizability)')
+    CALL print_extrema( C_pi        , nwlt, 'LDKM: C_pi')
 
   END SUBROUTINE calc_keqn_eddy_visc
 
@@ -994,14 +999,14 @@ CONTAINS
   END SUBROUTINE initialize_ksgs 
 
   ! Germano dynamic method for determining momentum closure terms 
-  SUBROUTINE calc_keqn_momentum_closure( Leonard_out, Modeled_out, ksts_out, s_ij_traceless, u_int ) 
+  SUBROUTINE calc_keqn_momentum_closure( Leonard_out, Modeled_out, ksts_out, S_ij_traceless, u_int ) 
     USE equations_compressible 
     USE variable_mapping 
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:6), INTENT (OUT)   :: Leonard_out,Modeled_out  ! Traceless quantities 
     REAL (pr), DIMENSION (1:nwlt),   INTENT (OUT)   :: ksts_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
-    REAL (pr), DIMENSION (nwlt,1:6), INTENT (IN)             :: s_ij_traceless 
+    REAL (pr), DIMENSION (nwlt,1:6), INTENT (IN)             :: S_ij_traceless 
 
     REAL (pr), DIMENSION (1:nwlt,1:7)         :: filt_in  ! Increased size to allow for an extra field to filter
     REAL (pr), DIMENSION (1:nwlt)             :: rho_test
@@ -1068,7 +1073,7 @@ CONTAINS
     DO j = 1,6
       filt_in(:,j) = u_int(:,n_den)*SQRT(MAX(0.0_pr,u_int(:,n_var_k)/u_int(:,n_den)))*(S_ij_traceless(:,j)  ) !rho sqrt(k) S_ij   
     END DO
-    IF(deltaMij)  THEN  !Mirrored off of Guliano's code
+    IF(deltaMij)  THEN  !Mirrored off of Giuliano's code
       DO j=1,6
         filt_in(:,j) = delta(:)*filt_in(:,j)
       END DO
@@ -1089,14 +1094,14 @@ CONTAINS
   END SUBROUTINE calc_keqn_momentum_closure
 
   ! Germano dynamic method for determining momentum closure terms 
-  SUBROUTINE calc_keqn_momentum_closure_OPT( Leonard_out, Modeled_out, ksts_out, s_ij_traceless, u_int ) 
+  SUBROUTINE calc_keqn_momentum_closure_OPT( Leonard_out, Modeled_out, ksts_out, S_ij_traceless, u_int ) 
     USE equations_compressible 
     USE variable_mapping 
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:6), INTENT (OUT)   :: Leonard_out,Modeled_out 
     REAL (pr), DIMENSION (1:nwlt),   INTENT (OUT)   :: ksts_out
     REAL (pr), DIMENSION (nwlt,n_integrated), INTENT (IN)    :: u_int
-    REAL (pr), DIMENSION (nwlt,1:6), INTENT (IN)             :: s_ij_traceless 
+    REAL (pr), DIMENSION (nwlt,1:6), INTENT (IN)             :: S_ij_traceless 
 
     REAL (pr), DIMENSION (1:nwlt,1:17)         :: filt_in  ! Increased size to allow for an extra field to filter
     !REAL (pr), DIMENSION (1:nwlt)             :: rho_test
@@ -1381,7 +1386,7 @@ CONTAINS
     ! ERIC: note_we're using a local turb mach number instead of an average  (filter?)
     sos_loc = calc_speed_of_sound( u_int, nwlt, n_integrated ) 
 
-    ! Be careful with the order, since the solonoidal dissipation uses in-place calculations on vel_grad and vel_grad_testfilt
+    ! Be careful with the order, since the solenoidal dissipation uses in-place calculations on vel_grad and vel_grad_testfilt
 
     IF (C_diss_dilat_type .EQ. coeff_Ger_clip .OR. C_diss_dilat_type .EQ. coeff_Ger_dyn &
         .OR. C_diss_dilat_type .EQ. coeff_Bar_clip .OR. C_diss_dilat_type .EQ. coeff_Bar_dyn ) THEN
@@ -1460,11 +1465,11 @@ CONTAINS
 
 
     ! ERIC: local helper function: wrap many of these into their own helper module
-   SUBROUTINE calcStrainRateTensors( du, nlocal, s_ij, TRACELESS )
+   SUBROUTINE calcStrainRateTensors( du, nlocal, S_ij, TRACELESS )
       IMPLICIT NONE
       INTEGER, INTENT(IN) :: nlocal
       REAL (pr), DIMENSION( 3,nlocal, 3), INTENT(IN) :: du 
-      REAL (pr), DIMENSION(nlocal,6), INTENT(OUT) :: s_ij
+      REAL (pr), DIMENSION(nlocal,6), INTENT(OUT) :: S_ij
       REAL (pr), DIMENSION(nlocal,6), OPTIONAL, INTENT(OUT) :: TRACELESS 
 
       REAL (pr), DIMENSION(nlocal) :: tmp_array
@@ -1474,15 +1479,15 @@ CONTAINS
 
       k = 0
       DO i = 1, dim
-        s_ij(:,i)      = du(i,:,i) ! s_ii
+        S_ij(:,i)      = du(i,:,i) ! s_ii
         DO j = i+1, dim
            k= k + 1
-           s_ij(:,dim+k)      = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
+           S_ij(:,dim+k)      = 0.5_pr * ( du(i,:,j) + du(j,:,i) ) ! 0.5* (dui/dxj + dui/dxi)
         END DO
       END DO
 
       IF( PRESENT( TRACELESS )) THEN
-        TRACELESS(:,1:6) = s_ij(:,1:6)
+        TRACELESS(:,1:6) = S_ij(:,1:6)
         tmp_array = SUM( S_ij(:,1:dim), DIM=2 ) / REAL(dim,pr) ! trace
         DO i = 1, dim 
           TRACELESS(:,i) = TRACELESS(:,i) - tmp_array ! makes it traceless

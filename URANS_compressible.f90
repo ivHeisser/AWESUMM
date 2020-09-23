@@ -15,6 +15,7 @@ MODULE URANS_compressible
   USE spectra_module
   USE SGS_util 
   USE equations_compressible 
+  USE compressible_mean_vars
   USE curvilinear
   USE curvilinear_mesh !physical coordinates
   USE field !u
@@ -196,9 +197,12 @@ CONTAINS
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: urans_Drhs
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_p, u_prev         ! u_prev           - previous, u_p                         - perturbation                            
+    REAL (pr), DIMENSION (ng,ne)             :: u_prev_aux
 
     IF( sgsmodel == compressible_KOME ) THEN
-       CALL KOME_compressible_Drhs (urans_Drhs, u_p, u_prev, meth )
+       ! clipping integrated turbulence energy
+       u_prev_aux = u_prev
+       CALL KOME_compressible_Drhs (urans_Drhs, u_p, u_prev_aux, meth )
     ELSE IF( sgsmodel == compressible_SA ) THEN
        CALL SA_compressible_Drhs (urans_Drhs, u_p, u_prev, meth )
     END IF
@@ -214,10 +218,13 @@ CONTAINS
     INTEGER, INTENT (IN) :: meth
     REAL (pr), DIMENSION (ng*ne), INTENT(INOUT) :: urans_Drhs_diag
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
+    REAL (pr), DIMENSION (ng,ne)             :: u_prev_aux
 
 
     IF( sgsmodel == compressible_KOME ) THEN
-       CALL KOME_compressible_Drhs_diag (urans_Drhs_diag,u_prev,meth)
+       ! clipping integrated turbulence energy
+       u_prev_aux = u_prev
+       CALL KOME_compressible_Drhs_diag (urans_Drhs_diag,u_prev_aux,meth )
     ELSE IF( sgsmodel == compressible_SA ) THEN
        CALL SA_compressible_Drhs_diag (urans_Drhs_diag,u_prev,meth)
     END IF
@@ -326,7 +333,15 @@ CONTAINS
 
   END SUBROUTINE URANS_compressible_stats
 
+  SUBROUTINE URANS_compressible_post_process
+    USE variable_mapping
+    IMPLICIT NONE
 
+    IF( sgsmodel == compressible_KOME ) THEN
+       CALL KOME_compressible_post_process
+    END IF
+  END SUBROUTINE URANS_compressible_post_process
+ 
   !
   ! Intialize sgs model
   ! This routine is called once in the first

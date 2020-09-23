@@ -15,6 +15,7 @@ MODULE URANS_compressible_SA
   USE spectra_module
   USE SGS_util 
   USE equations_compressible 
+  USE compressible_mean_vars
   USE curvilinear
   USE curvilinear_mesh !physical coordinates
   USE field !u
@@ -36,16 +37,32 @@ MODULE URANS_compressible_SA
 
   REAL (pr), PROTECTED, PUBLIC :: mutil_init
   
-  PRIVATE
-  ! Reynolds-averaged variables
-  INTEGER :: n_var_cf_avg, n_var_yPlus_avg
-  INTEGER :: n_var_MT_avg, n_var_MTB_avg
+  INTEGER, PROTECTED, PUBLIC :: n_var_distw                  ! location of nearest wall distance field in u array
 
-  INTEGER, ALLOCATABLE :: &
+  ! Spalart-Allmaras based DDES model
+  LOGICAL, PROTECTED, PUBLIC :: user_DDES
+  !INTEGER :: n_var_rd_tmp
+  INTEGER, PROTECTED, PUBLIC :: n_var_fd    
+
+  !REAL (pr), DIMENSION (:) , ALLOCATABLE, PUBLIC:: distw_t !true wall distance. It is allocated and calcualted in the user_case module.
+  REAL (pr), DIMENSION (:) , ALLOCATABLE, PUBLIC:: h_max   !max(delta_x, delta_y, delta_z). It is allocated and calcualted in the user_case module.
+
+
+  ! Spalart-Allmaras based IDDES model
+  LOGICAL, PROTECTED, PUBLIC :: user_IDDES
+  INTEGER, PROTECTED, PUBLIC :: n_var_fdt   
+  INTEGER, PROTECTED, PUBLIC :: n_var_fB    
+  INTEGER, PROTECTED, PUBLIC :: n_var_fe    
+  INTEGER, PROTECTED, PUBLIC :: n_var_fd_tilde 
+
+  ! Reynolds-averaged variables
+  INTEGER, PROTECTED, PUBLIC :: n_var_MT_avg
+
+  INTEGER, PROTECTED, PUBLIC, ALLOCATABLE :: &
        n_stress_mdl(:), &   ! Reynolds stresses modeled
        n_stress_avg_mdl(:)  ! Reynolds stresses modeled - Ensemble (Reynolds) Average
-  
-  LOGICAL :: saveReyStrMdl  ! Save modeled Reynolds stresses
+
+  PRIVATE
 
   LOGICAL   :: adaptMT
 
@@ -75,7 +92,7 @@ CONTAINS
 
     REAL (pr), DIMENSION(nwlt,dim) :: v
     REAL (pr), DIMENSION(dim, nwlt, dim) :: du, d2u
-    REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2) :: S0_ij
+    REAL (pr), DIMENSION (nwlt,dim*(dim+1)/2) :: S_ij, S0_ij
     REAL (pr), DIMENSION(nwlt) :: temp, props, chi, fv1, Smod
     INTEGER :: i
     INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
@@ -94,23 +111,40 @@ CONTAINS
     fv1(:) = chi(:)**3/(chi(:)**3+C6_RANS**3)
     u(:, n_var_MTB) = MAX(0.0_pr, u(:,n_var_MT))*fv1(:)
     
-    IF ( saveReyAvgInt .AND. saveReyStrMdl ) THEN
+    IF ( saveReyStrMdl ) THEN
        DO i = 1, dim
           v(:,i) = u(:,n_mom(i)) / u(:,n_den)       ! u_i
        END DO
        CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )  
-       CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+       CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S_ij, Smod, .FALSE.)
        nS = dim*(dim+1)/2               ! velocity gradient
+
+       S0_ij = S_ij
+       Smod = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+       DO idim = 1, dim	
+          S0_ij(:,idim) = S0_ij(:,idim) - Smod 
+       END DO
+
+       Smod =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+                     4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
+
        ! Reynolds stresses (rho*tau_ij)
        DO idim = 1, nS
           u(:,n_stress_mdl(idim)) = 2.0_pr*u(:,n_var_MTB)*S0_ij(:,idim)
        END DO
-    END IF
+    END IF !saveReyStrMdl
 
     ! Reynolds averaged vars
 
-    IF (saveReyAvgInt ) THEN
-      IF( restart_ReyAvg .AND. first_call ) THEN
+    dt_avg = ABS( t_local - avg_timestart )
+    IF (exp_avg) THEN
+      relax_avg = dt / avg_timescale
+    ELSE
+      relax_avg = dt / (dt_avg + dt)
+    END IF
+
+    IF (saveReyAvgRANS ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
 
         IF (saveCfyPlus) THEN 
         u(:,n_var_cf_avg) = u(:,n_var_cf)
@@ -121,13 +155,6 @@ CONTAINS
         u(:,n_var_MTB_avg) = u(:,n_var_MTB)
       END IF
 
-      dt_avg = ABS( t_local - avg_timestart )
-      IF (exp_avg) THEN
-        relax_avg = dt / avg_timescale
-      ELSE
-        relax_avg = dt / (dt_avg + dt)
-      END IF
-
       IF (saveCfyPlus) THEN 
       u(:,n_var_cf_avg) =    ( 1.0_pr - relax_avg ) * u(:,n_var_cf_avg)    + ( relax_avg ) * u(:,n_var_cf) 
       u(:,n_var_yPlus_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_yPlus_avg) + ( relax_avg ) * u(:,n_var_yPlus)
@@ -135,21 +162,20 @@ CONTAINS
 
       u(:,n_var_MT_avg) =  ( 1.0_pr - relax_avg ) * u(:,n_var_MT_avg)  + ( relax_avg ) * u(:,n_var_MT)   
       u(:,n_var_MTB_avg) = ( 1.0_pr - relax_avg ) * u(:,n_var_MTB_avg) + ( relax_avg ) * u(:,n_var_MTB) 
+    END IF !saveReyAvgRANS
 
-      IF ( saveReyStrMdl ) THEN
-        IF( restart_ReyAvg .AND. first_call ) THEN
-          DO idim = 1, nS
-             u(:,n_stress_avg_mdl(idim)) = u(:,n_stress_mdl(idim)) 
-          END DO
-        END IF
-
+    IF ( saveReyStrMdl ) THEN
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
         DO idim = 1, nS
-           u(:,n_stress_avg_mdl(idim)) = ( 1.0_pr - relax_avg ) * u(:,n_stress_avg_mdl(idim)) + ( relax_avg )  * u(:,n_stress_mdl(idim)) 
+           u(:,n_stress_avg_mdl(idim)) = u(:,n_stress_mdl(idim)) 
         END DO
-
       END IF
 
-   END IF
+      DO idim = 1, nS
+         u(:,n_stress_avg_mdl(idim)) = ( 1.0_pr - relax_avg ) * u(:,n_stress_avg_mdl(idim)) + ( relax_avg )  * u(:,n_stress_mdl(idim)) 
+      END DO
+    END IF !saveReyStrMdl
+
 
    first_call = .FALSE.
 
@@ -170,21 +196,20 @@ CONTAINS
 
     CALL register_var( 'Distw', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
     IF (saveCfyPlus) THEN 
-    CALL register_var( 'Cf', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
-    CALL register_var( 'Yplus', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      CALL register_var( 'Cf', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      CALL register_var( 'Yplus', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+      ! Reynolds Averaged integrated variables
+      IF (saveReyAvgRANS ) THEN
+        CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        CALL register_var( 'Yplus_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+                             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+      END IF
     END IF
 
-    ! Reynolds Averaged integrated variables
-    IF (saveReyAvgInt ) THEN
-      IF (saveCfyPlus) THEN 
-      CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                           exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      CALL register_var( 'Yplus_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
-                           exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
-      END IF
 
-      IF (saveReyStrMdl ) THEN
-      ! Reynolds stresses modeled
+    IF (saveReyStrMdl ) THEN
+    ! Reynolds stresses modeled
       CALL register_var( 'XX_Stress_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
           exact=(/.FALSE.,.FALSE./),   saved=.FALSE., req_restart=.NOT.restart_ReyAvg )
       CALL register_var( 'XX_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
@@ -213,9 +238,7 @@ CONTAINS
         CALL register_var( 'ZZ_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &  
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
       END IF
-      END IF
-
-    END IF    
+    END IF
 
     n_var_SGS = 1 ! one additional scalar rho*nutil
     CALL register_var( 'mutil', integrated=.TRUE., adapt=(/adaptMT,adaptMT/), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
@@ -234,7 +257,7 @@ CONTAINS
     
     
     ! Reynolds Averaged integrated variables
-    IF (saveReyAvgInt ) THEN
+    IF (saveReyAvgRANS ) THEN
        CALL register_var( 'mutil_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
             exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
        CALL register_var( 'mut_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
@@ -254,13 +277,13 @@ CONTAINS
     IF (saveCfyPlus) THEN 
        n_var_cf = get_index('Cf           ' )
        n_var_yPlus = get_index('Yplus           ' )
-       IF ( saveReyAvgInt ) THEN
+       IF ( saveReyAvgRANS ) THEN
           n_var_cf_avg = get_index('Cf_AVG')
           n_var_yPlus_avg = get_index('Yplus_AVG')
        END IF
     END IF
 
-    IF ( saveReyAvgInt .AND. saveReyStrMdl ) THEN
+    IF ( saveReyStrMdl ) THEN
       ! Reynolds stresses modeled
       IF (ALLOCATED(n_stress_mdl)) DEALLOCATE(n_stress_mdl)
       IF (ALLOCATED(n_stress_avg_mdl)) DEALLOCATE(n_stress_avg_mdl)
@@ -302,7 +325,7 @@ CONTAINS
        n_var_fe = get_index('fe           ' )
        n_var_fd_tilde = get_index('fd_tilde           ' )
     END IF
-    IF ( saveReyAvgInt ) THEN
+    IF ( saveReyAvgRANS ) THEN
        n_var_MT_avg = get_index('mutil_AVG')
        n_var_MTB_avg = get_index('mut_AVG')
     END IF
@@ -328,9 +351,6 @@ CONTAINS
     call input_logical ('adaptMT',adaptMT,'default', &
          'adaptMT, Adapt on mutil')
 
-    saveReyStrMdl = .FALSE.
-    call input_logical ('saveReyStrMdl',saveReyStrMdl,'default','saveReyStrMdl: if T adds and saves modeled Reynolds stresses')
-    
     saveCfyPlus = .FALSE.
     call input_logical ('saveCfyPlus',saveCfyPlus,'default','saveCfyPlus: if T adds and saves Cf and yPlus fields')
     
@@ -424,6 +444,21 @@ CONTAINS
     REAL (pr)                               :: tmp1, tmp2, C_w1      ! print
     LOGICAL, SAVE :: head_flag = .TRUE. 
 
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, j_df, imin, i_bnd
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
+
     ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
        IF (par_rank.EQ.0) PRINT*,'ERROR: the URANS module is not set up for multiple species, requires modification'
@@ -486,7 +521,15 @@ CONTAINS
     CALL c_diff_fast( v(:,1:dimp3), du(1:dimp3,:,:), d2u(1:dimp3,:,:), j_lev, ng, meth, 10, dimp3, 1, dimp3 )  
 
     CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij,  Smod, .FALSE.)      ! strain-rate         
-    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij, Smod, .TRUE.)       ! zero-trace strain-rate       
+
+    S0_ij = S_ij
+    Smod = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,idim) = S0_ij(:,idim) - Smod 
+    END DO
+
+    Smod =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+                  4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
 
     CALL cal_magvort_velgrad( du(1:dim,:,1:dim), Wmod, ng )            ! magnitude of rotation-rate or vorticity
 
@@ -517,6 +560,69 @@ CONTAINS
     ft2(:) = C7_RANS*exp(-C8_RANS*chi(:)**2)
 
     mu_t(:) = u_integrated(:,n_den)*v(:,dimp3)*fv1(:)
+
+!------------------- Begin special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
+       IF (inviscidTop) THEN
+          !Imposing inviscid condition at the top wall
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                  IF( face(2) == 1 ) THEN ! inviscid top wall
+                         mu_t(iloc(1:nloc)) = 0.0_pr
+                  END IF
+                END IF
+             END IF
+          END DO
+       END IF
+
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
+
+          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          !DO idim = 1, dim
+          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          !    dux(1:dim,:,idim) = 0.0_pr
+          !    dux(idim,:,1:dim) = 0.0_pr
+          !    dux(idim,:,idim)  = 1.0_pr
+          !  END IF
+          !END DO
+
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                              normal_dir = 0.0_pr
+                              tang_dir = 0.0_pr
+                              tang_dir(1) = curvilinear_coordgrad(1,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dy/dxi
+                              normal_dir(1) = - tang_dir(2)
+                              normal_dir(2) =   tang_dir(1)
+                              du(dimp1,i_bnd,2) = -du(dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
+
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+!------------------- End special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
 
     !u(:,n_var_MTB) = mu_t(:)
 
@@ -609,19 +715,36 @@ CONTAINS
     REAL (pr), DIMENSION (ng*ne) :: inc_Drhs                        ! incremental Drhs
     REAL (pr), DIMENSION (2*ne*dim,ng,dim) :: du, d2u               ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation
     REAL (pr), DIMENSION (ng,2*ne*dim) :: F                         ! 1...ne*dim       - previous, ne*dim+1...2*ne*dim         - perturbation                                                
-    REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, tau_ij !, S_ij, ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
+    REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, tau_ij, S_ij    ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng,2*(dim+3)) :: v                        ! 1...dim+3)       - previous, dim+3+1...2(dim+3)          - perturbation
 
-    REAL (pr), DIMENSION (ng,2) :: Smod, Wmod, cross1, cross2, chi, mu_t, ft2          ! 1                - previous, 2                           - perturbation
+    REAL (pr), DIMENSION (ng,2) :: Smod, Wmod, cross1, cross2, chi, mu_t, ft2, psiSqr          ! 1                - previous, 2                           - perturbation
     REAL (pr), DIMENSION (ng,2) :: S_hat, fv1, fv2                               ! 1                - previous, 2                           - perturbation
     REAL (pr), DIMENSION (ng,2) :: fw, gfunc, rfunc                              ! 1                - previous, 2                           - perturbation
+    REAL (pr), DIMENSION (ng,2) :: fd, rd, gradUsqr, tmpf                        ! 1                - previous, 2                           - perturbation
     REAL (pr), DIMENSION (ng) :: props, props_prev                  ! nondimensional dynamic viscosity (1/Re*Sutherland)
+    REAL (pr), DIMENSION (ng) :: distw_p                            ! perturbaion of the DDES length scale
 
-    REAL (pr)                               :: C_w1, tmp1
+    REAL (pr)                               :: C_w1, floor, tmp1, C_DES = 0.65_pr, f_w_star = 0.424_pr
 
     INTEGER :: i, j, k, idim, shift, tempintd, jshift, vshift, Fshift
     INTEGER :: dimp1, dimp2, dimp3, nS
     INTEGER, DIMENSION(dim,dim) :: ij2k
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, j_df, imin, i_bnd
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux
+    REAL (pr), DIMENSION (dim, ng, dim) :: dux_dummy
 
      ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -633,6 +756,9 @@ CONTAINS
       STOP
     END IF
     !===================================================================
+
+    floor = 1.e-12_pr
+    C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
 
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! density
@@ -675,11 +801,24 @@ CONTAINS
     CALL c_diff_fast(v(:,1:tempintd), du(1:tempintd,:,:), d2u(1:tempintd,:,:), j_lev, ng, meth, 10, tempintd, 1, tempintd)  ! du(i,:,j)=dv_i/dx_j
 
     ! strain rate
-!    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS), Smod(:,1), .FALSE.)    !S_ij
-    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S0_ij(:,1:nS), Smod(:,1), .TRUE.)    !S0_ij
+    CALL Sij_velgrad( du(1:dim,:,1:dim), ng, S_ij(:,1:nS), Smod(:,1), .FALSE.)    !S_ij
 
-!    CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S_ij(:,nS+1:2*nS), Smod(:,2), .FALSE.)    !S'_ij
-    CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S0_ij(:,nS+1:2*nS), Smod(:,2), .TRUE.)    !S0'_ij
+    S0_ij(:,1:nS) = S_ij(:,1:nS)
+    Smod(:,1) = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,idim) = S0_ij(:,idim) - Smod(:,1)
+    END DO
+
+    Smod(:,1) =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+                  4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
+
+    CALL Sij_velgrad( du(vshift+1:vshift+dim,:,1:dim), ng, S_ij(:,nS+1:2*nS), Smod(:,2), .FALSE.)    !S'_ij
+
+    S0_ij(:,nS+1:2*nS) = S_ij(:,nS+1:2*nS)
+    Smod(:,2) = SUM( S0_ij(:,nS+1:nS+dim), DIM=2 ) / 3.0_pr
+    DO idim = 1, dim	
+       S0_ij(:,nS+idim) = S0_ij(:,nS+idim) - Smod(:,2)
+    END DO
 
 !    Smod(:,2) = 2.0_pr*(SUM(S0_ij(:,1:dim)*S0_ij(:,nS+1:nS+dim), DIM=2) + 2.0_pr*SUM(S0_ij(:,dim+1:nS)*S0_ij(:,nS+dim+1:2*nS), DIM=2))/Smod(:,1) ! |S0|' = 2*S0_ij*S0'_ij/sqrt(2*S0_ij*S0_ij)
 
@@ -712,16 +851,70 @@ CONTAINS
     fv2(:,1) = 1.0_pr - chi(:,1)/(1.0_pr+chi(:,1)*fv1(:,1))
     fv2(:,2) = (chi(:,1)**2*fv1(:,2) - chi(:,2))/(1.0_pr+chi(:,1)*fv1(:,1))**2
 
+    ft2(:,1) = C7_RANS*exp(-C8_RANS*chi(:,1)**2)
+    ft2(:,2) = ft2(:,1)*(-C8_RANS*2.0_pr*chi(:,1)*chi(:,2))
+
+    mu_t(:,1) = u_prev(:,n_den)*v(:,dimp3)*fv1(:,1) ! mu_t
+    mu_t(:,2) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_MT)))*(u_p(:,n_var_MT)*fv1(:,1) + u_prev(:,n_var_MT)*fv1(:,2)) ! mu_t'
+
+       !perturbation of the DDES length scale
+       IF (.NOT. user_DDES) THEN
+         distw_p = 0.0_pr
+       ELSE 
+
+         gradUsqr = 0.0_pr
+         DO idim = 1, dim
+           DO i = 1,dim
+             gradUsqr(:,1) = gradUsqr(:,1) + du(idim,:,i)*du(idim,:,i)
+             gradUsqr(:,2) = gradUsqr(:,2) + 2.0_pr*du(idim,:,i)*du(vshift+idim,:,i)
+           END DO
+         END DO
+
+         rd(:,1) = ( mu_t(:,1) + props_prev(:) ) / MAX( u_prev(:,n_den)*SQRT(gradUsqr(:,1))*C3_RANS**2*distw_t(:)**2, floor )
+         fd(:,1) = 1.0_pr - TANH((8.0_pr*rd(:,1))**3)
+
+         rd(:,2) = ( (mu_t(:,2) - u_p(:,n_den)*v(:,dimp3)*fv1(:,1) + props(:) - u_p(:,n_den)*props_prev(:)/u_prev(:,n_den)) / u_prev(:,n_den) * SQRT(gradUsqr(:,1)) &
+                   - (mu_t(:,1) + props_prev(:)) / u_prev(:,n_den) * gradUsqr(:,2)/2.0_pr/MAX(SQRT(gradUsqr(:,1)), floor) ) &
+                   / MAX(gradUsqr(:,1), floor**2) / (C3_RANS**2*distw_t(:)**2)
+         fd(:,2) = -(1.0_pr - TANH((8.0_pr*rd(:,1))**3)**2) * (8.0_pr**3*3.0_pr*rd(:,1)**2) * rd(:,2)
+
+
+         tmpf(:,1) = (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:,1)+(1.0_pr-ft2(:,1))*fv2(:,1)))
+         psiSqr(:,1) = tmpf(:,1) / MAX(fv1(:,1)*MAX(1.0e-10_pr,1.0_pr-ft2(:,1)), floor)
+
+         tmpf(:,2) = - C0_RANS/(C_w1*C3_RANS**2*f_w_star) * (ft2(:,2)-ft2(:,2)*fv2(:,1)+(1.0_pr-ft2(:,1))*fv2(:,2))
+         WHERE(1.0_pr-ft2(:,1) < 1.0e-10_pr)
+           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1) - tmpf(:,1)*fv1(:,2)) / MAX(fv1(:,1), floor) **2
+         ELSEWHERE
+           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1)*(1.0_pr-ft2(:,1)) - tmpf(:,1)*(fv1(:,2)*(1.0_pr-ft2(:,1)) - fv1(:,1)*ft2(:,2))) / MAX(fv1(:,1),floor)**2*(1.0_pr-ft2(:,1))**2
+         ENDWHERE
+         psiSqr(:,2) = MAX(0.0_pr, SIGN(1.0_pr, (100.0_pr-psiSqr(:,1)))) * psiSqr(:,2)
+         psiSqr(:,1) = MIN(100.0_pr, psiSqr(:,1))
+         
+         WHERE(distw_t(:) < C_DES*SQRT(psiSqr(:,1))*h_max(:))
+           distw_p(:) = 0.0_pr
+         ELSEWHERE
+           distw_p(:) = -fd(:,2)*(distw_t - C_DES*SQRT(psiSqr(:,1))*h_max(:)) - fd(:,1)*(-C_DES*psiSqr(:,2)/2.0_pr/MAX(SQRT(psiSqr(:,1)), floor)*h_max(:))
+         ENDWHERE
+
+         !CALL print_extrema(rd(:,1), ng, 'rd_prev')
+         !CALL print_extrema(rd(:,2), ng, 'rd_p')
+         !CALL print_extrema(psiSqr(:,1), ng, 'psiSqr_prev')
+         !CALL print_extrema(psiSqr(:,2), ng, 'psiSqr_p')
+         !CALL print_extrema(distw_p(:), ng, 'distw_p')
+       
+       END IF
+
     S_hat(:,1) = Wmod(:,1) + v(:,dimp3)/(C3_RANS*u(:,n_var_distw))**2*fv2(:,1)
     WHERE( S_hat(:,1) >= 0.3*Wmod(:,1) )
-        S_hat(:,2) = Wmod(:,2) + (v(:,vshift+dimp3)*fv2(:,1) + v(:,dimp3)*fv2(:,2))/(C3_RANS*u(:,n_var_distw))**2
+        S_hat(:,2) = Wmod(:,2) + (v(:,vshift+dimp3)*fv2(:,1) + v(:,dimp3)*fv2(:,2))/(C3_RANS*u(:,n_var_distw))**2 - (v(:,dimp3)*fv2(:,1))*2.0_pr*distw_p(:)/(C3_RANS**2*u(:,n_var_distw)**3)
     ELSEWHERE
         S_hat(:,2) = 0.3_pr*Wmod(:,2)
     END WHERE
     S_hat(:,1) = MAX(0.3_pr*Wmod(:,1) + floor, S_hat(:,1))
 
     rfunc(:,1) = v(:,dimp3)/(S_hat(:,1)*(C3_RANS*u(:,n_var_distw))**2)
-    rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(v(:,vshift+dimp3) - v(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*u(:,n_var_distw))**2
+    rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*((v(:,vshift+dimp3) - v(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*u(:,n_var_distw))**2 - v(:,dimp3)/S_hat(:,1)*2.0_pr*distw_p(:)/(C3_RANS**2*u(:,n_var_distw)**3))
     rfunc(:,1) = MIN(rfunc(:,1), 10.0_pr)
 
     gfunc(:,1) = rfunc(:,1) + C4_RANS*(rfunc(:,1)**6-rfunc(:,1))
@@ -731,11 +924,70 @@ CONTAINS
     fw(:,2) = gfunc(:,2) * fw(:,1) * (C5_RANS**6/(gfunc(:,1)**6+C5_RANS**6))
     fw(:,1) = gfunc(:,1) * fw(:,1)
 
-    ft2(:,1) = C7_RANS*exp(-C8_RANS*chi(:,1)**2)
-    ft2(:,2) = ft2(:,1)*(-C8_RANS*2.0_pr*chi(:,1)*chi(:,2))
+!------------------- Begin special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
+       IF (inviscidTop) THEN
+          !Imposing inviscid condition at the top wall
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                  IF( face(2) == 1 ) THEN ! inviscid top wall
+                         mu_t(iloc(1:nloc),1) = 0.0_pr
+                         mu_t(iloc(1:nloc),2) = 0.0_pr
+                  END IF
+                END IF
+             END IF
+          END DO
+       END IF
 
-    mu_t(:,1) = u_prev(:,n_den)*v(:,dimp3)*fv1(:,1) ! mu_t
-    mu_t(:,2) = MAX(0.0_pr,SIGN(1.0_pr,u_prev(:,n_var_MT)))*(u_p(:,n_var_MT)*fv1(:,1) + u_prev(:,n_var_MT)*fv1(:,2)) ! mu_t'
+       !Modify temperature derivatives to impose adiabatic BC dT/dn =0. The current version is ONLY valid for 2D geometry.
+       IF (adiabaticBtm .AND. time_integration_method /= TIME_INT_Crank_Nicholson) THEN
+
+          !!NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+          !CALL c_diff_fast (u(1:ng, n_map(1:dim)), dux(1:dim,1:ng,1:dim), dux_dummy, j_lev, ng, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+          !DO idim = 1, dim
+          !  IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+          !    dux(1:dim,:,idim) = 0.0_pr
+          !    dux(idim,:,1:dim) = 0.0_pr
+          !    dux(idim,:,idim)  = 1.0_pr
+          !  END IF
+          !END DO
+
+          DO j = 1, j_lev
+             i_p_face(0) = 1
+             DO i=1,dim
+                i_p_face(i) = i_p_face(i-1)*3
+             END DO
+             DO face_type = 0, 3**dim - 1
+                face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+                IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+                   DO wlt_type = MIN(j-1,1),2**dim-1
+                      DO j_df = j, j_lev
+                         DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+                            i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+
+                              normal_dir = 0.0_pr
+                              tang_dir = 0.0_pr
+                              tang_dir(1) = curvilinear_coordgrad(1,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dx/dxi
+                              tang_dir(2) = curvilinear_coordgrad(2,1,i_bnd)/sqrt(curvilinear_coordgrad(1,1,i_bnd)**2+curvilinear_coordgrad(2,1,i_bnd)**2) !normalized dy/dxi
+                              normal_dir(1) = - tang_dir(2)
+                              normal_dir(2) =   tang_dir(1)
+                              du(dimp1,i_bnd,2) = -du(dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT/dx+ny*dT/dy=0
+                              du(vshift+dimp1,i_bnd,2) = -du(vshift+dimp1,i_bnd,1)*normal_dir(1)/SIGN(MAX(floor,ABS(normal_dir(2))), normal_dir(2)) !nx*dT'/dx+ny*dT'/dy=0
+
+                         END DO
+                      END DO
+                   END DO
+                END IF
+             END DO
+          END DO
+       END IF
+!------------------- End special treatments for inviscid top and adiabatic bottom BCs, not a generalized implementation. Needs improvement!------------------
 
     ! turbulent stresses
     DO idim = 1, nS
@@ -817,13 +1069,24 @@ CONTAINS
        END DO
     END DO
 
+    !! temperature
+    !jshift=(n_eng-1)*ng
+    !DO i = 1, dim
+    !   shift=(n_mom(i)-1)*ng
+    !   inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + inc_Drhs(shift+1:shift+ng)*v(:,i)    ! u_i d(rho tau_ij)'/dx_j
+    !END DO
+    !inc_Drhs(jshift+1:jshift+ng) = inc_Drhs(jshift+1:jshift+ng) + 0.25_pr*C10_RANS/MAX(mu_t(:,1),floor) * (2.0_pr*SUM(tau_ij(:,1:dim),DIM=2)*SUM(tau_ij(:,nS+1:nS+dim),DIM=2) &
+    !    -(SUM(tau_ij(:,1:dim),DIM=2))**2/MAX(mu_t(:,1),floor)*mu_t(:,2))   ! (rho*epsilon)' perturbation of turbulence dissipation
+
+    !tmp1 = SUM(inc_Drhs(jshift+1:jshift+ng))
+    !IF(verb_level .GT. 0) PRINT *,'tmp1 = ', tmp1
+
     ! mu_til
-    C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
     shift=(n_var_MT-1)*ng
     inc_Drhs(shift+1:shift+ng) = inc_Drhs(shift+1:shift+ng) &
         + C0_RANS*( (-ft2(:,2)*S_hat(:,1)+(1.0_pr-ft2(:,1))*S_hat(:,2))*u_prev(:,n_var_MT) + (1.0_pr-ft2(:,1))*S_hat(:,1)*u_p(:,n_var_MT) ) &
         - ((C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/u(:,n_var_distw))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
-        * (2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT)*u_p(:,n_var_MT) - (u_prev(:,n_var_MT)/u(:,n_var_distw))**2/u_prev(:,n_den)*u_p(:,n_den)))/u_prev(:,n_den) &
+        * (2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT)*u_p(:,n_var_MT) - (u_prev(:,n_var_MT)/u(:,n_var_distw))**2/u_prev(:,n_den)*u_p(:,n_den) - u_prev(:,n_var_MT)**2*2.0_pr*distw_p(:)/u(:,n_var_distw)**3))/u_prev(:,n_den) &
         + cross1(:,2) - cross2(:,2)
 
     ! finalizing int_Drhs
@@ -833,7 +1096,6 @@ CONTAINS
   END SUBROUTINE SA_compressible_Drhs
 
   SUBROUTINE SA_compressible_Drhs_diag (int_Drhs_diag,u_prev,meth)
-    !
     !-- Form DRHS_diag of SA model equations
     !
     USE variable_mapping
@@ -843,20 +1105,35 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne), INTENT(IN) :: u_prev
     REAL (pr), DIMENSION (ng,dim) :: du_diag, d2u_diag
     REAL (pr), DIMENSION (dim+3,ng,dim) :: du, d2u   
-    REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij !, S_ij,   ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
+    !REAL (pr), DIMENSION (ng,dim*(dim+1)) :: S0_ij, S_ij   ! 1...dim(dim+1)/2 - previous, dim(dim+1)/2+1...dim(dim+1) - perturbation
     REAL (pr), DIMENSION (ng, dim+3) :: v_prev
     !REAL (pr), DIMENSION (ng,2) :: mu_t        ! mu_t(:,1) previous time; mu_t(:,2)= d mu_t/d (rho k) or mu_t(:,2)= d (omega mu_t/k) /d (rho omega)
     REAL (pr), DIMENSION (ng) :: Wmod, mu_t        ! mu_t(:,1) previous time; 
 
-    REAL (pr), DIMENSION (ng,2) :: cross1, cross2, chi, ft2          ! 1                - previous, 2                           - perturbation_diag
+    REAL (pr), DIMENSION (ng,2) :: cross1, cross2, chi, ft2, psiSqr  ! 1                - previous, 2                           - perturbation_diag
     REAL (pr), DIMENSION (ng,2) :: S_hat, fv1, fv2                   ! 1                - previous, 2                           - perturbation_diag
     REAL (pr), DIMENSION (ng,2) :: fw, gfunc, rfunc                  ! 1                - previous, 2                           - perturbation_diag
+    REAL (pr), DIMENSION (ng,2) :: fd, rd, tmpf                      ! 1                - previous, 2                           - perturbation
+    REAL (pr), DIMENSION (ng) :: distw_p, gradUsqr                   ! perturbaion of the DDES length scale
 
-    REAL (pr)                               :: C_w1, tmp1
+    REAL (pr)                               :: C_w1, floor, tmp1, C_DES = 0.65_pr, f_w_star = 0.424_pr
 
     REAL (pr), DIMENSION (ng) :: props_prev     !, props
-    INTEGER :: i, shift
+    INTEGER :: i, shift, idim
     INTEGER :: dimp1, dimp2, dimp3, nS
+
+    INTEGER :: face_type, nloc
+    INTEGER, DIMENSION(0:dim) :: i_p_face
+    INTEGER, DIMENSION(dim) :: face
+    INTEGER, DIMENSION(nwlt) :: iloc
+    INTEGER :: wlt_type, j, k, j_df, imin, i_bnd
+
+    LOGICAL, SAVE :: header_flag = .TRUE.
+    REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+    INTEGER, SAVE :: n_coords_btm = 0
+    REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+    REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+    !REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
 
      ! ============= SANITY CHECKS =======================================
     IF(Nspec > 1) THEN
@@ -868,6 +1145,9 @@ CONTAINS
       STOP
     END IF
     !===================================================================
+
+    floor = 1.e-12_pr
+    C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
 
     dimp1 = dim + 1                  ! temperature
     dimp2 = dim + 2                  ! density
@@ -934,16 +1214,68 @@ CONTAINS
     fv2(:,1) = 1.0_pr - chi(:,1)/(1.0_pr+chi(:,1)*fv1(:,1))
     fv2(:,2) = (chi(:,1)**2*fv1(:,2) - chi(:,2))/(1.0_pr+chi(:,1)*fv1(:,1))**2
 
+    ft2(:,1) = C7_RANS*exp(-C8_RANS*chi(:,1)**2)
+    ft2(:,2) = ft2(:,1)*(-C8_RANS*2.0_pr*chi(:,1)*chi(:,2))
+
+    mu_t(:) = u_prev(:,n_den)*v_prev(:,dimp3)*fv1(:,1) ! mu_t
+
+       !perturbation of the DDES length scale
+       IF (.NOT. user_DDES) THEN
+         distw_p = 0.0_pr
+       ELSE 
+
+         gradUsqr = 0.0_pr
+         DO idim = 1, dim
+           DO i = 1,dim
+             gradUsqr(:) = gradUsqr(:) + du(idim,:,i)*du(idim,:,i)
+           END DO
+         END DO
+
+         rd(:,1) = ( mu_t(:) + props_prev(:) ) / MAX( u_prev(:,n_den)*SQRT(gradUsqr(:))*C3_RANS**2*distw_t(:)**2, floor )
+         fd(:,1) = 1.0_pr - TANH((8.0_pr*rd(:,1))**3)
+
+         rd(:,2) = ( (fv1(:,1) + fv1(:,2)*u_prev(:,n_var_MT)) / u_prev(:,n_den) ) &
+                   / MAX( SQRT(gradUsqr(:)), floor ) / (C3_RANS**2*distw_t(:)**2)
+         fd(:,2) = -(1.0_pr - TANH((8.0_pr*rd(:,1))**3)**2) * (8.0_pr**3*3.0_pr*rd(:,1)**2) * rd(:,2)
+
+
+         tmpf(:,1) = (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:,1)+(1.0_pr-ft2(:,1))*fv2(:,1)))
+         psiSqr(:,1) = tmpf(:,1) / MAX(fv1(:,1)*MAX(1.0e-10_pr,1.0_pr-ft2(:,1)), floor)
+
+         tmpf(:,2) = - C0_RANS/(C_w1*C3_RANS**2*f_w_star) * (ft2(:,2)-ft2(:,2)*fv2(:,1)+(1.0_pr-ft2(:,1))*fv2(:,2))
+         WHERE(1.0_pr-ft2(:,1) < 1.0e-10_pr)
+           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1) - tmpf(:,1)*fv1(:,2)) / MAX(fv1(:,1), floor)**2
+         ELSEWHERE
+           psiSqr(:,2) = (tmpf(:,2)*fv1(:,1)*(1.0_pr-ft2(:,1)) - tmpf(:,1)*(fv1(:,2)*(1.0_pr-ft2(:,1)) - fv1(:,1)*ft2(:,2))) / MAX(fv1(:,1), floor)**2*(1.0_pr-ft2(:,1))**2
+         ENDWHERE
+         psiSqr(:,2) = MAX(0.0_pr, SIGN(1.0_pr, (100.0_pr-psiSqr(:,1)))) * psiSqr(:,2)
+         psiSqr(:,1) = MIN(100.0_pr, psiSqr(:,1))
+         
+         WHERE(distw_t(:) < C_DES*SQRT(psiSqr(:,1))*h_max(:))
+           distw_p(:) = 0.0_pr
+         ELSEWHERE
+           distw_p(:) = -fd(:,2)*(distw_t - C_DES*SQRT(psiSqr(:,1))*h_max(:)) - fd(:,1)*(-C_DES*psiSqr(:,2)/2.0_pr/MAX(SQRT(psiSqr(:,1)), floor)*h_max(:))
+         ENDWHERE
+       
+         !CALL print_extrema(rd(:,1), ng, 'rd_prev')
+         !CALL print_extrema(rd(:,2), ng, 'rd_p')
+         !CALL print_extrema(psiSqr(:,1), ng, 'psiSqr_prev')
+         !CALL print_extrema(psiSqr(:,2), ng, 'psiSqr_p')
+         !CALL print_extrema(distw_p(:), ng, 'distw_p_diag')
+       
+       END IF
+
     S_hat(:,1) = Wmod(:) + v_prev(:,dimp3)/(C3_RANS*u(:,n_var_distw))**2*fv2(:,1)
     WHERE( S_hat(:,1) >= 0.3*Wmod(:) )
-        S_hat(:,2) = (fv2(:,1)/u_prev(:,n_den) + v_prev(:,dimp3)*fv2(:,2))/(C3_RANS*u(:,n_var_distw))**2
+        S_hat(:,2) = (fv2(:,1)/u_prev(:,n_den) + v_prev(:,dimp3)*fv2(:,2))/(C3_RANS*u(:,n_var_distw))**2 - (v_prev(:,dimp3)*fv2(:,1))*2.0_pr*distw_p(:)/(C3_RANS**2*u(:,n_var_distw)**3)
     ELSEWHERE
         S_hat(:,2) = 0.0_pr
     END WHERE
     S_hat(:,1) = MAX(0.3_pr*Wmod(:) + floor, S_hat(:,1))
 
     rfunc(:,1) = v_prev(:,dimp3)/(S_hat(:,1)*(C3_RANS*u(:,n_var_distw))**2)
-    rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*(1.0_pr/u_prev(:,n_den) - v_prev(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*u(:,n_var_distw))**2
+    rfunc(:,2) = MAX(0.0_pr, SIGN(1.0_pr,10.0_pr-rfunc(:,1)))*((1.0_pr/u_prev(:,n_den) - v_prev(:,dimp3)*S_hat(:,2)/S_hat(:,1))/S_hat(:,1)/(C3_RANS*u(:,n_var_distw))**2 &
+                - v_prev(:,dimp3)/S_hat(:,1)*2.0_pr*distw_p(:)/(C3_RANS**2*u(:,n_var_distw)**3))
     rfunc(:,1) = MIN(rfunc(:,1), 10.0_pr)
 
     gfunc(:,1) = rfunc(:,1) + C4_RANS*(rfunc(:,1)**6-rfunc(:,1))
@@ -953,16 +1285,34 @@ CONTAINS
     fw(:,2) = gfunc(:,2) * fw(:,1) * (C5_RANS**6/(gfunc(:,1)**6+C5_RANS**6))
     fw(:,1) = gfunc(:,1) * fw(:,1)
 
-    ft2(:,1) = C7_RANS*exp(-C8_RANS*chi(:,1)**2)
-    ft2(:,2) = ft2(:,1)*(-C8_RANS*2.0_pr*chi(:,1)*chi(:,2))
 
-    mu_t(:) = u_prev(:,n_den)*v_prev(:,dimp3)*fv1(:,1) ! mu_t
+!------------------- Begin special treatments for inviscid top, not a generalized implementation. Needs improvement!------------------
+       IF (inviscidTop) THEN
+          !Imposing inviscid condition at the top wall
+          i_p_face(0) = 1
+          DO i=1,dim
+             i_p_face(i) = i_p_face(i-1)*3
+          END DO
+          DO face_type = 0, 3**dim - 1
+             face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+             IF( ANY( face(1:dim) /= 0) ) THEN ! goes only through boundary points
+                CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
+                IF(nloc > 0 ) THEN 
+                  IF( face(2) == 1 ) THEN ! inviscid top wall
+                         mu_t(iloc(1:nloc)) = 0.0_pr
+                  END IF
+                END IF
+             END IF
+          END DO
+       END IF
+!------------------- End special treatments for inviscid top, not a generalized implementation. Needs improvement!------------------
 
     ! momentum
     DO i = 1, dim
        shift=(n_mom(i)-1)*ng
        int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
-                                       + mu_t(:)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/REAL(dim,pr)*d2u_diag(:,i))     
+                                       !+ mu_t(:)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/REAL(dim,pr)*d2u_diag(:,i))     
+                                       + mu_t(:)/u_prev(:,n_den)*( SUM(d2u_diag(:,:),DIM=2) + d2u_diag(:,i) - 2.0_pr/3.0_pr*d2u_diag(:,i))     
     END DO
 
     ! energy
@@ -971,16 +1321,18 @@ CONTAINS
                                     + cp_in(Nspec)/cv_in(Nspec)/C9_RANS/u_prev(:,n_den)*mu_t(:)*SUM(d2u_diag(:,:),DIM=2)
 
     ! mu_til
-    C_w1 = C0_RANS/C3_RANS**2 + (1.0_pr+C1_RANS)/C2_RANS
     shift=(n_var_MT-1)*ng
     int_Drhs_diag(shift+1:shift+ng) = int_Drhs_diag(shift+1:shift+ng) &
                 - SUM(du_diag(:,1:dim)*v_prev(:,1:dim),DIM=2) &
                 + 1.0_pr/C2_RANS*( SUM(du_diag(:,1:dim)*du(dimp3,:,1:dim),DIM=2) &
-                + (props_prev(:) + u_prev(:,n_var_MT))*SUM(d2u_diag(:,:),DIM=2) ) &
+                + (props_prev(:) + u_prev(:,n_var_MT))/u_prev(:,n_den)*SUM(d2u_diag(:,:),DIM=2) ) &
                 + C0_RANS*((-ft2(:,2)*S_hat(:,1) + (1.0_pr-ft2(:,1))*S_hat(:,2))*u_prev(:,n_var_MT) + (1-ft2(:,1))*S_hat(:,1)) &
                 - ( (C_w1*fw(:,2)-C0_RANS/C3_RANS**2*ft2(:,2))*(u_prev(:,n_var_MT)/u(:,n_var_distw))**2 + (C_w1*fw(:,1)-C0_RANS/C3_RANS**2*ft2(:,1)) &
-                * 2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT) )/u_prev(:,n_den) &
+                * 2.0_pr/u(:,n_var_distw)**2*u_prev(:,n_var_MT) - u_prev(:,n_var_MT)**2*2.0_pr*distw_p(:)/u(:,n_var_distw)**3 )/u_prev(:,n_den) &
                 + cross1(:,2) - cross2(:,2)
+
+    !tmp1 = SUM(int_Drhs_diag(shift+1:shift+ng))
+    !IF(verb_level .GT. 0) PRINT *,'tmp1: int_Drhs_diag', tmp1
    
   END SUBROUTINE SA_compressible_Drhs_diag
 
@@ -1000,6 +1352,9 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal)         :: props               ! nondimensional dynamic viscosity (1/Re*Sutherland)
     REAL (pr), DIMENSION (nlocal)         :: gradUsqr            ! grad_u_ij && grad_u_ij
     REAL (pr) :: sumv, tmp1, tmp2
+    REAL (pr) :: floor
+
+    floor = 1.e-12_pr
 
     DO i = 1, dim
         v(:,i) = u_local(:,n_mom(i)) / u_local(:,n_den)       ! u_i
@@ -1058,7 +1413,7 @@ CONTAINS
 
       ft2(:) = C7_RANS*exp(-C8_RANS*chi(:)**2)
 
-      psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:))) ) )
+      psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/MAX(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:)), 1.0e-12) ) )
 
 !      chi_max = MAXVAL( chi(:) )
 !      chi_min = MINVAL( chi(:) )
@@ -1101,7 +1456,7 @@ CONTAINS
 
       ft2(:) = C7_RANS*exp(-C8_RANS*chi(:)**2)
 
-      cal_psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:))) ) )
+      cal_psi(:) = SQRT( MIN(100.0_pr, (1.0_pr-C0_RANS/(C_w1*C3_RANS**2*f_w_star)*(ft2(:)+(1.0_pr-ft2)*fv2))/MAX(fv1(:)*MAX(1.0e-10_pr,1.0_pr-ft2(:)), 1.0e-12) ) )
 
 !      chi_max = MAXVAL( chi(:) )
 !      chi_min = MINVAL( chi(:) )
@@ -1135,6 +1490,9 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal)         :: alpha_tmp
     REAL (pr) :: C_t = 1.63_pr, C_l = 3.55_pr
     REAL (pr) :: sumv, tmp1, tmp2
+    REAL (pr) :: floor
+
+    floor = 1.e-12_pr
 
     DO i = 1, dim
         v(:,i) = u_local(:,n_mom(i)) / u_local(:,n_den)       ! u_i
@@ -1166,7 +1524,8 @@ CONTAINS
 
     fe2(:) = 1.0_pr - MAX( TANH((C_t**2*rdt(:))**3), TANH(C_l**2*rdl(:))**3 )
 
-    alpha_tmp(:) = 0.25_pr - distance_t(:)/h_phys_max(:)
+    !alpha_tmp(:) = 0.25_pr - distance_t(:)/h_phys_max(:)
+    alpha_tmp(:) = 0.25_pr - distance_t(:)/0.1_pr
     fB(:) = MIN( 2.0_pr*EXP(-9.0_pr*(alpha_tmp(:))**2), 1.0_pr ) 
 
     fd_tilde(:) = MAX( 1.0_pr - fdt(:), fB(:))

@@ -26,6 +26,8 @@ MODULE SGS_compressible
   USE sgs_util 
   USE error_handling
 
+  USE compressible_mean_vars
+
   PUBLIC :: &
     sgs_compress_read_input, &
     sgs_compress_setup_pde, &              ! Set up the variable counts
@@ -43,8 +45,9 @@ MODULE SGS_compressible
     calc_NS_momentum_residual 
 
   ! Eddy viscosity
-  LOGICAL, PRIVATE :: save_eddy_visc = .FALSE., save_SGSD = .FALSE., save_diss_ratio = .FALSE., save_delta = .FALSE.
-  INTEGER, PRIVATE :: n_var_mu_t, n_var_mu_ratio, n_var_kk_ratio, n_var_bD_ratio, n_var_delta 
+  LOGICAL, PRIVATE :: save_eddy_cond = .FALSE., save_eddy_visc = .FALSE., save_SGSD = .FALSE., save_diss_ratio = .FALSE., save_delta = .FALSE.
+  LOGICAL, PRIVATE :: init_ReyStrMdl = .FALSE.
+  INTEGER, PRIVATE :: n_var_kk_t, n_var_mu_t, n_var_mu_ratio, n_var_kk_ratio, n_var_bD_ratio, n_var_delta 
 
   ! Constant Smagorinsky Coefficients
   REAL (pr), PRIVATE :: &
@@ -61,6 +64,9 @@ MODULE SGS_compressible
   INTEGER, PARAMETER :: sgsmodel_compress_fixSM  = 1 ! 1 - fixed parameter Smagorinsky (fixSM)
   INTEGER, PARAMETER :: sgsmodel_compress_AMD    = 2 ! 2 - Anisotropic Minimum Dissipation (Rozema 2015) 
   INTEGER, PARAMETER :: sgsmodel_compress_ksgs   = 3 ! 3 - Dynamic k-equation (Chai 2012) 
+
+  INTEGER, PROTECTED, PUBLIC, ALLOCATABLE :: &
+       n_stress_avg_mdl(:)  ! Reynolds stresses modeled - Ensemble (Reynolds) Average
 
 CONTAINS
 
@@ -94,9 +100,11 @@ CONTAINS
       ! All Eddy Viscosity 
       IF( use_comp_eddy_visc ) THEN 
         call input_logical ('save_eddy_visc',save_eddy_visc,'stop','save_eddy_visc: save the eddy viscosity (mu_T)') 
+        call input_logical ('save_eddy_cond',save_eddy_cond,'stop','save_eddy_cond: save the eddy conductivity (kk_T)') 
         call input_logical ('save_SGSD',save_SGSD,'stop','save_SGSD: save the subgrid scale dissipations (SijTij, QkRk, DkSk)') 
         call input_logical ('save_diss_ratio',save_diss_ratio,'stop','save_diss_radio: save modeled to physical dissipation ratios')
         call input_logical ('save_delta',save_delta,'stop','save_delta: save filter width for post processing')
+        call input_logical ('init_ReyStrMdl',init_ReyStrMdl,'default','init_ReyStrMdl: initialize Reynolds Stress Modeled')
       END IF
 
       ! Fixed Smagorinsky
@@ -151,6 +159,11 @@ CONTAINS
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
       END IF
 
+      IF( use_comp_eddy_visc .AND. save_eddy_cond ) THEN 
+        CALL register_var( 'kk_turb',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
+            exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
+      END IF
+
       IF( use_comp_eddy_visc .AND. save_delta ) THEN 
         CALL register_var( 'Delta',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.FALSE.,.FALSE./), &
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
@@ -171,6 +184,27 @@ CONTAINS
             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.FALSE. )
       END IF
 
+      ! Time Averaged Modeled Reynolds Stresses < 2 mut Sij > (not applicable for non eddy-viscosity models)
+      IF ( saveReyStrMdl .AND. use_comp_eddy_visc ) THEN
+        CALL register_var( 'XX_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+             exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        IF( dim .GE. 2 ) THEN
+           CALL register_var( 'XY_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+           CALL register_var( 'YY_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        END IF
+        IF( dim .GE. 3 ) THEN
+           CALL register_var( 'XZ_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+           CALL register_var( 'YZ_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+           CALL register_var( 'ZZ_Stress_AVG_MDL  ',  integrated=.FALSE.,  adapt=(/.FALSE.,.FALSE./),   interpolate=(/.TRUE.,.TRUE./), &
+                exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.NOT.restart_ReyAvg )
+        END IF
+      END IF !saveReyStrMdl
+
+
    END SUBROUTINE  sgs_compress_setup_pde
 
 
@@ -183,6 +217,7 @@ CONTAINS
       IMPLICIT NONE
 
       n_var_mu_t = get_index('Mu_turb')
+      n_var_kk_t = get_index('kk_turb')
       IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
         CALL keqn_compress_finalize_setup_pde  
       END IF
@@ -191,8 +226,28 @@ CONTAINS
       n_var_kk_ratio = get_index( 'Kappa_ratio' )
       IF(Nspec .GT. 1)n_var_bD_ratio = get_index( 'SpecDiff_ratio' )
 
-
       n_var_delta = get_index( 'Delta' )
+
+
+      ! Time Averaged Modeled Reynolds Stresses < 2 mut Sij > (not applicable for non eddy-viscosity models)
+      IF ( saveReyStrMdl .AND. use_comp_eddy_visc ) THEN
+        IF (ALLOCATED(n_stress_avg_mdl)) DEALLOCATE(n_stress_avg_mdl)
+        ALLOCATE( n_stress_avg_mdl(dim*(dim+1)/2) )
+        IF( dim .EQ. 2 )THEN
+            n_stress_avg_mdl(1)  = get_index('XX_Stress_AVG_MDL')
+            n_stress_avg_mdl(2)  = get_index('YY_Stress_AVG_MDL')
+            n_stress_avg_mdl(3)  = get_index('XY_Stress_AVG_MDL')
+        END IF
+        IF( dim .EQ. 3 )THEN
+            n_stress_avg_mdl(1)  = get_index('XX_Stress_AVG_MDL')
+            n_stress_avg_mdl(2)  = get_index('YY_Stress_AVG_MDL')
+            n_stress_avg_mdl(3)  = get_index('ZZ_Stress_AVG_MDL')
+            n_stress_avg_mdl(4)  = get_index('XY_Stress_AVG_MDL')
+            n_stress_avg_mdl(5)  = get_index('XZ_Stress_AVG_MDL')
+            n_stress_avg_mdl(6)  = get_index('YZ_Stress_AVG_MDL')
+        END IF
+      END IF !saveReyStrMdl
+
 
    END SUBROUTINE  sgs_compress_finalize_setup_pde
 
@@ -239,6 +294,8 @@ CONTAINS
     CALL sgs_delta_setup( nlocal )
     
     nlocal_last = nlocal
+
+
   END SUBROUTINE  sgs_compress_model_setup
 
 
@@ -254,6 +311,10 @@ CONTAINS
 
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
       CALL keqn_compress_rhs(sgs_rhs,u_integrated, meth )
+    END IF
+
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_AMD ) THEN
+      CALL AMD_compress_rhs(sgs_rhs,u_integrated, meth )
     END IF
 
   END SUBROUTINE sgs_compress_rhs
@@ -273,7 +334,12 @@ CONTAINS
       CALL keqn_compress_Drhs(sgs_Drhs, u_p, u_prev, meth )
     END IF
 
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_AMD ) THEN
+      CALL AMD_compress_Drhs(sgs_Drhs, u_p, u_prev, meth )
+    END IF
+
   END SUBROUTINE sgs_compress_Drhs
+
 
   SUBROUTINE sgs_compress_Drhs_diag(sgs_diag,u_prev,meth)
     USE variable_mapping
@@ -288,6 +354,10 @@ CONTAINS
 
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
       CALL keqn_compress_Drhs_diag(sgs_diag,u_prev,meth)
+    END IF
+
+    IF ( sgsmodel_compress .EQ. sgsmodel_compress_AMD ) THEN
+      CALL AMD_compress_Drhs_diag(sgs_diag,u_prev,meth)
     END IF
 
   END SUBROUTINE sgs_compress_Drhs_diag
@@ -308,14 +378,37 @@ CONTAINS
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
 
+    LOGICAL, SAVE :: first_call = .TRUE.
+
+    INTEGER, PARAMETER :: meth=1 ! used meth=1 to match calc_vort()
+    INTEGER :: i, idim, nS
+    REAL (pr) :: dt_avg, relax_avg
+
+    REAL (pr), DIMENSION(nwlt,dim) :: v
+    REAL (pr), DIMENSION(dim,nwlt,dim) :: du, d2u
+    REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: S_ij, S0_ij
+    REAL (pr), DIMENSION(nwlt) :: Smod, mu_local
+    REAL (pr)            :: tmp1, tmp2
+
     IF( use_comp_eddy_visc .AND. save_eddy_visc ) THEN 
       IF( ALLOCATED(mu_turb) ) u(:,n_var_mu_t) = mu_turb(:) 
+    END IF
+
+    IF( use_comp_eddy_visc .AND. save_eddy_cond ) THEN 
+      IF( ALLOCATED(kk_turb) ) u(:,n_var_kk_t) = kk_turb(:) 
     END IF
 
     IF( use_comp_eddy_visc .AND. save_diss_ratio ) THEN
       IF( ALLOCATED(mu_turb) ) u(:,n_var_mu_ratio) = mu_turb(:) / calc_dynamic_viscosity(u)  
       IF( ALLOCATED(kk_turb) ) u(:,n_var_kk_ratio) = kk_turb(:) / calc_conductivity(u)  
       IF(Nspec .GT. 1 .AND. ALLOCATED(bD_turb)) u(:,n_var_bD_ratio) = bD_turb(:) / calc_spec_diffusion(u)  
+      CALL print_extrema ( u(:,n_var_mu_ratio), nwlt, "mu_ratio" )
+      CALL print_extrema ( u(:,n_var_kk_ratio), nwlt, "kk_ratio" )
+
+    IF (par_rank.EQ.0) PRINT*, 'SGS avg mu_turb', SUM(u(:,n_var_mu_t)*dA)/SUM(dA)
+    IF (par_rank.EQ.0) PRINT*, 'SGS avg kk_turb', SUM(u(:,n_var_kk_t)*dA)/SUM(dA)
+    IF (par_rank.EQ.0) PRINT*, 'SGS avg mu_ratio', SUM(u(:,n_var_mu_ratio)*dA)/SUM(dA)
+    IF (par_rank.EQ.0) PRINT*, 'SGS avg kk_ratio', SUM(u(:,n_var_kk_ratio)*dA)/SUM(dA)
 
     END IF
 
@@ -326,6 +419,46 @@ CONTAINS
     IF ( sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
       CALL keqn_compress_additional_vars(t_local,flag)
     END IF
+
+
+    ! Time Averaged Modeled Reynolds Stresses
+    IF ( saveReyStrMdl .AND. use_comp_eddy_visc ) THEN
+
+      DO i = 1, dim
+         v(:,i) = u(:,n_mom(i)) / u(:,n_den)    ! velocity vector field
+      END DO
+      CALL c_diff_fast( v(:,1:dim), du(1:dim,:,:), d2u(1:dim,:,:), j_lev, nwlt, meth, 10, dim, 1, dim )
+      CALL Sij_velgrad( du(1:dim,:,1:dim), nwlt, S_ij, Smod, .FALSE.)
+      nS = dim*(dim+1)/2
+
+      S0_ij = S_ij
+      Smod = SUM( S0_ij(:,1:dim), DIM=2 ) / 3.0_pr
+      DO idim = 1, dim
+         S0_ij(:,idim) = S0_ij(:,idim) - Smod
+      END DO
+
+      !Smod =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
+      !              4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
+
+      IF( (restart_ReyAvg .OR. IC_restart_mode==0 .OR. init_ReyStrMdl) .AND. first_call ) THEN
+        CALL print_extrema (u(:,n_var_mu_t), nwlt, 'u(:,n_var_mu_t)' )
+        ! w/wo including viscous stresses
+        mu_local = calc_dynamic_viscosity(u)  
+        CALL print_extrema (mu_local(:), nwlt, 'mu_local' )
+        DO idim = 1, nS
+           u(:,n_stress_avg_mdl(idim)) = 2.0_pr*(mu_local(:)+u(:,n_var_mu_t))*S0_ij(:,idim)
+           !u(:,n_stress_avg_mdl(idim)) = 2.0_pr*            u(:,n_var_mu_t)*S0_ij(:,idim)
+        END DO
+      END IF
+
+      DO idim = 1, nS
+         u(:,n_stress_avg_mdl(idim)) = (1.0_pr-relax_avg)*u(:,n_stress_avg_mdl(idim)) + relax_avg*2.0_pr*(mu_local(:)+u(:,n_var_mu_t))*S0_ij(:,idim)
+         !u(:,n_stress_avg_mdl(idim)) = (1.0_pr-relax_avg)*u(:,n_stress_avg_mdl(idim)) + relax_avg*2.0_pr*            u(:,n_var_mu_t)*S0_ij(:,idim)
+      END DO
+
+    END IF !saveReyStrMdl
+
+    first_call = .FALSE.
 
   END SUBROUTINE sgs_compress_additional_vars
 
@@ -378,6 +511,7 @@ CONTAINS
       CALL calc_fixSM_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_AMD ) THEN 
       CALL calc_AMD_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
+      CALL calc_AMD_eddy_cond( kk_turb, u_in )    ! modify kk_turb (evaluated in eddy_visc based on Pra_t_in)
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_RBEVM ) THEN 
       mu_turb(:) = calc_RBEVM_eddy_visc( u_in ) 
       ! Calculation of conductivity. Could use an averaging function 
@@ -397,6 +531,7 @@ CONTAINS
 
     CALL print_extrema ( mu_turb, nwlt, "mu_turb" )
     CALL print_extrema ( kk_turb, nwlt, "kk_turb" )
+
     IF(Nspec>1)CALL print_extrema ( bD_turb, nwlt, "bd_turb" )
 
   END SUBROUTINE calc_eddy_viscosity
