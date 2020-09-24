@@ -325,8 +325,8 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
 #
 
 ########## CASE SETUP ##########
-grav_coeff  =      4.00e-02  # 3.58e-3 grav_coeff: initial coefficient for body forcing
-grav_coeff_min  =  4.00e-02  # grav_coeff_min: min coefficient for body forcing
+grav_coeff  =      2.00e-02  # 3.58e-3 grav_coeff: initial coefficient for body forcing
+grav_coeff_min  =  2.00e-02  # grav_coeff_min: min coefficient for body forcing
 grav_coeff_max  =  1.00e-01  # grav_coeff_max: max coefficient for body forcing
 dynamic_gravity  = F      # Use dynamic volume forcing to hold some bulk flow quantity
 Nspec = 1                 # Nsp: number of species
