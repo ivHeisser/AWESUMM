@@ -21,4 +21,5 @@
 module unload intel
 module load intel/pe-xe-2018--binary intelmpi/2018--binary
 
-srun ./res2vis_db_tree_channel_isothermal.out -cgt results/channel_AMD02NC_R4880_M3p0_OSN.0169.p0.res 180 11 output_vis.log &
+srun ./res2vis_db_tree_channel_isothermal.out  -cgt  results/channel_AMD51NC_Ma3_R4880_M3p0_OSN.6499.p0.res  9999  1000   >  output_vis.log  &
+

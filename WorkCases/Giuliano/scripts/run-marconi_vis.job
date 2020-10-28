@@ -1,0 +1,21 @@
+#!/bin/bash
+
+#SBATCH -A IscrC_WLTCHAN
+
+#SBATCH -p knl_usr_dbg
+#SBATCH -t 00:30:00
+
+#SBATCH -N 1
+#SBATCH -n 1
+#SBATCH --ntasks-per-node=1
+
+###SBATCH --error=job.%J.err
+###SBATCH --output=job.%J.err
+###SBATCH --mail-user=giuliano.de.stefano@alice.it
+###SBATCH --mail-type=ALL
+
+
+#mpirun -n 28 -env I_MPI_SHM_LMT shm ./res2vis_parallel_channel_isothermal.out  -cgt  results/channel_AMD00_R3000_M1p5_OSN.0000.p0.res 1000 900  >  output_vis.log  &
+
+ srun ./res2vis_db_tree_channel_isothermal.out  -cgt  results/channel_AMD34_R3000_M1p5_OSN.0397.p0.res 1000 999  >  output_vis.log  &
+

@@ -230,7 +230,7 @@ time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson
 RKtype = 1
 
 t_begin = 4.1000e+02   	#  tbeg  
-t_end = 5.20100e+02	#  tend  
+t_end = 4.00000e+03	#  tend  
 dt = 1.00000e-03      #  dt
 dtmax = 5.0000000e-03 	#  dtmax
 dtmin = 1.0000000e-06 	#  dtmin-if dt < dtmin then exection stops(likely blowing up)
@@ -327,7 +327,7 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
 #
 
 ########## CASE SETUP ##########
-grav_coeff  =     0.4195410E-02    # grav_coeff: coefficient for gravity forcing
+grav_coeff  =    0.3727725E-02    # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt

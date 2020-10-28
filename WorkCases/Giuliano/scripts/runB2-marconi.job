@@ -3,9 +3,7 @@
 #SBATCH -A IscrB_WLTWTURB
 
 #SBATCH -p knl_usr_prod
-#SBATCH -t 2-00:00:00
-
-#SBATCH --qos=qos_special
+#SBATCH -t 24:00:00
 
 #SBATCH -N 2
 #SBATCH -n 136
@@ -22,7 +20,7 @@
 
 module load intel/pe-xe-2018--binary intelmpi/2018--binary
 
-srun   ./wlt_3d_parallel_channel_isothermal.out   channel_AMD50NC.inp   >   channel_AMD50NC.log
-#srun   ./wlt_3d_parallel_channel_isothermal.out   channel_AMD47NC.inp   >   channel_AMD47NC.log
-#srun   ./wlt_3d_parallel_channel_isothermal.out   channel_AMD48NC.inp   >   channel_AMD48NC.log
-#srun   ./wlt_3d_parallel_channel_isothermal.out   channel_AMD49NC.inp   >   channel_AMD49NC.log
+
+#srun   ./wlt_3d_parallel_channel_isothermal.out   channel_AMD52NC_Ma3.inp   >   channel_AMD52NC_Ma3.log
+srun   ./wlt_3d_parallel_channel_isothermal_Re4500.out   channel_AMD00NC_Ma3.inp   >   channel_AMD00NC_Ma3.log
+

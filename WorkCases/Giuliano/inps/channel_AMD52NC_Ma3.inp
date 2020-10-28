@@ -57,8 +57,8 @@ i_l = 001100        	#  algebraic/evolution (1/0) BC order: (lrbt)
 ###############################################################################################################################################################
 #  A W C M      I n f o r m a t i o n
 #
-eps_init = 2.000000e-2  	#  EPS used to adapt initial grid  
-eps_run  = 2.000000e-2  	#  EPS used in run  
+eps_init = 2.5000000e-2  	#  EPS used to adapt initial grid  
+eps_run  = 2.5000000e-2  	#  EPS used in run  
 eps_adapt_steps = 10            # eps_adapt_steps ! how many time steps to adapt from eps_init to eps_run
 
 N_predict = 2           #  N_predict
@@ -133,7 +133,7 @@ save_delta = F        # save the filter width for post_processing
 init_ksts_scale = 1.0    # init_ksts_scale: Scaling for ksts = krts+background_ksgs to initialize Ksgs 
 
 # AMD model constant parameter
-C_AMD_in        = 0.212 # 0.212 coefficient used in original formulation for 4-th order method  
+C_AMD_in        = 0.424 # 0.212 coefficient used in original formulation for 4-th order method  
 
 
 ###############################################################################################################################################################
@@ -226,7 +226,7 @@ IC_Type = 0        #  Initial Condition Type  (0: Constant Everywhere,    1: Spo
 ###############################################################################################################################################################
 #  T i m e    I n t e g r a t i o n     I n f o r m a t i o n
 #
-time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson, 3 - RK 
+time_integration_method = 2  # 0- meth2, 1 -krylov, 2 - Crank Nicolson 
 RKtype = 1
 
 t_begin = 6.5300e+02   	#  tbeg  
@@ -237,7 +237,7 @@ dtmin = 1.0000000e-06 	#  dtmin-if dt < dtmin then exection stops(likely blowing
 dtwrite = 1.0000000e-01	#  dtwrite 1.0000000e-02 
 t_adapt = 1.0000000e+10 #0.0    # when t > t_adapt use an adaptive time step if possible
 
-cflmax = 2.8000000e-00 	#  cflmax 0.9
+cflmax = 1.8000000e-00 	#  cflmax 0.9
 cflmin = 1.0000000e-08 	#  cflmin , Exit if cfl < cflmin
 ###############################################################################################################################################################
 
@@ -327,7 +327,7 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
 #
 
 ########## CASE SETUP ##########
-grav_coeff  =           0.2122612E-02   # grav_coeff: coefficient for gravity forcing
+grav_coeff  =          0.2541403E-02   # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
@@ -462,7 +462,7 @@ curv_low_asymmetry = F         # Use low boundary asymmetry for stencils in conj
     saveWallS    = F  # saveWallS: Save wall normal stress
     
     saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-      avg_timestart = 685.0    #   avg_timescale: moving average time window start 
+      avg_timestart = 653.0    #   avg_timescale: moving average time window start 
       restart_ReyAvg = F       #   restart_ReyAvg: restart Reynolds averaging
       fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
 

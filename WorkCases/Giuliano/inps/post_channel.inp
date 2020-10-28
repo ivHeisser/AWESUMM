@@ -17,21 +17,17 @@
 #
 file_gen = 'channel_post.'
 results_dir = 'results/'
-IC_filename = 'results/channel_AMD55NC_R4880_M3p0_OSN.7233.com.res'
-#IC_filename = 'results/channel_AMD49NC_R3000_M1p5_OSN.5100.com.res'
-#IC_filename = 'results/channel_AMD50NC_R3000_M1p5_OSN.4515.com.res'
-eps_init = 1.0000000e-2  	#  EPS used to adapt initial grid  
-eps_run  = 1.0000000e-2  	#  EPS used in run  
-#eps_init = 1.5000000e-2  	#  EPS used to adapt initial grid  
-#eps_run  = 1.5000000e-2  	#  EPS used in run  
+IC_filename = 'results/channel_AMD52NC_R4880_M3p0_OSN.6544.com.res'
+#IC_filename = 'results/channel_AMD47NC_R3000_M1p5_OSN.4829.com.res'
+eps_init = 1.5000000e-2  	#  EPS used to adapt initial grid  
+eps_run  = 1.5000000e-2  	#  EPS used in run  
 #eps_init = 2.5000000e-2  	#  EPS used to adapt initial grid  
 #eps_run  = 2.5000000e-2  	#  EPS used in run  
 #eps_init = 5.0000000e-2  	#  EPS used to adapt initial grid  
 #eps_run  = 5.0000000e-2  	#  EPS used in run  
 #eps_init = 7.5000000e-2  	#  EPS used to adapt initial grid  
 #eps_run  = 7.5000000e-2  	#  EPS used in run  
-j_additional_planes         = 7     # j_additional_planes - level at which points on the planes are added
-J_MX = 9            	#  J_MX
+    j_additional_planes         = 7     # j_additional_planes - level at which points on the planes are added
 ###############################################################################################################################################################
 
 ###############################################################################################################################################################
@@ -45,6 +41,7 @@ j_mn_init = 3              	#  J_mn_init force J_mn == J_INIT while adapting to 
 j_lev_init = 3          	#  starts adapting IC by having all the points on this level of resolution
 j_IC = 20                #  J_ICdatafile if the IC data does not have dimensions in it then mxyz(:)*2^(j_ICdatafile-1) is used
 J_MN = 3         	#  J_MN
+J_MX = 8            	#  J_MX
 J_FILT = 20            	#  J_FILT
 J_TREE_ROOT = 3         #  J_TREE_ROOT:  root level for trees for parallel
 

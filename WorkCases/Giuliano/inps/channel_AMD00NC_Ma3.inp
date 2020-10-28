@@ -133,7 +133,7 @@ save_delta = F        # save the filter width for post_processing
 init_ksts_scale = 1.0    # init_ksts_scale: Scaling for ksts = krts+background_ksgs to initialize Ksgs 
 
 # AMD model constant parameter
-C_AMD_in        = 0.212 # 0.212 coefficient used in original formulation for 4-th order method  
+C_AMD_in        = 0.424 # 0.212 coefficient used in original formulation for 4-th order method  
 
 
 ###############################################################################################################################################################
@@ -327,7 +327,7 @@ tol_gmres_stop_if_larger = F  # If true stop iterating in gmres solver if error 
 #
 
 ########## CASE SETUP ##########
-grav_coeff  =          0.10E-05   #0.1623680E-02   # grav_coeff: coefficient for gravity forcing
+grav_coeff  =          0.2533680E-02   # grav_coeff: coefficient for gravity forcing
 dynamic_gravity  = T      # Use dynamic volume forcing to hold some bulk flow quantity
 Nspec = 1                 # Nsp: number of species
 mydt_orig = -1.000000e-03 # mydt_orig: max dt for time integration... dt is only initial dt, set <0 to use dt
@@ -462,8 +462,8 @@ curv_low_asymmetry = F         # Use low boundary asymmetry for stencils in conj
     saveWallS    = F  # saveWallS: Save wall normal stress
     
     saveReyAvgInt = T          #saveReyAvgInt: if T adds and saves Reynolds Averaged Integrated vars
-      avg_timestart = 11.0     #   avg_timescale: moving average time window start 
-      restart_ReyAvg = T       #   restart_ReyAvg: restart Reynolds averaging
+      avg_timestart = 0.0      #   avg_timescale: moving average time window start 
+      restart_ReyAvg = F       #   restart_ReyAvg: restart Reynolds averaging
       fluct_scales_vel = F     #   fluct_scales: Use fluctuating scales for momenta/velocity adaptation
 
     saveReyAvgFlt = T          #saveReyAvgFlt: if T adds and saves Reynolds Fluctuation vars

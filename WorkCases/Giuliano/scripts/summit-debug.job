@@ -23,3 +23,4 @@ module load intel/17.4
 module load impi/17.3
 
 mpirun ./wlt_3d_parallel_channel_isothermal.out_O1-ipo_38-50-060-u  channel_AMD40.inp  >  channel_AMD40.log.$SLURM_JOBID
+

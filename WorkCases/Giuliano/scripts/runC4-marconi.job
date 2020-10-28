@@ -1,0 +1,24 @@
+#!/bin/bash
+
+#SBATCH -A IscrC_WLTCHAN
+
+#SBATCH -p knl_usr_prod
+#SBATCH -t 24:00:00
+
+#SBATCH -N 4
+#SBATCH -n 272
+
+#SBATCH --ntasks-per-node=68
+
+##SBATCH --error=job.%J.err
+##SBATCH --output=job.%J.out
+
+###SBATCH --constraint=flat
+###SBATCH --mem=86000
+###SBATCH --mail-user=giuliano.destefano@unicampania.it
+###SBATCH --mail-type=ALL
+
+module load intel/pe-xe-2018--binary intelmpi/2018--binary
+
+srun   ./wlt_3d_parallel_channel_isothermal.out-NAMES   channel_AMD44.inp   >   channel_AMD44-1.log
+
