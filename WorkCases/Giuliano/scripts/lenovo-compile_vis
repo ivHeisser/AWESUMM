@@ -1,0 +1,32 @@
+
+### working directory ###
+cd /home/lenovorv8/wlt_git
+
+### cp & export makefile ###
+cp WorkCases/Giuliano/makefiles/makefile.lenovo*   makefiles.machine_specific/
+###export WLT_COMPILE_HOSTNAME=lenovo-giuliano_opt       #O3
+###export WLT_COMPILE_HOSTNAME=lenovo-giuliano           #O3
+export WLT_COMPILE_HOSTNAME=lenovo-giuliano_vis       #O2
+
+### module load ###
+###module purge
+
+make clean
+
+### make parallel CASE ###
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+
+### make parallel vis ###
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+
+### make serial vis ###
+make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+
+### copy executable ###
+#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/lenovorv8/channel/DEL-wlt_3d_parallel_channel_isothermal.out
+#cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out /home/lenovorv8/channel/
+
+### rm specific makefiles ###
+rm -f makefiles.machine_specific/makefile.lenovo*

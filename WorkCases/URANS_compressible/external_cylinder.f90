@@ -22,7 +22,6 @@ MODULE user_case
   USE util_vars
   USE share_consts
   USE pde
-  USE variable_mapping
   USE sizes
   USE share_kry
   USE vector_util_mod
@@ -30,11 +29,9 @@ MODULE user_case
   USE input_file_reader
   USE parallel
   USE hyperbolic_solver
-  USE SGS_util 
   USE equations_compressible
   USE freundBC 
-  USE URANS_compressible      ! to use for rhs, Drhs, and Drhs_diag
-  USE URANS_compressible_KOME ! to use Ksgs_init & delta_n 
+  USE URANS_compressible 
 
   !
   ! case specific variables
@@ -119,6 +116,7 @@ CONTAINS
 !       n_var_hyper_active(n_eng) = .TRUE.
        n_var_hyper_active = .TRUE.
        
+       ! URANS variables
        IF(sgsmodel > sgsmodel_max) THEN
           n_var_hyper = .FALSE.
 !!$          IF( n_mvort > 0 ) THEN
@@ -515,7 +513,7 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
     REAL (pr), PARAMETER :: theta_1=0.3490658503988659_pr, theta_0=1.3089969389957472_pr
     REAL (pr), PARAMETER :: U_0=-2.0_pr, exp_param=10.0_pr
-    
+
     REAL (pr), PARAMETER :: A_param = PI*(-theta_0 + theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
     REAL (pr), PARAMETER :: B_param = 3.0_pr*PI**2*(theta_0 - theta_1) /( 2.0_pr*(PI-theta_0)**3*theta_0)
     REAL (pr), PARAMETER :: C_param = ( 6.0_pr*PI**2*theta_0**2 - 2.0_pr*PI**3*theta_1 + 2.0_pr*theta_0**3*theta_1 - 3.0_pr*PI* theta_0**2*(theta_0+theta_1) ) /( 2.0_pr*(-PI+theta_0)**3*theta_0)
@@ -697,7 +695,7 @@ END SUBROUTINE user_initial_conditions
   !
   ! startup_flag - 0 when adapting to IC,then 1 inmain integration loop
   !
-  SUBROUTINE user_stats ( u, j_mn_local, startup_flag)
+  SUBROUTINE user_stats ( u ,j_mn_local, startup_flag)
     USE parallel
     USE penalization
     USE variable_mapping
@@ -1160,7 +1158,7 @@ END SUBROUTINE user_initial_conditions
         IF( idim .NE. dir_planes(i_plane) ) dir_2 = idim
       END DO
 
-      PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
+!      PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
 
       ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
       DO i=0,nxyz(dir_1)-prd(dir_1),STEP
