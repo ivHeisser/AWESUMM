@@ -1,0 +1,34 @@
+
+### working directory ###
+cd /home/gide7432/wlt_git
+
+### export makefile ###
+cp WorkCases/Giuliano/makefiles/makefile.summit-giuliano*    makefiles.machine_specific/
+
+export WLT_COMPILE_HOSTNAME=summit-giuliano
+#export WLT_COMPILE_HOSTNAME=summit-giuliano_nozoltan
+
+### module load for Intel MPI ###
+module purge
+module load intel/17.4
+module load impi/17.3
+
+gmake clean
+
+### make parallel CASE ###
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
+gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+
+### make parallel vis ###
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+
+### make serial vis (use _nozoltan) ###
+#gmake DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+
+### copy executable ###
+mv WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/gide7432/channel_isothermal/wlt_3d_parallel_channel_isothermal.out
+#cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal*.out /home/gide7432/channel_isothermal/
+
+### rm makefiles ###
+rm -f makefiles.machine_specific/makefile.summit-giuliano*

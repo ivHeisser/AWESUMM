@@ -1,0 +1,18 @@
+#!/bin/bash
+
+###SBATCH -A fsu115
+###SBATCH -p debug
+###SBATCH -t 0:10:00
+###SBATCH -N 1
+###SBATCH --ntasks-per-node=4
+###SBATCH --error=job.%J.err
+###SBATCH --output=job.%J.err
+###SBATCH --mail-user=giuliano.de.stefano@alice.it
+###SBATCH --mail-type=ALL
+
+
+#mpirun -n 28 -env I_MPI_SHM_LMT shm ./res2vis_parallel_channel_isothermal.out  -cgt  results/channel_AMD00_R3000_M1p5_OSN.0000.p0.res 1000 900  >  output_vis.log  &
+
+ ./res2vis_db_tree_channel_isothermal.out  -cgt  results/channel_AMD32_R3000_M1p5_OSN.0140.p0.res 1000 999  >  output_vis.log  &
+
+

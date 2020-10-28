@@ -1,0 +1,25 @@
+#!/bin/bash
+#SBATCH -A ucb-general
+
+#SBATCH -p shas
+#SBATCH --qos testing
+
+#SBATCH -t 0:30:00
+#SBATCH -N 2
+#SBATCH --ntasks-per-node=12
+
+#SBATCH --error=job.%J.err
+#SBATCH --output=job.%J.err
+
+##SBATCH --mail-user=giuliano.de.stefano@alice.it
+##SBATCH --mail-type=ALL
+
+rm -f *err
+rm -f /home/gide7432/channel_isothermal/core*
+
+module purge
+module load intel/17.4
+module load impi/17.3
+
+mpirun ./wlt_3d_parallel_channel_isothermal.out_O1-ipo_24  channel_AMD11.inp  >  channel_AMD11.log.$SLURM_JOBID
+

@@ -1,0 +1,37 @@
+
+### working directory ###
+cd /home/giuliano/wlt_git
+
+### cp & export makefile ###
+cp WorkCases/Giuliano/makefiles/makefile.comet-giuliano*   makefiles.machine_specific/
+export WLT_COMPILE_HOSTNAME=comet-giuliano
+
+### export makefile for serial vis ###
+#export WLT_COMPILE_HOSTNAME=comet-giuliano_nozoltan
+
+### module load ###
+module purge
+
+export MODULEPATH=/share/apps/gpu/pgi/v17.10/modulefiles:$MODULEPATH
+module load gnutools
+module load pgi/17.10 
+module load openmpi/2.1.2/2017 
+gmake clean
+
+### make parallel CASE ###
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
+gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+
+### make parallel vis ###
+#gmake MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+
+### make serial vis ###
+#gmake DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+
+### copy executable ###
+mv WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out
+#cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out /home/giuliano/channel_isothermal/
+
+### rm specific makefiles ###
+rm -f makefiles.machine_specific/makefile.comet-giuliano*

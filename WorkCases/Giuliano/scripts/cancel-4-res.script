@@ -1,0 +1,11 @@
+rm -rf  job.*
+rm -rf  slurm*
+rm -rf  results/channel_AMD4*_R*_M*p*_*.*1.*.res
+#rm -rf  results/channel_AMD4*_R*_M*p*_*.*2.*.res
+#rm -rf  results/channel_AMD4*_R*_M*p*_*.*3.*.res
+rm -rf  results/channel_AMD4*_R*_M*p*_*.*4.*.res
+rm -rf  results/channel_AMD4*_R*_M*p*_*.*5.*.res
+rm -rf  results/channel_AMD4*_R*_M*p*_*.*6.*.res
+rm -rf  results/channel_AMD4*_R*_M*p*_*.*7.*.res
+rm -rf  results/channel_AMD4*_R*_M*p*_*.*8.*.res
+rm -rf  results/channel_AMD4*_R*_M*p*_*.*9.*.res

@@ -1,0 +1,24 @@
+#!/bin/bash
+##SBATCH -A ucb87_summit1
+#SBATCH -A ucb-general
+#SBATCH -p shas
+#SBATCH --qos debug
+#SBATCH -t 1:00:00
+#SBATCH -N 1
+#SBATCH --ntasks-per-node=4
+
+#SBATCH --error=job.%J.err
+#SBATCH --output=job.%J.err
+
+##SBATCH --mail-user=giuliano.de.stefano@alice.it
+##SBATCH --mail-type=ALL
+
+#rm -f vis*.log
+#rm -f *err
+
+module purge
+module load intel/17.4
+module load impi/17.3
+
+./res2vis_db_tree_channel_isothermal.out  -cgt   /scratch/summit/gide7432/channel_isothermal/results/channel_AMD60_R3000_M1p5_OS.0016.p0.res  1000  900  >  output_vis.log 
+

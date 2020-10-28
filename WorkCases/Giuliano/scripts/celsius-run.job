@@ -1,0 +1,18 @@
+#!/bin/bash
+
+###SBATCH -A fsu115
+###SBATCH -p debug
+###SBATCH -t 30:00
+###SBATCH -N 1
+###SBATCH --ntasks-per-node=28
+###SBATCH --error=job.%J.err
+###SBATCH --output=job.%J.out
+###SBATCH --mail-user=giuliano.destefano@unicampania.it
+###SBATCH --mail-type=ALL
+###rm -f job*err job*out
+
+#mpirun -n 28 -env I_MPI_SHM_LMT shm ./wlt_3d_parallel_channel_isothermal.out channel_AMD30.inp > channel_AMD30-0.log &
+#mpirun -n 28 -env I_MPI_SHM_LMT shm ./wlt_3d_parallel_channel_isothermal.out channel_AMD31.inp > channel_AMD31-0.log &
+#mpirun -n 28 -env I_MPI_SHM_LMT shm ./wlt_3d_parallel_channel_isothermal.out channel_AMD32.inp > channel_AMD32-0.log &
+ mpirun -n 28 -env I_MPI_SHM_LMT shm ./wlt_3d_parallel_channel_isothermal.out channel_AMD33.inp > channel_AMD33-0.log &
+

@@ -1,0 +1,19 @@
+#!/bin/bash
+#SBATCH -A fsu115
+#SBATCH -p compute
+#SBATCH -t 8:00:00
+#SBATCH -N 4
+#SBATCH --ntasks-per-node=24
+#SBATCH --error=job.%J.err
+#SBATCH --output=job.%J.out
+##SBATCH --mail-user=giuliano.de.stefano@alice.it
+##SBATCH --mail-type=ALL
+
+##rm -f job*err job*out
+
+export MODULEPATH=/share/apps/gpu/pgi/v17.10/modulefiles:$MODULEPATH
+module load gnutools
+module load pgi/17.10 
+module load openmpi/2.1.2/2017 
+#mpirun -x PATH -x LD_LIBRARY_PATH --mca mpi_cuda_support 0 -np $SLURM_NTASKS ./wlt_3d_parallel_channel_isothermal.out-noise001  channel_AMD10.inp > channel_AMD10.log.$SLURM_JOBID
+mpirun -x PATH -x LD_LIBRARY_PATH --mca mpi_cuda_support 0 -np $SLURM_NTASKS ./wlt_3d_parallel_channel_isothermal.out-noise001  channel_AMD02.inp > channel_AMD02.log.$SLURM_JOBID

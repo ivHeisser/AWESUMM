@@ -1,0 +1,24 @@
+#!/bin/bash
+
+#SBATCH -A IscrB_WLTWTURB
+
+####SBATCH -p knl_usr_dbg
+
+#SBATCH -p knl_usr_prod
+#SBATCH -t 0:30:00
+
+#SBATCH -N 1
+#SBATCH -n 68
+
+#SBATCH --ntasks-per-node=68
+
+#SBATCH --error=job.%J.err
+#SBATCH --output=job.%J.err
+
+###SBATCH --mail-user=giuliano.de.stefano@alice.it
+###SBATCH --mail-type=ALL
+
+module unload intel
+module load intel/pe-xe-2018--binary intelmpi/2018--binary
+
+srun ./res2vis_db_tree_channel_isothermal.out -cgt results/channel_AMD02NC_R4880_M3p0_OSN.0169.p0.res 180 11 output_vis.log &
