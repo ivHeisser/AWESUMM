@@ -1,0 +1,43 @@
+GitLab
+
+user:  gideste
+
+pwd: Giuli3GIT
+
+__________________________
+
+(ssh-keygen -t rsa -C "giuliano.destefano@unicampania.it" -b 4096)
+
+ssh-keygen -t ed25519 -C "giuliano.destefano@unicampania.it"
+
+cat /galileo/home/iuserexternal/gdestefa/.ssh/id_ed25519.pub
+
+__________________________
+
+mkdir wlt_git
+
+BRANCH:	git clone -b xge_cylindrical_clean  git@gitlab.com:AWESUMM/wlt_git.git
+
+BRANCH:	git clone -b URANS-LES_compressible-giuliano git@gitlab.com:AWESUMM/wlt_git.git
+
+TRUNK:	git clone -b trunk                  git@gitlab.com:AWESUMM/wlt_git.git)
+
+git pull
+
+cp
+
+git status
+
+git add .      (file)
+
+git commit -a -m "addons by Giuliano"
+
+git push origin URANS-LES_compressible-giuliano
+
+
+
+git config --global user.email "giuliano.destefano@unicampania.it"
+git config --global user.name "gideste"
+
+
+

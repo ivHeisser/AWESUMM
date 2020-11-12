@@ -1,4 +1,0 @@
-rm -rf  job.*
-rm -rf  slurm*
-rm -rf  results/*post*
-rm -rf  channel_post*log

@@ -10,7 +10,7 @@ module purge
 module load intel
 module load intelmpi
 
-#make clean
+make clean
 
 ### make parallel CASE ###
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
