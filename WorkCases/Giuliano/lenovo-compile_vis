@@ -4,8 +4,6 @@ cd /home/lenovorv8/wlt_git
 
 ### cp & export makefile ###
 cp WorkCases/Giuliano/makefiles/makefile.lenovo*   makefiles.machine_specific/
-###export WLT_COMPILE_HOSTNAME=lenovo-giuliano_opt       #O3
-###export WLT_COMPILE_HOSTNAME=lenovo-giuliano           #O3
 export WLT_COMPILE_HOSTNAME=lenovo-giuliano_vis       #O2
 
 ### module load ###

@@ -1,4 +1,4 @@
-!$
+!!$
 !!$!****************************************************************************
 !!$!* Module for adding Brinkman Penalization terms onto the full NS equations *
 !!$!*  -Only valid for single species 10/7/2011                                *
@@ -70,6 +70,11 @@ MODULE user_case
   LOGICAL :: filter_field
 
   LOGICAL :: add_extract_planes = .FALSE.
+
+!**************** NUMERICAL DIFFERENTIATION  ******************
+  REAL (pr), DIMENSION (:), ALLOCATABLE, SAVE :: user_rhs_saved
+  LOGICAL :: rhs_saved = .FALSE.
+!**************** NUMERICAL DIFFERENTIATION  ******************
 
 CONTAINS
 
@@ -716,6 +721,8 @@ END SUBROUTINE user_initial_conditions
     !REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     INTEGER, PARAMETER :: meth=1
 
+    INTEGER :: alloc_stat
+
     CALL compressible_rhs ( user_rhs, u_integrated, meth) 
     IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_rhs ( user_rhs, u_integrated, meth) 
 
@@ -726,27 +733,64 @@ END SUBROUTINE user_initial_conditions
        IF( par_rank .EQ. 0 ) PRINT *, 'Using Hyperbolic Module'
     END IF
 
+
+!**************** NUMERICAL DIFFERENTIATION  ******************
+    IF ( ALLOCATED(user_rhs_saved) .AND. SIZE(user_rhs_saved,DIM = 1) .NE. n)  DEALLOCATE (user_rhs_saved)
+    IF ( .NOT.ALLOCATED(user_rhs_saved) )  ALLOCATE (user_rhs_saved(n),STAT=alloc_stat)
+    rhs_saved = .FALSE.  
+!**************** NUMERICAL DIFFERENTIATION  ******************   
+
   END FUNCTION user_rhs
 
-  FUNCTION user_Drhs (u_p, u_prev, meth)
+
+!**************** NUMERICAL DIFFERENTIATION  ******************
+  ! find Jacobian of Right Hand Side of the problem
+  ! u_prime = u(n+1)-u(n) - perturbations
+  ! u_prev_timestep_loc = u(n) - previous time step
+  FUNCTION user_Drhs (u_prime, u_prev_timestep_loc, meth)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: meth
+    REAL (pr), DIMENSION (ng,ne) :: u_prime, u_prev_timestep_loc
+    REAL (pr), DIMENSION (ng) :: p
+    REAL (pr), DIMENSION (n) :: user_Drhs
+ 
+    REAL (pr) :: delta_num = 1.0e-04_pr, delta_loc
+    REAL (pr), DIMENSION(ne) :: scl_u_prev, scl_u_prime
+
+    delta_loc = MIN(0.1_pr*eps,delta_num)
+    p = 0.0_pr
+    
+    IF(.NOT.rhs_saved) THEN
+       user_rhs_saved =  user_rhs (u_prev_timestep_loc,p)
+       rhs_saved = .TRUE.
+    END IF
+    
+    user_Drhs = (user_rhs (u_prev_timestep_loc + delta_loc * u_prime, p) - user_rhs_saved ) / delta_loc
+    rhs_saved = .TRUE.
+
+  END FUNCTION user_Drhs
+!**************** NUMERICAL DIFFERENTIATION  ******************
+
+
+  FUNCTION user_Drhs_orig (u_p, u_prev, meth)
     USE sgs_compressible 
     IMPLICIT NONE
     INTEGER, INTENT(IN) :: meth
     REAL (pr), DIMENSION (ng,ne) :: u_p, u_prev
-    REAL (pr), DIMENSION (ng*ne) :: user_Drhs
+    REAL (pr), DIMENSION (ng*ne) :: user_Drhs_orig
     !REAL (pr), DIMENSION (2*ne,ng,dim) :: du
     !REAL (pr), DIMENSION (ne,ng,dim)   :: d2u
 
-    CALL compressible_Drhs ( user_Drhs, u_p, u_prev, meth ) 
-    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs, u_p, u_prev, meth ) 
+    CALL compressible_Drhs ( user_Drhs_orig, u_p, u_prev, meth ) 
+    IF( sgsmodel_compress .NE. sgsmodel_compress_none ) CALL sgs_compress_Drhs ( user_Drhs_orig, u_p, u_prev, meth ) 
 
 
     IF (hypermodel .NE. 0 .AND. ( hyper_it .LT. hyper_it_limit .OR. hyper_it_limit < 0)) THEN
       !hyper_mask = set_hyper_mask(ng) 
-      CALL hyperbolic(u_p,ng,user_Drhs)
+      CALL hyperbolic(u_p,ng,user_Drhs_orig)
     END IF
 
-  END FUNCTION user_Drhs
+  END FUNCTION user_Drhs_orig
 
   FUNCTION user_Drhs_diag (meth)
     USE sgs_compressible 
