@@ -1431,7 +1431,7 @@ CONTAINS
        END DO
 
        CALL mdl_filt_by_type(filt_in(:,3),1,TESTfilter)
-       Modeled_out(:) = filt_in(:,3) - filt_in(:,4)
+       Modeled_out(:) = filt_in(:,4) - filt_in(:,3)
        IF(deltaMij) Modeled_out(:) = Modeled_out(:)*delta(:)*delta(:)
 
     END IF
