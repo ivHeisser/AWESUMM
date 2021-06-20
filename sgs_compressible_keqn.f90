@@ -1403,15 +1403,15 @@ CONTAINS
 
     IF (C_pi_type .EQ. coeff_Ger_clip .OR. C_pi_type .EQ. coeff_Ger_dyn ) THEN
  
-       ! velocity divergence at both levels
-       filt_in(:,1) = vel_grad(1,:,1)
+       ! divergence at both levels
+       filt_in(:,1) =  vel_grad(1,:,1)
        filt_in(:,2) = grad_test(1,:,1)
        DO idim = 2,3
-          filt_in(:,1) = filt_in(:,1) + vel_grad(idim,:,idim)
+          filt_in(:,1) = filt_in(:,1) +  vel_grad(idim,:,idim)
           filt_in(:,2) = filt_in(:,2) + grad_test(idim,:,idim)
        END DO
-       CALL print_extrema(filt_in(:,1), nwlt ,'PDILAT: div velocity')
-       CALL print_extrema(filt_in(:,2), nwlt ,'PDILAT: div test velocity')
+       !CALL print_extrema(filt_in(:,1), nwlt ,'PDILAT: div velocity')
+       !CALL print_extrema(filt_in(:,2), nwlt ,'PDILAT: div test velocity')
 
        ! Leonard term
        filt_in(:,3) = filt_in(:,1)*p_loc(:)
@@ -1420,9 +1420,10 @@ CONTAINS
        CALL mdl_filt_by_type(filt_in(:,3),1,TESTfilter)
        Leonard_out(:) = filt_in(:,3) - filt_in(:,4)
 
-       ! Modeled term
+       ! gradient of divergence at both levels
        CALL c_diff_fast(filt_in(:,1:2), grad_test(1:2,:,:), grad_loc(1:2,:,:), j_lev, nwlt, meth, 10, 2, 1, 2)
 
+       ! Modeled term
        filt_in(:,3) = dp(:,1)     *grad_test(1,:,1)
        filt_in(:,4) = dp_test(:,1)*grad_test(2,:,1)*Mcoeff*Mcoeff
        DO idim = 2,3
