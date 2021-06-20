@@ -65,7 +65,7 @@ MODULE SGS_compressible_keqn
     C_f_limit          = (/0.0_pr,0.0_pr/), &
     C_diss_sol_limit   = (/0.0_pr,0.0_pr/), &
     C_diss_dilat_limit = (/0.0_pr,0.0_pr/), &
-    C_pi_limit        = (/0.0_pr,0.0_pr/)
+    C_pi_limit         = (/0.0_pr,0.0_pr/)
 
   INTEGER, PARAMETER, PRIVATE :: &
     coeff_alt       =-1, &  ! Alternate formulation 
@@ -84,7 +84,7 @@ MODULE SGS_compressible_keqn
     C_f_type          = 0, & 
     C_diss_sol_type   = 0, & 
     C_diss_dilat_type = 0, & 
-    C_pi_type        = 0
+    C_pi_type         = 0
 
   LOGICAL, PRIVATE :: save_dyn_coeffs = .FALSE. 
   LOGICAL, PRIVATE :: filt_C = .FALSE., preclip_K = .FALSE.
@@ -139,7 +139,7 @@ CONTAINS
 
     call input_integer ('C_pi_type',C_pi_type,'stop', &
       ' C_pi_type ! 0 - 3, Type (off, constant, dynamic/clipped, dynamic) of coefficient, 10 for YBIII')
-    IF(C_pi_type .LT. 0 .OR. C_pi_type .GT. 1) CALL error('Invalid selection for c_pi_type')
+    IF(C_pi_type .LT. 0 .OR. C_pi_type .GT. 3) CALL error('Invalid selection for C_pi_type')
 
     ! Fixed coefficients
     call input_real ('Cs_in',Cs_in,'stop', &
@@ -820,7 +820,7 @@ CONTAINS
     ELSE IF (C_f_type .EQ. coeff_Ger_clip .OR. C_f_type .EQ. coeff_Ger_dyn &
         .OR. C_f_type .EQ. coeff_Bar_clip .OR. C_f_type .EQ. coeff_Bar_dyn ) THEN
   
-       CALL calc_keqn_triple_corr_closure( Leonard_vect, Modeled_vect, u_int, ksts, du(dim+3,:,:) ) 
+       CALL calc_keqn_triple_corr_closure( Leonard_vect, Modeled_vect, u_int, ksts, du(1:dim+3,:,:) ) 
 
        !Calculate model coefficient (C_f*delta if .NOT. deltaMij)
        tmp_array(:,1) = SUM( Leonard_vect(:,1:3)*Modeled_vect(:,1:3), DIM=2  ) 
@@ -943,6 +943,23 @@ CONTAINS
        C_pi = 0.0_pr
     ELSE IF (C_pi_type .EQ. coeff_const ) THEN
        C_pi = C_pi_in
+    ELSE IF (C_pi_type .EQ. coeff_Ger_clip .OR. C_pi_type .EQ. coeff_Ger_dyn ) THEN      
+
+        CALL calc_keqn_pdilat_closure( Leonard_vect(:,1), Modeled_vect(:,1), u_int, du(1:dim,:,1:dim), cp_field, R_field ) 
+
+        tmp_array(:,1) = Leonard_vect(:,1)
+        tmp_array(:,2) = Modeled_vect(:,1)
+        WHERE ( tmp_array(:,2) .GE. 0.0_pr)
+           C_pi = tmp_array(:,1)/(tmp_array(:,2) + condition_eps )
+        ELSEWHERE
+           C_pi = tmp_array(:,1)/(tmp_array(:,2) - condition_eps )
+        END WHERE
+
+        IF (C_pi_type .EQ. coeff_Ger_clip) THEN
+           C_pi = MAX(0.0_pr, MAX(C_pi, C_pi_limit(1)))
+           C_pi = MIN(C_pi, C_pi_limit(2))
+        END IF
+
     END IF
 
     CALL print_extrema( Cs          , nwlt, 'LDKM: Cs')
@@ -1344,6 +1361,85 @@ CONTAINS
     END DO
 
   END SUBROUTINE calc_keqn_triple_corr_closure 
+
+
+  ! SGS pressure dilatation closure coefficient (Giuliano)
+  SUBROUTINE calc_keqn_pdilat_closure( Leonard_out, Modeled_out, u_int, vel_grad, cp_field, R_field ) 
+    USE equations_compressible 
+    USE variable_mapping 
+    IMPLICIT NONE
+    REAL (pr), DIMENSION (1:nwlt), INTENT (OUT)                :: Leonard_out, Modeled_out
+    REAL (pr), DIMENSION (1:nwlt,1:n_integrated), INTENT (IN)  :: u_int
+    REAL (pr), DIMENSION (1:dim,1:nwlt,1:dim), INTENT(IN)      :: vel_grad
+    REAL (pr), DIMENSION (1:nwlt), INTENT(IN)                  :: cp_field, R_field
+
+    INTEGER, PARAMETER:: meth = HIGH_ORDER
+
+    REAL (pr), DIMENSION (1:nwlt,1:5)           :: filt_in  
+    REAL (pr), DIMENSION (1:5,1:nwlt,1:dim)     :: grad_test, grad_loc
+    REAL (pr), DIMENSION (1:nwlt)               :: p_test, p_loc
+    REAL (pr), DIMENSION (1:nwlt,dim)           :: dp, dp_test
+
+    INTEGER :: idim
+
+    IF ( dim .NE. 3 ) CALL error('Can only calculate dynamic coefficients for dim .EQ. 3')
+
+    ! velocity field
+    DO idim = 1,3
+      filt_in(:,idim) = u_int(:,n_mom(idim))/u_int(:,n_den)
+    END DO
+    p_loc(:) = (u_int(:,n_eng)-0.5_pr*SUM(u_int(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_int(:,n_den))/(cp_field(:)/R_field(:)-1.0_pr) / F_compress  !pressure
+    filt_in(:,4) = p_loc(:)
+    filt_in(:,5) = p_loc(:)
+
+    ! test filtering
+    CALL mdl_filt_by_type(filt_in(:,1:4),4,TESTfilter)
+    p_test(:) = filt_in(:,4)
+
+    ! test-filtered velocity and pressure gradients
+    CALL c_diff_fast(filt_in(:,1:5), grad_test(1:5,:,:), grad_loc(1:5,:,:), j_lev, nwlt, meth, 10, 5, 1, 5)
+    dp_test(:,1:3) = grad_test(4,:,1:3) 
+    dp(:,1:3)      = grad_test(5,:,1:3) 
+
+    IF (C_pi_type .EQ. coeff_Ger_clip .OR. C_pi_type .EQ. coeff_Ger_dyn ) THEN
+ 
+       ! velocity divergence at both levels
+       filt_in(:,1) = vel_grad(1,:,1)
+       filt_in(:,2) = grad_test(1,:,1)
+       DO idim = 2,3
+          filt_in(:,1) = filt_in(:,1) + vel_grad(idim,:,idim)
+          filt_in(:,2) = filt_in(:,2) + grad_test(idim,:,idim)
+       END DO
+       CALL print_extrema(filt_in(:,1), nwlt ,'PDILAT: div velocity')
+       CALL print_extrema(filt_in(:,2), nwlt ,'PDILAT: div test velocity')
+
+       ! Leonard term
+       filt_in(:,3) = filt_in(:,1)*p_loc(:)
+       filt_in(:,4) = filt_in(:,2)*p_test(:)
+
+       CALL mdl_filt_by_type(filt_in(:,3),1,TESTfilter)
+       Leonard_out(:) = filt_in(:,3) - filt_in(:,4)
+
+       ! Modeled term
+       CALL c_diff_fast(filt_in(:,1:2), grad_test(1:2,:,:), grad_loc(1:2,:,:), j_lev, nwlt, meth, 10, 2, 1, 2)
+
+       filt_in(:,3) = dp(:,1)     *grad_test(1,:,1)
+       filt_in(:,4) = dp_test(:,1)*grad_test(2,:,1)*Mcoeff*Mcoeff
+       DO idim = 2,3
+          filt_in(:,3) = filt_in(:,3) + dp(:,idim)     *grad_test(1,:,idim)
+          filt_in(:,4) = filt_in(:,4) + dp_test(:,idim)*grad_test(2,:,idim)*Mcoeff*Mcoeff
+       END DO
+
+       CALL mdl_filt_by_type(filt_in(:,3),1,TESTfilter)
+       Modeled_out(:) = filt_in(:,3) - filt_in(:,4)
+       IF(deltaMij) Modeled_out(:) = Modeled_out(:)*delta(:)*delta(:)
+
+    END IF
+
+
+  END SUBROUTINE calc_keqn_pdilat_closure 
+
+
 
   ! SGS dissipation closure coefficients
   SUBROUTINE calc_keqn_dissipation_closure( Leonard_sol_out, Modeled_sol_out, Leonard_dilat_out, Modeled_dilat_out, u_int, ksts, vel_grad, Sij_traceless ) 
