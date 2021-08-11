@@ -13,7 +13,7 @@ HDFLIBDIR = /usr/local/hdf.4.1r5-linux/lib
 HDFINC    = /usr/local/hdf.4.1r5-linux/include
 
 # CGNS library has been compiled on scales with "--with-fortran=LOWERCASE --enable-lfs"
-SUPPORT_CGNS=YES
+SUPPORT_CGNS=NO
 CGNSLIBDIR = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/cgnslib_2.4/LINUX/
 CGNSINC    = /home/giuliano/wlt_git/WorkCases/Giuliano/libs/cgnslib_2.4/
 
@@ -50,8 +50,8 @@ LOCAL_COMPILE_MODE=0
 
 ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized
-  FFLAGS   =    -O3 -xSSE3 -fpp -DPTR_INTEGER8 -warn usage -heap-arrays
-  F77FLAGS =	-O3 -xSSE3 -fpp -warn usage -heap-arrays
+  FFLAGS   =  -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays
+  F77FLAGS =	-O3 -fpp  -warn usage  -heap-arrays
   CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 else
