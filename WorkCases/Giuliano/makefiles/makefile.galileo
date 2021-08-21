@@ -5,7 +5,8 @@
 ######################################################################################
 
 # my libs directory on galileo
-MYLIBSDIR = /gpfs/work/IscrC_WALESCEF/wlt_git/WorkCases/Giuliano/libs/
+#MYLIBSDIR = /g100_work/IscrB_ROUGHWLM_0/Giuliano/wlt_git/WorkCases/Giuliano/libs/
+MYLIBSDIR = /g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/
 
 # Lapack library
 LIB_LAPACK =
@@ -28,8 +29,10 @@ MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
-ZOLTANLIB = -L$(MYLIBSDIR)Zoltan_v3.5/marconi/lib/ -lzoltan
-ZOLTANINC = -I$(MYLIBSDIR)Zoltan_v3.5/marconi/include/
+ZOLTANLIB = -L$(MYLIBSDIR)Zoltan-3.90/galileo/lib/ -lzoltan
+#ZOLTANLIB = -L$(MYLIBSDIR)Zoltan_v3.5/marconi/lib/ -lzoltan
+ZOLTANINC = -I$(MYLIBSDIR)Zoltan-3.90/galileo/include/
+#ZOLTANINC = -I$(MYLIBSDIR)Zoltan_v3.5/marconi/include/
 
 
 ############################

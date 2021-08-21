@@ -1,5 +1,5 @@
 ### present working directory ###
-cd /gpfs/work/IscrC_WALESCEF/wlt_git/
+cd $HOME/wlt_git/
 
 ### cp & export makefile ###
 cp WorkCases/Giuliano/makefiles/makefile.galileo*   makefiles.machine_specific/
@@ -25,8 +25,8 @@ make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isoth
 #make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
 
 ### copy executable ###
-#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /gpfs/work/IscrC_WALESCEF/channel
-cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out /gpfs/work/IscrC_WALESCEF/channel/
+#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out $WORK/Giuliano/channel
+cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out $WORK/Giuliano/channel/
 
 ### rm specific makefiles ###
 rm -f makefiles.machine_specific/makefile.galileo*

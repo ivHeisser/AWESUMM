@@ -1,0 +1,13 @@
+ZOLTAN_AR = ar
+ZOLTAN_ALTERNATE_AR = 
+ZOLTAN_CC = /cineca/prod/opt/compilers/intel/oneapi-2021/binary/compiler/latest/linux/bin/intel64/icc
+ZOLTAN_CFLAGS = -g -O2
+ZOLTAN_CPPFLAGS = -DAUTOTOOLS_BUILD   -I/cineca/prod/opt/compilers/intel/oneapi-2021/binary/mpi/latest/include/
+ZOLTAN_CXX = /cineca/prod/opt/compilers/intel/oneapi-2021/binary/compiler/latest/linux/bin/intel64/icpc
+ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -g -O2
+ZOLTAN_DEFS = -DHAVE_CONFIG_H
+ZOLTAN_FC = ifort
+ZOLTAN_FCFLAGS = 
+ZOLTAN_LDFLAGS =  -L/cineca/prod/opt/compilers/intel/oneapi-2021/binary/mpi/latest/lib/release
+ZOLTAN_RANLIB = ranlib
+ZOLTAN_prefix = /g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo

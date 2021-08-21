@@ -1,18 +1,17 @@
       PROGRAM POST_CHANNEL
 
-      INTEGER, PARAMETER :: n_var_loc = 56      ! 50
-      INTEGER, PARAMETER :: n_planes = 51      ! 41
+      INTEGER, PARAMETER :: n_var_loc = 57
+      INTEGER, PARAMETER :: n_planes = 95
 
       character (len=7)  res_path
       character (len=33) file_gen
 
       CHARACTER (LEN=256) :: plane_filename, data_filename
 
-      INTEGER, PARAMETER :: n_x = 192, n_z = 128      ! J = 5
-!!      INTEGER, PARAMETER :: n_x = 384, n_z = 256      ! J = 6
-!!      INTEGER, PARAMETER :: n_x = 768, n_z = 512      ! J = 7
+      INTEGER, PARAMETER :: n_x = 96, n_z = 96      ! J = 5
+!!      INTEGER, PARAMETER :: n_x = 192, n_z = 128      ! J = 5
 
-      INTEGER, PARAMETER :: LOCAL_UNIT = 12
+      INTEGER, PARAMETER :: LOCAL_UNIT = 20
       INTEGER, PARAMETER :: n_size = n_x*n_z
 
       INTEGER, PARAMETER :: n_loc = n_x*(n_z+1)
@@ -38,13 +37,14 @@
       Pr = 0.72
       Cp = 3.5
       WRITE(*,*) 'Re='
-      READ(*,*) Re
+      !READ(*,*) Re
+      Re = 4880
       WRITE(*,*) 'Re=', Re
-      IF ( n_x == 384 .AND. n_z == 256 ) THEN
-        WRITE(*,*) 'J = 6,  mesh points:', n_x, n_z
-      ELSEIF ( n_x == 768 .AND. n_z == 512 ) THEN
-        WRITE(*,*) 'J = 7,  mesh points:', n_x, n_z
-      END IF
+      !IF ( n_x == 384 .AND. n_z == 256 ) THEN
+      !  WRITE(*,*) 'J = 6,  mesh points:', n_x, n_z
+      !ELSEIF ( n_x == 768 .AND. n_z == 512 ) THEN
+      !  WRITE(*,*) 'J = 7,  mesh points:', n_x, n_z
+      !END IF
 
       ! results path
       res_path = 'results/' 
@@ -55,11 +55,11 @@
       END IF
 
       WRITE(*,*) 'iwrite='
-      READ(*,*) iwrite
+      !READ(*,*) iwrite
+      iwrite = 0
       WRITE(*,*) 'iwrite=', iwrite
       iwrite = iwrite + 1
 
-      file_gen = 'channel_AMD50NC_R3000_M1p5_OSN.'
       file_gen = 'channel_post.'
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -67,76 +67,77 @@
 
 ! 00  Y
 
-! 01  Density_rho         
-! 02  X_Momentum         
-! 03  Y_Momentum         
-! 04  Z_Momentum         
-! 05  E_Total            
+N_Density_rho = 1         
+N_X_Momentum = 2         
+N_Y_Momentum = 3         
+N_Z_Momentum = 4         
+N_E_Total = 5         
+N_Rho_Ksgs = 6            
 
-! 06  XCoord             
-N_YCoord = 7             
-! 08  ZCoord             
+! 07  XCoord             
+N_YCoord = 8             
+! 09  ZCoord             
 
-! 09  Temperature        
-! 10  Pressure           
-! 11  J11                
-! 12  J12                
-! 13  J13                
-! 14  J21                
-! 15  J22                
-! 16  J23                
-! 17  J31                
-! 18  J32                
-! 19  J33                
+N_Temperature = 10
+N_Pressure = 11           
 
-N_MagVort = 20           
-N_ComVort_1 = 21         
-N_ComVort_2 = 22         
-N_ComVort_3 = 23         
+! 12  J11                
+! 13  J12                
+! 14  J13                
+! 15  J21                
+! 16  J22                
+! 17  J23                
+! 18  J31                
+! 19  J32                
+! 20  J33                
 
-N_Density_rho_AVG = 24    
+N_MagVort = 21           
+N_ComVort_1 = 22         
+N_ComVort_2 = 23         
+N_ComVort_3 = 24         
 
-N_X_Momentum_AVG = 25
-N_Y_Momentum_AVG = 26   
-N_Z_Momentum_AVG = 27   
+N_Density_rho_AVG = 25    
+N_X_Momentum_AVG = 26
+N_Y_Momentum_AVG = 27   
+N_Z_Momentum_AVG = 28   
 
-N_E_Total_AVG = 28      
-N_Density_rho_FLT_RMS = 29
+N_E_Total_AVG = 29      
+N_Density_rho_FLT_RMS = 30
 
-N_X_Momentum_FLT = 30   
-N_Y_Momentum_FLT = 31   
-N_Z_Momentum_FLT = 32  
+N_X_Momentum_FLT = 31   
+N_Y_Momentum_FLT = 32   
+N_Z_Momentum_FLT = 33  
 
-N_X_Velocity_FLT_RMS = 33
-N_E_Total_FLT_RMS = 34 
+N_X_Velocity_FLT_RMS = 34
+N_E_Total_FLT_RMS = 35
 
-N_Pressure_AVG = 35   
-N_Pressure_FLT_RMS = 36 
+N_Pressure_AVG = 36   
+N_Pressure_FLT_RMS = 37 
 
-N_Temperature_AVG = 37 
-N_Temperature_FLT_RMS = 38
+N_Temperature_AVG = 38
+N_Temperature_FLT_RMS = 39
 
-N_Temp_YVEL_FLT_COV = 39
-N_Temp_XVEL_FLT_COV = 40
+N_Temp_YVEL_FLT_COV = 40
+N_Temp_XVEL_FLT_COV = 41
 
-N_XX_Stress_AVG = 41
-N_XY_Stress_AVG = 42
-N_YY_Stress_AVG = 43
-N_XZ_Stress_AVG = 44
-N_YZ_Stress_AVG = 45
-N_ZZ_Stress_AVG = 46
+N_XX_Stress_AVG = 42
+N_XY_Stress_AVG = 43
+N_YY_Stress_AVG = 44
+N_XZ_Stress_AVG = 45
+N_YZ_Stress_AVG = 46
+N_ZZ_Stress_AVG = 47
 
-N_XX_Stress_AVG_MDL = 47
-N_XY_Stress_AVG_MDL = 48
-N_YY_Stress_AVG_MDL = 49
-N_XZ_Stress_AVG_MDL = 50
-N_YZ_Stress_AVG_MDL = 51
-N_ZZ_Stress_AVG_MDL = 52
+N_XX_Stress_AVG_MDL = 48
+N_XY_Stress_AVG_MDL = 49
+N_YY_Stress_AVG_MDL = 50
+N_XZ_Stress_AVG_MDL = 51
+N_YZ_Stress_AVG_MDL = 52
+N_ZZ_Stress_AVG_MDL = 53
 
-N_Mu_turb = 53
-N_kk_turb = 54
-N_Mu_ratio = 55
-N_Kappa_ratio = 56
+N_Mu_turb = 54
+N_kk_turb = 55
+N_Mu_ratio = 56
+N_Kappa_ratio = 57
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -147,16 +148,16 @@ N_Kappa_ratio = 56
          WRITE(plane_filename,'(A,I4.4,A,I4.4,A)') TRIM(res_path)//TRIM(file_gen),iwrite,'_plane_', i_plane,'.dat'
          PRINT*,' ................................................. '
          PRINT*,' ................................................. '
-         PRINT*,'reading from ... ', plane_filename
+         PRINT*,'reading from ... ', i_plane, plane_filename
 
          OPEN (LOCAL_UNIT , FILE = plane_filename, FORM='formatted', STATUS='unknown')
          OPEN (11 , FILE = res_path//'channel.dat', FORM='formatted', STATUS='unknown')
 
-         ! read & write data:  3 + n_var_loc = 59
+         ! read & write data:  3 + n_var_loc = 60
          DO i = 1, n_x
          DO k = 1, n_z
-            READ(LOCAL_UNIT, FMT='(59(E12.5,2X))') X(i,k), Y(i,k), Z(i,k), F(i,k,1:n_var_loc) 
-            WRITE(11       , FMT='(59(E12.5,2X))') X(i,k), Y(i,k), Z(i,k), F(i,k,1:n_var_loc)
+            READ(LOCAL_UNIT, FMT='(60(E12.5,2X))') X(i,k), Y(i,k), Z(i,k), F(i,k,1:n_var_loc) 
+            WRITE(11       , FMT='(60(E12.5,2X))') X(i,k), Y(i,k), Z(i,k), F(i,k,1:n_var_loc)
             !!!PRINT*,'i=',i,'k=',k,X(i,k),Y(i,k),Z(i,k)
          END DO
          END DO
@@ -182,56 +183,68 @@ N_Kappa_ratio = 56
          WRITE(*, FMT='(10(E12.5,2X))') F_p(j,21:30)
          WRITE(*, FMT='(10(E12.5,2X))') F_p(j,31:40)
          WRITE(*, FMT='(10(E12.5,2X))') F_p(j,41:50)
-         WRITE(*, FMT='(10(E12.5,2X))') F_p(j,51:56)      ! n_var_loc
+         WRITE(*, FMT='( 7(E12.5,2X))') F_p(j,51:57)      ! n_var_loc
          PRINT*,' ................................................. '
 
          ReyStrTot(j,1:6) = & 
-                (F_p(j,N_XX_Stress_AVG:N_ZZ_Stress_AVG) - F_p(j,N_XX_Stress_AVG_MDL:N_ZZ_Stress_AVG_MDL))/F_p(j,N_Density_rho_AVG)
+         (F_p(j,N_XX_Stress_AVG:N_ZZ_Stress_AVG) - F_p(j,N_XX_Stress_AVG_MDL:N_ZZ_Stress_AVG_MDL))/F_p(j,N_Density_rho_AVG)
 
       END DO
 
-      ! write data:  1 + n_var_loc = 57
+      ! write data:  1 + n_var_loc = 58
       OPEN (11 , FILE = res_path//'profiles.dat',   FORM='formatted', STATUS='unknown')
       OPEN (12 , FILE = res_path//'veloc.dat'   ,   FORM='formatted', STATUS='unknown')
       OPEN (13 , FILE = res_path//'stress.dat'  ,   FORM='formatted', STATUS='unknown')
       OPEN (14 , FILE = res_path//'flt-var.dat' ,   FORM='formatted', STATUS='unknown')
       OPEN (15 , FILE = res_path//'stress-tot.dat', FORM='formatted', STATUS='unknown')
+      OPEN (16 , FILE = res_path//'veloc-ist.dat',  FORM='formatted', STATUS='unknown')
       DO i_plane = 3, 2 + n_planes
           j = i_plane - 2
-          WRITE(11, FMT='(57(E12.5,2X))') Y_p(j), F_p(j,1:n_var_loc)
+          WRITE(11, FMT='(58(E12.5,2X))') Y_p(j), F_p(j,1:n_var_loc)
           WRITE(12, FMT='( 4(E12.5,2X))') Y_p(j), F_p(j,N_X_Momentum_AVG:N_Z_Momentum_AVG)/F_p(j,N_Density_rho_AVG)
           WRITE(13, FMT='( 7(E12.5,2X))') Y_p(j), F_p(j,N_XX_Stress_AVG:N_ZZ_Stress_AVG)/F_p(j,N_Density_rho_AVG)
           WRITE(14, FMT='( 6(E12.5,2X))') Y_p(j), F_p(j,N_Density_rho_FLT_RMS)**2, F_p(j,N_X_Velocity_FLT_RMS)**2, &
                         F_p(j,N_E_Total_FLT_RMS)**2, F_p(j,N_Pressure_FLT_RMS)**2, F_p(j,N_Temperature_FLT_RMS)**2
-          WRITE(15, FMT='( 7(E12.5,2X))') Y_p(j),  ReyStrTot(j,1:6) 
+          WRITE(15, FMT='( 7(E12.5,2X))') Y_p(j), ReyStrTot(j,1:6) 
+          WRITE(16, FMT='( 4(E12.5,2X))') Y_p(j), F_p(j,N_X_Momentum:N_Z_Momentum)/F_p(j,N_Density_rho)
       END DO
       CLOSE (11)
       CLOSE (12)
       CLOSE (13)
       CLOSE (14)
       CLOSE (15)
+      CLOSE (16)
 
-      rho_w = 0.5*(F_p(1,N_Density_rho_AVG)+F_p(n_planes,N_Density_rho_AVG))
       mu_w = 1./Re
       kk_w = mu_w*Cp/Pr
-      print*, 'rho_w=', rho_w, 'mu_w=', mu_w, 'kk_w=', mu_w*Cp/Pr
-      print*, 'rho_c=', F_p((n_planes+1)/2,N_Density_rho_AVG)
-      print*, 'T_c=', F_p((n_planes+1)/2,N_Temperature_AVG)
-      print*, 'U_c=', F_p((n_planes+1)/2,N_X_Momentum_AVG)/F_p((n_planes+1)/2,N_Density_rho_AVG)
+      print*, 'mu_w=', mu_w, 'kk_w=', mu_w*Cp/Pr
+
+      rho_w     = 0.5*(F_p(1,N_Density_rho)    +F_p(n_planes,N_Density_rho)    )
+      rho_w_AVG = 0.5*(F_p(1,N_Density_rho_AVG)+F_p(n_planes,N_Density_rho_AVG))
+      print*, 'rho_w=', rho_w, 'rho_w_AVG=', rho_w_AVG
+
+      print*, 'rho_c    =', F_p((n_planes+1)/2,N_Density_rho)
+      print*, 'rho_c_AVG=', F_p((n_planes+1)/2,N_Density_rho_AVG)
+      print*, 'T_c    =', F_p((n_planes+1)/2,N_Temperature)
+      print*, 'T_c_AVG=', F_p((n_planes+1)/2,N_Temperature_AVG)
+      print*, 'U_c    =', F_p((n_planes+1)/2,N_X_Momentum)/F_p((n_planes+1)/2,N_Density_rho)
+      print*, 'U_c_AVG=', F_p((n_planes+1)/2,N_X_Momentum_AVG)/F_p((n_planes+1)/2,N_Density_rho_AVG)
 
       ! half channel
-      ! write data:  1 + n_var_loc = 57
+      ! write data:  1 + n_var_loc = 58
       OPEN (11 , FILE = res_path//'half_profiles.dat', FORM='formatted', STATUS='unknown')
       OPEN (12 , FILE = res_path//'half_veloc.dat'   , FORM='formatted', STATUS='unknown')
       OPEN (13 , FILE = res_path//'half_stress.dat'  , FORM='formatted', STATUS='unknown')
       OPEN (14 , FILE = res_path//'half_flt-var.dat' , FORM='formatted', STATUS='unknown')
       OPEN (15 , FILE = res_path//'half_stress-tot.dat' , FORM='formatted', STATUS='unknown')
+      OPEN (16 , FILE = res_path//'half_veloc-ist.dat'  , FORM='formatted', STATUS='unknown')
       DO i_plane = 2 + (n_planes+1)/2, 2 + n_planes
           j1 = i_plane - 2
           j2 = n_planes-j1+1
           IF (Re==3000) j=j1
           IF (Re==4880) j=j2
-          WRITE(11, FMT='(57(E12.5,2X))') Y_p(j), 0.5*(ABS(F_p(j1,1:n_var_loc)) + ABS(F_p(j2,1:n_var_loc)))
+          WRITE(11, FMT='(58(E12.5,2X))') Y_p(j), 0.5*(ABS(F_p(j1,1:n_var_loc)) + ABS(F_p(j2,1:n_var_loc)))
+
           WRITE(12, FMT='( 4(E12.5,2X))') Y_p(j), 0.5*(F_p(j1,N_X_Momentum_AVG:N_Z_Momentum_AVG)/F_p(j1,N_Density_rho_AVG) &
                                                      + F_p(j2,N_X_Momentum_AVG:N_Z_Momentum_AVG)/F_p(j2,N_Density_rho_AVG))
 
@@ -242,9 +255,13 @@ N_Kappa_ratio = 56
                                                   0.5*(F_p(j1,N_X_Velocity_FLT_RMS)**2+F_p(j2,N_X_Velocity_FLT_RMS)**2), &
                                                   0.5*(F_p(j1,N_E_Total_FLT_RMS)**2+F_p(j2,N_E_Total_FLT_RMS)**2), &
                                                   0.5*(F_p(j1,N_Pressure_FLT_RMS)**2+F_p(j2,N_Pressure_FLT_RMS)**2), &
-                                                  0.5*(F_p(j1,N_Temperature_FLT_RMS)**2+F_p(j2,N_Temperature_FLT_RMS)**2)
+                                                  !!!0.5*(F_p(j1,N_Temperature_FLT_RMS)**2+F_p(j2,N_Temperature_FLT_RMS)**2)
+                                                  0.5*(F_p(j1,N_Temperature_FLT_RMS)**1.8+F_p(j2,N_Temperature_FLT_RMS)**1.8)
 
           WRITE(15, FMT='(7(E12.5,2X))') Y_p(j), 0.5*(ABS(ReyStrTot(j1,1:6)) + ABS(ReyStrTot(j2,1:6)))
+
+          WRITE(16, FMT='( 4(E12.5,2X))') Y_p(j), 0.5*(F_p(j1,N_X_Momentum:N_Z_Momentum)/F_p(j1,N_Density_rho) &
+                                                     + F_p(j2,N_X_Momentum:N_Z_Momentum)/F_p(j2,N_Density_rho))
 
       END DO
       CLOSE (11)
@@ -252,6 +269,7 @@ N_Kappa_ratio = 56
       CLOSE (13)
       CLOSE (14)
       CLOSE (15)
+      CLOSE (16)
 
       ! bulk averages
       avg1 = 0.0
@@ -261,10 +279,12 @@ N_Kappa_ratio = 56
           j2 = n_planes-j1+1
           IF (Re==3000) j=j1
           IF (Re==4880) j=j2
-          print*, 'j1 and j2=',j1,j2,Y_p(j)
-          print*, 'j1+1 and j2-1=',j1+1,j2-1,Y_p(j+1)
-          avg1 = avg1 + 0.25*(F_p(j1,N_mu_ratio)+F_p(j2,N_mu_ratio)+F_p(j1+1,N_mu_ratio)+F_p(j2-1,N_mu_ratio))*ABS(Y_p(j+1)-Y_p(j)) 
-          avg2 = avg2 + 0.25*(F_p(j1,N_Kappa_ratio)+F_p(j2,N_Kappa_ratio)+F_p(j1+1,N_Kappa_ratio)+F_p(j2-1,N_Kappa_ratio))*ABS(Y_p(j+1)-Y_p(j)) 
+          !print*, 'j1 and j2=',j1,j2,Y_p(j)
+          !print*, 'j1+1 and j2-1=',j1+1,j2-1,Y_p(j+1)
+          !avg1 = avg1 + 0.25*(F_p(j1,N_mu_ratio)+F_p(j2,N_mu_ratio)+F_p(j1+1,N_mu_ratio)+F_p(j2-1,N_mu_ratio))*ABS(Y_p(j+1)-Y_p(j)) 
+          !avg2 = avg2 + 0.25*(F_p(j1,N_Kappa_ratio)+F_p(j2,N_Kappa_ratio)+F_p(j1+1,N_Kappa_ratio)+F_p(j2-1,N_Kappa_ratio))*ABS(Y_p(j+1)-Y_p(j)) 
+          avg1 = avg1 + 0.25*(F_p(j1,N_mu_ratio)+F_p(j2,N_mu_ratio)+F_p(j1+1,N_mu_ratio)+F_p(j2-1,N_mu_ratio))*ABS(Y_p(j-1)-Y_p(j)) 
+          avg2 = avg2 + 0.25*(F_p(j1,N_Kappa_ratio)+F_p(j2,N_Kappa_ratio)+F_p(j1+1,N_Kappa_ratio)+F_p(j2-1,N_Kappa_ratio))*ABS(Y_p(j-1)-Y_p(j)) 
       END DO
       print*, 'bulk mean mu_ratio and kk_ratio=',avg1,avg2
       STOP
@@ -410,7 +430,7 @@ N_Kappa_ratio = 56
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 
-         STOP            ! post-processing Coleman's data
+         !STOP            ! post-processing Coleman's data
 
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!

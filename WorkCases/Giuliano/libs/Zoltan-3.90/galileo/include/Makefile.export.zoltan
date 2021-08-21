@@ -1,0 +1,80 @@
+#SIMPI_INCDIR = -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/partitioning/Zoltan-3.90/BUILD_DIR/../siMPI/pyMPI/siMPI
+#SIMPI_LIBS = -L/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/partitioning/Zoltan-3.90/BUILD_DIR/siMPI/pyMPI/siMPI -lsimpi
+
+ZOLTAN_INCLUDES = -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/include -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/include $(SIMPI_INCDIR)
+
+#@BUILD_FORTRAN90DRIVER_TRUE@ZFORLIBS = 
+@USE_FORTRAN_TRUE@ZFLIBS = @FLIBS@
+#The following line can be edited in the case that -lm is not available
+@USE_FORTRAN_FALSE@ZFLIBS = -lm
+#@BUILD_FORTRAN90DRIVER_FALSE@ZFORLIBS = $(ZFLIBS)
+ZFORLIBS = $(ZFLIBS)
+
+ZOLTAN_LIBS =  -L/cineca/prod/opt/compilers/intel/oneapi-2021/binary/mpi/latest/lib/release -L/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/lib -lzoltan -lmpi  -lm $(ZFORLIBS) $(SIMPI_LIBS) 
+
+ZOLTAN_LIBRARY_INCLUDES = -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/include -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/include -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/all -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/coloring -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/ha -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/hier -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/hsfc -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/lb -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/oct -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/order -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/par -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/params -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/tpls -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/ccolamd -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/phg -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/rcb -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/reftree -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/timer -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/Utilities/Communication -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/Utilities/Timer -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/Utilities/DDirectory -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/Utilities/Memory -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/Utilities/shared -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/zz -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/graph -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/matrix -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/simple $(SIMPI_INCDIR)
+
+ZOLTAN_DEPS = /g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/partitioning/Zoltan-3.90/BUILD_DIR/src/libzoltan.a
+
+############################################################################
+#
+# Export MPI settings
+#
+############################################################################
+
+# MPI libraries
+ZOLTAN_MPI_LIBS = @MPI_LIBS@
+
+# MPI include path
+ZOLTAN_MPI_INC = @MPI_INC@
+
+# Path to MPI libraries
+ZOLTAN_MPI_LIBDIR = @MPI_LIBDIR@
+
+# Path to MPI root
+ZOLTAN_MPI_DIR = @MPI_DIR@
+
+############################################################################
+#
+# Export Fortran libraries
+#
+############################################################################
+
+# Fortran & standard math libs
+#ZOLTAN_FCLIBS = 
+ZOLTAN_FLIBS = $(ZFLIBS)
+
+# Extra libraries
+ZOLTAN_EXTRA_LIBS = -lmpi  -lm
+
+############################################################################
+#
+# Export compiler settings
+#
+############################################################################
+
+# Extra definitions
+ZOLTAN_DEFS = -DHAVE_CONFIG_H
+
+# Fortran compilation flags
+@BUILD_FORTRAN90DRIVER_TRUE@ZOLTAN_FCFLAGS = 
+@USE_FORTRAN_TRUE@ZOLTAN_FFLAGS = @FFLAGS@
+ 
+# C compilation flags
+ZOLTAN_CFLAGS = -g -O2
+
+# C++ compilation flags
+ZOLTAN_CXXFLAGS = -DMPICH_IGNORE_CXX_SEEK  -g -O2
+
+# linker flags
+ZOLTAN_LDFLAGS =  -L/cineca/prod/opt/compilers/intel/oneapi-2021/binary/mpi/latest/lib/release
+
+
+############################################################################
+#
+# Export the ranlib and archiver to be used
+#
+############################################################################
+
+ZOLTAN_RANLIB = ranlib
+
