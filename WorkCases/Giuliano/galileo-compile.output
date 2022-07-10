@@ -1,0 +1,125 @@
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 191: unalias: wmLP: non trovata
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 192: unalias: src: non trovata
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 193: unalias: wm32: non trovata
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 194: unalias: tut: non trovata
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 195: unalias: run: non trovata
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 196: unalias: app: non trovata
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 197: unalias: wm64: non trovata
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 198: unalias: util: non trovata
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 199: unalias: sol: non trovata
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 200: unalias: lib: non trovata
+/cineca/prod/opt/environment/module/4.7.0/none/init/bash: riga 201: unalias: foam: non trovata
+ 
+gmake[1]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/fft/adaptive"
+gmake[1]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/fft/adaptive"
+gmake[1]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/post_process"
+gmake[2]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/view_spectra"
+gmake[3]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/view_spectra/adaptive"
+gmake[3]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/view_spectra/adaptive"
+gmake[2]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/view_spectra"
+gmake[2]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/visualization"
+gmake[2]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/visualization"
+gmake[2]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/interpolation"
+gmake[2]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/interpolation"
+gmake[2]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/convert_output_format"
+gmake[2]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/convert_output_format"
+gmake[2]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/user_post_process"
+gmake[2]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/post_process/user_post_process"
+gmake[1]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/post_process"
+gmake[1]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/TestCases"
+gmake[2]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/TestCases/util"
+gmake[2]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/TestCases/util"
+gmake[1]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/TestCases"
+make[1]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/Documentation"
+make[2]: ingresso nella directory "/g100/home/userexternal/gdestefa/wlt_git/Documentation/code_manual"
+make[2]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/Documentation/code_manual"
+make[1]: uscita dalla directory "/g100/home/userexternal/gdestefa/wlt_git/Documentation"
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    shared_modules.f90 -o shared_modules.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    wlt_3d_main_vars.f90 -o wlt_3d_main_vars.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    debug_vars.f90 -o debug_vars.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    read_netcdf_empty.f90 -o read_netcdf_empty.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    WorkCases/Giuliano/channel_isothermal/channel_isothermal.PARAMS.f90 -o WorkCases/Giuliano/channel_isothermal/channel_isothermal.PARAMS.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    wavelet_3d_vars.f90 -o wavelet_3d_vars.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    io_3d_vars.f90 -o io_3d_vars.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    db_tree_vars.f90 -o db_tree_vars.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    wavelet_3d_tree_vars.f90 -o wavelet_3d_tree_vars.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    wavelet_filters_vars.f90 -o wavelet_filters_vars.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    elliptic_solve_3d_vars.f90 -o elliptic_solve_3d_vars.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    fft/fft.interface.temperton.f90 -o fft/fft.interface.temperton.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    fft/fft.f90 -o fft/fft.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    fft/spectra.f90 -o fft/spectra.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    fft/ch_resolution_fs.f90 -o fft/ch_resolution_fs.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays  -r8  fft/fftpacktvms.f -c -o fft/fftpacktvms.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    fft/fft_util.f90 -o fft/fft_util.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    curvilinear.f90 -o curvilinear.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    autoCAD_geometry.f90 -o autoCAD_geometry.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    wavelet_3d.f90 -o wavelet_3d.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    coord_mapping.f90 -o coord_mapping.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    domain_geometric.f90 -o domain_geometric.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    domain_zoltan.f90 -o domain_zoltan.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    parallel.f90 -o parallel.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    error_handling.f90 -o error_handling.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    variable_mapping.f90 -o variable_mapping.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    additional_nodes.f90 -o additional_nodes.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    db_tree.f90 -o db_tree.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    wavelet_3d_tree.f90 -o wavelet_3d_tree.o
+mpiicc -O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DMULTIPROC  -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/  -c C++/tree.cxx -o tree.cc.o
+mpiicc -O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DMULTIPROC  -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/  -c C++/interface.cxx -o interface.cc.o
+mpiicc -O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DMULTIPROC  -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/  -c C++/amr.cxx -o amr.cc.o
+mpiicc -O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DMULTIPROC  -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/  -c C++/zoltan_partitioning.cxx -o zoltan_partitioning.cc.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    wavelet_filters.f90 -o wavelet_filters.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    vector_util.f90 -o vector_util.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    util_3d.f90 -o util_3d.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    input_files_reader.f90 -o input_files_reader.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    curvilinear_mesh.f90 -o curvilinear_mesh.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    distance.f90 -o distance.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    geometry_helper.f90 -o geometry_helper.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    freundBC.f90 -o freundBC.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    equations_compressible.f90 -o equations_compressible.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    equations_compressible_utils.f90 -o equations_compressible_utils.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    compressible_mean_vars.f90 -o compressible_mean_vars.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    sgs_util.f90 -o sgs_util.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    sgs_incompressible.f90 -o sgs_incompressible.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    sgs_compressible_keqn.f90 -o sgs_compressible_keqn.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    sgs_compressible_SM.f90 -o sgs_compressible_SM.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    sgs_compressible_AMD.f90 -o sgs_compressible_AMD.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    sgs_compressible.f90 -o sgs_compressible.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    URANS_compressible_KOME.f90 -o URANS_compressible_KOME.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    URANS_compressible_SA.f90 -o URANS_compressible_SA.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    URANS_compressible.f90 -o URANS_compressible.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    synthetic_turb_generator.f90 -o synthetic_turb_generator.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    hyperbolic.f90 -o hyperbolic.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    elliptic_solve_3d.f90 -o elliptic_solve_3d.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    wlt_FWH.f90 -o wlt_FWH.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    lagrangian.f90 -o lagrangian.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    nonlinear_solver.f90 -o nonlinear_solver.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    variable_thresholding.f90 -o variable_thresholding.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    WorkCases/Giuliano/channel_isothermal/channel_isothermal.f90 -o WorkCases/Giuliano/channel_isothermal/channel_isothermal.o
+mpiicc -O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -DMULTIPROC  -I/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/  -c C++/io.cxx -o io.cc.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    io_3d.f90 -o io_3d.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    default_util.f90 -o default_util.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    time_int_cn.f90 -o time_int_cn.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    read_data_wray.f90 -o read_data_wray.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    read_init.f90 -o read_init.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    time_int_krylov_3d.f90 -o time_int_krylov_3d.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    time_int_rk.f90 -o time_int_rk.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    time_int_imex.f90 -o time_int_imex.o
+mpiifort -c -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    wlt_3d_main.f90 -o wlt_3d_main.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c zgetri.f -o zgetri.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c zgetrf.f -o zgetrf.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c r1mach.f -o r1mach.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c needblas.f -o needblas.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c gaussq.f -o gaussq.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c dtrsm.f -o dtrsm.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c dqage.f -o dqage.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c dqag.f -o dqag.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c dgels.f -o dgels.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c dgeev.f -o dgeev.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c dgamma.f -o dgamma.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c derfc.f -o derfc.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c derf.f -o derf.o
+mpiifort -O3 -fpp  -warn usage  -heap-arrays -c d1mach.f -o d1mach.o
+!!!                                        !!!
+!!! check stack size (ulimit -s unlimited) !!!
+!!!                                        !!!
+mpiifort -O3 -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE    shared_modules.o wlt_3d_main_vars.o debug_vars.o WorkCases/Giuliano/channel_isothermal/channel_isothermal.PARAMS.o wavelet_3d_vars.o io_3d_vars.o db_tree_vars.o wavelet_3d_tree_vars.o wavelet_filters_vars.o elliptic_solve_3d_vars.o  fft/fft.interface.temperton.o fft/fft.o fft/spectra.o fft/ch_resolution_fs.o fft/fftpacktvms.o fft/fft_util.o  curvilinear.o autoCAD_geometry.o wavelet_3d.o coord_mapping.o domain_geometric.o domain_zoltan.o parallel.o error_handling.o variable_mapping.o additional_nodes.o db_tree.o wavelet_3d_tree.o tree.cc.o interface.cc.o amr.cc.o zoltan_partitioning.cc.o wavelet_filters.o vector_util.o  util_3d.o input_files_reader.o curvilinear_mesh.o distance.o geometry_helper.o freundBC.o equations_compressible.o equations_compressible_utils.o compressible_mean_vars.o sgs_util.o sgs_incompressible.o sgs_compressible_keqn.o sgs_compressible_SM.o sgs_compressible_AMD.o sgs_compressible.o URANS_compressible_KOME.o URANS_compressible_SA.o URANS_compressible.o synthetic_turb_generator.o hyperbolic.o elliptic_solve_3d.o wlt_FWH.o lagrangian.o nonlinear_solver.o variable_thresholding.o  WorkCases/Giuliano/channel_isothermal/channel_isothermal.o io.cc.o io_3d.o default_util.o time_int_cn.o read_data_wray.o read_init.o time_int_krylov_3d.o time_int_rk.o time_int_imex.o wlt_3d_main.o  read_netcdf_empty.o  zgetri.o zgetrf.o  r1mach.o needblas.o gaussq.o dtrsm.o dqage.o dqag.o dgels.o dgeev.o dgamma.o derfc.o derf.o  d1mach.o  -o WorkCases/Giuliano/channel_isothermal//wlt_3d_parallel_channel_isothermal.out -L/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/lib/ -lzoltan -lstdc++ -shared-intel  
