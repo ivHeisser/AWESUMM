@@ -1,21 +1,24 @@
 ### present working directory ###
-cd /gpfs/work/IscrC_WALESCEF/wlt_git/
+cd $HOME/wlt_git/
 
 ### cp & export makefile ###
 cp WorkCases/Giuliano/makefiles/makefile.galileo*   makefiles.machine_specific/
-export WLT_COMPILE_HOSTNAME=galileo
+export WLT_COMPILE_HOSTNAME=galileo-oneapi
 
 ### module load ###
 module purge
-module load intel
-module load intelmpi
+module load intel-oneapi-compilers
+module load intel-oneapi-mpi
+#module load autoload intelmpi/oneapi-2021--binary
 
-#make clean
+make clean
 
 ### make parallel CASE ###
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
-make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic wlt_3d
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-isothermal wlt_3d
 
 ### make parallel vis ###
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
@@ -25,8 +28,10 @@ make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isoth
 #make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
 
 ### copy executable ###
-cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /gpfs/work/IscrC_WALESCEF/channel
-#cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out /home/giuliano/channel/
+#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out $WORK/Giuliano/channel
+#cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out $WORK/Giuliano/ia-channel
+#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal-adiabatic.out $WORK/Giuliano/ia-channel
+#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal-isothermal.out $WORK/Giuliano/ia-channel
 
 ### rm specific makefiles ###
 rm -f makefiles.machine_specific/makefile.galileo*

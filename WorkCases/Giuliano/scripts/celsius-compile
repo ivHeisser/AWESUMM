@@ -4,7 +4,7 @@ cd /home/giuliano/wlt_git
 
 ### cp & export makefile ###
 cp WorkCases/Giuliano/makefiles/makefile.celsius*   makefiles.machine_specific/
-export WLT_COMPILE_HOSTNAME=celsius-giuliano_opt
+export WLT_COMPILE_HOSTNAME=celsius_opt
 
 ### module load ###
 #module purge
@@ -23,7 +23,7 @@ make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isoth
 #make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
 
 ### copy executable ###
-cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/giuliano/channel/
+#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/giuliano/channel/
 #cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out /home/giuliano/channel/
 
 ### rm specific makefiles ###

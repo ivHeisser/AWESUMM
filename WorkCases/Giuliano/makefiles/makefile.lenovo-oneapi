@@ -21,18 +21,18 @@ CGNSINC    = /home/lenovorv8/wlt_git/WorkCases/Giuliano/libs/cgnslib_2.4/
 # First, load this module:          module load openmpi/openmpi-1.6.4_intel-13.0.0_ib
 MPIINC   =  
 MPILIB   =  
-MPIFLAGS =  -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
+MPIFLAGS =  -DMULTIPROC # -DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
 SUPPORT_ZOLTAN=YES
-ZOLTANLIB = -L/home/lenovorv8/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/celsius/lib/ -lzoltan
-ZOLTANINC = -I/home/lenovorv8/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/celsius/include/
+ZOLTANLIB = -L/home/lenovorv8/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/lib/ -lzoltan
+ZOLTANINC = -I/home/lenovorv8/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo/include/
 
 
 ############################
 FC      =   mpiifort
 FC77    =   $(FC)
-CC      =   mpicc
+CC      =   mpiicc
 LINK    =   $(FC)
 LINKLIB =   -lstdc++ -shared-intel # -limf -lm 
 

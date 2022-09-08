@@ -6,17 +6,19 @@ cd /home/lenovorv8/wlt_git
 cp WorkCases/Giuliano/makefiles/makefile.lenovo*   makefiles.machine_specific/
 ###export WLT_COMPILE_HOSTNAME=lenovo-giuliano_opt       #O3
 ###export WLT_COMPILE_HOSTNAME=lenovo-giuliano_dbg       #O2
-export WLT_COMPILE_HOSTNAME=lenovo-giuliano           #O3
+export WLT_COMPILE_HOSTNAME=lenovo-giuliano
+###export WLT_COMPILE_HOSTNAME=lenovo-oneapi
 
 ### module load ###
 ###module purge
 
-#make clean
+make clean
 
 ### make parallel CASE ###
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
-make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic wlt_3d
 
 ### make parallel vis ###
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
@@ -25,7 +27,8 @@ make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isoth
 #make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
 
 ### copy executable ###
-cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/lenovorv8/channel/wlt_3d_parallel_channel_isothermal.out
+cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal-adiabatic.out /home/lenovorv8/ia-channel/wlt_3d_parallel_channel_isothermal-adiabatic.out
+#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/lenovorv8/channel/wlt_3d_parallel_channel_isothermal.out
 #cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out /home/lenovorv8/channel/
 
 ### rm specific makefiles ###
