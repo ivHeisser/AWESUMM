@@ -1356,18 +1356,21 @@ END SUBROUTINE user_initial_conditions
   
        IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
-             !PRINT *, 'VOLUME        ', REAL(volume_total)
+             PRINT *, 'VOLUME        ', REAL(volume_total),        'Re_bulk       ', REAL(Re_bulk)
              PRINT *, 'WALL PTS (TOP)', REAL(pts_total(2)),        'WALL AREA     ', REAL(a_total)
              PRINT *, 'RHO WAV       ', REAL(rho_wav),             'TAU WAV       ', REAL((tau_wall(1)-tau_wall(2))/2.0_pr)
              PRINT *, 'TAU WAV(1)    ', REAL(tau_wall(1)),         'TAU WAV(2)    ', REAL(tau_wall(2))
-             PRINT *, 'Re_m          ', REAL(Re_bulk),             'Re_tau        ', REAL(Re_tau)
+             PRINT *, 'Re_tau        ', REAL(Re_tau),              'Re_tau_btm    ', REAL(Re_tau_btm)
+             PRINT *, 'RHO WAV       ', REAL(rho_wav),             'RHO WAV_btm   ', REAL(rho_wav_btm)
+             PRINT *, 'utau          ', REAL(SQRT(ABS(tau_wall(2))/rho_wav))
+             PRINT *, 'utau_btm      ', REAL(SQRT(ABS(tau_wall(1))/rho_wav_btm))
              PRINT *, 'Grav_coeff    ', REAL(grav_coeff),          'Bulk Mass Flow', REAL(flow_bulk)
              PRINT *, 'rho min       ', REAL(tmp1),                'rho max       ', REAL(tmp2)
              PRINT *, 'RHO_bulk      ', REAL(rho_m),               'Bulk vel      ', REAL(vel_bulk)
              PRINT *, 'y_plus_mx     ', REAL(y_plus_mx),           'delta_min     ', REAL(delta_min)
              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/n_hist_float,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/n_hist_float
              PRINT *, 'total_KE      ', REAL(total_KE)
-             PRINT *,'**********************************************************'
+             PRINT *, '*********************************************************'
             
              IF(header_flag) THEN
                 OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")

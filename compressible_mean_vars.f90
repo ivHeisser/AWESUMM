@@ -353,6 +353,7 @@ CONTAINS
       relax_avg = dt / avg_timescale
     ELSE
       relax_avg = dt / (dt_avg + dt)
+      IF (par_rank == 0) print*, 'relax_avg=', relax_avg 
     END IF
 
     ! Reynolds Averaged integrated variables
