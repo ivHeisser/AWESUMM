@@ -1,0 +1,18 @@
+
+which mpiicc           (to see what mpi-libdir and mpi-incdir are to be used) 
+
+mkdir BUILD_DIR
+
+cd BUILD_DIR
+
+module load autoload intel
+module load autoload intelmpi
+
+../configure  --prefix=/g100/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galileo  --with-mpi-libdir=/cineca/prod/opt/compilers/intel/oneapi-2021/binary/mpi/latest/lib/release  --with-mpi-incdir=/cineca/prod/opt/compilers/intel/oneapi-2021/binary/mpi/latest/include/
+
+make everything
+
+make install
+
+rm -rf BUILD_DIR
+

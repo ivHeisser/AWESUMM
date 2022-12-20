@@ -1,0 +1,17 @@
+mkdir BUILD_DIR
+
+cd BUILD_DIR
+
+module load intel
+module load intelmpi
+
+which mpiicc           (to see what mpi-libdir and mpi-incdir are to be used) 
+
+../configure  --prefix=/marconi/home/userexternal/gdestefa/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/marconi  --with-mpi-libdir=/cineca/prod/opt/compilers/intel/pe-xe-2017/binary/impi/2017.3.196/lib64/  --with-mpi-incdir=/cineca/prod/opt/compilers/intel/pe-xe-2017/binary/impi/2017.3.196/include64/
+
+make everything
+
+make install
+
+rm -rf BUILD_DIR
+

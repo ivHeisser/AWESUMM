@@ -1,0 +1,12 @@
+mkdir BUILD_DIR
+
+cd BUILD_DIR
+
+../configure   --prefix=/home/giuliano/wlt_git/WorkCases/Giuliano/libs/Zoltan_v3.5/celsius
+
+make everything
+
+make install
+
+rm -rf BUILD_DIR
+

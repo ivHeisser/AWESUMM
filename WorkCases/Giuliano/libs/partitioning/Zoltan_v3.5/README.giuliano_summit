@@ -1,0 +1,13 @@
+mkdir BUILD_DIR
+
+cd BUILD_DIR
+
+module load intel/17.4
+module load impi/17.3
+
+../configure   --prefix=/home/gide7432/wlt_git/WorkCases/Giuliano/libs/summit-impi
+
+make everything
+
+make install
+

@@ -1,0 +1,15 @@
+mkdir BUILD_DIR
+
+cd BUILD_DIR
+
+module purge
+#module load intel/2013_sp1.2.144
+module load intel/2016.3.210
+module load intelmpi/2016.3.210
+
+../configure   --prefix=/home/giuliano/wlt_git/WorkCases/Giuliano/libs/comet-impi
+
+make everything
+
+make install
+

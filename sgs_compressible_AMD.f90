@@ -91,7 +91,7 @@ CONTAINS
 
     REAL (pr), DIMENSION(nwlt)               :: num, denom 
 
-    REAL (pr), PARAMETER :: conditioning_factor = 1.0e-6_pr
+    REAL (pr), PARAMETER :: conditioning_factor = 1.0e-8_pr   ! was 1.0e-6_pr
 
     CALL get_all_local_h (h_arr)
 
@@ -148,6 +148,7 @@ CONTAINS
     END DO
 
     kk_t_out(:) = cp_field(:) * mu_t_out(:) / Pra_t_in
+    CALL print_extrema( kk_t_out(:), nwlt, 'calc_AMD_eddy_visc: kk_t_out')
     IF(Nspec>1) bD_t_out(:) = mu_t_out(:) / Sc_t_in
 
   END SUBROUTINE calc_AMD_eddy_visc
@@ -170,7 +171,7 @@ CONTAINS
 
     REAL (pr), DIMENSION(nwlt)               :: num, denom 
 
-    REAL (pr), PARAMETER :: conditioning_factor = 1.0e-6_pr
+    REAL (pr), PARAMETER :: conditioning_factor = 1.0e-8_pr   ! was 1.0e-6_pr
 
     CALL get_all_local_h (h_arr)
 
@@ -201,6 +202,7 @@ CONTAINS
 
     ! Calculate the eddy diffusivitiy
     kk_t_out(:) = C_AMD_in * num / ( denom + conditioning_factor ) ! Denom will always be positive
+    CALL print_extrema( kk_t_out(:), nwlt, 'calc_AMD_eddy_cond: kk_t_out')
 
     ! Calculation of conductivity
     cp_field(:) = cp_in(Nspec) !cp_Nspec 

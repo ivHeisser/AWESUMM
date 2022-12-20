@@ -511,7 +511,7 @@ CONTAINS
       CALL calc_fixSM_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_AMD ) THEN 
       CALL calc_AMD_eddy_visc( mu_turb, kk_turb, bd_turb, u_in ) 
-      CALL calc_AMD_eddy_cond( kk_turb, u_in )    ! modify kk_turb (evaluated in eddy_visc based on Pra_t_in)
+      !!!!!!CALL calc_AMD_eddy_cond( kk_turb, u_in )    ! modify kk_turb (evaluated in eddy_visc based on Pra_t_in)
     ELSE IF ( sgsmodel_compress .EQ. sgsmodel_compress_RBEVM ) THEN 
       mu_turb(:) = calc_RBEVM_eddy_visc( u_in ) 
       ! Calculation of conductivity. Could use an averaging function 

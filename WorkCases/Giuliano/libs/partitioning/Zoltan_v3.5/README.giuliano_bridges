@@ -1,0 +1,14 @@
+mkdir BUILD_DIR
+
+cd BUILD_DIR
+
+module load mpi/intel_mpi
+
+../configure   --prefix=/home/destefa/wlt_git/WorkCases/Giuliano/libs/bridges
+
+make everything
+
+make install
+
+rm -rf BUILD_DIR
+
