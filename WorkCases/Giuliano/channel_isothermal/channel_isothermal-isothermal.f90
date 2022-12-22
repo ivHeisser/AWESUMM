@@ -1296,7 +1296,7 @@ END SUBROUTINE user_initial_conditions
        rho_wav_btm   = rho_wav_btm/REAL( pts_total(1)  ,pr) 
        rho_wav       = rho_wav    /REAL( pts_total(2)  ,pr) 
        !Re_tau        = SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
-       Re_tau_btm    = SQRT(rho_wav * ( tau_wall(1)) * Re)     
+       Re_tau_btm    = SQRT(rho_wav_btm * ( tau_wall(1)) * Re)     
        Re_tau        = SQRT(rho_wav * (-tau_wall(2)) * Re)       !top wall
 
        !Bulk Averaging

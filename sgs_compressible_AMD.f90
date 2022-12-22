@@ -135,6 +135,12 @@ CONTAINS
         denom = denom + dv_phys(i,:,j) * dv_phys(i,:,j) 
       END DO
     END DO
+
+    ! Compressibility correction (PRF 2021)
+    DO i = 1,dim
+        num = num - B_ij(i,:,i) * 0.5_pr * ( dv_comp(1,:,1)+dv_comp(2,:,2)+dv_comp(3,:,3) )
+    END DO
+
     num(:) = MAX( num(:), 0.0_pr )
 
     ! Calculate the eddy viscosity

@@ -440,11 +440,12 @@ CONTAINS
       !Smod =  SQRT( 2.0_pr*SUM( S0_ij(:,1:dim)**2, DIM=2) + &
       !              4.0_pr*SUM( S0_ij(:,dim+1:nS)**2, DIM=2) )
 
+      mu_local = calc_dynamic_viscosity(u)  
+      CALL print_extrema (mu_local(:), nwlt, 'mu_local' )
+      CALL print_extrema (u(:,n_var_mu_t), nwlt, 'u(:,n_var_mu_t)' )
+
       IF( (restart_ReyAvg .OR. IC_restart_mode==0 .OR. init_ReyStrMdl) .AND. first_call ) THEN
-        CALL print_extrema (u(:,n_var_mu_t), nwlt, 'u(:,n_var_mu_t)' )
         ! w/wo including viscous stresses
-        mu_local = calc_dynamic_viscosity(u)  
-        CALL print_extrema (mu_local(:), nwlt, 'mu_local' )
         DO idim = 1, nS
            u(:,n_stress_avg_mdl(idim)) = 2.0_pr*(mu_local(:)+u(:,n_var_mu_t))*S0_ij(:,idim)
            !u(:,n_stress_avg_mdl(idim)) = 2.0_pr*            u(:,n_var_mu_t)*S0_ij(:,idim)
