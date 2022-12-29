@@ -1154,7 +1154,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(dim,nwlt,dim) :: dv, d2v
     INTEGER :: j_wall    !minimum j_level at the wall
 
-    REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2, total_KE
+    REAL (pr) :: y_plus_mx, y_plus_mx_btm, delta_min, tmp1, tmp2, total_KE
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
@@ -1225,6 +1225,7 @@ END SUBROUTINE user_initial_conditions
        rho_wav         = 0.0_pr
        rho_wav_btm     = 0.0_pr
        y_plus_mx       = 0.0_pr
+       y_plus_mx_btm   = 0.0_pr
        CALL determine_delta_min(nwlt, delta_min) !assuming delta_min equals to the nearest wall-normal grid spacing for y_plus calc
        IF ( dim .EQ. 3 ) THEN
           DO j = 1, j_wall
@@ -1241,7 +1242,7 @@ END SUBROUTINE user_initial_conditions
                             i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
                             tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,4)
                             tmp1 = SQRT(u(i_bnd,n_den)*ABS(S_ij(i_bnd,4))/(mu_in(Nspec)*local_sutherland(i_bnd) ) ) * delta_min   ! possible reverse flow
-                            IF (tmp1 .GT. y_plus_mx) y_plus_mx = tmp1
+                            IF (tmp1 .GT. y_plus_mx_btm) y_plus_mx_btm = tmp1
                             rho_wav_btm  = rho_wav_btm + u(i_bnd,n_den) 
                             pts_total(1) = pts_total(1) + 1
                             a_total      = a_total + h(j_wall,1)*h(j_wall,3)   !y-norm area based on j_mn    
@@ -1284,6 +1285,7 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_vector_sum(INTEGER = pts_total(1:2), LENGTH = 2 )  !equal sized area samples
        CALL parallel_global_sum(REAL    = a_total                    )    !area_check
        CALL parallel_global_sum(REALMAXVAL = y_plus_mx )
+       CALL parallel_global_sum(REALMAXVAL = y_plus_mx_btm )
 
        !SANITY CHECK
        IF(pts_total(1) .NE. pts_total(2) .AND. par_rank ==0) THEN
@@ -1368,6 +1370,7 @@ END SUBROUTINE user_initial_conditions
              PRINT *, 'rho min       ', REAL(tmp1),                'rho max       ', REAL(tmp2)
              PRINT *, 'RHO_bulk      ', REAL(rho_m),               'Bulk vel      ', REAL(vel_bulk)
              PRINT *, 'y_plus_mx     ', REAL(y_plus_mx),           'delta_min     ', REAL(delta_min)
+             PRINT *, 'y_plus_mx_btm ', REAL(y_plus_mx_btm)
              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/n_hist_float,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/n_hist_float
              PRINT *, 'total_KE      ', REAL(total_KE)
              PRINT *, '*********************************************************'

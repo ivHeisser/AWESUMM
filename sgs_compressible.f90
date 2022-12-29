@@ -445,6 +445,7 @@ CONTAINS
       CALL print_extrema (u(:,n_var_mu_t), nwlt, 'u(:,n_var_mu_t)' )
 
       IF( (restart_ReyAvg .OR. IC_restart_mode==0 .OR. init_ReyStrMdl) .AND. first_call ) THEN
+        IF ( par_rank .EQ. 0 ) PRINT *, 're-initializing stress_avg_mdl: first_call=', first_call
         ! w/wo including viscous stresses
         DO idim = 1, nS
            u(:,n_stress_avg_mdl(idim)) = 2.0_pr*(mu_local(:)+u(:,n_var_mu_t))*S0_ij(:,idim)
