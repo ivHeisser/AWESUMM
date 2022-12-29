@@ -1,0 +1,27 @@
+#!/bin/bash
+
+###SBATCH -A fsu115
+###SBATCH -p debug
+###SBATCH -t 30:00
+###SBATCH -N 1
+###SBATCH --ntasks-per-node=28
+###SBATCH --error=job.%J.err
+###SBATCH --output=job.%J.out
+###SBATCH --mail-user=giuliano.destefano@unicampania.it
+###SBATCH --mail-type=ALL
+###rm -f job*err job*out
+
+
+###mpirun -n 32 -env I_MPI_SHM_LMT shm ./wlt_3d_parallel_channel_isothermal-adiabatic-lenovo.out i-channel_AMD_M1p5_R3000_3.inp > i-channel_AMD_M1p5_R3000_3.log &
+
+#source /opt/intel/oneapi/setvars.sh intel64
+#mpiifort -o test.exe hello_world_mpi.f90
+#mpiifort -o test.exe test.f90
+#mpirun -n 16 ./test.exe
+
+source /opt/intel/oneapi/setvars.sh intel64
+
+mpirun -n 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out-56ipo  i2a-channel_AMD_M1p5_R3000_3.inp  >  i2a-channel_AMD_M1p5_R3000_3.log  &
+##mpirun -n 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out-56fast  i2a-channel_AMD_M1p5_R3000_3.inp  >  i2a-channel_AMD_M1p5_R3000_3.log  &
+##mpirun -n 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out-56fast  ia-channel_AMD_M1p5_R3000_3.inp  >  ia-channel_AMD_M1p5_R3000_3.log  &
+

@@ -1,0 +1,15 @@
+rm -rf slurm-*.out
+rm -rf slurm-*.log
+
+### debug ###
+sbatch galileo-exe.script
+
+### extracted planes ###
+#sbatch galileo-post.script
+
+### visualization ###
+#module load intel
+#module load intelmpi
+#./res2vis_parallel_channel_isothermal.out -cgt LDKM_results/channel_LDKM_Ma3_Re4880-90R.0659.p0.res 9999 1000 > channel_vis.log &
+
+squeue -u gdestefa

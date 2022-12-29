@@ -1,0 +1,6 @@
+#!/bin/bash
+
+module load intel-oneapi/compiler
+module load intel-oneapi/mpi
+
+mpirun -iface ib0 -machinefile my_hosts -n 160 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  i2a-channel_AMD_M1p5_R3000_3.inp  >  i2a-channel_AMD_M1p5_R3000_3.log  &

@@ -1,0 +1,6 @@
+rm -rf slurm-*.out
+
+####sbatch --dependency=afterany:5186730 amd-exe.script
+sbatch amd-exe.script
+
+###squeue -u gdestefa

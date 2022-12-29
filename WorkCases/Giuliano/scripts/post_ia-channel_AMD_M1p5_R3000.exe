@@ -1,0 +1,18 @@
+#!/bin/bash
+
+module load intel-oneapi/compiler
+module load intel-oneapi/mpi
+
+rm -rf POST_results/*
+rm -rf post*log-*
+
+#mpirun -iface ib0 -machinefile my_hosts03 -np 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  post_ia-channel_AMD_M1p5_R3000.inp-0  >  post_ia-channel_AMD_M1p5_R3000.log-0  &
+#mpirun -iface ib0 -machinefile my_hosts13 -np 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  post_ia-channel_AMD_M1p5_R3000.inp-1  >  post_ia-channel_AMD_M1p5_R3000.log-1  &
+#mpirun -iface ib0 -machinefile my_hosts12 -np 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  post_ia-channel_AMD_M1p5_R3000.inp-2  >  post_ia-channel_AMD_M1p5_R3000.log-2  &
+#mpirun -iface ib0 -machinefile my_hosts11 -np 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  post_ia-channel_AMD_M1p5_R3000.inp-3  >  post_ia-channel_AMD_M1p5_R3000.log-3  &
+#mpirun -iface ib0 -machinefile my_hosts10 -np 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  post_ia-channel_AMD_M1p5_R3000.inp-4  >  post_ia-channel_AMD_M1p5_R3000.log-4  &
+#mpirun -iface ib0 -machinefile my_hosts09 -np 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  post_ia-channel_AMD_M1p5_R3000.inp-5  >  post_ia-channel_AMD_M1p5_R3000.log-5  &
+#mpirun -iface ib0 -machinefile my_hosts08 -np 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  post_ia-channel_AMD_M1p5_R3000.inp-6  >  post_ia-channel_AMD_M1p5_R3000.log-6  &
+mpirun -iface ib0 -machinefile my_hosts07 -np 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  post_ia-channel_AMD_M1p5_R3000.inp-7  >  post_ia-channel_AMD_M1p5_R3000.log-7  &
+#mpirun -iface ib0 -machinefile my_hosts06 -np 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  post_ia-channel_AMD_M1p5_R3000.inp-8  >  post_ia-channel_AMD_M1p5_R3000.log-8  &
+#mpirun -iface ib0 -machinefile my_hosts05 -np 32 ./wlt_3d_parallel_channel_isothermal-adiabatic.out  post_ia-channel_AMD_M1p5_R3000.inp-9  >  post_ia-channel_AMD_M1p5_R3000.log-9  &
