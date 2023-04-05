@@ -1155,10 +1155,11 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: j_wall    !minimum j_level at the wall
 
     REAL (pr) :: y_plus_mx, y_plus_mx_btm, delta_min, tmp1, tmp2, total_KE
+    REAL (pr) :: tot_COMP_WORK, tot_DISS
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
-    REAL (pr), DIMENSION(nwlt)               :: smod
+    REAL (pr), DIMENSION(nwlt)               :: smod, p, mu_local
 
     LOGICAL, SAVE :: header_flag = .TRUE.
  
@@ -1201,6 +1202,7 @@ END SUBROUTINE user_initial_conditions
     j_wall = j_mn
     IF(additional_planes_active) j_wall = j_additional_planes
 
+    ! velocity field
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
     END DO
@@ -1354,8 +1356,15 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_global_sum( REALMINVAL = tmp1 )
        CALL parallel_global_sum( REALMAXVAL = tmp2 )
 
-       CALL calc_total_KE( u(:,n_mom(1:3)), u(:,n_den), total_KE, nwlt)
-  
+       CALL calc_total_KE( u(:,n_mom(1:3)), u(:,n_den), total_KE, nwlt )
+       
+       ! evaluate total compression work
+       p(:) = calc_pressure( u(:,1:n_integrated), nwlt, n_integrated )
+       ! jlev = 11
+       CALL calc_tot_COMP_WORK( v(:,1:3), p(:), tot_COMP_WORK, nwlt, 11, meth)
+       mu_local = calc_dynamic_viscosity(u)
+       CALL calc_tot_DISS( v(:,1:3), mu_local(:), smod(:), tot_DISS, nwlt, 11, meth)
+ 
        IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
              PRINT *, 'VOLUME        ', REAL(volume_total),        'Re_bulk       ', REAL(Re_bulk)
@@ -1370,23 +1379,23 @@ END SUBROUTINE user_initial_conditions
              PRINT *, 'rho min       ', REAL(tmp1),                'rho max       ', REAL(tmp2)
              PRINT *, 'RHO_bulk      ', REAL(rho_m),               'Bulk vel      ', REAL(vel_bulk)
              PRINT *, 'y_plus_mx     ', REAL(y_plus_mx),           'delta_min     ', REAL(delta_min)
-             PRINT *, 'y_plus_mx_btm ', REAL(y_plus_mx_btm)
+             PRINT *, 'y_plus_mx_btm ', REAL(y_plus_mx_btm),       'total_KE      ', REAL(total_KE)
              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/n_hist_float,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/n_hist_float
-             PRINT *, 'total_KE      ', REAL(total_KE)
+             PRINT *, 'tot_comp_WORK ', REAL(tot_comp_WORK),       'tot_DISS      ', REAL(tot_DISS)
              PRINT *, '*********************************************************'
             
              IF(header_flag) THEN
                 OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
-                WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
-                '% t              Re_bulk        Re_tau_top     vel_bulk       flow_bulk      rho_bulk       rho_wav_top    tau_wav        &
-                 tau_wall_btm   tau_wall_top   Re_tau_btm     rho_wav_btm'
+!!                WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
+!!                '% t              Re_bulk        Re_tau_top     vel_bulk       flow_bulk      rho_bulk       rho_wav_top    tau_wav        &
+!!                 tau_wall_btm   tau_wall_top   Re_tau_btm     rho_wav_btm    total_KE       tot_comp_WORK  tot_DISS       ext_POWER'
 !!                '  %t             Re_bulk        Re_tau         vel_bulk       flow_bulk      rho_bulk       rho_wav        tau_wav        Re_bulk_hst    Re_tau_hst'
                 header_flag = .FALSE.
              END IF 
 
              OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
-             WRITE(431,'(12(E15.7))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2)), &
-                                       tau_wall(1), -tau_wall(2), Re_tau_btm, rho_wav_btm
+             WRITE(431,'(16(E15.7))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2)), &
+                                       tau_wall(1), -tau_wall(2), Re_tau_btm, rho_wav_btm, total_KE, tot_comp_WORK, tot_DISS, flow_bulk*grav_coeff
              !WRITE(431,'(8(E20.12))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2))
 !!             WRITE(431,'(10(E15.7))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2)), &
 !!                                         SUM(Re_bulk_hist) / n_hist_float, SUM(Re_tau_hist) / n_hist_float 
@@ -1829,21 +1838,45 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE add_smooth_noise
 
+  ! Total dissipation
+  SUBROUTINE calc_tot_DISS( velocity, viscosity, smod, result, nloc, jlev, meth )
+    IMPLICIT NONE
+    INTEGER ,                       INTENT(IN)  :: nloc, jlev, meth
+    REAL (pr), DIMENSION(nloc,dim), INTENT(IN)  :: velocity
+    REAL (pr), DIMENSION(nloc),     INTENT(IN)  :: viscosity, smod
+    REAL (pr),                      INTENT(OUT) :: result
+    REAL (pr), DIMENSION(nloc)                  :: diver
+    diver(:) = div ( velocity, nloc, jlev, meth )
+    result = SUM(  viscosity(:)*( smod(:)**2 - 2.0_pr/3.0_pr*diver(:)**2 ) * dA(:) )
+    CALL parallel_global_sum( REAL=result )
+  END SUBROUTINE calc_tot_DISS
+
+  ! Total compression-work
+  SUBROUTINE calc_tot_COMP_WORK( velocity, pressure, result, nloc, jlev, meth )
+    IMPLICIT NONE
+    INTEGER ,                       INTENT(IN)  :: nloc, jlev, meth
+    REAL (pr), DIMENSION(nloc,dim), INTENT(IN)  :: velocity
+    REAL (pr), DIMENSION(nloc),     INTENT(IN)  :: pressure 
+    REAL (pr),                      INTENT(OUT) :: result 
+    REAL (pr), DIMENSION(nloc)                  :: diver 
+    diver(:) = div( velocity, nloc, jlev, meth ) 
+    result = SUM(  pressure(:) * diver(:) * dA(:) )
+    CALL parallel_global_sum( REAL=result )
+  END SUBROUTINE calc_tot_COMP_WORK
+
+  ! Total kinetic-energy
   SUBROUTINE calc_total_KE( momentum, density, total_KE, nloc )
     IMPLICIT NONE
     INTEGER,                        INTENT(IN)  :: nloc
     REAL (pr), DIMENSION(nloc,dim), INTENT(IN)  :: momentum
     REAL (pr), DIMENSION(nloc),     INTENT(IN)  :: density 
     REAL (pr),                      INTENT(OUT) :: total_KE 
-
     INTEGER   :: idim
     total_KE = SUM(  0.5_pr * momentum(:,1) * momentum(:,1) * dA(:) / density(:) )
     DO idim = 2,dim
       total_KE = total_KE + SUM(  0.5_pr * momentum(:,idim) * momentum(:,idim) * dA(:) / density(:) )
     END DO
-
     CALL parallel_global_sum( REAL=total_KE )
-
   END SUBROUTINE calc_total_KE
 
   ! Renormalize density based on the bulk density
