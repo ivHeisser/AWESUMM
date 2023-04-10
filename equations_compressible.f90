@@ -822,6 +822,7 @@ CONTAINS
        !props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
     END DO
     p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
+    !CALL print_extrema( p(:), ng, 'pressure check in NS RHS')
     v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
     DO i = 1, dim
        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
@@ -1808,6 +1809,7 @@ CONTAINS
           DO i = 2,dim
             u(:,n_divu) = du(i,:,i) 
           END DO
+          CALL print_extrema(u(:,n_divu),nwlt,'bonusvars_vel: divu')
        END IF
     END IF
   END SUBROUTINE bonusvars_vel

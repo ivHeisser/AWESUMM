@@ -1,10 +1,9 @@
-!$
+!!$
 !!$!****************************************************************************
 !!$!* Module for adding Brinkman Penalization terms onto the full NS equations *
 !!$!*  -Only valid for single species 10/7/2011                                *
 !!$!*  -R is scaled to 1.0
 !!$!****************************************************************************
-!!$
 !!$
 
 MODULE user_case
@@ -1159,7 +1158,7 @@ END SUBROUTINE user_initial_conditions
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
-    REAL (pr), DIMENSION(nwlt)               :: smod, p, mu_local
+    REAL (pr), DIMENSION(nwlt)               :: smod, p, mu_local, divel
 
     LOGICAL, SAVE :: header_flag = .TRUE.
  
@@ -1194,24 +1193,38 @@ END SUBROUTINE user_initial_conditions
 !    ENDIF
     !!!! to be deleted  !!!!
 
-
-
     IF(flag .EQ. 1) THEN
     !Wall averaging:
 
     j_wall = j_mn
     IF(additional_planes_active) j_wall = j_additional_planes
 
-    ! velocity field
+    ! velocity vector
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
     END DO
-    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
 
+    ! strain-rate tensor (non-traceless)
+    CALL Sij( v, nwlt, s_ij, smod, .FALSE.) 
+    divel(:) = SUM( s_ij(:,1:dim), DIM=2 )
+    !CALL print_extrema( divel(:), nwlt, 'user_additional_vars: divel')
+
+    ! total compression work
+    p(:) = calc_pressure( u(:,1:n_integrated), nwlt, n_integrated )
+    !CALL print_extrema( p(:), nwlt, 'user_additional_vars: p')
+    tot_COMP_WORK = SUM( p(:) * divel(:) * dA(:) )
+ 
+    ! total viscous dissipation
+    mu_local(:) = calc_dynamic_viscosity(u)
+    !CALL print_extrema( mu_local(:), nwlt, 'user_additional_vars: mu_local')
+    tot_DISS = SUM( mu_local(:)*( smod(:)**2 - 2.0_pr/3.0_pr*divel(:)**2 ) * dA(:) )
+
+    ! traceless strain-rate tensor
+    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+   
     IF (saveWallS ) u(:,n_var_wallS) = s_ij(:,dim+1) 
 
     s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
-
 
     !IF(MOD(it,21)==0   ) THEN
     IF(.TRUE.   ) THEN
@@ -1274,7 +1287,7 @@ END SUBROUTINE user_initial_conditions
        volume_total = SUM(dA)
        vel_bulk     = SUM(u(:,n_mom(1))/u(:,n_den)*dA) 
        flow_bulk    = SUM(u(:,n_mom(1))*dA) 
-   
+ 
        !PRINT *, 'summing on proc', par_rank
        !sum across processors
        CALL parallel_vector_sum(REAL    = tau_wall(1:2), LENGTH = 2  )
@@ -1356,15 +1369,9 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_global_sum( REALMINVAL = tmp1 )
        CALL parallel_global_sum( REALMAXVAL = tmp2 )
 
+       ! evaluate total kinetic_energy
        CALL calc_total_KE( u(:,n_mom(1:3)), u(:,n_den), total_KE, nwlt )
-       
-       ! evaluate total compression work
-       p(:) = calc_pressure( u(:,1:n_integrated), nwlt, n_integrated )
-       ! jlev = 11
-       CALL calc_tot_COMP_WORK( v(:,1:3), p(:), tot_COMP_WORK, nwlt, 11, meth)
-       mu_local = calc_dynamic_viscosity(u)
-       CALL calc_tot_DISS( v(:,1:3), mu_local(:), smod(:), tot_DISS, nwlt, 11, meth)
- 
+
        IF(par_rank == 0) THEN 
              PRINT *, '*********************************************************'
              PRINT *, 'VOLUME        ', REAL(volume_total),        'Re_bulk       ', REAL(Re_bulk)
@@ -1395,8 +1402,8 @@ END SUBROUTINE user_initial_conditions
 
              OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
              WRITE(431,'(16(E15.7))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2)), &
-                                       tau_wall(1), -tau_wall(2), Re_tau_btm, rho_wav_btm, total_KE, tot_comp_WORK, tot_DISS, flow_bulk*grav_coeff
-             !WRITE(431,'(8(E20.12))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2))
+                                      tau_wall(1), -tau_wall(2), Re_tau_btm, rho_wav_btm, total_KE, tot_comp_WORK, tot_DISS, flow_bulk*grav_coeff*volume_total
+!!             WRITE(431,'(8(E20.12))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2))
 !!             WRITE(431,'(10(E15.7))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2)), &
 !!                                         SUM(Re_bulk_hist) / n_hist_float, SUM(Re_tau_hist) / n_hist_float 
 
@@ -1837,32 +1844,6 @@ END SUBROUTINE user_initial_conditions
     END DO
 
   END SUBROUTINE add_smooth_noise
-
-  ! Total dissipation
-  SUBROUTINE calc_tot_DISS( velocity, viscosity, smod, result, nloc, jlev, meth )
-    IMPLICIT NONE
-    INTEGER ,                       INTENT(IN)  :: nloc, jlev, meth
-    REAL (pr), DIMENSION(nloc,dim), INTENT(IN)  :: velocity
-    REAL (pr), DIMENSION(nloc),     INTENT(IN)  :: viscosity, smod
-    REAL (pr),                      INTENT(OUT) :: result
-    REAL (pr), DIMENSION(nloc)                  :: diver
-    diver(:) = div ( velocity, nloc, jlev, meth )
-    result = SUM(  viscosity(:)*( smod(:)**2 - 2.0_pr/3.0_pr*diver(:)**2 ) * dA(:) )
-    CALL parallel_global_sum( REAL=result )
-  END SUBROUTINE calc_tot_DISS
-
-  ! Total compression-work
-  SUBROUTINE calc_tot_COMP_WORK( velocity, pressure, result, nloc, jlev, meth )
-    IMPLICIT NONE
-    INTEGER ,                       INTENT(IN)  :: nloc, jlev, meth
-    REAL (pr), DIMENSION(nloc,dim), INTENT(IN)  :: velocity
-    REAL (pr), DIMENSION(nloc),     INTENT(IN)  :: pressure 
-    REAL (pr),                      INTENT(OUT) :: result 
-    REAL (pr), DIMENSION(nloc)                  :: diver 
-    diver(:) = div( velocity, nloc, jlev, meth ) 
-    result = SUM(  pressure(:) * diver(:) * dA(:) )
-    CALL parallel_global_sum( REAL=result )
-  END SUBROUTINE calc_tot_COMP_WORK
 
   ! Total kinetic-energy
   SUBROUTINE calc_total_KE( momentum, density, total_KE, nloc )
