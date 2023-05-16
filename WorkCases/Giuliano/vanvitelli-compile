@@ -29,7 +29,7 @@ make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isoth
 ### copy executable ###
 #cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out $WORK/Giuliano/channel
 #cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out $WORK/Giuliano/ia-channel
-#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal-adiabatic.out $WORK/Giuliano/ia-channel
+cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal-adiabatic.out /gpfs/home/gdestefano/i-channel/wlt_3d_parallel_channel_isothermal-adiabatic.out-now
 #cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal-isothermal.out $WORK/Giuliano/ia-channel
 
 ### rm specific makefiles ###

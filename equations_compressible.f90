@@ -791,7 +791,8 @@ CONTAINS
     REAL (pr), DIMENSION (ng,ne*dim) :: F
     REAL (pr), DIMENSION (ng,dim+Nspec) :: v ! velocity components + temperature + Y
     REAL (pr) :: usej
-    REAL (pr), DIMENSION (ng) :: p
+    REAL (pr), DIMENSION (ng) :: p, divel, Smod
+    REAL (pr), DIMENSION (ng,6) :: delete
     REAL (pr), DIMENSION (ng,3) :: props
 
     INTEGER :: face_type, nloc
@@ -822,7 +823,6 @@ CONTAINS
        !props(:,2) = props(:,2) + v(:,dim+1+l)/MW_in(l) !R
     END DO
     p(:) = (u_integrated(:,n_eng)-0.5_pr*SUM(u_integrated(:,n_mom(1):n_mom(dim))**2,DIM=2)/u_integrated(:,n_den))/(props(:,1)/props(:,2)-1.0_pr) / F_compress  !pressure
-    !CALL print_extrema( p(:), ng, 'pressure check in NS RHS')
     v(:,dim+1) = p(:)/props(:,2)/u_integrated(:,n_den)  !Temperature
     DO i = 1, dim
        v(:,i) = u_integrated(:,n_mom(i)) / u_integrated(:,n_den) ! u_i
@@ -859,6 +859,16 @@ CONTAINS
         F(:,n_eng)    = F(:,n_eng)    - F_compress * p(:)*v(:,1)
       END IF
     END IF
+    CALL print_extrema( p(:), ng, 'pressure check in NS RHS')
+    CALL print_extrema( v(:,1), ng, 'v1 check in NS RHS')
+    CALL print_extrema( v(:,2), ng, 'v2 check in NS RHS')
+    CALL print_extrema( v(:,3), ng, 'v3 check in NS RHS')
+    IF (par_rank .eq. 0) print*,'NS RHS', ng, j_lev, meth 
+    !divel(:) = div ( v(:,1:dim), ng, j_lev, meth)
+    !CALL print_extrema( divel(:), ng, 'divel check in NS RHS')
+    CALL Sij( v(:,1:dim) ,ng, delete(:,1:6), Smod, .FALSE. )
+    divel(:) = SUM( delete(:,1:3), DIM=2 ) 
+    CALL print_extrema( divel(:), ng, 'divel check in NS RHS')
     !
     !-- Form right hand side of Navier-Stokes Equations
     !
