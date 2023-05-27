@@ -1155,10 +1155,11 @@ END SUBROUTINE user_initial_conditions
     INTEGER :: j_wall    !minimum j_level at the wall
 
     REAL (pr) :: y_plus_mx, y_plus_mx_btm, delta_min, tmp1, tmp2, total_KE
+    REAL (pr) :: tot_COMP_WORK, tot_DISS
     REAL (pr), DIMENSION(nwlt) :: temp, local_sutherland
 
     REAL (pr), DIMENSION(nwlt,dim*(dim+1)/2) :: s_ij
-    REAL (pr), DIMENSION(nwlt)               :: smod
+    REAL (pr), DIMENSION(nwlt)               :: smod, p, mu_local, divel
 
     LOGICAL, SAVE :: header_flag = .TRUE.
  
@@ -1193,20 +1194,45 @@ END SUBROUTINE user_initial_conditions
 !    ENDIF
     !!!! to be deleted  !!!!
 
-
-
     IF(flag .EQ. 1) THEN
     !Wall averaging:
 
     j_wall = j_mn
     IF(additional_planes_active) j_wall = j_additional_planes
 
+    ! velocity vector
     DO i = 1,dim
        v(:,i) = u(:,n_mom(i))/u(:,n_den)
     END DO
-    CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+    
+    CALL print_extrema(v(:,1), nwlt, 'user_additional_vars: v1')
+    CALL print_extrema(v(:,2), nwlt, 'user_additional_vars: v2')
+    CALL print_extrema(v(:,3), nwlt, 'user_additional_vars: v3')
+    IF (par_rank .eq. 0 ) print *,'additional', nwlt,8, meth
+    ! strain-rate tensor (non-traceless)
+    CALL Sij( v, nwlt, s_ij, smod, .FALSE.)
+    divel(:) = SUM( s_ij(:,1:dim), DIM=2 )
+    CALL print_extrema(divel(:), nwlt, 'user_additional_vars: divel')
+    !divel(:) = div ( v(:,1:dim), nwlt, 8, meth)
+    !CALL print_extrema(divel(:), nwlt, 'user_additional_vars: divel')
 
-    IF (saveWallS ) u(:,n_var_wallS) = s_ij(:,dim+1) 
+    ! total compression work
+    p(:) = calc_pressure( u(:,1:n_integrated), nwlt, n_integrated )
+    CALL print_extrema(p(:), nwlt, 'user_additional_vars: p')
+
+    tot_COMP_WORK = SUM( F_compress * p(:) * divel(:) * dA(:) )
+    CALL parallel_global_sum( REAL = tot_COMP_WORK )
+
+    ! total viscous dissipation
+    mu_local(:) = calc_dynamic_viscosity(u)
+    CALL print_extrema(mu_local(:), nwlt, 'user_additional_vars: mu_local')
+    tot_DISS = SUM( mu_local(:)*( smod(:)**2 - 2.0_pr/3.0_pr*divel(:)**2 ) * dA(:) )
+    CALL parallel_global_sum( REAL = tot_DISS )
+
+    ! traceless strain-rate tensor (viscous stresses = 2muSij*)
+    CALL Sij( v, nwlt, s_ij, smod, .TRUE.)
+
+    IF (saveWallS ) u(:,n_var_wallS) = s_ij(:,dim+1)
 
     s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
 
@@ -1240,8 +1266,8 @@ END SUBROUTINE user_initial_conditions
                       DO j_df = j, j_lev
                          DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                             i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                            tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,4)
-                            tmp1 = SQRT(u(i_bnd,n_den)*ABS(S_ij(i_bnd,4))/(mu_in(Nspec)*local_sutherland(i_bnd) ) ) * delta_min   ! possible reverse flow
+                            tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,dim+1)
+                            tmp1 = SQRT(u(i_bnd,n_den)*ABS(S_ij(i_bnd,dim+1))/(mu_in(Nspec)*local_sutherland(i_bnd) ) ) * delta_min   ! possible reverse flow
                             IF (tmp1 .GT. y_plus_mx_btm) y_plus_mx_btm = tmp1
                             rho_wav_btm  = rho_wav_btm + u(i_bnd,n_den) 
                             pts_total(1) = pts_total(1) + 1
@@ -1254,8 +1280,8 @@ END SUBROUTINE user_initial_conditions
                       DO j_df = j, j_lev
                          DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
                             i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
-                            tau_wall(2)  = tau_wall(2) + S_ij(i_bnd,4)
-                            tmp1 = SQRT(u(i_bnd,n_den)*ABS(S_ij(i_bnd,4))/(mu_in(Nspec)*local_sutherland(i_bnd) ) ) * delta_min   ! possible reverse flow
+                            tau_wall(2)  = tau_wall(2) + S_ij(i_bnd,dim+1)
+                            tmp1 = SQRT(u(i_bnd,n_den)*ABS(S_ij(i_bnd,dim+1))/(mu_in(Nspec)*local_sutherland(i_bnd) ) ) * delta_min   ! possible reverse flow
                             IF (tmp1 .GT. y_plus_mx) y_plus_mx = tmp1
                             rho_wav      = rho_wav + u(i_bnd,n_den) 
                             pts_total(2) = pts_total(2) + 1
@@ -1354,6 +1380,7 @@ END SUBROUTINE user_initial_conditions
        CALL parallel_global_sum( REALMINVAL = tmp1 )
        CALL parallel_global_sum( REALMAXVAL = tmp2 )
 
+       ! evaluate total kinetic-energy
        CALL calc_total_KE( u(:,n_mom(1:3)), u(:,n_den), total_KE, nwlt)
   
        IF(par_rank == 0) THEN 
@@ -1370,23 +1397,24 @@ END SUBROUTINE user_initial_conditions
              PRINT *, 'rho min       ', REAL(tmp1),                'rho max       ', REAL(tmp2)
              PRINT *, 'RHO_bulk      ', REAL(rho_m),               'Bulk vel      ', REAL(vel_bulk)
              PRINT *, 'y_plus_mx     ', REAL(y_plus_mx),           'delta_min     ', REAL(delta_min)
-             PRINT *, 'y_plus_mx_btm ', REAL(y_plus_mx_btm)
+             PRINT *, 'y_plus_mx_btm ', REAL(y_plus_mx_btm),       'total_KE      ', REAL(total_KE)
              PRINT *, 'Re_m (tmp avg)', SUM(Re_bulk_hist)/n_hist_float,  'Re_tau (tmp avg)', SUM(Re_tau_hist)/n_hist_float
-             PRINT *, 'total_KE      ', REAL(total_KE)
+             PRINT *, 'tot_comp_WORK ', REAL(tot_comp_WORK),       'tot_DISS      ', REAL(tot_DISS)
              PRINT *, '*********************************************************'
             
              IF(header_flag) THEN
                 OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
-                WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
-                '% t              Re_bulk        Re_tau_top     vel_bulk       flow_bulk      rho_bulk       rho_wav_top    tau_wav        &
-                 tau_wall_btm   tau_wall_top   Re_tau_btm     rho_wav_btm'
+!!                WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
+!!                '% t              Re_bulk        Re_tau_top     vel_bulk       flow_bulk      rho_bulk       rho_wav_top    tau_wav        &
+!!                 tau_wall_btm   tau_wall_top   Re_tau_btm     rho_wav_btm'
 !!                '  %t             Re_bulk        Re_tau         vel_bulk       flow_bulk      rho_bulk       rho_wav        tau_wav        Re_bulk_hst    Re_tau_hst'
                 header_flag = .FALSE.
              END IF 
 
              OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_wall.stat', STATUS = 'OLD', form="FORMATTED", POSITION="APPEND")
-             WRITE(431,'(12(E15.7))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2)), &
-                                       tau_wall(1), -tau_wall(2), Re_tau_btm, rho_wav_btm
+             WRITE(431,'(16(E15.7))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2)), &
+                                      tau_wall(1), -tau_wall(2), Re_tau_btm, rho_wav_btm, total_KE, tot_comp_WORK, tot_DISS, flow_bulk*grav_coeff*volume_total
+
              !WRITE(431,'(8(E20.12))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2))
 !!             WRITE(431,'(10(E15.7))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2)), &
 !!                                         SUM(Re_bulk_hist) / n_hist_float, SUM(Re_tau_hist) / n_hist_float 
@@ -1829,6 +1857,7 @@ END SUBROUTINE user_initial_conditions
 
   END SUBROUTINE add_smooth_noise
 
+  ! Total Kinetic-Energy
   SUBROUTINE calc_total_KE( momentum, density, total_KE, nloc )
     IMPLICIT NONE
     INTEGER,                        INTENT(IN)  :: nloc
@@ -1962,10 +1991,10 @@ END SUBROUTINE user_initial_conditions
        ALLOCATE( extracted_vars(n_var_loc,MAXVAL(plane_size)), extracted_coords(dim,MAXVAL(plane_size))  )
        ALLOCATE( momN(n_additional_planes),momSHIFT(n_additional_planes),dir_line(n_additional_planes) )
 
-       IF (par_rank.EQ.0) PRINT*, 'PLANES avg mu_turb', SUM(u_plane(:,n_var_loc-3)*dA)/SUM(dA)
-       IF (par_rank.EQ.0) PRINT*, 'PLANES avg kk_turb', SUM(u_plane(:,n_var_loc-2)*dA)/SUM(dA)
-       IF (par_rank.EQ.0) PRINT*, 'PLANES avg mu_ratio', SUM(u_plane(:,n_var_loc-1)*dA)/SUM(dA)
-       IF (par_rank.EQ.0) PRINT*, 'PLANES avg kk_ratio', SUM(u_plane(:,n_var_loc  )*dA)/SUM(dA)
+       !IF (par_rank.EQ.0) PRINT*, 'PLANES avg mu_turb', SUM(u_plane(:,n_var_loc-3)*dA)/SUM(dA)
+       !IF (par_rank.EQ.0) PRINT*, 'PLANES avg kk_turb', SUM(u_plane(:,n_var_loc-2)*dA)/SUM(dA)
+       !IF (par_rank.EQ.0) PRINT*, 'PLANES avg mu_ratio', SUM(u_plane(:,n_var_loc-1)*dA)/SUM(dA)
+       !IF (par_rank.EQ.0) PRINT*, 'PLANES avg kk_ratio', SUM(u_plane(:,n_var_loc  )*dA)/SUM(dA)
 
        DO ii = 1,n_planes_loc   !n_additional_planes
 
