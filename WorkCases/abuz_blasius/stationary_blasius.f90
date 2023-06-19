@@ -232,6 +232,8 @@ CONTAINS
                 edge_shift = Rel0_inp**2 / Re
                 !eta_temp(jj) = (1.760754438354233**4)*x_phys(jj,2)/SQRT(1.0_pr + tmpxphys/edge_shift)
                 eta_temp(jj) = x_phys(jj,2)*SQRT(Re)/SQRT(edge_shift + tmpxphys)
+                !eta_temp(jj) = x_phys(jj,2)*Re / Rel0_inp / SQRT(tmpxphys)
+               
                 IF (eta_temp(jj).LE.10.00_pr .AND. eta_temp(jj) .GE. 0.0_pr) THEN
                     DO ii = 3,6998
 

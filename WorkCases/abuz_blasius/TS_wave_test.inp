@@ -267,7 +267,7 @@ dervFlux = 0
 kinevisc = 0 
 viscmodel = 0;
 ########## NONDIMENSIONALS ##########
-Re   = 8263.0 #1579.775793518  #172.129 2890.44000e+00 #1.3333333e+03          #  Re: Reynolds Number
+Re   = 1579.775793518  #172.129 2890.44000e+00 #1.3333333e+03          #  Re: Reynolds Number
 Pra = 0.7200000e+00          #  Pra: Prandtl Number
 Sc  = 1.0000000e+00          #  Sc: Schmidt Number
 Fr  = -1.0000000e+00          #  Fr: Froude Number
@@ -494,7 +494,7 @@ blasius_mean = F
 wlt_filtering = F
 j_filtBL = 5
 eps_filt = 2.0e-04
-enforce_BL_inflow = F
+enforce_BL_inflow = T
 IC_with_TS = F
 outflow_pressure_mean = T
 adapt_BL_solution = F
