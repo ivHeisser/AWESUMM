@@ -35,7 +35,7 @@ MODULE user_case
     !
     ! case specific variables
     !
-    REAL (pr) :: Twall_inp = 1.0025_pr
+    REAL (pr) :: Twall_inp = 1.015_pr
     REAL (pr) :: t0_perturb = 0.0_pr
     REAL (pr) :: mesh_cluster_param, eps_filt, Lczn, grav_coeff
     REAL (pr) :: tfacczn, itfacczn, itczn, tczn, cczn, czn_min, czn_max
@@ -231,7 +231,8 @@ CONTAINS
 
                 edge_shift = Rel0_inp**2 / Re
                 !eta_temp(jj) = (1.760754438354233**4)*x_phys(jj,2)/SQRT(1.0_pr + tmpxphys/edge_shift)
-                eta_temp(jj) = x_phys(jj,2)*SQRT(Re)/SQRT(edge_shift + tmpxphys)
+                eta_temp(jj) = x_phys(jj,2)*SQRT(Re)/SQRT(edge_shift+tmpxphys)
+                                !SQRT(0.00147)
                 !eta_temp(jj) = x_phys(jj,2)*Re / Rel0_inp / SQRT(tmpxphys)
                
                 IF (eta_temp(jj).LE.10.00_pr .AND. eta_temp(jj) .GE. 0.0_pr) THEN
@@ -432,7 +433,8 @@ CONTAINS
              !                   SQRT(1.0_pr + tmpxphys/edge_shift)
              u(jj,n_BL_vel(2)) = u(jj,n_BL_vel(2))/SQRT(1.0_pr + tmpxphys / edge_shift)/Rel0_inp
 
-             u(jj,n_BL_den) = 1.0_pr/u(jj,n_BL_den) !! Desnity BECUASE it is: pressure(=1.0)/temperature
+             u(jj,n_BL_den) = 1.0_pr /u(jj,n_BL_den) 
+                        !! Desnity BECUASE it is: pressure(=1.0)/temperature
 
             END DO
 
@@ -526,8 +528,8 @@ CONTAINS
         END DO
         eshift = nlocal * (n_eng - 1)
 
-        f_v(:) = inflow_aux(:,2)
-        f_u(:) = inflow_aux(:,3)
+        f_u(:) = inflow_aux(:,2)
+        f_v(:) = inflow_aux(:,3)
         S_eng(:) = inflow_aux(:,4) / inflow_aux(:,1)
 
         !eigen_p = 0.0_pr
@@ -560,6 +562,7 @@ CONTAINS
                             IF (ie == n_den) THEN !density
                             ELSE IF (ie == n_mom(1)) THEN
                                 Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*f_u(iloc(1:nloc))
+                                !PRINT *, 'u =', f_u(iloc(1:nloc))
                             ELSE IF (ie == n_mom(2)) THEN
                                 Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) - u(denshift+iloc(1:nloc))*f_v(iloc(1:nloc))
                             ELSE IF (ie == n_eng) THEN
@@ -771,13 +774,15 @@ CONTAINS
     FUNCTION user_mapping(xlocal, nlocal, t_local)
         USE curvilinear
         USE curvilinear_mesh
-
+        USE error_handling
         IMPLICIT NONE
         INTEGER, INTENT (IN) :: nlocal
         REAL (pr), INTENT (IN) :: t_local
         REAL (pr), DIMENSION (nlocal, dim), INTENT (IN) :: xlocal
         REAL (pr), DIMENSION (nlocal, dim) :: user_mapping
         REAL (pr) :: tempval
+        
+        !CALL error('HEREEE')
 
         user_mapping(:,1:dim) = xlocal(:,1:dim)
 
@@ -820,7 +825,8 @@ CONTAINS
         f_T(:) = inflow_aux(:,4)/inflow_aux(:,1)
         f_P(:) = inflow_aux(:,4)
         ! speeds of sound
-        sos(:) = SQRT(F_compress*gamma_inp/u(1:nwlt,n_BL_den))
+        !sos(:) = SQRT(F_compress*gamma_inp/u(1:nwlt,n_BL_den))
+        sos(:) = SQRT(F_compress*gamma_inp/inflow_aux(:,1))
         ! pressure
         press(:) = calc_pressure( u_integrated, nwlt, ne )
         !! Calcualte the U velocity
@@ -849,12 +855,13 @@ CONTAINS
                     CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
                     IF(nloc > 0 ) THEN
                         shift = ng*(n_den-1)
+                        !u(iloc(1:nloc),n_BL_vel(1))
                         user_rhs(shift+iloc(1:nloc)) = &
-                            - gamma_inp*(u(iloc(1:nloc),n_BL_vel(1)) - &
+                            - gamma_inp*(inflow_aux(iloc(1:nloc),2) - &
                             sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(&
                             duF(2,iloc(1:nloc),1)*F_compress - &
                             u_integrated(iloc(1:nloc),n_den)*sos(iloc(1:nloc))*duF(1,iloc(1:nloc),1))  & !! the X mom term
-                            - duF(3,1:nwlt,2)
+                                - duF(3,1:nwlt,2)
                     END IF
                 END IF
             END IF
@@ -929,8 +936,9 @@ CONTAINS
                     CALL get_all_indices_by_face (face_type, j_lev, nloc, iloc)
                     IF (nloc > 0) THEN
                         shift = ng*(n_den-1)
+                        ! u(iloc(1:nloc),n_BL_vel(1))
                         user_Drhs(shift+iloc(1:nloc)) = &
-                                    -gamma_inp*(u(iloc(1:nloc),n_BL_vel(1)) &
+                                    -gamma_inp*(f_u(iloc(1:nloc)) &
                                     - sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2*(&
                                     F_compress*duF(1,iloc(1:nloc),1) &
                                     - sos(iloc(1:nloc))*(u_p(iloc(1:nloc),n_den)*(&
@@ -1010,7 +1018,7 @@ CONTAINS
                     IF (nloc > 0) THEN
                         shift = ng*(n_den-1)
                         user_Drhs_diag(shift+iloc(1:nloc)) = &
-                            -gamma_inp*(u(iloc(1:nloc),n_BL_vel(1)) - &
+                            -gamma_inp*(f_u(iloc(1:nloc)) - &
                             sos(iloc(1:nloc)))/sos(iloc(1:nloc))**2 &
                             *(F_compress*du_diag(iloc(1:nloc),1)*p_diag(iloc(1:nloc)) &
                             - sos(iloc(1:nloc))*(duF(2,iloc(1:nloc),1) - &
@@ -1292,7 +1300,7 @@ SUBROUTINE user_scalar_vars( flag )
 
            IF (adapt_BL_solution) THEN
                scl(n_BL_den) = den_BL_scale
-           scl(n_BL_vel(1)) = U_BL_scale !1.0E-5
+               scl(n_BL_vel(1)) = U_BL_scale !1.0E-5
                scl(n_BL_vel(2)) = V_BL_scale !100.0
            END IF
 

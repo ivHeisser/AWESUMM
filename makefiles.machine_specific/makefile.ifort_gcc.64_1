@@ -18,20 +18,32 @@ CGNSLIBDIR = /usr/local/cgnslib/lib/
 CGNSINC = /usr/local/cgnslib/include/
 
 # MPI library (standard compilation)
-MPIINC  =       -I/usr/lib/lam-7.1.4/include/i -I/usr/local/include -pthread
-MPILIB  =        -pthread -L/usr/lib/lam-7.1.4/lib/ -L/usr/local/lib -Wl,-rpath -Wl,/usr/local/lib -Wl,--enable-new-dtags -llammpio -llamf77mpi -lmpi -lmpi_mpifh -llam -lutil -ldl
-MPIFLAGS=       -DMULTIPROC -DDATABASE_MPI_APPEND_UNDERSCORE
+
+MPIINC  =       #-I/home/redshift/tools/lam-7.1.4/install_dir/include/
+MPILIB  =       -pthread -heap-arrays 1000 #-L/home/redshift/tools/lam-7.1.4/install_dir/lib/ -llammpio -llamf77mpi -lmpi -llam -lutil -ldl
+#
+
+#MPIINC  =       -static_mpi 
+#-I/home/redshift/tools/lam-7.1.4/install_dir/include/ -I/home/redshift/tools/openmpi-4.1.4/install_dir/include -I/common/intel/oneapi/clck/2021.6.0/include/clips/ -I/common/intel/oneapi/clck/2021.6.0/include/config/ -I/common/intel/oneapi/clck/2021.6.0/include/generic_lib/
+#MPILIB  =       -pthread -lmpi -lutil -ldl
+#MPILIB  =       -pthread -L/common/intel/oneapi/clck/2021.6.0/lib/intel64 -lconfig -lcpil -lgeneric_lib -lxml -lclips -L/home/redshift/tools/lam-7.1.4/install_dir/lib/ -Wl,-rpath -Wl,--enable-new-dtags -llammpio -llamf77mpi -lmpi -llam -lutil -ldl -L/home/redshift/tools/openmpi-4.1.4/install_dir/lib/ -lmpi_mpifh
+
+
+
+#MPIINC  =       $A -I/usr/local/include -pthread -I/common/intel/oneapi/mpi/latest/include/
+#MPILIB  =       -pthread -L/usr/local/lib -Wl,-rpath -Wl,/usr/local/lib -Wl,--enable-new-dtags -llammpio -llamf77mpi -lmpi -lmpifort -llam -lutil -ldl -L/common/intel/oneapi/clck/2021.6.0/lib/intel64 -lclips -lconfig -lxml -lcpil -lgeneric_lib -lxml
+MPIFLAGS=       -DMULTIPROC #-DDATABASE_MPI_APPEND_UNDERSCORE
 
 # Zoltan library for domain partitioning
-SUPPORT_ZOLTAN=NO
-ZOLTANLIB= -L./lib/partitioning/Zoltan_v3.1/src/Obj_blast/ -lzoltan
-ZOLTANINC= -I./lib/partitioning/Zoltan_v3.1/src/include/
+SUPPORT_ZOLTAN=YES
+ZOLTANLIB= -L/home/redshift/tools/Zoltan-3.901/BUILD_DIR/lib -lzoltan
+ZOLTANINC= -I/home/redshift/tools/Zoltan-3.901/BUILD_DIR/include
 
 
 ############################
-FC	=	ifort 
+FC	=	mpiifort 
 FC77    =       $(FC)
-CC	=	g++
+CC	=	mpiicc
 LINK	=	$(FC)
 LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 
@@ -56,9 +68,24 @@ LINKLIB =	-lstdc++ #or /usr/lib/libstdc++.so.5 or /usr/lib/libstdc++.so.6
 #F77FLAGS   =       -w95 -w90 -cm -tpp7 -O1 -Vaxlib -cpp
 #CCFLAG   =	-O3 -unroll3 -tpp7
 
-FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -O1
-F77FLAGS =	-fpp -w95 -w90  -cm -O3
-CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+LOCAL_COMPILE_MODE=0
+
+ifeq ($(LOCAL_COMPILE_MODE),0)
+ FFLAGS   =      -fpp -DPTR_INTEGER8 -O1 -implicitnone -heap-arrays 1000
+ F77FLAGS =      -fpp -w90 -O3 -heap-arrays 1000
+ CCFLAG   =      -O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+else
+
+ifeq ($(LOCAL_COMPILE_MODE),1)
+  FFLAGS   =    -O0  -cpp -DPTR_INTEGER8 -ffree-line-length-none -DGFORTRAN_COMPILE -fbacktrace -g -fbounds-check #-fdefault-real-8 
+  F77FLAGS =    -O0  -g
+  CCFLAG   =    -O0  -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE -g
+endif
+endif
+
+#FFLAGS   =      -fpp -DPTR_INTEGER8 -w95  -cm -Vaxlib -O1
+#F77FLAGS =	-fpp -w95 -w90  -cm -O3
+#CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 #
 #unoptimized with debugging
@@ -88,6 +115,7 @@ CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
 
 # compiler flag to force real size  8 bytes (required for F77 fft files)
 RSIZE8 =  -r8 
+#RSIZE8 = -fdefault-real-8
 
 
 
