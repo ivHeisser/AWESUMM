@@ -8,31 +8,42 @@ MODULE variable_mapping
   IMPLICIT NONE
 
 !  INTEGER ,PARAMETER :: u_variable_name_len = 32snames2
-  CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE, PROTECTED :: u_variable_names, u_IC_names
-  CHARACTER (LEN=10), PROTECTED ::  u_variable_names_fmt 
+  !CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE, PROTECTED :: u_variable_names, u_IC_names
+  CHARACTER (LEN=u_variable_name_len) , DIMENSION(:), ALLOCATABLE :: u_variable_names, u_IC_names
+  !CHARACTER (LEN=10), PROTECTED ::  u_variable_names_fmt 
+  CHARACTER (LEN=10) ::  u_variable_names_fmt 
 
   ! external globals TODO: make protected once integrated into the modules
-  INTEGER, PROTECTED  :: n_integrated !--number of equations integrated in time
-  INTEGER, PROTECTED  :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
-  INTEGER, PROTECTED  :: n_var !-- total number of component variables
+  !INTEGER, PROTECTED  :: n_integrated !--number of equations integrated in time
+  INTEGER  :: n_integrated !--number of equations integrated in time
+  !INTEGER, PROTECTED  :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
+  INTEGER  :: n_var_additional !--number of variables not integrated in time (e.g. pressure, viscosity, etc.)
+  !INTEGER, PROTECTED  :: n_var !-- total number of component variables
+  INTEGER  :: n_var !-- total number of component variables
   INTEGER, PROTECTED  :: n_var_adapt_max !-- number of last component variables for which the code adapts.
-  INTEGER, PROTECTED  :: n_var_exact !--number of variables with exact solution available
+  !INTEGER, PROTECTED  :: n_var_exact !--number of variables with exact solution available
+  INTEGER  :: n_var_exact !--number of variables with exact solution available
 
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE, PROTECTED  :: n_var_adapt       ! Logical map into Variables in u(,) used in 
+  !LOGICAL, DIMENSION(:,:), ALLOCATABLE, PROTECTED  :: n_var_adapt       ! Logical map into Variables in u(,) used in 
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE  :: n_var_adapt       ! Logical map into Variables in u(,) used in 
                                                             ! wavelet adaptation
                                                             ! thresholding to determine new adaptive grid
 
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE, PROTECTED  :: n_var_interpolate ! Logical map into Variables in u(,)
+  !LOGICAL, DIMENSION(:,:), ALLOCATABLE, PROTECTED  :: n_var_interpolate ! Logical map into Variables in u(,)
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE  :: n_var_interpolate ! Logical map into Variables in u(,)
                                                             ! that must be interpolated to
                                                             ! the new grid each time step.
 
-  LOGICAL, DIMENSION(:,:), ALLOCATABLE, PROTECTED  :: n_var_exact_soln  ! Logical map into Variables in u(,)
+  !LOGICAL, DIMENSION(:,:), ALLOCATABLE, PROTECTED  :: n_var_exact_soln  ! Logical map into Variables in u(,)
+  LOGICAL, DIMENSION(:,:), ALLOCATABLE  :: n_var_exact_soln  ! Logical map into Variables in u(,)
                                                             ! that should be checked against an exact solution
 
-  LOGICAL, DIMENSION(:), ALLOCATABLE, PROTECTED  ::  n_var_save         ! Logical map into Variables in u(,)
+  !LOGICAL, DIMENSION(:), ALLOCATABLE, PROTECTED  ::  n_var_save         ! Logical map into Variables in u(,)
+  LOGICAL, DIMENSION(:), ALLOCATABLE  ::  n_var_save         ! Logical map into Variables in u(,)
                                                             ! that are saved to restart/result file
 
-  LOGICAL, DIMENSION(:), ALLOCATABLE, PROTECTED  ::  n_var_req_restart  ! Logical map into Variables in u(,)
+  !LOGICAL, DIMENSION(:), ALLOCATABLE, PROTECTED  ::  n_var_req_restart  ! Logical map into Variables in u(,)
+  LOGICAL, DIMENSION(:), ALLOCATABLE  ::  n_var_req_restart  ! Logical map into Variables in u(,)
                                                             ! that are required for a restart from a result file
 
   ! ERIC: could these just be moved to the hyperbolic module?

@@ -278,13 +278,13 @@ END SUBROUTINE user_initial_conditions
   ! xO
   ! y0
   !--******************************** 
-  SUBROUTINE user_algebraic_BC (Lu, u, nlocal, ne_local, jlev, meth)
+  SUBROUTINE user_algebraic_BC (Lu, u_loc, nlocal, ne_local, jlev, meth)
     USE sgs_compressible 
     !--Defines boundary condition type
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: jlev, meth, ne_local, nlocal
     REAL (pr), DIMENSION (nlocal*ne_local), INTENT (INOUT) :: Lu
-    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u
+    REAL (pr), DIMENSION (nlocal*ne_local), INTENT (IN)    :: u_loc
 
     INTEGER :: ie, i, ii, shift, denshift,eshift
     INTEGER, DIMENSION (dim) :: velshift 
@@ -310,12 +310,12 @@ END SUBROUTINE user_initial_conditions
              IF(nloc > 0 ) THEN 
                 IF( face(1) .EQ. -1  ) THEN  ! y_min (radius_min) face
                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))       !Dirichlet conditions
+                      Lu(shift+iloc(1:nloc)) = u_loc(shift+iloc(1:nloc))       !Dirichlet conditions
                    ELSE IF(ie == n_eng) THEN
                       ! For multi species implementation, will need to average for cv
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc))   - u(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+                      Lu(shift+iloc(1:nloc)) = u_loc(shift+iloc(1:nloc)) - u_loc(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
                    ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
-                      Lu(shift+iloc(1:nloc)) = u(shift+iloc(1:nloc)) !Dirichlet conditions - Isothermal, no slip
+                      Lu(shift+iloc(1:nloc)) = u_loc(shift+iloc(1:nloc)) !Dirichlet conditions - Isothermal, no slip
                    END IF
                 END IF
              END IF
@@ -695,9 +695,11 @@ END SUBROUTINE user_initial_conditions
       PRINT *, 'Force_P', force_p
       PRINT *, 'Force_VISC', force_visc
       OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
-      WRITE( UNIT=431, ADVANCE='NO',FMT='((E20.12),A)') t, ','
+      !WRITE( UNIT=431, ADVANCE='NO',FMT='((E20.12),A)') t, ','
+      WRITE( UNIT=431, ADVANCE='NO',FMT='(E20.12)') t
       DO idim = 1,dim-1
-         WRITE( UNIT=431, ADVANCE='NO', FMT='((E20.12),A)') force(idim), ','
+         !WRITE( UNIT=431, ADVANCE='NO', FMT='((E20.12),A)') force(idim), ','
+         WRITE( UNIT=431, ADVANCE='NO', FMT='(E20.12)') force(idim)
       END DO
       WRITE( UNIT=431, ADVANCE='YES', FMT='(E20.12)') force(dim)
 

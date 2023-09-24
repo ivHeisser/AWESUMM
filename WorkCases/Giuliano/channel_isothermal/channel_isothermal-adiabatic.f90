@@ -352,10 +352,10 @@ CONTAINS
         !u(:,n_mom(2)) = 0.085_pr*eigenfcn_real(iy_loc)*SIN(-x(:,1)) + 0.085_pr*eigenfcn_imag(iy_loc)*COS(-x(:,1))
         n_cycles = 0
         IF ( par_rank .EQ. 0 ) THEN 
-           PRINT*, ' ***** Orr-Sommerfeld solution from Fourier modes at Re=3000 *****'
-           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', ACTION='READ', POSITION='REWIND')
-!           PRINT*, ' ***** Orr-Sommerfeld solution from Fourier modes at Re=4500 *****'
-!           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R4500.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+!           PRINT*, ' ***** Orr-Sommerfeld solution from Fourier modes at Re=3000 *****'
+!           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', ACTION='READ', POSITION='REWIND')
+           PRINT*, ' ***** Orr-Sommerfeld solution from Fourier modes at Re=4500 *****'
+           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R4500.dat', STATUS='OLD', FORM='FORMATTED', ACTION='READ', POSITION='REWIND')
            READ(20,'(I20)') n_cycles
         END IF
         CALL parallel_global_sum( INTEGER = n_cycles )
