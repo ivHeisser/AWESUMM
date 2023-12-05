@@ -14,7 +14,7 @@ module load intel-oneapi-mpi
 make clean
 
 ### make parallel CASE ###
-make MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
+make MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/compressible_external_cylinder wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic wlt_3d
