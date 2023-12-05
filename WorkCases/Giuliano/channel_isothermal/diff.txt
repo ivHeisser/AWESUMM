@@ -1,0 +1,395 @@
+1c1
+< !!$
+---
+> !$
+7a8
+> !!$
+355,358c356,359
+< !           PRINT*, ' ***** Orr-Sommerfeld solution from Fourier modes at Re=3000 *****'
+< !           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', ACTION='READ', POSITION='REWIND')
+<            PRINT*, ' ***** Orr-Sommerfeld solution from Fourier modes at Re=4500 *****'
+<            OPEN (20, FILE='SPECTRA_OS_eigenfunction_R4500.dat', STATUS='OLD', FORM='FORMATTED', ACTION='READ', POSITION='REWIND')
+---
+>            PRINT*, ' ***** Orr-Sommerfeld solution from Fourier modes at Re=3000 *****'
+>            OPEN (20, FILE='SPECTRA_OS_eigenfunction_R3000.dat', STATUS='OLD', FORM='FORMATTED', ACTION='READ', POSITION='REWIND')
+> !           PRINT*, ' ***** Orr-Sommerfeld solution from Fourier modes at Re=4500 *****'
+> !           OPEN (20, FILE='SPECTRA_OS_eigenfunction_R4500.dat', STATUS='OLD', FORM='FORMATTED', READONLY, POSITION='REWIND')
+447,454c448
+<                  IF( face(2) == -1 ) THEN  ! lower wall
+<                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
+<                       u(iloc(1:nloc),ie) = 0.0_pr  !no-slip
+<                    ELSE IF(ie == n_eng) THEN
+<                       IF ( .NOT. adiabaticBtm ) & 
+<                       u(iloc(1:nloc),ie) = u(iloc(1:nloc),n_den)*cv_in(Nspec)*F_compress * 1.0_pr !constant temperature
+<                    END IF
+<                  ELSE IF( face(2) == 1 ) THEN  ! upper wall
+---
+>                  IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
+456c450
+<                       u(iloc(1:nloc),ie) = 0.0_pr  !no-slip
+---
+>                       u(iloc(1:nloc),ie)              =  0.0_pr  !no-slip
+458c452
+<                       u(iloc(1:nloc),ie) = u(iloc(1:nloc),n_den)*cv_in(Nspec)*F_compress * 1.0_pr !constant temperature
+---
+>                       u(iloc(1:nloc),ie)              =  u(iloc(1:nloc),n_den)*cv_in(Nspec)*F_compress * 1.0_pr !constant temperature
+464a459,460
+>      
+> 
+468c464
+<      IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max, 'adiabaticBtm =', adiabaticBtm
+---
+>      IF(par_rank .EQ. 0 ) PRINT *, 'nwlt_max:', nwlt_max
+508,509d503
+<     REAL (pr), DIMENSION (ne_local,nlocal,dim) :: du_comp
+< 
+537,541d530
+< 
+<     IF (adiabaticBtm) CALL c_diff_fast (u_loc, du_comp, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local, FORCE_RECTILINEAR=.TRUE.)
+<     !CALL c_diff_fast (u, du, d2u, jlev, nlocal, meth, 10, ne_local, 1, ne_local)
+< 
+< 
+554c543
+<                 IF( face(2) == -1 ) THEN  ! lower wall
+---
+>                 IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
+558,572c547
+<                      IF ( .NOT. adiabaticBtm ) THEN 
+<                         Lu(shift+iloc(1:nloc)) = u_loc(shift+iloc(1:nloc)) - u_loc(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+<                      ELSE
+<                         Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)   !Neumann condition
+<                      END IF
+<                    ELSE IF(ie == n_den) THEN
+<                      IF (adiabaticBtm) Lu(shift+iloc(1:nloc)) = du_comp(ie,iloc(1:nloc),2)   !Neumann condition
+<                    ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+<                       Lu(shift+iloc(1:nloc)) = u_loc(shift+iloc(1:nloc)) 
+<                    END IF
+<                 ELSE IF( face(2) == 1  ) THEN  ! upper wall
+<                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN  !Momentums
+<                       Lu(shift+iloc(1:nloc)) = u_loc(shift+iloc(1:nloc))       !Dirichlet conditions
+<                    ELSE IF(ie == n_eng) THEN
+<                       Lu(shift+iloc(1:nloc)) = u_loc(shift+iloc(1:nloc)) - u_loc(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+---
+>                       Lu(shift+iloc(1:nloc)) = u_loc(shift+iloc(1:nloc))   - u_loc(denshift+iloc(1:nloc))*cv_in(Nspec) * F_compress * 1.0_pr     !Dirichlet conditions - Isothermal, no slip
+598,599c573
+<     REAL (pr), DIMENSION (nlocal,dim) :: du_prev, d2u, du_comp
+< 
+---
+>     REAL (pr), DIMENSION (1,nlocal,dim) :: du_prev, d2u
+613,619c587
+<     IF (adiabaticBtm) CALL c_diff_diag ( du_comp, d2u, jlev, nlocal, meth, meth, 10, FORCE_RECTILINEAR=.TRUE.)
+<     !CALL c_diff_diag ( du, d2u, jlev, nlocal, meth, meth, 10)
+<     !CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
+< 
+<     !denshift = nlocal*(n_den-1)
+<     !velshift  = nlocal*(n_mom(1:dim)-1)
+<     !eshift    = nlocal*(n_eng-1)
+---
+> !!$    CALL c_diff_diag ( du_diag, d2u_diag, jlev, nlocal, meth, meth, 10)
+633,647c601
+<                 IF( face(2) == -1  ) THEN  ! lower wall
+<                    IF(ie >= n_mom(1) .AND. ie <= n_mom(dim)) THEN
+<                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+<                    ELSE IF(ie == n_eng) THEN
+<                      IF ( .NOT. adiabaticBtm ) THEN
+<                        Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet condition
+<                      ELSE
+<                        Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)   !Neumann condition
+<                      END IF
+<                    ELSE IF(ie == n_den) THEN
+<                      IF ( adiabaticBtm ) Lu_diag(shift+iloc(1:nloc)) = du_comp(iloc(1:nloc),2)   !Neumann condition
+<                    ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+<                       Lu_diag(shift+iloc(1:nloc)) = 1.0_pr  !Dirichlet conditions
+<                    END IF
+<                 ELSE IF( face(2) == 1 ) THEN  ! upper wall
+---
+>                 IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
+664d617
+< 
+699,716c652
+< 
+<                  IF( face(2) == -1  ) THEN  ! lower wall
+<                    IF(ie == n_mom(1)) THEN
+<                          rhs(shift+iloc(1:nloc)) = 0.0_pr 
+<                    ELSE IF(ie >= n_mom(2) .AND. ie <= n_mom(dim)) THEN
+<                       rhs(shift+iloc(1:nloc)) = 0.0_pr 
+<                    ELSE IF(ie == n_eng) THEN
+<                       IF ( .NOT. adiabaticBtm ) THEN
+<                         rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+<                       ELSE
+<                         rhs(shift+iloc(1:nloc)) = 0.0_pr
+<                       END IF 
+<                    ELSE IF(ie == n_den) THEN
+<                       IF ( adiabaticBtm ) rhs(shift+iloc(1:nloc)) = 0.0_pr
+<                    ELSE IF(ie .EQ. n_var_k .AND. sgsmodel_compress .EQ. sgsmodel_compress_ksgs ) THEN
+<                       rhs(shift+iloc(1:nloc)) = 0.0_pr !define temp in algebraic BC
+<                    END IF
+<                  ELSE IF( face(2) == 1  ) THEN  ! upper wall
+---
+>                 IF( ABS(face(2)) == 1  ) THEN  ! upper and lower walls 
+726,727c662
+<                  END IF
+< 
+---
+>                 END IF
+840d774
+<   END FUNCTION user_Drhs_diag
+841a776
+>   END FUNCTION user_Drhs_diag
+843,844c778
+<   ! taken from TransonicBump.f90
+<   SUBROUTINE user_project (ulocal, p, nlocal, meth)
+---
+>   SUBROUTINE user_project (u, p, nlocal, meth)
+850,942c784
+<     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: ulocal
+<     REAL (pr), DIMENSION (nlocal) :: temp
+<     REAL (pr), DIMENSION (1:3, nlocal, dim) :: du, d2u
+<     REAL (pr), DIMENSION (nlocal,dim) :: du_diag, d2u_diag
+< !    REAL (pr), DIMENSION (nlocal,dim) :: normal_vec
+< !    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux, dun
+< !    REAL (pr), DIMENSION (dim, nlocal, dim) :: dux_dummy, dun_dummy
+< 
+<     INTEGER :: i, j
+<     INTEGER :: face_type
+<     INTEGER, DIMENSION(0:dim) :: i_p_face
+<     INTEGER, DIMENSION(dim) :: face
+<     INTEGER, DIMENSION(nwlt) :: iloc
+<     INTEGER :: wlt_type, k, j_df, imin, i_bnd, idim
+< 
+<     LOGICAL, SAVE :: header_flag_btm = .TRUE.
+<     REAL (pr), ALLOCATABLE, DIMENSION(:,:), SAVE :: bnd_coords_btm
+<     INTEGER, SAVE :: n_coords_btm = 0
+<     REAL (pr), SAVE :: R1=0.0_pr, R2=0.0_pr
+< 
+<     REAL (pr), DIMENSION(dim) :: normal_dir !inward unit normal vector at a certain points of bnd_coords
+<     REAL (pr), DIMENSION(dim) :: tang_dir   !unit tangential vector in flow direction at a certain points of bnd_coords
+< 
+<     IF (adiabaticBtm) THEN
+<        temp = calc_temperature(ulocal, nwlt, n_integrated)
+<        CALL print_extrema(temp,nwlt,'calc_temperature function check in  user_project')
+< 
+<        !Calculate temperature gradient
+<        CALL c_diff_fast (temp(:), du(1,:,:), d2u(1,:,:), j_lev, nlocal, meth, 10, 1, 1, 1)
+<        CALL c_diff_diag (du_diag, d2u_diag, j_lev, nlocal, meth, meth, 10)
+< 
+< !       !NOTE: this jobcobian matrix dux = dx_i/dxi_i is incorrect for H-type periodic boundary condition
+< !       CALL c_diff_fast (u(1:nlocal, n_map(1:dim)), dux(1:dim,1:nlocal,1:dim), dux_dummy, j_lev, nlocal, meth, 10, dim, 1, dim, FORCE_RECTILINEAR = .TRUE.)
+< !       DO idim = 1, dim
+< !         IF( transform_dir(idim) .NE. 1 ) THEN  ! account for non-transformed directions
+< !           dux(1:dim,:,idim) = 0.0_pr
+< !           dux(idim,:,1:dim) = 0.0_pr
+< !           dux(idim,:,idim)  = 1.0_pr
+< !         END IF
+< !       END DO
+<     END IF !adiabaticBtm
+< 
+<     IF (dim .GE. 2) THEN
+<      !Imposing adiabatic boundary condition at the bottom wall
+<      IF (adiabaticBtm) THEN
+< 
+<         !IF (header_flag_btm) THEN
+<         !  CALL bnd_coords_input(R1, R2, n_coords_btm, bnd_coords_btm, 'bnd_coords_btm')
+<         !  header_flag_btm = .FALSE.
+<         !END IF
+< 
+<         DO j = 1, j_lev
+<            i_p_face(0) = 1
+<            DO i=1,dim
+<               i_p_face(i) = i_p_face(i-1)*3
+<            END DO
+<            DO face_type = 0, 3**dim - 1
+<               face = INT(MOD(face_type,i_p_face(1:dim))/i_p_face(0:dim-1))-1
+<               IF( face(2) == -1 ) THEN                !adiabatic bottom wall
+<                  DO wlt_type = MIN(j-1,1),2**dim-1
+<                     DO j_df = j, j_lev
+<                        DO k = 1, indx_DB(j_df,wlt_type,face_type,j)%length
+<                          i_bnd = indx_DB(j_df,wlt_type,face_type,j)%p(k)%i
+< 
+<                             normal_dir = 0.0_pr
+<                             tang_dir = 0.0_pr
+< !                            !imin = MINLOC(ABS(u(i_bnd,n_map(1)) - bnd_coords_btm(1:n_coords_btm,1)), DIM = 1)
+< !                            !normal_dir(1:2) = normal_dir_bnd_coords(imin, n_coords_btm, bnd_coords_btm, 0)
+< !                            tang_dir(1) = dux(1,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dx/dxi
+< !                            tang_dir(2) = dux(2,i_bnd,1)/sqrt(dux(1,i_bnd,1)**2+dux(2,i_bnd,1)**2) !normalized dy/dxi
+< 
+<                             tang_dir(1) = 1.0_pr     !plane channel bottom wall
+< 
+<                             normal_dir(1) = - tang_dir(2)
+<                             normal_dir(2) =   tang_dir(1)
+< 
+<                             !Correct wall temperature algebraically by imposing nx*dT/dx+ny*dT/dy=0. It assumes that diagonal term is correct and there is no coupling
+<                             temp(i_bnd) = temp(i_bnd) - (normal_dir(1)*du(1,i_bnd,1) + normal_dir(2)*du(1,i_bnd,2))/(normal_dir(1)*du_diag(i_bnd,1) + normal_dir(2)*du_diag(i_bnd,2))
+<                             ulocal(i_bnd,n_eng) = temp(i_bnd) * cv_in(Nspec) * F_compress * ulocal(i_bnd,n_den) !Calculate wall total energy with no-slip BC
+< 
+<                        END DO
+<                     END DO
+<                  END DO
+<               END IF
+<            END DO
+<         END DO
+<         CALL print_extrema(temp,nwlt,'calc_temperature function check out user_project')
+< 
+<      END IF !adiabaticBtm
+< 
+<     ELSE
+<       CALL error('Dimension is invalid. It should be either 2D or 3D')
+<     END IF
+---
+>     REAL (pr), DIMENSION (nlocal,n_integrated), INTENT(INOUT) :: u
+947d788
+< 
+1149d989
+<     REAL (pr) :: rho_wav_btm, Re_tau_btm     ! rho_wav & Re_tau for top wall
+1156,1157c996
+<     REAL (pr) :: y_plus_mx, y_plus_mx_btm, delta_min, tmp1, tmp2, total_KE
+<     REAL (pr) :: tot_COMP_WORK, tot_DISS
+---
+>     REAL (pr) :: y_plus_mx, delta_min, tmp1, tmp2, total_KE
+1161c1000
+<     REAL (pr), DIMENSION(nwlt)               :: smod, p, mu_local, divel
+---
+>     REAL (pr), DIMENSION(nwlt)               :: smod
+1172d1010
+<     IF ( par_rank .EQ. 0 )  PRINT *, 'compressible_cal_mean'
+1195a1034,1035
+> 
+> 
+1202d1041
+<     ! velocity vector
+1205a1045
+>     CALL Sij( v, nwlt, s_ij, smod, .TRUE.) 
+1207,1233d1046
+<     CALL print_extrema(v(:,1), nwlt, 'user_additional_vars: v1')
+<     CALL print_extrema(v(:,2), nwlt, 'user_additional_vars: v2')
+<     CALL print_extrema(v(:,3), nwlt, 'user_additional_vars: v3')
+<     IF (par_rank .eq. 0 ) print *,'additional', nwlt,8, meth 
+<     ! strain-rate tensor (non-traceless)
+<     CALL Sij( v, nwlt, s_ij, smod, .FALSE.) 
+<     divel(:) = SUM( s_ij(:,1:dim), DIM=2 )
+<     CALL print_extrema(divel(:), nwlt, 'user_additional_vars: divel')
+<     !divel(:) = div ( v(:,1:dim), nwlt, 8, meth)
+<     !CALL print_extrema(divel(:), nwlt, 'user_additional_vars: divel')
+< 
+<     ! total compression work
+<     p(:) = calc_pressure( u(:,1:n_integrated), nwlt, n_integrated )
+<     CALL print_extrema(p(:), nwlt, 'user_additional_vars: p')
+<     
+<     tot_COMP_WORK = SUM( F_compress * p(:) * divel(:) * dA(:) )
+<     CALL parallel_global_sum( REAL = tot_COMP_WORK )
+<  
+<     ! total viscous dissipation
+<     mu_local(:) = calc_dynamic_viscosity(u)
+<     CALL print_extrema(mu_local(:), nwlt, 'user_additional_vars: mu_local')
+<     tot_DISS = SUM( mu_local(:)*( smod(:)**2 - 2.0_pr/3.0_pr*divel(:)**2 ) * dA(:) )
+<     CALL parallel_global_sum( REAL = tot_DISS )
+< 
+<     ! traceless strain-rate tensor (viscous stresses = 2muSij*)
+<     CALL Sij( v, nwlt, s_ij, smod, .TRUE.)
+<    
+1236c1049,1050
+<     s_ij = s_ij*2.0_pr  !s_ij -> tau_ij
+---
+>     s_ij = s_ij*2.0_pr  !S_ij -> tau_ij
+> 
+1250d1063
+<        rho_wav_btm     = 0.0_pr
+1252d1064
+<        y_plus_mx_btm   = 0.0_pr
+1267,1270c1079,1083
+<                             tau_wall(1)  = tau_wall(1) + s_ij(i_bnd,dim+1)
+<                             tmp1 = SQRT(u(i_bnd,n_den)*ABS(s_ij(i_bnd,dim+1))/(mu_in(Nspec)*local_sutherland(i_bnd) ) ) * delta_min   ! possible reverse flow
+<                             IF (tmp1 .GT. y_plus_mx_btm) y_plus_mx_btm = tmp1
+<                             rho_wav_btm  = rho_wav_btm + u(i_bnd,n_den) 
+---
+> 
+>                             tau_wall(1)  = tau_wall(1) + S_ij(i_bnd,4)
+>                             tmp1 = SQRT(u(i_bnd,n_den)*ABS(S_ij(i_bnd,4))/(mu_in(Nspec)*local_sutherland(i_bnd) ) ) * delta_min   ! possible reverse flow
+>                             IF (tmp1 .GT. y_plus_mx) y_plus_mx = tmp1
+>                             rho_wav      = rho_wav + u(i_bnd,n_den) 
+1281,1282c1094,1096
+<                             tau_wall(2)  = tau_wall(2) + s_ij(i_bnd,dim+1)
+<                             tmp1 = SQRT(u(i_bnd,n_den)*ABS(s_ij(i_bnd,dim+1))/(mu_in(Nspec)*local_sutherland(i_bnd) ) ) * delta_min   ! possible reverse flow
+---
+> 
+>                             tau_wall(2)  = tau_wall(2) + S_ij(i_bnd,4)
+>                             tmp1 = SQRT(u(i_bnd,n_den)*ABS(S_ij(i_bnd,4))/(mu_in(Nspec)*local_sutherland(i_bnd) ) ) * delta_min   ! possible reverse flow
+1299c1113
+<  
+---
+>    
+1303d1116
+<        CALL parallel_global_sum(REAL    = rho_wav_btm                )   
+1312d1124
+<        CALL parallel_global_sum(REALMAXVAL = y_plus_mx_btm )
+1321,1326c1133,1134
+<        !rho_wav       = rho_wav/REAL( SUM(pts_total)  ,pr) 
+<        rho_wav_btm   = rho_wav_btm/REAL( pts_total(1)  ,pr) 
+<        rho_wav       = rho_wav    /REAL( pts_total(2)  ,pr) 
+<        !Re_tau        = SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
+<        Re_tau_btm    = SQRT(rho_wav_btm * ( tau_wall(1)) * Re)     
+<        Re_tau        = SQRT(rho_wav * (-tau_wall(2)) * Re)       !top wall
+---
+>        rho_wav       = rho_wav/REAL( SUM(pts_total)  ,pr) 
+>        Re_tau        = SQRT(rho_wav * (tau_wall(1)-tau_wall(2))/2.0_pr * Re)
+1381,1383c1189,1190
+<        ! evaluate total kinetic_energy
+<        CALL calc_total_KE( u(:,n_mom(1:3)), u(:,n_den), total_KE, nwlt )
+< 
+---
+>        CALL calc_total_KE( u(:,n_mom(1:3)), u(:,n_den), total_KE, nwlt)
+>   
+1386c1193
+<              PRINT *, 'VOLUME        ', REAL(volume_total),        'Re_bulk       ', REAL(Re_bulk)
+---
+>              !PRINT *, 'VOLUME        ', REAL(volume_total)
+1390,1393c1197
+<              PRINT *, 'Re_tau        ', REAL(Re_tau),              'Re_tau_btm    ', REAL(Re_tau_btm)
+<              PRINT *, 'RHO WAV       ', REAL(rho_wav),             'RHO WAV_btm   ', REAL(rho_wav_btm)
+<              PRINT *, 'utau          ', REAL(SQRT(ABS(tau_wall(2))/rho_wav))
+<              PRINT *, 'utau_btm      ', REAL(SQRT(ABS(tau_wall(1))/rho_wav_btm))
+---
+>              PRINT *, 'Re_m          ', REAL(Re_bulk),             'Re_tau        ', REAL(Re_tau)
+1398d1201
+<              PRINT *, 'y_plus_mx_btm ', REAL(y_plus_mx_btm),       'total_KE      ', REAL(total_KE)
+1400,1401c1203,1204
+<              PRINT *, 'tot_comp_WORK ', REAL(tot_comp_WORK),       'tot_DISS      ', REAL(tot_DISS)
+<              PRINT *, '*********************************************************'
+---
+>              PRINT *, 'total_KE      ', REAL(total_KE)
+>              PRINT *,'**********************************************************'
+1405,1407c1208,1209
+< !!                WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
+< !!                '% t              Re_bulk        Re_tau_top     vel_bulk       flow_bulk      rho_bulk       rho_wav_top    tau_wav        &
+< !!                 tau_wall_btm   tau_wall_top   Re_tau_btm     rho_wav_btm    total_KE       tot_comp_WORK  tot_DISS       ext_POWER'
+---
+>                 WRITE(431,  ADVANCE='YES', FMT='( a )' ) &
+>                 '  %t                  Re_bulk             Re_tau              vel_bulk            flow_bulk           rho_bulk            rho_wav             tau_wav'
+1413,1415c1215
+<              WRITE(431,'(16(E15.7))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2)), &
+<                                       tau_wall(1), -tau_wall(2), Re_tau_btm, rho_wav_btm, total_KE, tot_comp_WORK, tot_DISS, flow_bulk*grav_coeff*volume_total
+< !!             WRITE(431,'(8(E20.12))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2))
+---
+>              WRITE(431,'(8(E20.12))') t, Re_bulk, Re_tau, vel_bulk, flow_bulk, rho_m, rho_wav, 0.5_pr*(tau_wall(1)-tau_wall(2))
+1602c1402
+<        PRINT *, 'Re_tau = ', Re_tau
+---
+>        !PRINT *, 'Re_tau = ', Re_tau
+1857d1656
+<   ! Total kinetic-energy
+1863a1663
+> 
+1868a1669
+> 
+1869a1671
+> 
+1988,1991c1790,1793
+<        !IF (par_rank.EQ.0) PRINT*, 'PLANES avg mu_turb', SUM(u_plane(:,n_var_loc-3)*dA)/SUM(dA)
+<        !IF (par_rank.EQ.0) PRINT*, 'PLANES avg kk_turb', SUM(u_plane(:,n_var_loc-2)*dA)/SUM(dA)
+<        !IF (par_rank.EQ.0) PRINT*, 'PLANES avg mu_ratio', SUM(u_plane(:,n_var_loc-1)*dA)/SUM(dA)
+<        !IF (par_rank.EQ.0) PRINT*, 'PLANES avg kk_ratio', SUM(u_plane(:,n_var_loc  )*dA)/SUM(dA)
+---
+>        IF (par_rank.EQ.0) PRINT*, 'PLANES avg mu_turb', SUM(u_plane(:,n_var_loc-3)*dA)/SUM(dA)
+>        IF (par_rank.EQ.0) PRINT*, 'PLANES avg kk_turb', SUM(u_plane(:,n_var_loc-2)*dA)/SUM(dA)
+>        IF (par_rank.EQ.0) PRINT*, 'PLANES avg mu_ratio', SUM(u_plane(:,n_var_loc-1)*dA)/SUM(dA)
+>        IF (par_rank.EQ.0) PRINT*, 'PLANES avg kk_ratio', SUM(u_plane(:,n_var_loc  )*dA)/SUM(dA)

@@ -664,6 +664,11 @@ END SUBROUTINE user_initial_conditions
     !  s_ij(:,i) = s_ij(:,i) - p(:) 
     !END DO
 
+    ! Measure the surface area
+    stress = 1.0_pr
+    IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim )
+    IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim )
+    IF (par_rank .EQ. 0) PRINT*, 'surface area=', force(1)
 
     IF (dim .EQ. 2) THEN
       stress(:,1)      = cyl_norm(:,1) * (s_ij(:,1)-p(:)) + cyl_norm(:,2) *  s_ij(:,3)
