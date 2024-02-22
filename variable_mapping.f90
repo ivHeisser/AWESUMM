@@ -603,7 +603,7 @@ print *, search_registery( IC_MAP_NAME, IC_MAP = .TRUE. )
        IF ( (par_rank.EQ.0) .AND. .NOT. ignore_warnings ) THEN
           PRINT *, ''
           PRINT *, '*******************************************************************************'
-          PRINT *, 'WARNING: Possible ineficient use of memory, n_var < n_var_db'
+          PRINT *, 'WARNING: Possible inefficient use of memory, n_var < n_var_db'
           PRINT *, 'There is a reason this can happen because the derivatives can use more data_base slots than the'
           PRINT *, 'total number of variables. But if this is not the case then memory is just being wasted'
           PRINT *, ''

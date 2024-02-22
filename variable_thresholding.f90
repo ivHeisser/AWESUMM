@@ -323,7 +323,7 @@ CONTAINS
   
   
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  SUBROUTINE user_initial_conditions__VT (u_local, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
+  SUBROUTINE user_initial_conditions__VT (u_local, nlocal, ne_local) !, t_local, scl, scl_fltwt, iter)
     USE parallel
     IMPLICIT NONE
     

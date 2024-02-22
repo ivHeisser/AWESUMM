@@ -148,7 +148,6 @@ CONTAINS
 
     IF (par_rank.EQ.0) THEN
        PRINT *, 'n_integrated = ',n_integrated 
-
        PRINT *, 'n_var = ',n_var 
        PRINT *, 'n_var_exact = ',n_var_exact 
        PRINT *, '*******************Variable Names*******************'

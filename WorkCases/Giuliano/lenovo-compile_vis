@@ -1,13 +1,12 @@
-
 ### working directory ###
 cd /home/lenovorv8/wlt_git
 
 ### cp & export makefile ###
 cp WorkCases/Giuliano/makefiles/makefile.lenovo*   makefiles.machine_specific/
-export WLT_COMPILE_HOSTNAME=lenovo-giuliano_vis       #O2
+export WLT_COMPILE_HOSTNAME=lenovo-oneapi_vis
 
 ### module load ###
-###module purge
+source /opt/intel/oneapi/setvars.sh intel64
 
 make clean
 
@@ -15,15 +14,21 @@ make clean
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic wlt_3d
 
 ### make parallel vis ###
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic vis
 
 ### make serial vis ###
-make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+make DB=db_tree CASE=WorkCases/Giuliano/FIT/case_isoturb_new-2024 vis
+#make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+#make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic vis
+#make DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/compressible_external_cylinder vis
 
 ### copy executable ###
-#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/lenovorv8/channel/DEL-wlt_3d_parallel_channel_isothermal.out
+#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal-adiabatic.out /home/lenovorv8/ia-channel/wlt_3d_parallel_channel_isothermal-adiabatic.out
+#cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out /home/lenovorv8/channel/wlt_3d_parallel_channel_isothermal.out
 #cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out /home/lenovorv8/channel/
 
 ### rm specific makefiles ###

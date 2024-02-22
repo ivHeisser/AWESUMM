@@ -20,7 +20,6 @@ MODULE random_spectra_init
   USE util_mod
   USE sizes
   USE io_3D_vars
-  USE share_consts
   USE wlt_vars
   USE field
 
@@ -257,11 +256,9 @@ MODULE random_spectra_init
         u(i_arr(k),3) = uu(offset(1)*indx_loc(k,1)+1,offset(2)*indx_loc(k,2)+1,offset(3)*indx_loc(k,3)+1,3)
      END DO
   END IF
-  PRINT *,' in read_init iter = ', iter
-!  PRINT *,'at 1'
-!  pause
+!  PRINT *,' in read_init iter = ', iter
   IF( iter == -1 ) THEN
- 	    DEALLOCATE(uu)
+        DEALLOCATE(uu)
         PRINT *,'DEALLOCATE(uu) '
   END IF
 
@@ -276,6 +273,7 @@ MODULE user_case
   ! Updated for use with Crank Nicholson time integration format 3/10/2005, Dan Goldstein
   ! Linear forcing 06/26/2007
 
+  USE parallel
   USE precision
   USE elliptic_vars
   USE elliptic_mod
@@ -311,13 +309,111 @@ MODULE user_case
   INTEGER n_var_modVel     ! location of velocity magnitude
 
   LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel, adaptVel
-  LOGICAL ::  saveMagVort, saveNormS
+  LOGICAL :: saveMagVort, saveNormS
 
   REAL (pr) :: Cf
   REAL (pr) :: scaleCoef_NormS
   REAL (pr) :: expl_filt_diss
 
+  INTEGER, PRIVATE :: adaptmom = 0, adaptprs = 0
+  REAL (pr), PRIVATE :: momScale=1.0_pr, prsScale=1.0_pr, magVortScale=1.0, normSScale=1.0_pr
+  INTEGER, ALLOCATABLE, PROTECTED :: n_mom(:)
+  INTEGER,              PROTECTED :: n_prs
+
+
 CONTAINS
+
+
+!  Setup the incompressible pde equations, registering all of the variables
+   SUBROUTINE  incompressible_setup_pde ()
+      USE parallel
+      USE variable_mapping
+      IMPLICIT NONE
+      LOGICAL :: tmp_adapt
+
+      IF (par_rank.EQ.0) THEN
+         PRINT * ,''
+         PRINT *, '******************* Setting up PDE ******************'
+         PRINT * ,'            USING INCOMPRESSIBLE EQUATIONS             '
+         PRINT *, '*****************************************************'
+      END IF
+
+      ! Integrated incompressible flow variables
+
+      ! Velocity
+      tmp_adapt = .TRUE.
+      !tmp_adapt = (adaptmom .GE. 0) !.AND. .NOT. adaptvelonly
+      !tmp_adapt = (adaptmom .GT. 0) !.AND. .NOT. adaptvelonly
+      CALL register_var( 'X_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+                        exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      IF( dim .GE. 2 ) &
+      CALL register_var( 'Y_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+                        exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      IF( dim .GE. 3 ) &
+      CALL register_var( 'Z_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+                        exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+
+      ! Additional variables
+
+      ! Pressure
+      adaptprs = 1
+      CALL register_var( 'Pressure  ', integrated=.FALSE.,  adapt=(/adaptprs.GT.0,adaptprs.GT.0/),   interpolate=(/.TRUE.,.TRUE./), &
+                        exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+
+      ! Magnitude of vorticity
+      IF( adaptMagVort .GT. 0 .or. saveMagVort ) &
+      CALL register_var( 'MagVort  ',  integrated=.FALSE.,  adapt=(/adaptMagVort .GT. 0,adaptMagVort .GT. 0/),   interpolate=(/saveMagVort,saveMagVort/), &
+                        exact=(/.FALSE.,.FALSE./),   saved=saveMagVort, req_restart=.FALSE. )
+
+      ! Norm of the strain rate tensor
+      IF( adaptNormS .GT. 0 .OR. saveNormS ) &
+      CALL register_var( 'NormS  ',    integrated=.FALSE.,  adapt=(/adaptNormS .GT. 0,adaptNormS .GT. 0/),   interpolate=(/saveNormS,saveNormS/), &
+                        exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
+
+   END SUBROUTINE  incompressible_setup_pde
+
+
+ !  Setup the incompressible pde equations: set mappings (indices, adapt, interpolate, save)
+   !    start_integrated: indice in u-array to start the contiguous block of integrated compressible equations
+   !    start_additional: indice in u-array to start the contiguous block of additional compressible variables
+   SUBROUTINE  incompressible_finalize_setup_pde()
+      USE parallel
+      USE variable_mapping
+      IMPLICIT NONE
+      INTEGER :: i
+
+      scaleCoeff = 1.0_pr
+
+      ! Allocate variable indices
+      IF (ALLOCATED(n_mom)) DEALLOCATE(n_mom)
+      ALLOCATE( n_mom(dim) )
+
+      ! Integrated Variables
+      n_mom(1)                  = get_index('X_Velocity')
+      IF( dim .GE. 2 )n_mom(2)  = get_index('Y_Velocity')
+      IF( dim .GE. 3 )n_mom(3)  = get_index('Z_Velocity')
+
+      IF (adaptmom .GT. 0) scaleCoeff(n_mom(1):n_mom(dim))    = momScale
+
+      ! Additional variables
+      n_prs = get_index('Pressure')
+      IF (adaptprs .GE. 0) scaleCoeff(n_prs)                  = prsScale
+
+      ! Magnitude of Vorticity
+      n_var_modvort = get_index('MagVort')
+      IF (adaptMagVort .GT. 0) scaleCoeff(n_var_modvort)      = magVortScale
+
+      ! Modulus of strain-rate
+      n_var_modSij = get_index( 'NormS' )
+      IF (adaptNormS .GT. 0) scaleCoeff(n_var_modSij)         = normSScale
+
+      IF (par_rank.EQ.0) THEN
+       print*, n_mom, n_prs, n_var_modvort, n_var_modSij
+       PRINT *, 'n_var_index        = ',n_var_index(:)
+      ENDIF
+
+  END SUBROUTINE  incompressible_finalize_setup_pde
+
 
   !
   ! In user_setup_pde() we setup how many variables are integrated, which are interpolated
@@ -336,14 +432,16 @@ CONTAINS
   !
   SUBROUTINE  user_setup_pde ( VERB ) 
     USE parallel
-    USE unused
     USE variable_mapping
-    USE sgs_compressible
+    USE unused
     IMPLICIT NONE
     LOGICAL, OPTIONAL :: VERB         ! print debug info
     INTEGER :: i
-    INTEGER :: n_var_time_levels
+    INTEGER :: n_var_time_levels !, n_time_levels
 
+    LOGICAL :: tmp_adapt
+!    REAL (pr), DIMENSION (:), ALLOCATABLE :: Umn !mean quantities, used in scales or equation
+ 
     IF (par_rank.EQ.0) THEN
        PRINT * ,''
        PRINT *, '**********************Setting up PDE*****************'
@@ -351,167 +449,51 @@ CONTAINS
        PRINT *, '*****************************************************'
     END IF
 
-    ! Set up compressible equation variables 
-    !CALL compressible_setup_pde
-    !CALL compressible_setup_mean
 
-    !CALL setup_mapping()
-    !scaleCoeff = 1.0_pr
+ ! Set up incompressible equation variables
+    CALL incompressible_setup_pde
 
+    CALL setup_mapping()
+    scaleCoeff = 1.0_pr
 
+! Finalize setup of compressible equations
+    CALL incompressible_finalize_setup_pde
 
+      IF (par_rank.EQ.0) THEN
+       print*, n_mom, n_prs, n_var_modvort, n_var_modSij
+       PRINT *, 'n_var_index        = ',n_var_index(:)
+      ENDIF
 
-
-    !------------ setting up default values 
-
-
-    n_integrated = dim ! uvw - # of equations to solve without SGS model
- 
-    ! Spatial Adaptive Epsilon   Evolution
-    IF( do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-        n_var_EpsilonEvol  = n_integrated  +  1
-        n_integrated       = n_integrated  +  1
-    END IF
- 
-    n_integrated = n_integrated + n_var_SGS ! adds additional equations for SGS model
-    
     n_time_levels = 1  !--# time levels
 
     n_var_time_levels = n_time_levels * n_integrated !--Number of equations (2D velocity at two time levels)
 
-    n_var_additional = 1 !--1 pressure at one time level 
+    n_var_additional = 1 !--1 pressure at one time level
 
-    n_var_exact = 0 !--No exact solution 
+    n_var_exact = 0 !--No exact solution
+
+    n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_pressure  = n_integrated + 1 !pressure
 
     IF( adaptMagVort .or. saveMagVort ) THEN
        n_var_additional = n_var_additional +1
-       n_var_modvort    = n_integrated + n_var_additional ! (wi.wi)^0.5vorticity magnitude
+       !n_var_modvort    = n_integrated + n_var_additional ! (wi.wi)^0.5 vorticity magnitude
     END IF
     IF( adaptNormS .OR. saveNormS) THEN
        n_var_additional = n_var_additional +1
-       n_var_modSij     = n_integrated + n_var_additional ! (SijSij)^0.5
+       !n_var_modSij     = n_integrated + n_var_additional ! (SijSij)^0.5
     END IF
     IF( adaptMagVel ) THEN
        n_var_additional = n_var_additional +1
-       n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
+       !n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
     END IF
 
-
-    ! Spatial Adaptive Epsilon
-    IF( do_Adp_Eps_Spatial==.TRUE. .OR. do_Adp_Eps_Spatial_Evol==.TRUE. ) THEN
-        n_var_additional = n_var_additional + 2  ! n_var_SGSD  &  n_var_RD      But they will be set in    SUBROUTINE SGS_setup
-    END IF
-
+    !!!!n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
 
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
-    !
-    !--Allocate logical arrays 
-    !  Must be done after setting number of different types of variables
-    !  and before setting logical variable mapping arrays
-    !
-    !!CALL alloc_variable_mappings
-
-
-    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-    ! ERIC: check those that are not owned by this module? 
-    IF( .NOT. ALLOCATED(n_var_adapt) )        ALLOCATE (n_var_adapt(1:n_var,0:1))
-    IF( .NOT. ALLOCATED(n_var_interpolate) )  ALLOCATE (n_var_interpolate(1:n_var,0:1))
-    IF( .NOT. ALLOCATED(n_var_exact_soln) )   ALLOCATE (n_var_exact_soln(1:n_var,0:1))
-    IF( .NOT. ALLOCATED(n_var_save) )         ALLOCATE (n_var_save(1:n_var))
-    IF( .NOT. ALLOCATED(n_var_index) )        ALLOCATE (n_var_index(1:n_var))
-    IF( .NOT. ALLOCATED(n_var_req_restart) )  ALLOCATE (n_var_req_restart(1:n_var))
-    IF( .NOT. ALLOCATED(n_var_wlt_fmly) )     ALLOCATE (n_var_wlt_fmly(1:n_var))
-    n_var_wlt_fmly = 0
-    n_var_adapt = .FALSE. ;n_var_interpolate = .FALSE. ; n_var_exact_soln = .FALSE. ; n_var_save = .FALSE.
-    n_var_req_restart = .TRUE. ! require all by default
-    n_var_index = 0
-    IF( .NOT. ALLOCATED(u_variable_names) )   ALLOCATE (u_variable_names(1:n_var) )
-    IF( .NOT. ALLOCATED(u_IC_names) )   ALLOCATE (u_IC_names(1:n_var) )
-    u_variable_names(:) = ' '
-    u_IC_names(:) = ' '
-
-    IF ( ALLOCATED( scaleCoeff ) ) DEALLOCATE( scaleCoeff )
-    ALLOCATE ( scaleCoeff(1:n_var) )
-    scaleCoeff = 1.0_pr
-
-    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-
-    !
-    ! Fill in variable names for default variables for integration meth 2
-    ! These may be changed in the call to the user specified routine
-    !  user_setup_pde()
-    !
-    ! In integrated variables (3D)
-
-    !               WRITE (u_variable_names(1), u_variable_names_fmt) 'Velocity_u_@t  '
-    !IF( dim >= 2 ) WRITE (u_variable_names(2), u_variable_names_fmt) 'Velocity_v_@t  '
-    !IF( dim >= 3 ) WRITE (u_variable_names(3), u_variable_names_fmt) 'Velocity_w_@t  '
-    !WRITE (u_variable_names(n_var_pressure),   u_variable_names_fmt) 'Pressure  '
-    !IF( adaptMagVort .OR. saveMagVort) WRITE (u_variable_names(n_var_modvort), u_variable_names_fmt) 'modWij  ' !'|Wij|  '
-    !IF( adaptNormS .OR. saveNormS)     WRITE (u_variable_names(n_var_modSij),  u_variable_names_fmt) 'modSij  ' !'|Sij|  '
-    
-    
-    !
-    ! setup logical variable mapping arrays
-    ! This defined which variables are used for adaptation, Which need to be interpololated to the new grid at 
-    ! each time step, which are saved, and for which we have an exect solutiuon we want to check at each time step
-    !
-
-    !
-    ! setup which components we will base grid adaptation on.
-    ! Adapt on the 3 velocity components
-    !
     n_var_adapt(1:dim,0) = .TRUE. !--Initially adapt on integrated variables at first time level
-    !eventually adapt to mdl variables    n_var_adapt(1:dim+2,1) = .TRUE. !--After first time step adapt on  velocity and Ilm and Imm
-
-    IF( adaptVel )     n_var_adapt(1:dim,1)          = .TRUE. !--After first time step adapt on  velocity
-    IF( adaptMagVort ) n_var_adapt(n_var_modvort,1)  = .TRUE.
-    IF( adaptNormS )   n_var_adapt(n_var_modSij,1 )  = .TRUE.
-    
-    !Variables that need to be interpoleted to new adapted grid in initial grid adaptation
-    n_var_interpolate(1:n_integrated,0) = .TRUE. 
-
-    !Variables that need to be interpoleted to new adapted grid at each time step
-    n_var_interpolate(1:n_var_pressure,0) = .TRUE. 
-    n_var_interpolate(1:n_var_pressure,1) = .TRUE. 
-
-    IF( saveMagVort ) n_var_interpolate(n_var_modvort,:) = .TRUE. 
-    IF( saveNormS )   n_var_interpolate(n_var_modSij,:)  = .TRUE.
-    
-    !
-    ! setup which components we have an exact solution for
-
-    n_var_exact_soln(:,0:1) = .FALSE.
-
-    !
-    ! variables required for restart
-    !
-    n_var_req_restart = .FALSE.
-    n_var_req_restart(1:dim)	        = .TRUE. !restart with velocities and pressure to begin with!
-    n_var_req_restart(n_var_pressure)	= .TRUE. !
-
-    ! no pressure for restart from initial file
-    !n_var_req_restart(n_var_pressure ) = .TRUE.
-
-    !
-    ! setup which variables we will save the solution
-    !
-    n_var_save(1:n_var_pressure) = .TRUE. ! save all for restarting code
-
-    IF( saveMagVort ) n_var_save(n_var_modvort) = .TRUE.
-    IF( saveNormS )   n_var_save(n_var_modSij)  = .TRUE.
-
-	!OPTIONAL: set up variables useed for calculation of numerical viscosity
-    !IF( hypermodel /= 0 ) THEN
-    !   n_var_hyper = .FALSE.
-	!   n_var_hyper(1:n_integrated) = .TRUE
-	!END IF
-
 
     !
     !--Time level counters for NS integration
@@ -522,41 +504,37 @@ CONTAINS
     !
     n0 = 1; n1 = n0+dim; n2 = n1+dim
 
+!    IF (ALLOCATED(Umn)) DEALLOCATE(Umn)
+!    ALLOCATE ( Umn(1:n_var) )
 
-    !
-    ! Set the maximum number of components for which we have an exact solution
-    !
-    n_var_exact = MAX( COUNT(n_var_exact_soln(:,0)),COUNT(n_var_exact_soln(:,1)) )
+!    Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
 
-    !
-    ! Setup a scaleCoeff array of we want to tweak the scaling of a variable
-    ! ( if scaleCoeff < 1.0 then more points will be added to grid 
-    !
-    !ALLOCATE ( scaleCoeff(1:n_var), Umn(1:n_var) )
-    ALLOCATE ( Umn(1:n_var) )
-    scaleCoeff = 1.0_pr
-    IF( adaptNormS )   scaleCoeff(n_var_modSij )  = scaleCoef_NormS
-
-    Umn = 0.0_pr !set up here if mean quantities anre not zero and used in scales or equation
-    
     IF (par_rank.EQ.0) THEN
-       PRINT *, 'n_integrated       = ',n_integrated 
+       PRINT *, 'n_prs              = ',n_prs
+       PRINT *, 'n_var_adapt        = ',n_var_adapt(1:n_var,0:1)
+       PRINT *, 'n_var_interpolate  = ',n_var_interpolate(1:n_var,0:1)
+       PRINT *, 'n_var_exact_soln   = ',n_var_exact_soln(1:n_var,0:1)
+       PRINT *, 'n_var_save         = ',n_var_save(1:n_var)
+       PRINT *, 'n_var_index        = ',n_var_index(1:n_var)
+       PRINT *, 'n_var_req_restart  = ',n_var_req_restart(1:n_var)
+       PRINT *, 'n_var_wlt_fmly     = ',n_var_wlt_fmly(1:n_var)
+       PRINT *, 'n_integrated       = ',n_integrated
        PRINT *, 'n_time_levels      = ',n_time_levels
-       PRINT *, 'n_var_time_levels  = ',n_var_time_levels 
+       PRINT *, 'n_var_time_levels  = ',n_var_time_levels
        PRINT *, 'n_var_additional   = ',n_var_additional
-       PRINT *, 'n_var              = ',n_var 
-       PRINT *, 'n_var_exact        = ',n_var_exact 
+       PRINT *, 'n_var              = ',n_var
+       PRINT *, 'n_var_exact        = ',n_var_exact
        PRINT *, '*******************Variable Names*******************'
        DO i = 1,n_var
-          !WRITE (*, u_variable_names_fmt) u_variable_names(i)
+          WRITE (*, u_variable_names_fmt) u_variable_names(i)
        END DO
        PRINT *, '****************************************************'
     END IF
 
-    !IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    !CALL user_setup_pde__VT
 
-    print*,'HELLO 6'
+    !!!IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    !!!CALL user_setup_pde__VT
+
 
   END SUBROUTINE  user_setup_pde
 
@@ -624,7 +602,6 @@ CONTAINS
   ! l_n_var_exact_soln_index - index into the elements of u for which we need to 
   !                            find the exact solution
   SUBROUTINE  user_exact_soln (u, nlocal,  t_local, l_n_var_exact_soln)  
-    USE variable_mapping
     IMPLICIT NONE
     INTEGER , INTENT (IN) :: nlocal
     REAL (pr), INTENT (IN) ::  t_local
@@ -638,7 +615,6 @@ CONTAINS
   END SUBROUTINE  user_exact_soln
 
   SUBROUTINE user_initial_conditions (u, nlocal, ne_local, t_local, scl, scl_fltwt, iter)
-    USE variable_mapping
     USE random_spectra_init
     IMPLICIT NONE
     INTEGER, INTENT (IN) :: nlocal, ne_local
@@ -662,8 +638,8 @@ CONTAINS
        u(:,n_var_pressure) = 0.0_pr
     END IF
 
-    IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
-    CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
+    !!!IF ( do_Adp_Eps_Spatial .OR. do_Adp_Eps_Spatial_Evol ) &
+    !!!CALL user_initial_conditions__VT(u, nlocal, ne_local)!, t_local, scl, scl_fltwt, iter)
 
   END SUBROUTINE user_initial_conditions
 
@@ -688,6 +664,7 @@ CONTAINS
 
     INTEGER :: ie, ii, shift
 
+    !PRINT *,'IN user_algebraic_BC, ne_local = ', ne_local
     !
     ! There are periodic BC conditions
     !
@@ -733,7 +710,6 @@ CONTAINS
 
   SUBROUTINE user_project (u, p, nlocal, meth)
     !--Makes u divergence free
-    USE variable_mapping
     IMPLICIT NONE
     INTEGER, PARAMETER :: ne_local = 1
     INTEGER, INTENT (IN) :: meth, nlocal
@@ -743,6 +719,8 @@ CONTAINS
     REAL (pr), DIMENSION (nlocal) :: f
     REAL (pr), DIMENSION(ne_local) :: scl_p
     INTEGER, DIMENSION(ne_local) :: clip 
+
+    !PRINT *,'IN user_project, ne_local = ', ne_local
 
     !--Make u  divergence free
     dp = 0.0_pr
@@ -772,6 +750,8 @@ CONTAINS
     INTEGER, DIMENSION(0:dim) :: i_p_face
     INTEGER, DIMENSION(dim) :: face
     INTEGER, DIMENSION(nwlt) :: iloc
+
+    !PRINT *,'IN Laplace, ne_local = ', ne_local
 
     meth1 = meth_in + 2
     meth2 = meth_in + 4
@@ -942,16 +922,6 @@ CONTAINS
 
     user_mapping(:,1:dim) = xlocal(:,1:dim)
 
-    ! channel boundary layer stretching 
-!    IF ( dim .GE. 2 .AND. transform_dir(2) .EQ. 1 ) THEN
-!       user_mapping(:,:) = channel_tanh( xlocal, nlocal, mesh_cluster_param, 2 )
-!    END IF
-
-!    IF( transform_dir(1) .NE. 0 &
-!        .OR. ( transform_dir(3) .NE. 0 .AND. dim .GE. 3  )  ) THEN
-!       CALL error( 'Incorrect transform directions for channel flow.  Check transform_dir()' )
-!    END IF
-
   END FUNCTION user_mapping
 
 
@@ -979,7 +949,7 @@ CONTAINS
        Uav =0.0_pr
     END IF
  
-    !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(dp)
+    !PRINT *,'user_rhs MINMAX(p) ', MINVAL( p), MAXVAL(p)
      dp(1:ng,1:dim) = grad (p, ng, j_lev, meth+2)
 
     !PRINT *,'user_rhs MINMAX(dp) ', MINVAL( dp), MAXVAL(dp)
@@ -994,7 +964,8 @@ CONTAINS
        shift=(ie-1)*ng
        user_rhs(shift+1:shift+ng) = 0.0_pr
        DO ie1 = 1,dim
-          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (u_integrated(:,ie1)-Uav(ie1)+Umn(ie1))*du(ie,:,ie1) 
+!          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (u_integrated(:,ie1)-Uav(ie1)+Umn(ie1))*du(ie,:,ie1) 
+          user_rhs(shift+1:shift+ng) = user_rhs(shift+1:shift+ng) - (u_integrated(:,ie1)-Uav(ie1)         )*du(ie,:,ie1) 
        END DO
     END DO
 
@@ -1052,6 +1023,8 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION(dim) :: Uav_prev, Uav
     REAL (pr) :: tmp1, tmp2
 
+    !PRINT *,'IN user_Drhs, ne_local = ', ne
+
     IF( Zero_Mean ) THEN
        DO ie = 1, dim
           tmp1 = SUM(u_prev(:,ie)*dA)
@@ -1102,7 +1075,8 @@ END FUNCTION user_rhs
        
        user_Drhs(shift+1:shift+ng) =  0.0_pr
        DO ie1 = 1, dim
-          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (u_prev(:,ie1)-Uav_prev(ie1)+Umn(ie1))*du(ie,:,ie1) & 
+!          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (u_prev(:,ie1)-Uav_prev(ie1)+Umn(ie1))*du(ie,:,ie1) & 
+          user_Drhs(shift+1:shift+ng) = user_Drhs(shift+1:shift+ng) - (u_prev(:,ie1)-Uav_prev(ie1))*du(ie,:,ie1) & 
                                                                     - (u(:,ie1)-Uav(ie1))*du(ne+ie,:,ie1) 
        END DO
     END DO
@@ -1156,6 +1130,8 @@ END FUNCTION user_rhs
     REAL (pr), DIMENSION(dim) :: Uav_prev
     REAL (pr) :: tmp1
 
+    !PRINT *,'IN user_Drhs_diag, ne_local = ', ne
+
     IF( Zero_Mean ) THEN
        DO ie = 1, dim
           shift=(ie-1)*ng
@@ -1180,7 +1156,8 @@ END FUNCTION user_rhs
        shift=(ie-1)*ng
        user_Drhs_diag(shift+1:shift+ng) = nu*SUM(d2u,2)  + Cf - du_prev_timestep(ie,:,ie)
        DO ie1 = 1, dim
-          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (u_prev_timestep((ie1-1)*ng+1:ie1*ng)-Uav_prev(ie1)+Umn(ie1))*du(:,ie1)
+!          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (u_prev_timestep((ie1-1)*ng+1:ie1*ng)-Uav_prev(ie1)+Umn(ie1))*du(:,ie1)
+          user_Drhs_diag(shift+1:shift+ng) = user_Drhs_diag(shift+1:shift+ng) - (u_prev_timestep((ie1-1)*ng+1:ie1*ng)-Uav_prev(ie1))*du(:,ie1)
        END DO
     END DO
 
@@ -1217,7 +1194,6 @@ END FUNCTION user_rhs
     USE wlt_vars
     USE vector_util_mod
     USE parallel
-    USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION (nwlt,1:n_var), INTENT (IN) :: u
     INTEGER , INTENT (IN) :: j_mn_local 
@@ -1239,6 +1215,7 @@ END FUNCTION user_rhs
     LOGICAL , SAVE :: start = .TRUE.
     !USER may define additional statistics ouutput here.
 
+    !IF (par_rank .eq. 0) PRINT *,'IN user_stats, nwlt = ', nwlt
 
     Smod = 0.0_pr
     DO idim = 1,dim
@@ -1369,7 +1346,6 @@ END FUNCTION user_rhs
   !
   SUBROUTINE user_additional_vars( t_local, flag )
     USE unused
-    USE variable_mapping
     IMPLICIT NONE
     REAL (pr), INTENT (IN) ::  t_local
     INTEGER , INTENT(IN) :: flag ! 0- called during adaption to IC, 1 called during main integration loop
@@ -1542,8 +1518,11 @@ END FUNCTION user_rhs
   END SUBROUTINE user_scales
 
   SUBROUTINE user_cal_cfl (use_default, u, cfl_out)
-    USE parallel
+    USE precision
+    USE sizes
+    USE pde
     USE variable_mapping
+    USE parallel
     IMPLICIT NONE
     LOGICAL , INTENT(INOUT) :: use_default
     REAL (pr),                                INTENT (INOUT) :: cfl_out
@@ -1562,15 +1541,15 @@ END FUNCTION user_rhs
     CALL get_all_local_h (h_arr)
     
     DO i = 1, nwlt
-       cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+!       cfl(1:dim) = ABS (u(i,1:dim)+Umn(1:dim)) * dt/h_arr(1:dim,i)
+       cfl(1:dim) = ABS (u(i,1:dim)           ) * dt/h_arr(1:dim,i)
        cfl_out = MAX (cfl_out, MAXVAL(cfl))
     END DO
     CALL parallel_global_sum( REALMAXVAL=cfl_out )
-    
+
   END SUBROUTINE user_cal_cfl
   
   SUBROUTINE  user_sgs_force ( u, nlocal)
-    USE variable_mapping
     IMPLICIT NONE
     
     INTEGER,                         INTENT (IN) :: nlocal
@@ -1597,7 +1576,6 @@ END FUNCTION user_rhs
   SUBROUTINE  user_pre_process
     USE parallel
     USE elliptic_vars
-    USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION(dim) :: Uav
     REAL (pr) :: tmp1
@@ -1616,7 +1594,6 @@ END FUNCTION user_rhs
   SUBROUTINE  user_post_process
     USE parallel
     USE elliptic_vars
-    USE variable_mapping
     IMPLICIT NONE
     REAL (pr), DIMENSION(dim) :: Uav
     REAL (pr) :: tmp1

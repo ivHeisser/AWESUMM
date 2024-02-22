@@ -722,7 +722,7 @@ END SUBROUTINE user_initial_conditions
       WRITE( UNIT=431, ADVANCE='YES', FMT='(E20.12)') force(dim)
     END IF
 
-    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     ! Spanwise-averaged variables (Giuliano)
     v_avg(:,:) = 0.0_pr
 
@@ -770,13 +770,16 @@ END SUBROUTINE user_initial_conditions
 
       ! Spanwise & time-averaged variables
       !stress = 1.0_pr
-      !CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+      CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
       !IF (par_rank .EQ. 0) PRINT*, 'spanwise length=', force(1)
-      !IF (par_rank .EQ. 0) PRINT*, 'SPANWISE-AVERAGED VARIABLES: U   V   W   Cp  Cf  UU  VV'
-      !DO i_line = 1, n_additional_lines 
-      !  CALL integrate_additional_line( avg_var(1:idim+4,i_line), v_avg, i_line, nwlt, dim+4 ) 
-      !  IF (par_rank .EQ. 0) WRITE(*,'(I2,9(2X,E15.7))') i_line, xyz_lines(1:2,i_line), avg_var(1:dim+4,i_line)/force(1)
-      !END DO
+      IF (par_rank .EQ. 0) PRINT*, 'SPANWISE-AVERAGED VARIABLES: U   V   W   Cp  Cf  UU  VV  rho'
+      DO i_line = 1, n_additional_lines 
+        CALL integrate_additional_line( avg_var(1:idim+5,i_line), v_avg, i_line, nwlt, dim+5 ) 
+        IF (par_rank .EQ. 0) WRITE(*,'(I2,10(2X,E15.7))') i_line, xyz_lines(1:2,i_line), avg_var(1:dim+5,i_line)/force(1)
+      END DO
+
+
+
 
       !
       !check control file <run name>.forcewrite in working directory,

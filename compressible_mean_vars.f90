@@ -361,6 +361,8 @@ CONTAINS
 
       IF( (restart_ReyAvg .OR. IC_restart_mode==0) .AND. first_call ) THEN
 
+        IF ( par_rank .EQ. 0 ) PRINT *, 're-initializing avg: first_call=', first_call
+
         ! Density AVG
         u(:,n_den_avg) = u(:,n_den)
         ! Momentum AVG
@@ -479,6 +481,9 @@ CONTAINS
       IF (saveReyAvgFlt ) THEN
         ! Temperature FLT mean square
         u(:,n_temp_flt_rms) = sqrt( ( 1.0_pr - relax_avg ) * u(:,n_temp_flt_rms)**2 + ( relax_avg ) * (u(:,n_temp) - u(:,n_temp_avg))**2 )
+
+        CALL print_extrema( u(:,n_temp_flt_rms), nwlt, 'temp_flt_rms')
+
         ! Temperature Velocity FLT covariance
         u(:,n_temp_yvel_flt_cov) = ( 1.0_pr-relax_avg )*u(:,n_temp_yvel_flt_cov) + relax_avg * (u(:,n_temp)-u(:,n_temp_avg)) * ( u(:,n_mom(2))/u(:,n_den) - u(:,n_mom_avg(2))/u(:,n_den_avg) )
         u(:,n_temp_xvel_flt_cov) = ( 1.0_pr-relax_avg )*u(:,n_temp_xvel_flt_cov) + relax_avg * (u(:,n_temp)-u(:,n_temp_avg)) * ( u(:,n_mom(1))/u(:,n_den) - u(:,n_mom_avg(1))/u(:,n_den_avg) )

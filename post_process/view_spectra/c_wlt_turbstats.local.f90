@@ -13,6 +13,7 @@ PROGRAM wavelet_interpolation
   USE io_3D_vars
   USE wlt_vars
   USE input_file_reader
+  USE variable_mapping
   IMPLICIT NONE
 
   !--Wavelet transform variables
@@ -119,15 +120,16 @@ PROGRAM wavelet_interpolation
      WRITE(file_num_str,FILE_NUM_FMT) station_num
      IC_filename = TRIM( TRIM(res_path)//file_gen(1:INDEX(file_gen//' ' , ' ')-1)//''//file_num_str//'.res' )
 
+     PRINT *, 'IC_filename: ', IC_filename
 
-     CALL read_solution_version( IC_filename )
+     !CALL read_solution_version( IC_filename )
+     IC_RES_VERSION = 6
      IF ( IC_RES_VERSION .EQ. 5 ) THEN
         WRITE (*,'("unsupported version: ",I6)') IC_RES_VERSION      
         PRINT *, 'ERROR: Non-Adaptive Spectrum code only reads serial .res files.'
         PRINT *, 'Exiting ...'                                            
         STOP
      END IF
-
 
      ! IC_restart is assumed to be known so it is not passed as a parameter into new
      ! endien independent format read_solution_aux...
@@ -136,6 +138,7 @@ PROGRAM wavelet_interpolation
      CALL read_solution( scl, IC_filename, DO_READ_COMMONFILE_FALSE, &
 	  DO_READ_ALL_VARS_FALSE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
 
+     PRINT*,'scl=', scl(1:3)
 
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
@@ -174,6 +177,7 @@ PROGRAM wavelet_interpolation
         END DO
      END DO
 
+     PRINT *,' nxyz_out = ', nxyz_out
      PRINT *,' MAXVAL(ABS(u(1:nwlt,1))) = ', MAXVAL(ABS(u(1:nwlt,1)))
      PRINT *,' MAXVAL(ABS(u(1:nwlt,2))) = ', MAXVAL(ABS(u(1:nwlt,2)))
      PRINT *,' MAXVAL(ABS(u(1:nwlt,3))) = ', MAXVAL(ABS(u(1:nwlt,3)))
@@ -193,7 +197,9 @@ PROGRAM wavelet_interpolation
      CALL c_wlt_trns_interp (u_out(:,:,:,2), u(1:nwlt,2), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(2)*eps_post)
      CALL c_wlt_trns_interp (u_out(:,:,:,3), u(1:nwlt,3), nxyz_out, nwlt, j_lev, j_out, wlt_fmly, scl(3)*eps_post)
      
-     
+     PRINT *,' scl(1)*eps_post = ', scl(1)*eps_post
+     PRINT *,' scl(2)*eps_post = ', scl(2)*eps_post
+     PRINT *,' scl(3)*eps_post = ', scl(3)*eps_post
      PRINT *,' MAXVAL(ABS(u_out(:,:,:,1))) = ', MAXVAL(ABS(u_out(:,:,:,1)))
      PRINT *,' MAXVAL(ABS(u_out(:,:,:,2))) = ', MAXVAL(ABS(u_out(:,:,:,2)))
      PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
@@ -209,9 +215,9 @@ PROGRAM wavelet_interpolation
      call rtoft(u_out(:,:,:,1))
      call rtoft(u_out(:,:,:,2))
      call rtoft(u_out(:,:,:,3))
-PRINT *,' MAXVAL(ABS(u_out(:,:,:,1))) = ', MAXVAL(ABS(u_out(:,:,:,1)))
-PRINT *,' MAXVAL(ABS(u_out(:,:,:,2))) = ', MAXVAL(ABS(u_out(:,:,:,2)))
-PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
+     PRINT *,' MAXVAL(ABS(u_out(:,:,:,1))) = ', MAXVAL(ABS(u_out(:,:,:,1)))
+     PRINT *,' MAXVAL(ABS(u_out(:,:,:,2))) = ', MAXVAL(ABS(u_out(:,:,:,2)))
+     PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
 
      !
      !-- Set output file name. If the results were wavelet filtered above (eps_post > eps_sim(ulation) )
@@ -245,6 +251,14 @@ PRINT *,' MAXVAL(ABS(u_out(:,:,:,3))) = ', MAXVAL(ABS(u_out(:,:,:,3)))
      call ftort(u_out(:,:,:,1))
      call ftort(u_out(:,:,:,2))
      call ftort(u_out(:,:,:,3))
+
+     !write vel.turbstats file
+     OPEN(1,FILE=outputfile(1:INDEX(outputfile,' ')-1)//'vel.turbstats',&
+          STATUS='UNKNOWN',POSITION='APPEND')
+     WRITE(1,'( 3(E12.5,1X) )') u_out(1:nxyz_out(1),1:nxyz_out(2),1:nxyz_out(3),1),&
+                                u_out(1:nxyz_out(1),1:nxyz_out(2),1:nxyz_out(3),2),&
+                                u_out(1:nxyz_out(1),1:nxyz_out(2),1:nxyz_out(3),3)
+     CLOSE(1)
 
      !calculate turbulent stats
      CALL trb_stats( nxyz(1),nxyz(2),nxyz(3),&

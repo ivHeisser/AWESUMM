@@ -18,13 +18,37 @@ CCFLAG += $(DBEXTRAFLAG)
 
 # Define list of all object files to be made
 # fft_util.o
-OBJ	=	user_case_stubs.o user_case.PARAMS.o \
-		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
+
+
+# Tree DB (C++ variable size nodes)
+ifeq ($(DB),db_tree)
+CC_OBJ = tree.cc.o interface.cc.o amr.cc.o
+DATA_STRUCT_SPECIFIC_WLT = db_tree.o wavelet_3d_tree.o $(CC_OBJ)
+DATA_STRUCT_SPECIFIC_WLT_VARS = db_tree_vars.o wavelet_3d_tree_vars.o
+DATA_STRUCT_SPECIFIC_VT = variable_thresholding.o
+ifdef MP
+MULTIPROC=1
+endif
+endif
+
+
+# shared global variables
+SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
+
+
+OBJ	=	${SHARED_OBJ} \
+		user_case_stubs.o user_case.PARAMS.o curvilinear.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
-		wavelet_filters_vars.o elliptic_solve_3d_vars.o\
+		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
+		parallel.o error_handling.o variable_mapping.o \
 		autoCAD_geometry.o additional_nodes.o \
-		wavelet_3d.o coord_mapping.o parallel.o $(DATA_STRUCT_SPECIFIC_WLT) \
+		wavelet_3d.o coord_mapping.o $(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
+		curvilinear_mesh.o distance.o geometry_helper.o \
+                freundBC.o equations_compressible.o equations_compressible_utils.o \
+                compressible_mean_vars.o \
+		sgs_util.o \
+		$(DATA_STRUCT_SPECIFIC_VT) \
 		io.cc.o io_3d.o tll_tree.cc.o \
 		fft.interface.temperton.o fft.o fft_util.o \
 		turb_stats.local.o spectra.o fftpacktvms.o
