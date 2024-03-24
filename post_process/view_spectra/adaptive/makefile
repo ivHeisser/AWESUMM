@@ -31,16 +31,22 @@ endif
 
 # Define list of all object files to be made
 # fft_util.o
-OBJ  	=     	user_case_stubs.o user_case.PARAMS.o \
+
+# shared global variables
+SHARED_OBJ =    shared_modules.o wlt_3d_main_vars.o debug_vars.o
+
+OBJ     =       ${SHARED_OBJ} \
+	     	user_case_stubs.o user_case.PARAMS.o curvilinear.o \
 		shared_modules.o wlt_3d_main_vars.o debug_vars.o \
 		wavelet_3d_vars.o io_3d_vars.o $(DATA_STRUCT_SPECIFIC_WLT_VARS) \
 		wavelet_filters_vars.o elliptic_solve_3d_vars.o \
-		autoCAD_geometry.o additional_nodes.o \
-		wavelet_3d.o coord_mapping.o \
-		domain_geometric.o domain_zoltan_empty.o parallel.o \
+		wavelet_3d.o \
+		domain_geometric.o domain_zoltan_empty.o \
+		parallel.o error_handling.o variable_mapping.o autoCAD_geometry.o \
+		coord_mapping.o additional_nodes.o \
 		$(DATA_STRUCT_SPECIFIC_WLT) \
 		wavelet_filters.o vector_util.o util_3d.o input_files_reader.o \
-		io.cc.o io_3d.o \
+		io.cc.o distance.o io_3d.o \
 		tll_tree.cc.o \
                 fft1.o wlt_xxx.o parameters.local.o ft_aux.o turb_stats.local.o bins.o
 

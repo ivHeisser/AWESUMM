@@ -1,367 +1,63 @@
-additional_nodes.f90:  USE precision
-autoCAD_geometry.f90:   ! Uses module precision to normalize precision in each subroutine
-autoCAD_geometry.f90:   USE precision
-autoCAD_geometry.f90:   ! Uses module precision to normalize precision in each subroutine
-autoCAD_geometry.f90:   USE precision
-autoCAD_geometry.f90:     USE precision
-compressible_mean_vars.f90:  USE precision
-curvilinear.f90:  USE precision
-curvilinear_mesh.f90:  USE precision
-curvilinear_mesh.f90:    USE precision
-curvilinear_mesh.f90:    USE precision
-curvilinear_mesh.f90:    USE precision
-curvilinear_mesh.f90:    USE precision
-curvilinear_mesh.f90:    USE precision
-curvilinear_mesh.f90:    USE precision
-curvilinear_mesh.f90:    USE precision
-curvilinear_mesh.f90:    USE precision
-db_lines_V2_backend.f90:  USE precision
-db_lines_V2_frontend.f90:  USE precision
-db_lines_vars.f90:  USE precision
-db_mix.f90:  USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix.f90:    USE precision
-db_mix_vars.f90:  USE precision
-db_tree.f90:  USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree.f90:    USE precision
-db_tree_f.f90:  USE precision
-db_tree_vars.f90:  USE precision
-default_util.f90:    USE precision
-default_util.f90:    USE precision
-default_util.f90:    USE precision
-default_util.f90:    USE precision
-distance.f90:  USE precision
-domain_zoltan_empty.f90:    USE precision
-domain_zoltan.f90:    USE precision
-elliptic_solve_3d.f90:    USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:    USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:    USE precision
-elliptic_solve_3d.f90:    USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:    USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:    USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:    USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:    USE precision
-elliptic_solve_3d.f90:!!$       USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d.f90:         USE precision
-elliptic_solve_3d_vars.f90:  USE precision
-equations_compressible.f90:  USE precision
-equations_compressible.f90:  USE precision
-equations_compressible.f90:    USE precision
-equations_compressible.f90:    USE precision
-equations_compressible.f90:    USE precision
-equations_compressible.f90:    USE precision
-equations_compressible.f90:    USE precision
-equations_compressible_utils.f90:  USE precision
-error_handling.f90:    USE precision 
-freundBC.f90:  USE precision
-geometry_helper.f90:  USE precision
-hyperbolic.f90:  USE precision
-hyperbolic.f90:    USE precision
-input_files_reader.f90:  USE precision
-io_3d.f90:  USE precision
-io_3d.f90:    USE precision
-io_3d.f90:    USE precision
-lagrangian.f90:USE precision
-math.f90:    USE precision
-nmp_main.f90:  USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:    USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:    USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:    USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:    ! epsJ is about sqrt(C*machine precision), where C is found from some measure of error.
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:    use precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:    use precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-nonlinear_solver.f90:         USE precision
-parallel.f90:  USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:!!$    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-parallel.f90:    USE precision
-precision.f90:MODULE precision
-precision.f90:END MODULE precision 
-read_data_wray.f90:    USE precision
-read_data_wray.f90:    nx_out = nx ! pass back with default integer precision
-read_data_wray.f90:    USE precision
-read_init.f90:    !	  USE precision
-read_init.f90:    !	  USE precision
-sgs_compressible_AMD.f90:  USE precision
-sgs_compressible.f90:  USE precision
-sgs_compressible_keqn.f90:  USE precision
-sgs_compressible_SM.f90:  USE precision
-sgs_incompressible.f90:  USE precision
-sgs_util.f90:  USE precision
-shared_gradU.f90:  USE precision
-shared_modules.f90:MODULE precision
-shared_modules.f90:END MODULE precision
-shared_modules.f90:  USE precision
-shared_modules.f90:  USE precision
-shared_modules.f90:  USE precision
-shared_modules.f90:  USE precision
-shared_modules.f90:  USE precision
-shared_modules.f90:  USE precision
-shared_modules.f90:  USE precision
-shared_modules.f90:  USE precision
-synthetic_turb_generator.f90:  USE precision
-time_int_cn.f90:    USE precision
-time_int_cn.f90:    USE precision
-time_int_cn.f90:    USE precision
-time_int_cn.f90:    USE precision
-time_int_imex.f90:  USE precision
-time_int_imex.f90:  USE precision
-time_int_imex.f90:  USE precision
-time_int_krylov_3d.f90:  USE precision
-time_int_rk.f90:  USE precision
-URANS_compressible.f90:  USE precision
-URANS_compressible_KOME.f90:  USE precision
-URANS_compressible_SA.f90:  USE precision
-util_3d.f90:  !in progress!   USE precision
-util_3d.f90:  !in progress!   USE precision
-util_3d.f90:    USE precision
-variable_mapping.f90:    USE precision
-variable_thresholding.f90:  USE precision
-vector_util.f90:  USE precision
-vector_util.f90:  USE precision
-vector_util.f90:  USE precision
-vector_util.f90:  USE precision
-vector_util.f90:  USE precision
-vector_util.f90:  USE precision
-vector_util.f90:  USE precision
-vector_util.f90:  USE precision
-vector_util.f90:  USE precision
-vector_util.f90:  USE precision
-vector_util.f90:  USE precision
-wavelet_3d.f90:    USE precision
-wavelet_3d.f90:    USE precision
-wavelet_3d.f90:    USE precision
-wavelet_3d.f90:    USE precision
-wavelet_3d.f90:    USE precision
-wavelet_3d.f90:    USE precision
-wavelet_3d.f90:    USE precision
-wavelet_3d.f90:    USE precision
-wavelet_3d.f90:    USE precision
-wavelet_3d_lines.f90:  USE precision
-wavelet_3d_lines.f90:  USE precision
-wavelet_3d_lines.f90:  USE precision
-wavelet_3d_lines.f90:  USE precision
-wavelet_3d_lines.f90:  USE precision
-wavelet_3d_lines.f90:!    USE precision
-wavelet_3d_lines.f90:!  USE precision  
-wavelet_3d_lines.f90:!  USE precision
-wavelet_3d_lines.f90:!  USE precision
-wavelet_3d_lines.f90:  USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:!!$    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_mix.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:!!$    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_tree.f90:    USE precision
-wavelet_3d_vars.f90:  USE precision
-wavelet_3d_wrk.f90:  USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_3d_wrk.f90:    USE precision
-wavelet_filters.f90:  USE precision
-wavelet_filters.f90:    USE precision
-wavelet_filters_vars.f90:  USE precision
-wlt_3d_main.f90:  USE precision
-wlt_3d_main_vars.f90:  USE precision
-wlt_FWH.f90:  USE precision
+sgs_util.f90:  INTEGER, PUBLIC :: n_var_cf    = 0                 ! location of Cf field in u array (acutally surface field - only non-zero at walls)
+sgs_util.f90:  LOGICAL, PUBLIC :: saveCfyPlus   ! Save Cf and yPlus fields
+sgs_util.f90-ORIGINAL:  INTEGER, PUBLIC :: n_var_cf    = 0                 ! location of Cf field in u array (acutally surface field - only non-zero at walls)
+sgs_util.f90-ORIGINAL:  LOGICAL, PUBLIC :: saveCfyPlus   ! Save Cf and yPlus fields
+URANS_compressible_KOME.f90:        IF (saveCfyPlus) THEN 
+URANS_compressible_KOME.f90:      IF (saveCfyPlus) THEN 
+URANS_compressible_KOME.f90:    IF (saveCfyPlus) THEN 
+URANS_compressible_KOME.f90:       CALL register_var( 'Cf', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+URANS_compressible_KOME.f90:         CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+URANS_compressible_KOME.f90:    IF (saveCfyPlus) THEN 
+URANS_compressible_KOME.f90:       n_var_cf = get_index('Cf           ' )
+URANS_compressible_KOME.f90:          n_var_cf_avg = get_index('Cf_AVG')
+URANS_compressible_KOME.f90:     saveCfyPlus = .FALSE.
+URANS_compressible_KOME.f90:     call input_logical ('saveCfyPlus',saveCfyPlus,'default',         'saveCfyPlus: if T adds and saves Cf and yPlus fields')
+URANS_compressible_KOME.f90-ORIGINAL:        IF (saveCfyPlus) THEN 
+URANS_compressible_KOME.f90-ORIGINAL:      IF (saveCfyPlus) THEN 
+URANS_compressible_KOME.f90-ORIGINAL:    IF (saveCfyPlus) THEN 
+URANS_compressible_KOME.f90-ORIGINAL:       CALL register_var( 'Cf', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+URANS_compressible_KOME.f90-ORIGINAL:      IF (saveCfyPlus) THEN 
+URANS_compressible_KOME.f90-ORIGINAL:         CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+URANS_compressible_KOME.f90-ORIGINAL:    IF (saveCfyPlus) THEN 
+URANS_compressible_KOME.f90-ORIGINAL:       n_var_cf = get_index('Cf           ' )
+URANS_compressible_KOME.f90-ORIGINAL:          n_var_cf_avg = get_index('Cf_AVG')
+URANS_compressible_KOME.f90-ORIGINAL:     saveCfyPlus = .FALSE.
+URANS_compressible_KOME.f90-ORIGINAL:     call input_logical ('saveCfyPlus',saveCfyPlus,'default',         'saveCfyPlus: if T adds and saves Cf and yPlus fields')
+URANS_compressible_SA.f90:        IF (saveCfyPlus) THEN 
+URANS_compressible_SA.f90:      IF (saveCfyPlus) THEN 
+URANS_compressible_SA.f90:    IF (saveCfyPlus) THEN 
+URANS_compressible_SA.f90:      CALL register_var( 'Cf', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+URANS_compressible_SA.f90:        CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+URANS_compressible_SA.f90:    IF (saveCfyPlus) THEN 
+URANS_compressible_SA.f90:       n_var_cf = get_index('Cf           ' )
+URANS_compressible_SA.f90:          n_var_cf_avg = get_index('Cf_AVG')
+URANS_compressible_SA.f90:    saveCfyPlus = .FALSE.
+URANS_compressible_SA.f90:    call input_logical ('saveCfyPlus',saveCfyPlus,'default','saveCfyPlus: if T adds and saves Cf and yPlus fields')
+URANS_compressible_SA.f90-ORIGINAL:        IF (saveCfyPlus) THEN 
+URANS_compressible_SA.f90-ORIGINAL:      IF (saveCfyPlus) THEN 
+URANS_compressible_SA.f90-ORIGINAL:    IF (saveCfyPlus) THEN 
+URANS_compressible_SA.f90-ORIGINAL:    CALL register_var( 'Cf', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), exact=(/.FALSE.,.FALSE./), saved=.TRUE., req_restart=.TRUE. )
+URANS_compressible_SA.f90-ORIGINAL:      IF (saveCfyPlus) THEN 
+URANS_compressible_SA.f90-ORIGINAL:      CALL register_var( 'Cf_AVG', integrated=.FALSE., adapt=(/.FALSE.,.FALSE./), interpolate=(/.TRUE.,.TRUE./), &
+URANS_compressible_SA.f90-ORIGINAL:    IF (saveCfyPlus) THEN 
+URANS_compressible_SA.f90-ORIGINAL:       n_var_cf = get_index('Cf           ' )
+URANS_compressible_SA.f90-ORIGINAL:          n_var_cf_avg = get_index('Cf_AVG')
+URANS_compressible_SA.f90-ORIGINAL:    saveCfyPlus = .FALSE.
+URANS_compressible_SA.f90-ORIGINAL:    call input_logical ('saveCfyPlus',saveCfyPlus,'default','saveCfyPlus: if T adds and saves Cf and yPlus fields')
+variable_thresholding.f90:  SUBROUTINE  user_post_process__VT (n_var__AdpEpsSp, Cf)
+variable_thresholding.f90:    REAL (pr),                    INTENT (IN), OPTIONAL  ::  Cf
+variable_thresholding.f90:           teddy_interval =  1.0_pr / ( 3.0_pr * Cf )  ! OR   10t_eddy= 10.0_pr / ( 3.0_pr * Cf )   OR   5t_eddy= 5.0_pr / ( 3.0_pr * Cf )
+variable_thresholding.f90:                 WRITE(*,'(3(A,F25.16))') 't=', t, '   teddy_interval=', teddy_interval, '   Cf=', Cf
+variable_thresholding.f90:              u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt* ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * max( tau_eps_min*Cf, nu_2 * sqrt(u(:,n_var_RD)) )
+variable_thresholding.f90:              u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt* ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * min( tau_eps_max*Cf, nu_2 * sqrt(u(:,n_var_RD)) )
+variable_thresholding.f90:              u(:,n_var_Epsilon)       =   eps_in_SpatialSpace(:)  -  eps_in_SpatialSpace(:) * dt* ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * max( tau_eps_min*Cf, min( tau_eps_max*Cf, nu_2 * sqrt(u(:,n_var_RD)) ))
+variable_thresholding.f90:  SUBROUTINE user_rhs__VT (user_rhs, u_integrated, du, d2u, Cf)
+variable_thresholding.f90:    REAL (pr),                        INTENT(IN),    OPTIONAL  :: Cf
+variable_thresholding.f90:        CALL Calculate__Forcing_AdpEpsSpEvol ( Forcing_AdpEpsSpEvol, Cf )
+variable_thresholding.f90:  SUBROUTINE Calculate__Forcing_AdpEpsSpEvol ( Forcing_AdpEpsSpEvol_out, Cf )
+variable_thresholding.f90:    REAL (pr),                 INTENT(IN)      :: Cf
+variable_thresholding.f90:           teddy_interval =  1.0_pr / ( 3.0_pr * Cf )  ! OR   10t_eddy= 10.0_pr / ( 3.0_pr * Cf )   OR   5t_eddy= 5.0_pr / ( 3.0_pr * Cf )
+variable_thresholding.f90:                 WRITE(*,'(3(A,F25.16))') 't=', t, '   teddy_interval=', teddy_interval, '   Cf=', Cf
+variable_thresholding.f90:              Forcing_AdpEpsSpEvol_out       =   ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * max( tau_eps_min*Cf, nu_2 * sqrt(u(:,n_var_RD)) )
+variable_thresholding.f90:              Forcing_AdpEpsSpEvol_out       =   ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * min( tau_eps_max*Cf, nu_2 * sqrt(u(:,n_var_RD)) )
+variable_thresholding.f90:              Forcing_AdpEpsSpEvol_out       =   ( u(:,n_var_SGSD)/(u(:,n_var_SGSD)+u(:,n_var_RD))  -  Psgs_diss_goal__AdpEpsSp ) * max( tau_eps_min*Cf, min( tau_eps_max*Cf, nu_2 * sqrt(u(:,n_var_RD)) ))

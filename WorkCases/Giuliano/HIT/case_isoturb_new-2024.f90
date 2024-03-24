@@ -311,7 +311,7 @@ MODULE user_case
   LOGICAL :: adaptMagVort, adaptNormS, adaptMagVel, adaptVel
   LOGICAL :: saveMagVort, saveNormS
 
-  REAL (pr) :: Cf
+  REAL (pr) :: Cf, Cf_CB_0    ! Carroll & Blanquart (PF 2013)
   REAL (pr) :: scaleCoef_NormS
   REAL (pr) :: expl_filt_diss
 
@@ -574,6 +574,7 @@ CONTAINS
    Cf = 0.0_pr
    call input_real ('Cf',Cf,'default', &
        ' Cf: linear forcing coefficient')
+   Cf_CB_0 = (13.5_pr*(Cf*0.19_pr*6.283185)**2)*Cf      ! Carroll & Blanquart
 
    k0 = 4.0_pr
    call input_real ('k0',k0,'default', &
@@ -932,12 +933,14 @@ CONTAINS
     REAL (pr), DIMENSION (ng), INTENT(IN) :: p
     REAL (pr), DIMENSION (n) :: user_rhs
 
-    INTEGER :: ie, ie1, shift, i
+    INTEGER :: ie, ie1, shift, i, idim
     INTEGER, PARAMETER :: meth=1
     REAL (pr), DIMENSION (ne,ng,dim) :: du, d2u
     REAL (pr), DIMENSION (ng,dim)     :: dp
     REAL (pr), DIMENSION(dim) :: Uav
     REAL (pr) :: tmp1
+
+    REAL (pr), DIMENSION (1:nwlt) :: Smod 
 
     IF( Zero_Mean ) THEN
        DO ie = 1, dim
@@ -983,6 +986,20 @@ CONTAINS
            WRITE(*,'("WARNING: low pass filter is not a projection filter and should not be used to explicitly filter u")')
         END IF
      END IF
+
+
+    !--Evaluate total KE (redundant)
+    Smod = 0.0_pr
+    DO idim = 1,dim
+       Smod = Smod+u_integrated(:,idim)**2
+    END DO
+    tmp1 = SUM( dA*Smod )
+    CALL parallel_global_sum( REAL=tmp1 )
+    
+    IF ( par_rank == 0 ) PRINT*,'user_rhs: KE_0=',Cf_CB_0/Cf
+    Cf = Cf_CB_0/(0.5_pr*tmp1/sumdA_global)         ! Carroll & Blanquart
+    IF ( par_rank == 0 ) PRINT*,'user_rhs: Cf=',Cf
+
 
     !--Form right hand side of Navier-Stokes equations (linear terms only)
     DO ie = 1, dim
@@ -1096,7 +1113,6 @@ END FUNCTION user_rhs
         END IF
      END IF
 
-
     !--Form right hand side of Navier-Stokes equations (linear terms only)
     DO ie = 1, dim
        shift=(ie-1)*ng       
@@ -1150,6 +1166,8 @@ END FUNCTION user_rhs
     !
     shift = 0 !tmp
     CALL c_diff_diag(du, d2u, j_lev, ng, meth, meth, 11)
+
+    IF ( par_rank == 0 ) PRINT*,'user_Drhs_diag Cf=',Cf
 
     !--Form right hand side of Navier--Stokes equations
     DO ie = 1, dim

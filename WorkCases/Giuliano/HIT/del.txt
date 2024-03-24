@@ -1,0 +1,109 @@
+314c314
+<   REAL (pr) :: Cf, Cf_CB_0    ! Carroll & Blanquart
+---
+>   REAL (pr) :: Cf
+319c319
+<   REAL (pr), PRIVATE :: momScale=1.0_pr, prsScale=1.0_pr, magVortScale=1.0, normSScale=1.0_pr
+---
+>   REAL (pr), PRIVATE :: momScale=1.0_pr, prsScale=1.0_pr
+347,356c347,352
+<       CALL register_var( 'X_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+<                         exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+<       IF( dim .GE. 2 ) &
+<       CALL register_var( 'Y_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+<                         exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+<       IF( dim .GE. 3 ) &
+<       CALL register_var( 'Z_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+<                         exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+< 
+<       ! Additional variables
+---
+>                        CALL register_var( 'X_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+>           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+>       IF( dim .GE. 2 ) CALL register_var( 'Y_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+>           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+>       IF( dim .GE. 3 ) CALL register_var( 'Z_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+>           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+357a354
+>       ! Additional Variables
+361,371c358
+<                         exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+< 
+<       ! Magnitude of vorticity
+<       IF( adaptMagVort .GT. 0 .or. saveMagVort ) &
+<       CALL register_var( 'MagVort  ',  integrated=.FALSE.,  adapt=(/adaptMagVort .GT. 0,adaptMagVort .GT. 0/),   interpolate=(/saveMagVort,saveMagVort/), &
+<                         exact=(/.FALSE.,.FALSE./),   saved=saveMagVort, req_restart=.FALSE. )
+< 
+<       ! Norm of the strain rate tensor
+<       IF( adaptNormS .GT. 0 .OR. saveNormS ) &
+<       CALL register_var( 'NormS  ',    integrated=.FALSE.,  adapt=(/adaptNormS .GT. 0,adaptNormS .GT. 0/),   interpolate=(/saveNormS,saveNormS/), &
+<                         exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
+---
+>           exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+400,408c387
+<       IF (adaptprs .GE. 0) scaleCoeff(n_prs)                  = prsScale
+< 
+<       ! Magnitude of Vorticity
+<       n_var_modvort = get_index('MagVort')
+<       IF (adaptMagVort .GT. 0) scaleCoeff(n_var_modvort)      = magVortScale
+< 
+<       ! Modulus of strain-rate
+<       n_var_modSij = get_index( 'NormS' )
+<       IF (adaptNormS .GT. 0) scaleCoeff(n_var_modSij)         = normSScale
+---
+>       IF (adaptprs .GE. 0) scaleCoeff(n_prs)              = prsScale
+411,412c390,391
+<        print*, n_mom, n_prs, n_var_modvort, n_var_modSij
+<        PRINT *, 'n_var_index        = ',n_var_index(:)
+---
+>        print*, n_mom, n_prs
+>        PRINT *, 'n_var_index        = ',n_var_index(1:n_var)
+463,464c442,443
+<        print*, n_mom, n_prs, n_var_modvort, n_var_modSij
+<        PRINT *, 'n_var_index        = ',n_var_index(:)
+---
+>        print*, n_mom, n_prs
+>        PRINT *, 'n_var_index        = ',n_var_index(1:n_var)
+479,491d457
+<     IF( adaptMagVort .or. saveMagVort ) THEN
+<        n_var_additional = n_var_additional +1
+<        !n_var_modvort    = n_integrated + n_var_additional ! (wi.wi)^0.5 vorticity magnitude
+<     END IF
+<     IF( adaptNormS .OR. saveNormS) THEN
+<        n_var_additional = n_var_additional +1
+<        !n_var_modSij     = n_integrated + n_var_additional ! (SijSij)^0.5
+<     END IF
+<     IF( adaptMagVel ) THEN
+<        n_var_additional = n_var_additional +1
+<        !n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
+<     END IF
+< 
+577d542
+<    Cf_CB_0 = (13.5_pr*(Cf*0.19_pr*6.283185)**2)*Cf      ! Carroll & Blanquart
+936c901
+<     INTEGER :: ie, ie1, shift, i, idim
+---
+>     INTEGER :: ie, ie1, shift, i
+943,944d907
+<     REAL (pr), DIMENSION (1:nwlt) :: Smod 
+< 
+990,1003d952
+< 
+<     !--Evaluate total KE (redundant)
+<     Smod = 0.0_pr
+<     DO idim = 1,dim
+<        Smod = Smod+u_integrated(:,idim)**2
+<     END DO
+<     tmp1 = SUM( dA*Smod )
+<     CALL parallel_global_sum( REAL=tmp1 )
+<     
+<     IF ( par_rank == 0 ) PRINT*,'user_rhs: KE_0=',Cf_CB_0/Cf
+<     Cf = Cf_CB_0/(0.5_pr*tmp1/sumdA_global)         ! Carroll & Blanquart
+<     IF ( par_rank == 0 ) PRINT*,'user_rhs: Cf=',Cf
+< 
+< 
+1116d1064
+<     IF ( par_rank == 0 ) PRINT*,'user_Drhs: Cf=',Cf
+1171,1172d1118
+< 
+<     IF ( par_rank == 0 ) PRINT*,'user_Drhs_diag Cf=',Cf

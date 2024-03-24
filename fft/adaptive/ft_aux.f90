@@ -771,11 +771,23 @@ CONTAINS
     USE field
     USE io_3D
     USE io_3D_vars
+    USE variable_mapping
+
+
+!  USE precision
+!  USE share_consts
+!  USE wlt_trns_mod
+!  USE field
+!  USE sizes
+!  USE wlt_vars
+
+
     CHARACTER*(*), INTENT(IN) :: filename
-    
+
     CALL read_solution_dim ( filename )
     CALL read_solution ( scl, filename, DO_READ_ALL_VARS_TRUE, DO_READ_COMMONFILE_FALSE )
-    n_var = SIZE(u_variable_names(:))
+    !n_var = SIZE(u_variable_names(:))
+    n_var = 3
 
     ! at this point we have:
     !  scl(1:n_var), indx_DB(), u(1:nwlt,1:n_var)
@@ -841,6 +853,7 @@ CONTAINS
     USE field
     USE io_3D
     USE wlt_trns_vars
+    USE variable_mapping
     INTEGER :: ios
     
     CALL clean_after_read_solution
@@ -1236,6 +1249,7 @@ CONTAINS
   SUBROUTINE clean_after_read_solution
     USE pde
     USE  wlt_vars
+    USE  variable_mapping
     INTEGER :: ios
     
     IF (ALLOCATED(u_variable_names)) THEN

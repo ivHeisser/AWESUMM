@@ -1,5 +1,6 @@
 ### working directory ###
-cd /home/lenovorv8/wlt_git--URANS-LES
+##cd /home/lenovorv8/wlt_git--URANS-LES
+cd /home/lenovorv8/wlt_git
 
 ### cp & export makefile ###
 cp WorkCases/Giuliano/makefiles/makefile.lenovo*   makefiles.machine_specific/
@@ -20,8 +21,8 @@ make clean
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-isothermal wlt_3d
 
 ### make parallel turbstats ###
-#make DB=db_wrk CASE=WorkCases/Giuliano/HIT/case_isoturb_new-2024 spectrum
-make MP=many DB=db_wrk CASE=WorkCases/Giuliano/HIT/case_isoturb_new-2024 spectrum
+make DB=db_wrk CASE=WorkCases/Giuliano/HIT/case_isoturb_new-2024 spectrum
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/HIT/case_isoturb_mod spectrum_adaptive
 
 ### make parallel vis ###
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
