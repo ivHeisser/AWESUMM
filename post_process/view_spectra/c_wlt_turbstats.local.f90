@@ -136,9 +136,14 @@ PROGRAM wavelet_interpolation
      ! It is a parameter for read_solution for backward compatibility only.
      IC_restart = .FALSE.
      CALL read_solution( scl, IC_filename, DO_READ_COMMONFILE_FALSE, &
-	  DO_READ_ALL_VARS_FALSE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
+          DO_READ_ALL_VARS_FALSE, EXACT=.TRUE., IGNOREINIT = .TRUE. )
 
      PRINT*,'scl=', scl(1:3)
+     ! providing scl 
+     PRINT *,'scl(1:3)=' 
+     READ *,scl(1) 
+     scl(2)=scl(1) 
+     scl(3)=scl(1) 
 
      ! set j_out (the max level in the inverse transform) to j_lev 
      ! (the max level of the simulation)
@@ -186,8 +191,7 @@ PROGRAM wavelet_interpolation
      !-------- setting weights for wavelet transform
      !
      CALL c_wlt_trns_interp_setup(j_out, nxyz_out, MAXVAL(nxyz_out), xx_out )
-     
-
+   
      !
      !-- Interpolate to full grid based on epsilon. If epsilon is greater then the
      ! epsilon used in the simulation then a filtered version of the results

@@ -678,10 +678,10 @@ END SUBROUTINE user_initial_conditions
     !END DO
 
     ! Measure the surface area (test)
-    !stress = 1.0_pr
+    stress = 1.0_pr
     !IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim )
-    !IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim )
-    !IF (par_rank .EQ. 0) PRINT*, 'surface area=', force(1)
+    IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim )
+    IF (par_rank .EQ. 0) PRINT*, 'surface area=', force(1)
 
     IF (dim .EQ. 2) THEN
       stress(:,1)      = cyl_norm(:,1) * (s_ij(:,1)-p(:)) + cyl_norm(:,2) *  s_ij(:,3)
@@ -698,20 +698,21 @@ END SUBROUTINE user_initial_conditions
       CALL error('Lift/Drag calc only valid for 2D/3D')
     END IF 
     
-    IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
-    IF( dim .EQ. 2 ) CALL integrate_additional_line( force_p, stress_p, 1,  nwlt, dim ) 
-    IF( dim .EQ. 2 ) CALL integrate_additional_line( force_visc, stress_visc, 1,  nwlt, dim ) 
+    !IF( dim .EQ. 2 ) CALL integrate_additional_line( force, stress, 1,  nwlt, dim ) 
+    !IF( dim .EQ. 2 ) CALL integrate_additional_line( force_p, stress_p, 1,  nwlt, dim ) 
+    !IF( dim .EQ. 2 ) CALL integrate_additional_line( force_visc, stress_visc, 1,  nwlt, dim ) 
     IF( dim .EQ. 3 ) CALL integrate_additional_plane( force, stress, 1,  nwlt, dim ) 
 
     ! Factor of two for the force coefficients
     force      = 2.0_pr*force
-    force_p    = 2.0_pr*force_p
-    force_visc = 2.0_pr*force_visc
+    !force_p    = 2.0_pr*force_p
+    !force_visc = 2.0_pr*force_visc
 
     IF (par_rank .EQ. 0) THEN
+      PRINT *, 'dim', dim
       PRINT *, 'Force', force
-      PRINT *, 'Force_P', force_p
-      PRINT *, 'Force_VISC', force_visc
+      !PRINT *, 'Force_P', force_p
+      !PRINT *, 'Force_VISC', force_visc
       OPEN(UNIT=431, FILE = TRIM(res_path)//TRIM(file_gen)//'_force.stat', STATUS = 'UNKNOWN', form="FORMATTED", POSITION="APPEND")
       !WRITE( UNIT=431, ADVANCE='NO',FMT='((E20.12),A)') t, ','
       WRITE( UNIT=431, ADVANCE='NO',FMT='(E20.12)') t
@@ -1307,9 +1308,10 @@ END SUBROUTINE user_initial_conditions
       END DO
       DO WHILE ( idim .LE. dim .AND. dir_2 .EQ. 0 )
         IF( idim .NE. dir_planes(i_plane) ) dir_2 = idim
+        idim = idim + 1
       END DO
 
-!      PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
+      IF ( par_rank == 0 ) PRINT *, 'PLANES integration test, directions to integrate:', dir_1, dir_2
 
       ixyz(dir_planes(i_plane)) = ixyz_plane(dir_planes(i_plane))
       DO i=0,nxyz(dir_1)-prd(dir_1),STEP

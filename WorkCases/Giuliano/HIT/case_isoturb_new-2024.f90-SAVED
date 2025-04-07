@@ -316,7 +316,7 @@ MODULE user_case
   REAL (pr) :: expl_filt_diss
 
   INTEGER, PRIVATE :: adaptmom = 0, adaptprs = 0
-  REAL (pr), PRIVATE :: momScale=1.0_pr, prsScale=1.0_pr
+  REAL (pr), PRIVATE :: momScale=1.0_pr, prsScale=1.0_pr, magVortScale=1.0, normSScale=1.0_pr
   INTEGER, ALLOCATABLE, PROTECTED :: n_mom(:)
   INTEGER,              PROTECTED :: n_prs
 
@@ -344,18 +344,31 @@ CONTAINS
       tmp_adapt = .TRUE.
       !tmp_adapt = (adaptmom .GE. 0) !.AND. .NOT. adaptvelonly
       !tmp_adapt = (adaptmom .GT. 0) !.AND. .NOT. adaptvelonly
-                       CALL register_var( 'X_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      IF( dim .GE. 2 ) CALL register_var( 'Y_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
-      IF( dim .GE. 3 ) CALL register_var( 'Z_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      CALL register_var( 'X_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+                        exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      IF( dim .GE. 2 ) &
+      CALL register_var( 'Y_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+                        exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+      IF( dim .GE. 3 ) &
+      CALL register_var( 'Z_Velocity  ',  integrated=.TRUE.,  adapt=(/tmp_adapt, tmp_adapt/),   interpolate=(/.TRUE.,.TRUE./), &
+                        exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
 
-      ! Additional Variables
+      ! Additional variables
+
       ! Pressure
       adaptprs = 1
       CALL register_var( 'Pressure  ', integrated=.FALSE.,  adapt=(/adaptprs.GT.0,adaptprs.GT.0/),   interpolate=(/.TRUE.,.TRUE./), &
-          exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+                        exact=(/.FALSE.,.FALSE./),   saved=.TRUE., req_restart=.TRUE., FRONT_LOAD=.TRUE. )
+
+      ! Magnitude of vorticity
+      IF( adaptMagVort .GT. 0 .or. saveMagVort ) &
+      CALL register_var( 'MagVort  ',  integrated=.FALSE.,  adapt=(/adaptMagVort .GT. 0,adaptMagVort .GT. 0/),   interpolate=(/saveMagVort,saveMagVort/), &
+                        exact=(/.FALSE.,.FALSE./),   saved=saveMagVort, req_restart=.FALSE. )
+
+      ! Norm of the strain rate tensor
+      IF( adaptNormS .GT. 0 .OR. saveNormS ) &
+      CALL register_var( 'NormS  ',    integrated=.FALSE.,  adapt=(/adaptNormS .GT. 0,adaptNormS .GT. 0/),   interpolate=(/saveNormS,saveNormS/), &
+                        exact=(/.FALSE.,.FALSE./),   saved=saveNormS, req_restart=.FALSE. )
 
    END SUBROUTINE  incompressible_setup_pde
 
@@ -384,11 +397,19 @@ CONTAINS
 
       ! Additional variables
       n_prs = get_index('Pressure')
-      IF (adaptprs .GE. 0) scaleCoeff(n_prs)              = prsScale
+      IF (adaptprs .GE. 0) scaleCoeff(n_prs)                  = prsScale
+
+      ! Magnitude of Vorticity
+      n_var_modvort = get_index('MagVort')
+      IF (adaptMagVort .GT. 0) scaleCoeff(n_var_modvort)      = magVortScale
+
+      ! Modulus of strain-rate
+      n_var_modSij = get_index( 'NormS' )
+      IF (adaptNormS .GT. 0) scaleCoeff(n_var_modSij)         = normSScale
 
       IF (par_rank.EQ.0) THEN
-       print*, n_mom, n_prs
-       PRINT *, 'n_var_index        = ',n_var_index(1:n_var)
+       print*, n_mom, n_prs, n_var_modvort, n_var_modSij
+       PRINT *, 'n_var_index        = ',n_var_index(:)
       ENDIF
 
   END SUBROUTINE  incompressible_finalize_setup_pde
@@ -439,8 +460,8 @@ CONTAINS
     CALL incompressible_finalize_setup_pde
 
       IF (par_rank.EQ.0) THEN
-       print*, n_mom, n_prs
-       PRINT *, 'n_var_index        = ',n_var_index(1:n_var)
+       print*, n_mom, n_prs, n_var_modvort, n_var_modSij
+       PRINT *, 'n_var_index        = ',n_var_index(:)
       ENDIF
 
     n_time_levels = 1  !--# time levels
@@ -454,6 +475,19 @@ CONTAINS
     n_var = n_var_time_levels + n_var_additional !--Total number of variables
 
     n_var_pressure  = n_integrated + 1 !pressure
+
+    IF( adaptMagVort .or. saveMagVort ) THEN
+       n_var_additional = n_var_additional +1
+       !n_var_modvort    = n_integrated + n_var_additional ! (wi.wi)^0.5 vorticity magnitude
+    END IF
+    IF( adaptNormS .OR. saveNormS) THEN
+       n_var_additional = n_var_additional +1
+       !n_var_modSij     = n_integrated + n_var_additional ! (SijSij)^0.5
+    END IF
+    IF( adaptMagVel ) THEN
+       n_var_additional = n_var_additional +1
+       !n_var_modVel     = n_integrated + n_var_additional ! (UiUi)^0.5
+    END IF
 
     !!!!n_var_pressure  = n_prs  ! redundant, but required by code.  Unused in this module
 

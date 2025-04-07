@@ -24,7 +24,8 @@ make clean
 
 ### make serial vis ###
 #make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
-make DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder vis
+#make DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder vis
+make DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/compressible_external_cylinder vis
 
 ### copy executable ###
 #cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out $WORK/Giuliano/channel

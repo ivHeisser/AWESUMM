@@ -14,10 +14,12 @@ module load intel-oneapi-mpi
 make clean
 
 ### make parallel CASE ###
-#make MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
-#make MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
-#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic wlt_3d
-make MP=many DB=db_tree CASE=WorkCases/Giuliano/HT/case_isoturb_new wlt_3d
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/UQ_elliptic/UQ_elliptic wlt_3d
+make MP=many DB=db_tree CASE=WorkCases/Giuliano/UQ_burgers/UQ_burgers wlt_3d
+
+### make parallel turbstats ###
+#make DB=db_wrk CASE=WorkCases/Giuliano/HIT/case_isoturb_new-2024 spectrum
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/HIT/case_isoturb_mod spectrum_adaptive
 
 ### make parallel vis ###
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
@@ -25,10 +27,10 @@ make MP=many DB=db_tree CASE=WorkCases/Giuliano/HT/case_isoturb_new wlt_3d
 ### make serial vis ###
 #make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
 #make DB=db_tree CASE=WorkCases/Giuliano/HT/case_isoturb_new__AdpEpsSpEvol_RSGSD wlt_3d
-#make DB=db_tree CASE=WorkCases/Giuliano/HT/case_isoturb_new wlt_3d
+#make DB=db_tree CASE=WorkCases/Giuliano/HIT/case_isoturb_new-2024 wlt_3d
 
 ### copy executable ###
-cp WorkCases/Giuliano/HT/*out $WORK/giuliano/ht
+#cp WorkCases/Giuliano/FIT/*out $WORK/giuliano/FIT
 
 ### rm specific makefiles ###
 rm -f makefiles.machine_specific/makefile.galileo*
