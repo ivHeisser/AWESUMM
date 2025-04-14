@@ -1,6 +1,5 @@
 ### working directory ###
-##cd /home/lenovorv8/wlt_git--URANS-LES
-cd /home/lenovorv8/wlt_git
+cd /home/lenovorv8/Giuliano/wlt_git
 
 ### cp & export makefile ###
 cp WorkCases/Giuliano/makefiles/makefile.lenovo*   makefiles.machine_specific/

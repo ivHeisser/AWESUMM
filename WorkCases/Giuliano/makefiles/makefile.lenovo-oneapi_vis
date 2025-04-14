@@ -30,9 +30,9 @@ ZOLTANINC = -I/home/lenovorv8/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galile
 
 
 ############################
-FC      =   mpiifort
+FC      =   mpiifx
 FC77    =   $(FC)
-CC      =   mpiicc
+CC      =   mpicxx
 LINK    =   $(FC)
 LINKLIB =   -lstdc++ -shared-intel # -limf -lm 
 

@@ -11,10 +11,9 @@ source /opt/intel/oneapi/setvars.sh intel64
 make clean
 
 ### make parallel CASE ###
-#make MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/compressible_external_cylinder wlt_3d
+make MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/compressible_external_cylinder wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
-
-make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal_periodic wlt_3d
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal_periodic wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic wlt_3d
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-isothermal wlt_3d

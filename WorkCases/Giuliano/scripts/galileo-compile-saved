@@ -1,0 +1,38 @@
+### present working directory ###
+cd $HOME/wlt_git/
+
+### cp & export makefile ###
+cp WorkCases/Giuliano/makefiles/makefile.galileo*   makefiles.machine_specific/
+export WLT_COMPILE_HOSTNAME=galileo-oneapi
+
+### module load ###
+module purge
+module load intel-oneapi-compilers
+module load intel-oneapi-mpi
+#module load autoload intelmpi/oneapi-2021--binary
+
+make clean
+
+### make parallel CASE ###
+#WORKING   make MP=many DB=db_tree CASE=WorkCases/Giuliano/URANS_compressible/external_cylinder wlt_3d
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder wlt_3d
+make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic wlt_3d
+#WORKING   make MP=many DB=db_tree CASE=WorkCases/Giuliano/HIT/case_isoturb_new-2024 wlt_3d
+
+### make parallel turbstats ###
+#make DB=db_wrk CASE=WorkCases/Giuliano/HIT/case_isoturb_new-2024 spectrum
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/HIT/case_isoturb_mod spectrum_adaptive
+
+### make parallel vis ###
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+
+### make serial vis ###
+#make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
+#make DB=db_tree CASE=WorkCases/Giuliano/HT/case_isoturb_new__AdpEpsSpEvol_RSGSD wlt_3d
+#make DB=db_tree CASE=WorkCases/Giuliano/HIT/case_isoturb_new-2024 wlt_3d
+
+### copy executable ###
+#cp WorkCases/Giuliano/FIT/*out $WORK/giuliano/FIT
+
+### rm specific makefiles ###
+rm -f makefiles.machine_specific/makefile.galileo*

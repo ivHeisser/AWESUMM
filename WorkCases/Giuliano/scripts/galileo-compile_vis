@@ -7,10 +7,9 @@ export WLT_COMPILE_HOSTNAME=galileo_vis
 
 ### module load ###
 module purge
-#module load intel-oneapi-mpi
-#module load autoload intelmpi
-module load autoload intelmpi/oneapi-2021--binary
-
+module load intel-oneapi-mpi
+module load autoload intelmpi
+#module load autoload intelmpi/oneapi-2021--binary
 
 make clean
 
@@ -21,16 +20,17 @@ make clean
 
 ### make parallel vis ###
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
-make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic vis
+#make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic vis
 
 ### make serial vis ###
 #make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
-#make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal wlt_3d
+#make DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/external_cylinder vis
+make DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/compressible_external_cylinder vis
 
 ### copy executable ###
 #cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal.out $WORK/Giuliano/channel
 #cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal.out $WORK/Giuliano/channel/
-cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal-adiabatic.out $WORK/Giuliano/ia-channel/
+#cp WorkCases/Giuliano/channel_isothermal/res2vis*channel_isothermal-adiabatic.out $WORK/Giuliano/ia-channel/
 
 ### rm specific makefiles ###
 rm -f makefiles.machine_specific/makefile.galileo*

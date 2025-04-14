@@ -30,9 +30,9 @@ ZOLTANINC = -I/home/lenovorv8/wlt_git/WorkCases/Giuliano/libs/Zoltan-3.90/galile
 
 
 ############################
-FC      =   mpiifort
+FC      =   mpiifx   #mpiifort
 FC77    =   $(FC)
-CC      =   mpiicc
+CC      =   mpicxx   #mpiicc
 LINK    =   $(FC)
 LINKLIB =   -lstdc++ -shared-intel # -limf -lm 
 
@@ -44,7 +44,7 @@ ifeq ($(LOCAL_COMPILE_MODE),0)
   #optimized
   FFLAGS   =	-O3 -ipo -fpp -DPTR_INTEGER8  -warn usage  -heap-arrays
   F77FLAGS =	-O3 -ipo -fpp  -warn usage  -heap-arrays
-  CCFLAG   =	-O3 -ipo -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE
+  CCFLAG   =	-O3 -DDATABASE_INTERFACE_LOWERCASE -DDATABASE_APPEND_UNDERSCORE #-ipo
 
 else
 ifeq ($(LOCAL_COMPILE_MODE),1)

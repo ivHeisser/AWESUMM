@@ -21,10 +21,10 @@ make clean
 #make MP=many DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic vis
 
 ### make serial vis ###
-make DB=db_tree CASE=WorkCases/Giuliano/FIT/case_isoturb_new-2024 vis
+#make DB=db_tree CASE=WorkCases/Giuliano/FIT/case_isoturb_new-2024 vis
 #make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal vis
 #make DB=db_tree CASE=WorkCases/Giuliano/channel_isothermal/channel_isothermal-adiabatic vis
-#make DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/compressible_external_cylinder vis
+make DB=db_tree CASE=WorkCases/Giuliano/compressibleFlow/compressible_external_cylinder vis
 
 ### copy executable ###
 #cp WorkCases/Giuliano/channel_isothermal/wlt_3d_parallel_channel_isothermal-adiabatic.out /home/lenovorv8/ia-channel/wlt_3d_parallel_channel_isothermal-adiabatic.out
