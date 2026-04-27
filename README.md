@@ -1,3 +1,15 @@
+## 🚀 AWESUMM: Modern C++ Edition
+
+While this repository hosts the legacy Fortran-C++ implementation of AWESUMM, a complete, high-performance C++ migration is currently under active development and maintenance.
+
+The C++ edition features a modernized architecture.
+
+### Access & Collaboration
+The C++ version is maintained in a private repository. For inquiries regarding access, commercial licensing, or scientific collaboration using the modernized C++ suite, please reach out to **Ari Nejadmalayeri** at `ari (dot) nejadmalayeri (at) gmail.com`.
+
+---
+
+```text
 The main directory contains all the source files to build
 AWCM (Adaptive Wavelet Collocation Method) code
 as well as some supplementary tools for
@@ -47,5 +59,3 @@ To return to the initial distribution by cleaning the object files, executables,
 	gmake distclean
 
 For details please read the manual.
-
-
