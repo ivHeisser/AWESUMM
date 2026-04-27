@@ -5,7 +5,7 @@ While this repository hosts the legacy Fortran-C++ implementation of AWESUMM, a 
 The C++ edition features a modernized architecture.
 
 ### Access & Collaboration
-The C++ version is maintained in a private repository. For inquiries regarding access, commercial licensing, or scientific collaboration using the modernized C++ suite, please reach out to **Ari Nejadmalayeri** at `ari (dot) nejadmalayeri (at) gmail.com`.
+The C++ version is maintained in a private repository. For inquiries regarding access, commercial licensing, or scientific collaboration using the modernized C++ suite, please reach out to **Ari Nejadmalayeri** at `ari (at) awesumm (dot) cfd`.
 
 ---
 
